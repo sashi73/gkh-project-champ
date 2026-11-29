@@ -14,14 +14,15 @@
   var fail = function (e) { if (M.fail) M.fail(e); else toast((e && e.message) || 'Something went wrong', true); };
   var EX = ['Which standards and laws apply to us, and what is due next?', 'Work out the critical ESG risks for this company', 'Who are the stakeholders we should engage for our material topics?', 'What are our three biggest data gaps before assurance?', 'Does CBAM apply to us, and roughly what could it cost?', 'Summarise what the documents say about our emissions'];
   var TYP = { R: '⚠ Risk', A: '🧩 Assumption', I: '❗ Issue', D: '🔗 Dependency' };
-  var S = { id: '', box: null, d: null, busy: '', draft: '', open: {}, picks: {} };
+  var S = { id: '', box: null, d: null, pend: {}, seq: 0, draft: '', open: {}, picks: {} };   // pend: the question still running, per report
+  function busy() { var p = S.pend[S.id]; return p ? p.q : ''; }
 
   function fmt(t) { return M.esgAi && M.esgAi._ ? M.esgAi._.fmt(t) : '<p>' + esc(t) + '</p>'; }
   var when = function (ms) { return new Date(ms).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
   var folded = function (k) { var o = S.open[k]; return typeof o === 'boolean' ? !o : k < S.d.log.length - 2; };
 
   function show(box, id) {
-    if (!box) return; if (S.id !== id) { S.d = null; S.open = {}; S.picks = {}; S.draft = ''; S.busy = ''; } S.id = id; S.box = box;   // a question still running on another report finishes there, not here
+    if (!box) return; if (S.id !== id) { S.d = null; S.open = {}; S.picks = {}; S.draft = ''; } S.id = id; S.box = box;   // a question still running on another report stays pending there
     if (S.d) return draw();
     box.innerHTML = '<div class="empty">Loading Ask AI…</div>';
     api('esgAskGet', { id: id }).then(function (d) { if (S.id !== id) return; S.d = d; draw(); }).catch(function (e) { box.innerHTML = '<div class="empty">Could not open Ask AI: ' + esc(e.message) + '</div>'; });
@@ -41,22 +42,23 @@
     b.innerHTML = '<div class="pi-wrap"><div class="pi-main"><div class="card"><div class="card-h"><h2>🧠 Ask AI</h2><span class="sp"></span>' +
         (L.length > 1 ? '<button class="btn btn-sm" type="button" id="eaFold">' + (L.every(function (e, k) { return folded(k); }) ? '▾ Open all' : '▸ Fold all') + '</button>' : '') + (L.length > 3 ? '<button class="btn btn-sm" type="button" id="eaKeep">Keep the 3 newest</button>' : '') + (L.length ? '<button class="btn btn-sm" type="button" id="eaClear">Clear all</button>' : '') + '</div>' +
         '<p class="muted" style="margin:-4px 0 10px">Ask anything about this company\'s ESG reporting, or ESG in general. The AI reads the report (figures, jurisdiction, standards, material topics), the stakeholders, RAID log and lessons, and the documents on the right, and can add risks and stakeholders.</p>' +
-        '<div class="pi-ask"><textarea id="eaQ" rows="2" placeholder="e.g. Work out the critical ESG risks for this company">' + esc(S.draft) + '</textarea><button class="btn btn-gold" type="button" id="eaGo"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Thinking…' : 'Ask') + '</button></div>' +
+        '<div class="pi-ask"><textarea id="eaQ" rows="2" placeholder="e.g. Work out the critical ESG risks for this company">' + esc(S.draft) + '</textarea><button class="btn btn-gold" type="button" id="eaGo"' + (busy() ? ' disabled' : '') + '>' + (busy() ? 'Thinking…' : 'Ask') + '</button></div>' +
         '<div class="pi-ex">' + EX.map(function (x) { return '<button class="pi-chip" type="button" data-eaex="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
-        '<div id="eaLog">' + (S.busy ? '<div class="pi-a"><div class="pi-q">“' + esc(S.busy) + '”</div><p class="ask-think">Reading the report' + (d.docs.length ? ' and ' + d.docs.length + ' document' + (d.docs.length > 1 ? 's' : '') : '') + '… (this can take up to a minute)</p></div>' : '') +
-          L.map(function (e, k) { return { e: e, k: k }; }).reverse().map(function (o) { return answer(o.e, o.k); }).join('') + (!L.length && !S.busy ? '<div class="empty">No questions yet. Try one of the examples above.</div>' : '') + '</div></div></div>' +
+        '<div id="eaLog">' + (busy() ? '<div class="pi-a"><div class="pi-q">“' + esc(busy()) + '”</div><p class="ask-think">Reading the report' + (d.docs.length ? ' and ' + d.docs.length + ' document' + (d.docs.length > 1 ? 's' : '') : '') + '… (this can take up to a minute)</p></div>' : '') +
+          L.map(function (e, k) { return { e: e, k: k }; }).reverse().map(function (o) { return answer(o.e, o.k); }).join('') + (!L.length && !busy() ? '<div class="empty">No questions yet. Try one of the examples above.</div>' : '') + '</div></div></div>' +
       '<div class="pi-side"><div class="card"><div class="card-h"><h2>📎 Documents</h2><span class="sp"></span><label class="btn btn-sm btn-gold" for="eaFile">＋ Upload</label><input type="file" id="eaFile" multiple hidden accept=".pdf,.docx,.txt,.md,.csv,.html,.htm,.json"></div>' +
         '<p class="muted" style="font-size:12.5px;margin:-4px 0 8px">Policies, audit or assurance letters, bills and invoices, permits, certificates or last year\'s report (PDF, Word or text, up to 10). The text is read here in your browser and kept with this report.</p><div id="eaUp"></div>' +
         (d.docs.length ? '<ul class="pi-docs">' + d.docs.map(function (x) { return '<li><span class="pi-dk">📄</span><div><b>' + esc(x.name) + '</b><br><small class="muted">' + esc(x.kind) + (x.pages ? ' · ' + x.pages + ' pages' : '') + ' · ' + esc(x.by || '') + '</small></div><button class="btn btn-sm" type="button" data-eadel="' + esc(x.id) + '" aria-label="Delete ' + esc(x.name) + '">🗑</button></li>'; }).join('') + '</ul>' : '<p class="muted" style="font-size:13px">No documents yet.</p>') + '</div></div></div>';
     wire(b);
   }
   function ask(q) {
-    var id = S.id; if (!q || S.busy) return; if (!M.esgBg) return toast('Reload the page to use Ask AI.', true);
-    S.busy = q; S.draft = ''; draw();
+    var id = S.id; if (!q || S.pend[id]) return; if (!M.esgBg) return toast('Reload the page to use Ask AI.', true);
+    var tk = { q: q, n: ++S.seq }; S.pend[id] = tk; S.draft = ''; draw();
+    var mine = function () { return S.pend[id] === tk; }, done = function () { if (mine()) delete S.pend[id]; };   // only this request clears its own report's pending state
     (M.esgFlush ? M.esgFlush() : Promise.resolve()).then(function () {
-      M.esgBg({ mode: 'esgAsk', esg: id, q: q, tab: true }, function (r) { if (S.id !== id) return; S.busy = ''; S.d.log = (S.d.log || []).concat([r]).slice(-60); S.open = {}; draw(); },
-        function (e) { if (S.id !== id) return; S.busy = ''; S.draft = q; draw(); fail(e); });
-    }, function (e) { S.busy = ''; S.draft = q; draw(); toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); });
+      M.esgBg({ mode: 'esgAsk', esg: id, q: q, tab: true }, function (r) { var was = mine(); done(); if (!was || S.id !== id) return; S.d.log = (S.d.log || []).concat([r]).slice(-60); S.open = {}; draw(); },
+        function (e) { var was = mine(); done(); if (!was || S.id !== id) return; S.draft = q; draw(); fail(e); });
+    }, function (e) { var was = mine(); done(); if (!was || S.id !== id) return; S.draft = q; draw(); toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); });
   }
   function addTo(kind, k) {
     var e = (S.d.log || [])[k], id = S.id, P = S.picks[k] || {}, L = kind === 'raid' ? e.raid.filter(function (x, j) { return P['r' + j]; }) : e.stakeholders.filter(function (x, j) { return P['s' + j]; });

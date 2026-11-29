@@ -364,7 +364,7 @@ async function handle(req, context) {
           const L = await U.list(); return out(200, { people: L.filter((u) => u.active !== false && u.name && ['person', 'email'].includes(u.kind || 'person')).map((u) => ({ name: u.name, role: u.role || '' })).concat(ctx.name && !L.some((u) => u.name === ctx.name) ? [{ name: ctx.name, role: ctx.role || '' }] : []).slice(0, 300) }); }
         const r = action === 'esgNotes' ? await EN.list(body.id) : action === 'esgNoteAdd' ? await EN.add(body.id, body, by, ctx.name || '') : await EN.set(body.id, body.nid, body, ctx, by);
         if (r.error) return bad(r.error, r.code || 400);
-        if (action === 'esgNoteAdd' && r.note) { const n = r.note, T = (await import('../../assets/note-tags.js')).tagsIn(n.text), type = T.includes('blocker') || T.includes('issue') ? 'I' : T.includes('waiting') ? 'D' : T.includes('risk') ? 'R' : '';
+        if ((action === 'esgNoteAdd' || (action === 'esgNoteSet' && !body.del && body.text != null)) && r.note && !r.note.raid) { const n = r.note,   /* a RAID tag added later, while editing the note, counts too; a note already in the log is not added twice */ T = (await import('../../assets/note-tags.js')).tagsIn(n.text), type = T.includes('blocker') || T.includes('issue') ? 'I' : T.includes('waiting') ? 'D' : T.includes('risk') ? 'R' : '';
           if (type) {   // 🧩 a note tagged #risk, #issue, #blocker or #waiting goes into the RAID log too, linked back to the note
             const EC = await import('../lib/esg-control.mjs'), ctl0 = (await EC.get(body.id).catch(() => ({}))) || {};
             const names = [...new Set([...(await U.list().catch(() => [])).map((u) => u.name), ctx.name, ...((ctl0.stk || []).map((x) => x.name))].filter(Boolean))].sort((a, b) => b.length - a.length);   // longest first, so "Sashi Sivam" beats "Sashi"
@@ -416,7 +416,9 @@ async function handle(req, context) {
         if (action !== 'esgCtlGet') { const it = r.item || {}; await A.audit(who, `ESG: ${lbl} ${action === 'esgCtlDel' ? 'deleted' : body.item && body.item.id ? 'changed' : 'added'}: ${String(it.name || it.title || it.what || '').slice(0, 80)}`).catch(() => {}); }
         return out(200, r);
       }
-      case 'esgSave': { const E = await import('../lib/esg.mjs'), r = await E.save(body.id, { rev: body.rev, patch: body.patch, source: clean(body.source, 80) }, by); if (r.error) return out(r.code || 400, { error: r.error, entity: r.entity }); return out(200, r); }
+      case 'esgSave': { const E = await import('../lib/esg.mjs'), r = await E.save(body.id, { rev: body.rev, patch: body.patch, source: clean(body.source, 80) }, by); if (r.error) return out(r.code || 400, { error: r.error, entity: r.entity });
+        if (body.patch && body.patch.org && r.entity) { const EC = await import('../lib/esg-control.mjs'); r.sponsor = await EC.syncSponsor(r.entity.id, r.entity.org, by).catch(() => null); }   // the contact person is the Sponsor
+        return out(200, r); }
       case 'esgDelete': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('Not found', 404);
         if (!(ctx.owner || e.by === by || ['CEO', 'PMO Director'].includes(ctx.role))) return bad('Only the person who created this report, the CEO or the super user can delete it.', 403);
         const r = await E.remove(e.id, by); await A.audit(who, `ESG: reporting entity deleted: ${r.name}`); return out(200, r); }

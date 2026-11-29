@@ -724,6 +724,16 @@ try {
         fn.j.note.fld === 'deaths' && hit && hit.task === 'Workforce & safety › Fatalities' && hit.fld === 'deaths' && (sl.currencies || {}).Romania === 'RON' && (sl.currencies || {}).Malaysia === 'MYR',
         JSON.stringify([s1.status, e2.matx, e2.mat, why1, why2, fn.j, hit, (sl.currencies || {}).Romania]));
       await api('esgDelete', { id: eid }); }
+    // 🤝 the report contact on the Organisation tab is the Sponsor in the stakeholder list: added once, then kept in step
+    { const eid = ((await api('esgCreate', { name: 'Sponsor Test Berhad', year: 'FY2026', industry: 'Cement', country: 'Malaysia' })).j.entity || {}).id;
+      const org = { name: 'Sponsor Test Berhad', year: 'FY2026', industry: 'Cement', country: 'Malaysia', contact: 'Nur Aisyah', contactRole: 'Head of Sustainability', contactEmail: 'nur@example.com', contactPhone: '+60 3 1234 5678', phone: '+60 3 0000 0000', website: 'example.com' };
+      const s1 = await api('esgSave', { id: eid, patch: { org } }), g1 = (await api('esgCtlGet', { id: eid })).j;
+      await api('esgSave', { id: eid, patch: { org: { ...org, contactEmail: 'aisyah@example.com' } } }); const g2 = (await api('esgCtlGet', { id: eid })).j;
+      const sp1 = ((g1.reg || g1).stk || []).filter((x) => x.src === 'org'), sp2 = ((g2.reg || g2).stk || []).filter((x) => x.src === 'org'), e1 = (s1.j.entity || {}).org || {};
+      ok('EsgSponsor', '🤝 the contact person, job title, email and phones are kept on the Organisation tab, and the contact is added once to the stakeholder list as the Sponsor and kept in step',
+        s1.status === 200 && e1.contactRole === 'Head of Sustainability' && e1.contactPhone === '+60 3 1234 5678' && e1.phone === '+60 3 0000 0000' && sp1.length === 1 && sp1[0].name === 'Nur Aisyah' && /^Sponsor: Head of Sustainability/.test(sp1[0].role) && sp1[0].raci === 'A' && sp2.length === 1 && sp2[0].email === 'aisyah@example.com',
+        JSON.stringify([s1.status, e1, sp1, sp2]));
+      await api('esgDelete', { id: eid }); }
     // 📘 ESG lessons learned: ✨ suggested from the report, 📚 a library across the ESG reports, 📄 the 4-page report (and the video's script)
     { const mk = async (name, ind) => ((await api('esgCreate', { name, year: 'FY2026', industry: ind, country: 'Malaysia' })).j.entity || {}).id;
       const a = await mk('Lessons A Berhad', 'Cement'), b = await mk('Lessons B Berhad', 'Cement'), c = await mk('Lessons C Sdn Bhd', 'Airlines');
@@ -755,6 +765,11 @@ try {
       const n1 = await api('esgNoteAdd', { id: eid, sec: 'carbon', c: 'R', text: '#risk The 2025 grid factor may change @' + myName, due: '2026-02-01' }), n2 = await api('esgNoteAdd', { id: eid, sec: 'carbon', c: 'G', text: '#proof Electricity invoices for Q1 are attached' }), n3 = await api('esgNoteAdd', { id: eid, sec: 'scope3', c: 'A', text: '#waiting Top 10 suppliers to send their data' });
       const reg = (await api('esgCtlGet', { id: eid })).j, ns = (await api('esgNotes', { id: eid })).j.notes || [], k1 = ns.find((x) => x.id === n1.j.note.id) || {}, k2 = ns.find((x) => x.id === n2.j.note.id) || {};
       const R1 = reg.raid.find((x) => x.note === n1.j.note.id) || {}, D1 = reg.raid.find((x) => x.note === n3.j.note.id) || {};
+      // a #issue tag added while editing a plain note: into the RAID log once, not again on the next edit
+      const ed1 = await api('esgNoteSet', { id: eid, nid: n2.j.note.id, text: '#proof #issue Q1 invoices are missing two sites' }), ed2 = await api('esgNoteSet', { id: eid, nid: n2.j.note.id, text: '#proof #issue Q1 invoices are missing two sites (asked)' });
+      const regE = (await api('esgCtlGet', { id: eid })).j, I2 = regE.raid.filter((x) => x.note === n2.j.note.id);
+      const raidEditOk = ed1.status === 200 && ed2.status === 200 && I2.length === 1 && I2[0].type === 'I' && (ed1.j.note || {}).raidRef === 'I1';
+      await api('esgCtlDel', { id: eid, kind: 'raid', iid: (I2[0] || {}).id });
       // achievements: photos on the server, story and the AI's help
       const px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
       const ip = await api('esgImgPut', { id: eid, data: px }), ipBad = await api('esgImgPut', { id: eid, data: 'data:text/html;base64,PGI+' }), g0 = (await api('esgGet', { id: eid })).j.entity;
@@ -768,7 +783,7 @@ try {
       const as = await bgT({ mode: 'esgAsk', esg: eid, q: 'Does CBAM apply to our emissions?', tab: true }), ag = (await api('esgAskGet', { id: eid })).j, A0 = as.esg || {};
       const cl = await api('esgAskClear', { id: eid, keep: 0 }), dd = await api('esgAskDocDel', { id: eid, did: (dA.j.doc || {}).id });
       ok('EsgTagsAchAsk', '#️⃣ ESG notes take the project\'s tags plus #proof; #risk, #issue, #blocker and #waiting notes also go into the RAID log (owner from the @, the section, the due date), linked both ways, and #proof does not; 🏁 an achievement keeps up to three photos (stored on the server, only real pictures) with captions and a story, a photo still in use cannot be deleted, and the AI drafts the result and story; 🧠 the Ask AI tile reads the report\'s documents, keeps each answer for the team, suggests RAID items and stakeholders, and can be cleared',
-        TG.TAGS.some((x) => x.id === 'proof') && TG.tagsIn('#evidence here').includes('proof') && R1.type === 'R' && R1.owner === myName && R1.area === 'carbon' && R1.date === '2026-02-01' && /grid factor/.test(R1.title) && !/#risk/.test(R1.title) && k1.raidRef === 'R1' && !k2.raid && D1.type === 'D' && reg.raid.length === 2 &&
+        TG.TAGS.some((x) => x.id === 'proof') && TG.tagsIn('#evidence here').includes('proof') && raidEditOk && R1.type === 'R' && R1.owner === myName && R1.area === 'carbon' && R1.date === '2026-02-01' && /grid factor/.test(R1.title) && !/#risk/.test(R1.title) && k1.raidRef === 'R1' && !k2.raid && D1.type === 'D' && reg.raid.length === 2 &&
         ip.status === 200 && ipBad.status === 400 && keptPh.story === 'A story' && keptPh.photos.length === 2 && keptPh.photos[0].cap === 'At Changi' && keptPh.photos[1].id === 'P1' && ig.j.url === px && idel.status === 409 &&
         aw.status === 'done' && /15%/.test(aw.esg.result) && /ESG-ACH story/.test(aw.esg.story) && aw.esg.measure.metric === 'Fuel per seat' &&
         dA.status === 200 && dBad.status === 400 && /audit letter was read/.test(A0.answer || '') && A0.raid.length === 1 && A0.stakeholders.length === 1 && A0.docs[0] === 'Audit letter.pdf' && ag.log.length === 1 && ag.docs.length === 1 && cl.j.log.length === 0 && dd.status === 200,

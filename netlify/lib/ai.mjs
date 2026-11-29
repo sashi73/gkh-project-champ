@@ -29,6 +29,25 @@ export const aiTimeout = () => Math.max(3000, Math.min(55000, (Number(env('AI_TI
 let modelOverride = '';
 export function llmModel() { return modelOverride || (llmSetup() || {}).model || ''; }
 // a JSON answer cut off by the token limit: keep everything up to the last complete value and close the brackets
+// 🩹 the common slips in a long AI answer: raw line breaks or tabs inside a string, trailing commas, curly quotes around keys
+export function looseJson(txt) {
+  let s = String(txt || ''), out = '', inStr = false, esc = false;
+  const a = s.indexOf('{'); if (a < 0) return null; s = s.slice(a).replace(/[\u201C\u201D](\s*:)/g, '"$1').replace(/([{,]\s*)[\u201C\u201D]/g, '$1"');
+  for (const ch of s) {
+    if (inStr) {
+      if (esc) { esc = false; out += ch; continue; }
+      if (ch === '\\') { esc = true; out += ch; continue; }
+      if (ch === '"') { inStr = false; out += ch; continue; }
+      out += ch === '\n' ? '\\n' : ch === '\r' ? '' : ch === '\t' ? '\\t' : ch < ' ' ? ' ' : ch; continue;
+    }
+    if (ch === '"') inStr = true;
+    out += ch;
+  }
+  out = out.replace(/,(\s*[}\]])/g, '$1');
+  const b = out.lastIndexOf('}');
+  try { return JSON.parse(out.slice(0, b + 1)); } catch {}
+  return repairJson(out);
+}
 export function repairJson(txt) {
   const s = String(txt || '');
   for (let end = s.length, tries = 0; end > 1 && tries < 400; tries++) {
@@ -85,6 +104,7 @@ export async function llmJson(messages, { maxTokens = 500, timeoutMs = aiTimeout
     let data; try { data = JSON.parse(txt); } catch {
       // the JSON with words around it ("Here is the answer: {...}"): take the object itself
       const a0 = txt.indexOf('{'), b0 = txt.lastIndexOf('}'); if (a0 >= 0 && b0 > a0) { try { data = JSON.parse(txt.slice(a0, b0 + 1)); } catch {} }
+      if (!data) { try { data = looseJson(txt); } catch { data = null; } }
       if (!data) data = cut ? repairJson(txt.slice(Math.max(0, txt.indexOf('{')))) : null;
       if ((!data || typeof data !== 'object') && textOk && txt.trim()) data = { [textOk]: txt.trim().slice(0, 4000), _text: true };   // a plain-words answer where words will do: keep it
       if (!data || typeof data !== 'object') throw new Error(cut ? 'The AI answer was cut off by the token limit. Ask a simpler question.' : 'The AI gave an answer that could not be read.');

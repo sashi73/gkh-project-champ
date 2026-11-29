@@ -110,7 +110,7 @@ export const SECTIONS = [
     ['year', 'Reporting year', 't', null, 'e.g. FY2026'], ['from', 'Period start', 'd'], ['to', 'Period end', 'd'], ['currency', 'Currency', 's', CURRENCIES],
     ['revenue', 'Revenue (millions)', 'n', 'M', 'For emissions intensity'], ['employees', 'Employees (headcount)', 'n'], ['listing', 'Listing', 's', ['Not listed', 'ASX', 'Bursa Malaysia Main Market', 'Bursa Malaysia ACE Market', 'SGX', 'NZX', 'EU regulated market', 'Other']],
     ['boundary', 'Consolidation approach', 's', ['Operational control', 'Financial control', 'Equity share']], ['entities', 'Entities and sites included', 'l'], ['assurance', 'External assurance', 's', ['None yet', 'Limited assurance', 'Reasonable assurance']],
-    ['assurer', 'Assurance provider', 't'], ['contact', 'Report contact', 't'], ['contactEmail', 'Contact email', 't'], ['website', 'Website', 't'], ['address', 'Address', 'l', null, 'For the contact panel on the disclaimer page'], ['tagline', 'Tagline', 't'], ['about', 'What the organisation does', 'l', null, 'Two or three sentences: products, services, markets']] },
+    ['assurer', 'Assurance provider', 't'], ['contact', 'Contact person', 't', null, 'Added to the stakeholder list as the Sponsor'], ['contactRole', 'Contact job title', 't'], ['contactEmail', 'Contact email', 't'], ['contactPhone', 'Contact phone', 't'], ['phone', 'Main phone', 't'], ['website', 'Website', 't'], ['address', 'Address', 'l', null, 'For the contact panel on the disclaimer page'], ['tagline', 'Tagline', 't', null, 'A short line for the back cover'], ['about', 'What the organisation does', 'l', null, 'Two or three sentences: products, services, markets']] },
   { id: 'carbon', g: 'env', title: 'Scope 1 and 2 emissions', fields: [
     ['fset', 'Emission factor set', 's', null, 'Fills the factors below; check them against the current official set'],
     ['diesel', 'Diesel', 'n', 'L'], ['petrol', 'Petrol', 'n', 'L'], ['jet', 'Jet fuel', 'n', 'L'], ['lpg', 'LPG', 'n', 'L'], ['gas', 'Natural gas', 'n', 'GJ'], ['refrig', 'Refrigerant top-up', 'n', 'kg'], ['refGwp', 'Refrigerant GWP', 'n', 'kgCO2e/kg', 'R-410A is 1,924 (AR5) or 2,256 (AR6)'],
@@ -1018,13 +1018,15 @@ export async function lessonsReport(id, by) {
     total_t: c.em.total, lessons: L.length, to_improve: L.filter((x) => x.kind !== 'Went well').length, went_well: L.filter((x) => x.kind === 'Went well').length, actioned: L.filter((x) => x.status === 'Actioned').length,
     by_cat: L.reduce((o, x) => { const k = x.cat || 'Other'; o[k] = o[k] || [0, 0]; o[k][x.kind === 'Went well' ? 0 : 1]++; return o; }, {}),
     open_raid: (ctl.raid || []).filter((x) => !['Closed', 'Holds', 'Resolved', 'Delivered'].includes(x.status)).length, stakeholders: (ctl.stk || []).length };
-  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'You write a lessons-learned report for this sustainability reporting cycle, for the team that will do next year\'s report. Return JSON only.' }, { role: 'user', content: JSON.stringify({
+  const ask = (o) => llmJson([{ role: 'system', content: ASK_SYS + 'You write a lessons-learned report for this sustainability reporting cycle, for the team that will do next year\'s report. Return JSON only.' }, { role: 'user', content: JSON.stringify({
     task: 'Write the lessons-learned report. Keys: "title" (short), "subtitle", "headline" (one sentence), "story" (2 or 3 short paragraphs: how the cycle went, with the figures), ' +
       '"went_well": [3 to 5 {"title","detail","icon"}], "went_wrong": [3 to 5 {"title","detail","cause","icon"}], "recommendations": [4 to 6 {"title","detail","owner","when","applies_to"}], "reuse": [4 to 6 short checklist items for next year], "quote" (one sentence a team member might say), "video": {"title"}. ' +
       'icon is one of ' + JSON.stringify(LL_ICONS) + '. Base every point on the lessons, the registers and organisation_data; do not invent figures or names.',
     lessons: L.slice(0, 60).map((x) => ({ kind: x.kind, category: x.cat, section: x.area, what: x.what, cause: x.cause, next: x.next, owner: x.owner, status: x.status })),
-    registers: ctlBrief(ctl), open_notes: notes.filter((n) => !n.done).slice(0, 20).map((n) => n.text), organisation_data: facts(e) }) }], { maxTokens: 3500, timeoutMs: 180000, temperature: 0.4 }).catch((err) => ({ error: err.message }));
-  if (r.error) return { error: r.error };
+    registers: ctlBrief(ctl), open_notes: notes.filter((n) => !n.done).slice(0, 20).map((n) => n.text), organisation_data: facts(e) }) }], o).catch((err) => ({ error: err.message }));
+  let r = await ask({ maxTokens: 6000, timeoutMs: 180000, temperature: 0.4 });
+  if (r.error && /could not be read|cut off/.test(r.error)) r = await ask({ maxTokens: 8000, timeoutMs: 180000, temperature: 0.2 });   // a long answer that came back broken: once more, steadier
+  if (r.error) return { error: /could not be read/.test(r.error) ? 'The AI answer came back broken twice. Press the button again in a minute.' : r.error };
   await usage(1, r.used || 0);
   const d = r.data || {}, ic = (v) => (LL_ICONS.includes(v) ? v : 'idea'), t = (v, n) => str(v, n);
   const data = { title: t(d.title, 120) || 'Lessons learned', subtitle: t(d.subtitle, 200), headline: t(d.headline, 300), story: arr(d.story, 3).map((x) => t(x, 900)).filter(Boolean),
