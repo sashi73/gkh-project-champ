@@ -52,11 +52,12 @@ export async function set(id, nid, body, ctx, by) {
 
 // 🎯 for Today and the phone app: open notes on ESG reports that @mention this person (isMine tells whether the words after @ are them)
 export async function forMe(isMine) {
-  const idx = (await kv.get('esg-index')) || { ents: {} }, ids = Object.keys(idx.ents || {}).slice(0, 200);
-  if (!ids.length) return [];
-  const all = await kv.getMany(ids.map(key)), out = [];
-  ids.forEach((id, k) => { const L = (all[k] || {}).notes || [], ent = idx.ents[id] || {};
-    L.forEach((n) => { if (!n.done && isMine(n.text, n)) out.push({ esg: id, entity: ent.name || 'ESG report', note: n }); }); });
+  const idx = (await kv.get('esg-index')) || { ents: {} }, ids = Object.keys(idx.ents || {}), out = [];
+  for (let i = 0; i < ids.length; i += 200) {   // every report, read 200 at a time
+    const b = ids.slice(i, i + 200), all = await kv.getMany(b.map(key));
+    b.forEach((id, k) => { const L = (all[k] || {}).notes || [], ent = idx.ents[id] || {};
+      L.forEach((n) => { if (!n.done && isMine(n.text, n)) out.push({ esg: id, entity: ent.name || 'ESG report', note: n }); }); });
+  }
   return out;
 }
 export async function markDone(id, nid, by) { return set(id, nid, { done: true }, null, by); }

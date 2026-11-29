@@ -403,4 +403,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 392 | 1.0.392| 2026-11-27 13:17| sticky-esg| `99e580c` | ESG notes: review fixes (drafts kept, own notes deletable, retry after failure, no open note dropped, staff-only in Today) |
 | 393 | 1.0.393| 2026-11-27 13:28| sticky-esg| `1f2f2f4` | ESG: sticky notes pushed to Today, and ESG query & reports (#187) |
 | 394 | 1.0.394| 2026-11-29 22:44| esg-self-notes| `2802787` | ESG notes: your own dated notes come back to your Today |
-| 395 | 1.0.395 | 2026-11-29 23:00 | esg-self-notes | _this commit_ | _see git log_ |
+| 395 | 1.0.395| 2026-11-29 23:00| esg-self-notes| `87c488c` | ESG Control registers: Stakeholders, RAID log and Lessons learned |
+| 396 | 1.0.396 | 2026-11-29 23:13 | esg-self-notes | _this commit_ | _see git log_ |

@@ -34,7 +34,7 @@
     ['Suppliers and contractors', 'Key suppliers', 'C', 'Medium', 'Medium'], ['Communities', 'Local communities', 'C', 'High', 'Low'], ['Regulators and government', 'Regulator', 'I', 'Medium', 'High'],
     ['Lenders and insurers', 'Banks and lenders', 'I', 'Medium', 'High'], ['NGOs and civil society', 'NGOs', 'I', 'High', 'Medium']];
 
-  var R = {}, S = { kind: '', id: '', box: null, e: null, type: '', open: true, q: '', grid: '' }, PEOPLE = null;
+  var R = {}, CH = {}, S = { kind: '', id: '', box: null, e: null, type: '', open: true, q: '', grid: '' }, PEOPLE = null;
 
   // 🚦 the same rules as the server (netlify/lib/esg-control.mjs) and a project's RAID log
   function rag(x, td) {
@@ -52,10 +52,11 @@
 
   function show(kind, box, id, e) {
     if (!box) return;
-    if (S.id !== id) { S.type = ''; S.open = true; S.q = ''; S.grid = ''; }
+    if (S.id !== id || S.kind !== kind) { S.type = ''; S.open = true; S.q = ''; S.grid = ''; }   // filters belong to one register
     S.kind = kind; S.box = box; S.id = id; S.e = e;
     if (R[id]) draw();
-    api('esgCtlGet', { id: id }).then(function (d) { R[id] = d; if (S.id === id && S.box && document.body.contains(S.box)) draw(); }).catch(function (x) { if (!R[id]) box.innerHTML = '<div class="empty">Could not open this register: ' + esc(x.message || 'try again') + '</div>'; });
+    var ch = CH[id] || 0;
+    api('esgCtlGet', { id: id }).then(function (d) { if ((CH[id] || 0) !== ch) return; R[id] = d; if (S.id === id && S.box && document.body.contains(S.box)) draw(); }).catch(function (x) { if (!R[id]) box.innerHTML = '<div class="empty">Could not open this register: ' + esc(x.message || 'try again') + '</div>'; });
     if (!PEOPLE) api('esgNotePeople', {}).then(function (d) { PEOPLE = (d.people || []).map(function (p) { return p.name; }); }).catch(function () { PEOPLE = []; });
   }
   function reg() { return R[S.id] || { stk: [], raid: [], lessons: [] }; }
@@ -91,7 +92,7 @@
           '<td class="nowrap"><button type="button" class="btn btn-sm" data-ec-ed="' + esc(x.id) + '">Edit</button></td></tr>'; }).join('') + '</tbody></table></div>';
     return '<div class="raid ec">' + head('👥', 'Stakeholders', 'Everyone who affects or is affected by the organisation\'s sustainability performance: who they are, how much they care and can influence, how you engage them and what they raise (GRI 2-29, and the input to the material topics). Owners in the RAID log are picked from here.',
       '<button type="button" class="btn btn-sm btn-gold" data-ec-add>＋ Add stakeholder</button>') +
-      (starters.length ? '<div class="ch-skchips"><span class="muted">Commonly engaged:</span>' + starters.map(function (s, i) { return '<button type="button" class="ch-skchip" data-ec-start="' + i + '">＋ ' + esc(s[1]) + '</button>'; }).join('') + '</div>' : '') +
+      (starters.length ? '<div class="ch-skchips"><span class="muted">Commonly engaged:</span>' + starters.map(function (s) { return '<button type="button" class="ch-skchip" data-ec-start="' + STARTERS.indexOf(s) + '">＋ ' + esc(s[1]) + '</button>'; }).join('') + '</div>' : '') +
       (L.length && nA !== 1 ? '<p class="ch-skmsg">⚠ ' + (nA ? nA + ' stakeholders are Accountable: usually one person or body (often the board) signs off the report.' : 'Nobody is Accountable yet: name who signs off the report, usually the board or its sustainability committee.') + '</p>' : '') +
       '<div class="rd-main"><section class="card rd-reg">' + bar([['', 'All']].concat(GROUPS.filter(function (g) { return have[g]; }).map(function (g) { return [g, g]; })), S.type, 'Search stakeholders…') + table + '</section>' +
       '<aside class="rd-side"><section class="card"><h3>Power and interest</h3>' + grid + '<p class="muted rd-note">Press a box to list only those stakeholders.</p></section>' +
@@ -151,13 +152,14 @@
 
   /* ---------- the edit form (one modal for all three) ---------- */
   function edit(id, type, preset) {
-    var kind = S.kind, L = reg()[kind], x = id ? L.filter(function (y) { return y.id === id; })[0] : null, td = today();
+    var kind = S.kind, rid = S.id, L = reg()[kind], x = id ? L.filter(function (y) { return y.id === id; })[0] : null, td = today();
     if (id && !x) return;
     if (kind === 'raid') type = x ? x.type : type || 'R';
     var v = x || preset || (kind === 'stk' ? { group: 'Other', raci: 'I', interest: 'Medium', influence: 'Medium' } : kind === 'raid' ? { type: type, p: 3, i: 3, impact: 'Medium', priority: 'Medium', status: STATUS[type][0], area: 'other', date: addDays(td, 14) } : { kind: 'To improve', cat: 'Data collection', area: 'other', status: 'Captured', date: td });
     var inp = function (k, lab, t, ph, req) { return '<label>' + esc(lab) + '<input name="' + k + '" type="' + (t || 'text') + '" value="' + esc(v[k] == null ? '' : v[k]) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (req ? ' required' : '') + (k === 'owner' ? ' list="ecOwners"' : '') + ' maxlength="200"></label>'; };
     var sel = function (k, lab, L2, labf) { return '<label>' + esc(lab) + '<select name="' + k + '">' + opts(L2, v[k], labf) + '</select></label>'; };
-    var area = function (k, lab, ph) { return '<label>' + esc(lab) + '<textarea name="' + k + '" rows="3" maxlength="1200" placeholder="' + esc(ph || '') + '">' + esc(v[k] || '') + '</textarea></label>'; };
+    var MAXL = { topics: 400, note: 800 };   // the same limits as the server
+    var area = function (k, lab, ph) { return '<label>' + esc(lab) + '<textarea name="' + k + '" rows="3" maxlength="' + (MAXL[k] || 1200) + '" placeholder="' + esc(ph || '') + '">' + esc(v[k] || '') + '</textarea></label>'; };
     var two = function (a, b) { return '<div class="champ-2">' + a + b + '</div>'; };
     var areaSel = sel('area', 'Section it affects', Object.keys(AREA), function (k) { return AREA[k]; });
     var F, title;
@@ -181,10 +183,12 @@
     f.onsubmit = function (ev) { ev.preventDefault(); var o = { id: x ? x.id : '' }; if (kind === 'raid') o.type = type;
       Array.prototype.forEach.call(f.elements, function (el) { if (el.name) o[el.name] = el.value.trim(); });
       var btn = f.querySelector('[type=submit]'); btn.disabled = true;
-      api('esgCtlSave', { id: S.id, kind: kind, item: o }).then(function (d) { R[S.id] = d.reg; M.closeModal(); toast(x ? 'Saved' : 'Added'); draw(); }).catch(function (e) { btn.disabled = false; fail(e); }); };
+      api('esgCtlSave', { id: rid, kind: kind, item: o }).then(function (d) { done(d, x ? 'Saved' : 'Added'); }).catch(function (e) { btn.disabled = false; fail(e); }); };
+    // the answer belongs to the report the form was opened on, whatever is on screen now
+    var done = function (d, msg) { CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; if (document.getElementById('ecF') === f) M.closeModal(); toast(msg); if (S.id === rid) draw(); };
     var del = document.getElementById('ecDel');
     if (del) del.onclick = function () { M.confirmBox('Delete this item?', '“' + esc(x.name || x.title || x.what || '') + '” is removed from the register. This cannot be undone.', 'Delete', true).then(function (ok) { if (!ok) return;
-      api('esgCtlDel', { id: S.id, kind: kind, iid: x.id }).then(function (d) { R[S.id] = d.reg; M.closeModal(); toast('Deleted'); draw(); }).catch(fail); }); };
+      api('esgCtlDel', { id: rid, kind: kind, iid: x.id }).then(function (d) { done(d, 'Deleted'); }).catch(fail); }); };
   }
 
   /* ---------- ⬇ a spreadsheet of the register (CSV, opens in Excel or Google Sheets) ---------- */

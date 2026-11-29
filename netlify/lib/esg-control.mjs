@@ -86,9 +86,10 @@ export async function remove(id, kind, iid) {
 
 // RAID items still open, with an owner and a date, from every ESG report (for 🎯 Today)
 export async function forOwner(isMine) {
-  const idx = (await kv.get('esg-index')) || { ents: {} }, ids = Object.keys(idx.ents || {}).slice(0, 200);
-  if (!ids.length) return [];
-  const all = await kv.getMany(ids.map(key)), out = [];
-  ids.forEach((id, k) => { ((all[k] || {}).raid || []).forEach((x) => { if (isOpen(x) && x.date && x.owner && isMine(x.owner)) out.push({ esg: id, entity: (idx.ents[id] || {}).name || 'ESG report', item: x }); }); });
+  const idx = (await kv.get('esg-index')) || { ents: {} }, ids = Object.keys(idx.ents || {}), out = [];
+  for (let i = 0; i < ids.length; i += 200) {   // every report, read 200 at a time
+    const b = ids.slice(i, i + 200), all = await kv.getMany(b.map(key));
+    b.forEach((id, k) => { ((all[k] || {}).raid || []).forEach((x) => { if (isOpen(x) && x.date && x.owner && isMine(x.owner)) out.push({ esg: id, entity: (idx.ents[id] || {}).name || 'ESG report', item: x }); }); });
+  }
   return out;
 }
