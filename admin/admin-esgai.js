@@ -36,7 +36,7 @@
   function bold(h) { return h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
 
   function ask(id, e, tab) {
-    var L = H[id] = H[id] || [], name = ((e && e.org) || {}).name || 'this report', busy = false;
+    var gen = 0, L = H[id] = H[id] || [], name = ((e && e.org) || {}).name || 'this report', busy = false;
     var chips = (STARTERS[tab] || []).concat(STARTERS._).slice(0, 5);
     M.modal('<div class="eai"><h2>✨ Ask AI <small class="muted">ESG and sustainability</small></h2>' +
       '<p class="muted eai-sub">Ask about <b>' + esc(name) + '</b> or ESG in general: standards, laws, CBAM, carbon markets, human rights. Answers use this report\'s figures, country and registers; check laws and dates against the current versions before you rely on them.</p>' +
@@ -55,15 +55,16 @@
     };
     var go = function () {
       var text = q.value.trim(); if (!text || busy) return; if (!M.esgBg) return toast('Reload the page to use Ask AI.', true);
-      busy = true; q.value = ''; document.getElementById('eaiGo').disabled = true; draw(text);
+      busy = true; var g = ++gen; q.value = ''; document.getElementById('eaiGo').disabled = true; draw(text);
       M.esgBg({ mode: 'esgAsk', esg: id, q: text, hist: L.slice(-4).map(function (x) { return { q: x.q, a: x.a }; }) }, function (r) {
+        if (g !== gen) return;   // the chat was cleared while it was thinking
         busy = false; L.push({ q: text, a: r.answer, sources: r.sources, followups: r.followups });
         if (document.getElementById('eaiLog') === log) { document.getElementById('eaiGo').disabled = false; draw(); q.focus(); }
-      }, function (err) { busy = false; if (document.getElementById('eaiLog') === log) { document.getElementById('eaiGo').disabled = false; q.value = text; draw(); } toast((err && err.message) || 'The AI could not answer', true); });
+      }, function (err) { if (g !== gen) return; busy = false; if (document.getElementById('eaiLog') === log) { document.getElementById('eaiGo').disabled = false; q.value = text; draw(); } toast((err && err.message) || 'The AI could not answer', true); });
     };
     f.onsubmit = function (ev) { ev.preventDefault(); go(); };
     q.onkeydown = function (ev) { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); go(); } };
-    var clr = document.getElementById('eaiClr'); if (clr) clr.onclick = function () { L.length = 0; clr.remove(); draw(); };
+    var clr = document.getElementById('eaiClr'); if (clr) clr.onclick = function () { gen++; busy = false; L.length = 0; clr.remove(); document.getElementById('eaiGo').disabled = false; draw(); };
     draw(); setTimeout(function () { q.focus(); }, 30);
   }
 
@@ -85,7 +86,7 @@
       f.onsubmit = function (ev) { ev.preventDefault(); var pickd = [].slice.call(f.querySelectorAll('[name=p]:checked')).map(function (b) { return rows[+b.value].value; });
         if (!pickd.length) return toast('Tick at least one, or press Cancel', true);
         var btn = f.querySelector('[type=submit]'); btn.disabled = true;
-        Promise.resolve(o.apply(pickd)).then(function (n) { if (document.getElementById('eaiPick') === f) M.closeModal(); toast('Added ' + (n || pickd.length)); }).catch(function (e) { btn.disabled = false; toast((e && e.message) || 'Could not add them', true); }); };
+        Promise.resolve().then(function () { return o.apply(pickd); }).then(function (n) { if (document.getElementById('eaiPick') === f) M.closeModal(); toast('Added ' + (n || pickd.length)); }).catch(function (e) { btn.disabled = false; toast((e && e.message) || 'Could not add them', true); }); };
     }, function (err) { if (pick.cur !== token || open() === false) return; M.modal('<h2>' + esc(o.title) + '</h2><p class="err">' + esc((err && err.message) || 'The AI could not finish') + '</p><div class="actions"><button class="btn" data-close>Close</button></div>'); });
   }
 

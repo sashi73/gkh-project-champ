@@ -201,8 +201,8 @@
         ? '<b>' + esc(x.name) + '</b> <span class="muted">' + esc(x.group || '') + (x.raci ? ' · ' + esc(x.raci) : '') + ' · interest ' + esc(x.interest || '') + ', influence ' + esc(x.influence || '') + '</span><small>' + esc(x.topics || '') + (x.why ? ' – ' + esc(x.why) : '') + '</small>'
         : '<span class="rd-t rd-t' + esc(x.type) + '">' + ((TYPES[x.type] || TYPES.R)[2]) + ' ' + esc((TYPES[x.type] || TYPES.R)[0]) + '</span> <b>' + esc(x.title) + '</b>' + (x.area && AREA[x.area] ? ' <span class="muted">· ' + esc(AREA[x.area]) + '</span>' : '') + '<small>' + esc(x.detail || x.why || '') + (x.action ? ' → ' + esc(x.action) : '') + '</small>' }; }); },
       apply: function (L) { var n = 0, td = today();
-        return L.reduce(function (p, x) { return p.then(function () { var it = Object.assign({}, x); delete it.why; if (!stk) { it.date = it.date || addDays(td, 14); it.status = ''; }
-          return api('esgCtlSave', { id: rid, kind: kind, item: it }).then(function (d) { n++; CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; }); }); }, Promise.resolve())
+        return L.reduce(function (p, x) { return p.then(function () { if (x._saved) return; var it = Object.assign({}, x); delete it.why; delete it._saved; if (!stk) { it.date = it.date || addDays(td, 14); it.status = ''; }
+          return api('esgCtlSave', { id: rid, kind: kind, item: it }).then(function (d) { x._saved = true; n++; CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; }); }); }, Promise.resolve())
           .then(function () { if (S.id === rid) draw(); return n; }, function (e) { if (S.id === rid) draw(); throw e; }); } });
   }
 

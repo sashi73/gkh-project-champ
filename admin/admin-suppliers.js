@@ -41,9 +41,13 @@
       '<label>Country<input id="spC" list="spCs" value="Malaysia"><datalist id="spCs">' + d.countries.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></label>' +
       '<label>First month<input id="spF" type="month" value="' + y + '-01"></label><label>Last month<input id="spT" type="month" value="' + y + '-12"></label>' +
       '<label>Level<select id="spL">' + d.levels.map(function (l) { return '<option value="' + l[0] + '">' + esc(l[1]) + ' (' + d.questions.filter(function (q) { return ({ basic: 1, intermediate: 2, advanced: 3 })[q.level] <= ({ basic: 1, intermediate: 2, advanced: 3 })[l[0]]; }).length + ' questions)</option>'; }).join('') + '</select></label>' +
-      '<label>Currency<input id="spCur" maxlength="8" placeholder="MYR"></label><label class="full">Note to the supplier (optional)<textarea id="spNote" maxlength="600" rows="2"></textarea></label></div>' +
+      '<label>Currency<input id="spCur" maxlength="8" placeholder="MYR" value="' + esc((d.currencies || {}).Malaysia || '') + '"><small class="muted" id="spCurH">Follows the country; change it if they report in another currency</small></label><label class="full">Note to the supplier (optional)<textarea id="spNote" maxlength="600" rows="2"></textarea></label></div>' +
       '<p class="muted" style="font-size:12.5px">Basic suits most small suppliers. Intermediate and Advanced add reductions, waste streams, diversity, training, and Scope 3.</p><div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn" type="button" id="spX">Cancel</button><button class="btn btn-gold" type="button" id="spGo">Make the link</button></div>');
     document.getElementById('spX').onclick = close;
+    // 💱 the currency follows the country, unless it was typed by hand
+    var cur = document.getElementById('spCur'), cty = document.getElementById('spC'), auto = true;
+    cur.oninput = function () { auto = !cur.value.trim(); };
+    cty.oninput = cty.onchange = function () { var n = cty.value.trim().toLowerCase(), k = Object.keys(d.currencies || {}).filter(function (c) { return c.toLowerCase() === n; })[0]; if (k && auto) cur.value = d.currencies[k]; };
     document.getElementById('spGo').onclick = function () { var g = function (i) { return document.getElementById(i).value; }, bt = this; bt.disabled = true;
       api('esgSupCreate', { key: S.key, supplier: g('spN'), email: g('spE'), country: g('spC'), from: g('spF'), to: g('spT'), level: g('spL'), currency: g('spCur'), note: g('spNote') }).then(function (r) { S.d.requests.unshift(r.request); showLink(r.request, r.token); }).catch(function (e) { bt.disabled = false; fail(e); }); };
   }
