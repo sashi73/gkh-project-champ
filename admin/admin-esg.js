@@ -385,6 +385,7 @@
         if (Date.now() - t0 > 900000) throw new Error('The AI is taking too long. Try again.');
         return poll(); }); }).catch(onErr);
   }
+  M.esgFlush = function () { return flush(); };   // 💾 the report's pending edits saved first (the AI reads the saved figures)
   M.esgBg = bg;   // ✨ for Ask AI and the suggestions (admin-esgai.js, admin-esgctl.js)
   function askInsight(p) {
     var id = V.id, ent = V.e, key = id + ':' + p, show = function () { if (V.e !== ent) return; var b = $('#esgAi-' + p); if (b) { b.outerHTML = insightCard(p); wire($('#esgBody')); } };

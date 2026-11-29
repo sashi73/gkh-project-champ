@@ -34,6 +34,7 @@
     ['Suppliers and contractors', 'Key suppliers', 'C', 'Medium', 'Medium'], ['Communities', 'Local communities', 'C', 'High', 'Low'], ['Regulators and government', 'Regulator', 'I', 'Medium', 'High'],
     ['Lenders and insurers', 'Banks and lenders', 'I', 'Medium', 'High'], ['NGOs and civil society', 'NGOs', 'I', 'High', 'Medium']];
 
+  var aiSaved = false;   // set while the report's pending edits have just been saved, so the AI reads the latest figures
   var R = {}, CH = {}, S = { kind: '', id: '', box: null, e: null, type: '', open: true, q: '', grid: '' }, PEOPLE = null;
 
   // 🚦 the same rules as the server (netlify/lib/esg-control.mjs) and a project's RAID log
@@ -183,6 +184,7 @@
     var t; document.getElementById('ecLlQ').oninput = function () { clearTimeout(t); var q = this.value; t = setTimeout(function () { show(q); }, 350); }; show('');
   }
   function writeReport() {
+    if (!aiSaved) { var me0 = S.id; return (M.esgFlush ? M.esgFlush() : Promise.resolve()).then(function () { if (S.id === me0) { aiSaved = true; try { writeReport(); } finally { aiSaved = false; } } }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); }
     var rid = S.id; if (reg().lessons.length < 2) return toast('Add at least two lessons first (or press ✨ Suggest lessons), then write the report.', true);
     if (!M.esgBg) return toast('Reload the page to use the AI.', true);
     M.modal('<h2>📄 The lessons-learned report</h2><p class="muted" style="margin:-4px 0 10px">The AI reads the lessons, the report\'s figures, the RAID log, the notes and the stakeholders, and writes a 4-page illustrated report with a 90-second video. This takes a minute or two.</p><div id="ecLlW" class="rd-wait"><span class="spin"></span> ✨ Writing the report…</div>');
@@ -276,6 +278,7 @@
   /* ---------- ✨ the AI suggests stakeholders or RAID items from the report; the ticked ones are added one by one ---------- */
   function aiSuggest(kind) {
     if (!M.esgAi) return toast('Reload the page to use the AI.', true);
+    if (!aiSaved) { var me0 = S.id; return (M.esgFlush ? M.esgFlush() : Promise.resolve()).then(function () { if (S.id === me0) { aiSaved = true; try { aiSuggest(kind); } finally { aiSaved = false; } } }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); }
     var rid = S.id, stk = kind === 'stk', les = kind === 'lessons';
     M.esgAi.pick({ title: les ? '✨ Lessons suggested by AI' : stk ? '✨ Stakeholders suggested by AI' : '✨ RAID items found by AI', intro: les ? 'Champ reads this report\'s gaps, figures, RAID log, notes and stakeholders, and drafts lessons: what went well and what to improve.' : stk ? 'Champ looks at the industry, the country, the operations and the material topics for the groups you should engage.' : 'Champ reads the report\'s gaps and figures for risks, assumptions, issues and dependencies to producing it.',
       payload: { mode: 'esgSuggest', esg: rid, what: kind },
