@@ -417,4 +417,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 406 | 1.0.406| 2026-11-30 01:47| esg-fields| `1938aac` | Merge main into carbon-markets |
 | 407 | 1.0.407| 2026-11-30 01:49| carbon-markets| `e18db8c` | Merge remote-tracking branch 'champ/main' into carbon-markets |
 | 408 | 1.0.408| 2026-11-30 01:59| carbon-markets| `d7e5f30` | Carbon markets PR: review fixes (banner knows AU/UK/UAE in capitals, rights note waits for its country, Najd's SAR 90 replaces the old 0, to |
-| 409 | 1.0.409 | 2026-11-30 02:09 | carbon-markets | _this commit_ | _see git log_ |
+| 409 | 1.0.409| 2026-11-30 02:09| carbon-markets| `45a099c` | Review fixes: country codes never change the form while typing, the top-up picks the sample's own year, prices someone set are kept |
+| 410 | 1.0.410 | 2026-11-30 02:19 | carbon-markets | _this commit_ | _see git log_ |
