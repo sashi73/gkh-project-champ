@@ -144,7 +144,7 @@ const listOf = async (key) => (await kv.get('supreq:' + key)) || { list: [] };
 const pub = (r) => { const { tok, claimed, ...o } = r; return { ...o, result: r.answers ? calc(r) : null }; };   // never the token's hash
 export async function list(key) {
   key = SV.keyOf(key); const v = await SV.get(key); if (!v) return { error: 'Open the vault first', code: 404 };
-  return { requests: (await listOf(key)).list.map(pub), questions: QUESTIONS, shareQ: SHARE_Q, levels: LEVELS, frameworks: FRAMEWORKS, policies: POLICIES, countries: COUNTRIES.map((c) => c[0]) };
+  return { requests: (await listOf(key)).list.map(pub), questions: QUESTIONS, shareQ: SHARE_Q, levels: LEVELS, frameworks: FRAMEWORKS, policies: POLICIES, countries: COUNTRIES.map((c) => c[0]), currencies: Object.fromEntries(COUNTRIES.map((c) => [c[0], c[2]])) };
 }
 async function newToken(key, id) { const t = randomBytes(24).toString('base64url'), h = hash(t); await kv.set('suptok:' + h, { key, id }); return { t, h }; }
 export async function create(key, body, by) {

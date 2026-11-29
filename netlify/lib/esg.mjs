@@ -133,7 +133,8 @@ export const SECTIONS = [
     ['fte', 'Total workforce', 'n', 'FTE'], ['under18', 'Under 18 years', 'n'], ['a18', '18 to 40 years', 'n'], ['a41', '41 to 55 years', 'n'], ['a55', 'Over 55 years', 'n'],
     ['women', 'Women in the workforce', 'n'], ['mgmt', 'People in management', 'n'], ['womenMgmt', 'Women in management', 'n'], ['hires', 'New hires in the year', 'n'], ['leavers', 'Leavers in the year', 'n'],
     ['injuries', 'Recordable injuries', 'n'], ['deaths', 'Fatalities', 'n'], ['ltifr', 'Lost time injury frequency rate (LTIFR)', 'n', 'per million hours'], ['hours', 'Hours worked', 'n', 'hours'],
-    ['safetyTrain', 'Safety training completion', 'p'], ['trainHrs', 'Average training hours per employee', 'n', 'hours'], ['payGap', 'Gender pay gap', 'p'], ['bargain', 'Covered by collective agreements', 'p']] },
+    ['safetyTrain', 'Safety training completion', 'p'], ['trainHrs', 'Average training hours per employee', 'n', 'hours'], ['payGap', 'Gender pay gap', 'p'], ['bargain', 'Covered by collective agreements', 'p'],
+    ['incidents', 'Fatalities and serious incidents: investigation and actions', 'l', null, 'For each one: what happened, the root cause the investigation found, the actions taken, who checks them and by when']] },
   { id: 'rights', g: 'soc', title: 'Human rights and labour', fields: [
     ['hrPolicy', 'Human rights policy (ILO aligned)', 'y', YN], ['antiDisc', 'Anti-discrimination and harassment policy', 'y', YN], ['sWhistle', 'Whistleblower channel for workers', 'y', YN], ['psycho', 'Fatigue and psychosocial risk management', 's', PARTIAL],
     ['childLabour', 'Child labour checks (ILO C138 and C182)', 'y', YN], ['modernSlavery', 'Modern slavery statement or due diligence', 'y', YN], ['livingWage', 'Living wage paid', 's', PARTIAL],
@@ -276,7 +277,7 @@ const DISC = [
   ['GRI', 'GRI 408-1', 'Operations at risk of child labour', ['rights.childLabour']], ['GRI', 'GRI 411-1', 'Rights of Indigenous peoples', ['rights.indigPolicy']], ['GRI', 'GRI 413-1', 'Community engagement and investment', ['community.invest']], ['GRI', 'GRI 414-1', 'Suppliers screened on social criteria', ['community.supAudit']], ['GRI', 'GRI 418-1', 'Customer privacy complaints', ['community.privacyComplaints']],
   ['ESRS', 'ESRS 1/2 IRO-1', 'Double materiality assessment', ['mat']], ['ESRS', 'ESRS 2 GOV-1', 'Role of the board in sustainability', ['board.susCommittee', 'board.boardWomen']], ['ESRS', 'ESRS E1-6', 'Gross Scope 1, 2, 3 and total GHG emissions', ['carbon.diesel', 'carbon.elec', 'scope3.purch']], ['ESRS', 'ESRS E1-1', 'Transition plan for climate change mitigation', ['climate.transition']],
   ['ESRS', 'ESRS E1-5', 'Energy consumption and mix', ['resources.energyMWh', 'resources.renewPct']], ['ESRS', 'ESRS E3', 'Water', ['resources.waterWd']], ['ESRS', 'ESRS E5-5', 'Resource outflows and waste', ['resources.wasteT']], ['ESRS', 'ESRS S1-6/9', 'Own workforce characteristics and diversity', ['workforce.fte', 'workforce.women']],
-  ['ESRS', 'ESRS S1-14', 'Health and safety metrics', ['workforce.injuries', 'workforce.deaths']], ['ESRS', 'ESRS S1-16', 'Remuneration and gender pay gap', ['workforce.payGap']], ['ESRS', 'ESRS G1', 'Business conduct and anti-corruption', ['ethics.antiCorrupt', 'ethics.corruptCases']],
+  ['ESRS', 'ESRS S1-14', 'Health and safety metrics', ['workforce.injuries', 'workforce.deaths', 'workforce.incidents']], ['ESRS', 'ESRS S1-16', 'Remuneration and gender pay gap', ['workforce.payGap']], ['ESRS', 'ESRS G1', 'Business conduct and anti-corruption', ['ethics.antiCorrupt', 'ethics.corruptCases']],
   ['TCFD', 'Governance', 'Board oversight and management role', ['climate.boardClimate']], ['TCFD', 'Strategy', 'Risks, opportunities, scenarios', ['climate.risks', 'climate.scenario']], ['TCFD', 'Risk management', 'Identifying and managing climate risk', ['ethics.erm']], ['TCFD', 'Metrics and targets', 'Scope 1, 2, 3 and targets', ['carbon.elec', 'climate.tgtPct']],
   ['BURSA', 'C1', 'Anti-corruption (training, operations assessed, incidents)', ['ethics.abcTrain', 'ethics.corruptCases']], ['BURSA', 'C2', 'Community and society investment', ['community.invest']], ['BURSA', 'C3', 'Diversity (gender, age) of employees and directors', ['workforce.women', 'workforce.a18', 'board.boardWomen']],
   ['BURSA', 'C4', 'Energy management', ['resources.energyMWh', 'carbon.elec']], ['BURSA', 'C5', 'Health and safety (fatalities, LTIR, training)', ['workforce.deaths', 'workforce.ltifr', 'workforce.safetyTrain']], ['BURSA', 'C6', 'Labour practices and standards (training, turnover, complaints)', ['workforce.trainHrs', 'workforce.leavers']],
@@ -381,7 +382,11 @@ function cleanSection(sec, v) {
   return o;
 }
 const RATE = ['', 'Low', 'Medium', 'High', 'Very high'];
-function cleanMat(m) { const o = {}; TOPICS.forEach(([k]) => { const x = (m || {})[k]; if (!x) return; const imp = Math.max(0, Math.min(4, Math.round(Number(x.imp) || 0))), fin = Math.max(0, Math.min(4, Math.round(Number(x.fin) || 0)));
+// ➕ topics the organisation adds to the sector's list: [{ id, name, pillar, desc, refs }] (rated like any other topic)
+function cleanMatx(L) { const seen = new Set(); return arr(L, 30).map((x) => { x = x && typeof x === 'object' ? x : {}; const id = 'x' + str(x.id, 16).replace(/^x/, '').replace(/[^A-Za-z0-9]/g, '');
+  return { id: id.length > 2 ? id : 'x' + uid(), name: str(x.name, 100), pillar: ['E', 'S', 'G'].includes(x.pillar) ? x.pillar : 'E', desc: str(x.desc, 300), refs: str(x.refs, 120) }; }).filter((x) => x.name && !seen.has(x.id) && seen.add(x.id)); }
+export const topicOf = (e, k) => { const t = TOPICS_FULL.find((x) => x[0] === k); if (t) return t; const c = ((e && e.matx) || []).find((x) => x.id === k); return c ? [c.id, c.name, c.pillar, c.desc, c.refs, '', ''] : null; };
+function cleanMat(m, extra) { const o = {}; TOPICS.concat((extra || []).map((x) => [x.id])).forEach(([k]) => { const x = (m || {})[k]; if (!x) return; const imp = Math.max(0, Math.min(4, Math.round(Number(x.imp) || 0))), fin = Math.max(0, Math.min(4, Math.round(Number(x.fin) || 0)));
   const d = { imp, fin, note: str(x.note, 300), kind: arr(x.kind, 6).map(String).filter((v) => IRO_KINDS.includes(v)), horizon: HORIZONS.includes(x.horizon) ? x.horizon : '', who: str(x.who, 200), action: str(x.action, 300) };
   if (imp || fin || d.note || d.kind.length || d.horizon || d.who || d.action) o[k] = d; }); return o; }   // a topic with details is kept when its ratings are cleared
 /* ---------------- 💱 carbon pricing, border adjustments and the carbon credit framework (status checked November 2026; see docs/ESG-REGISTRY.md §7a) ---------------- */
@@ -467,7 +472,7 @@ function cleanEfSrc(o) { const out = {}; if (o && typeof o === 'object') Object.
 const uniqIds = (L) => { const seen = new Set(L.map((x) => x.id).filter(Boolean)), done = new Set(); L.forEach((x) => { if (!x.id || done.has(x.id)) { let n; do n = uid(); while (seen.has(n)); x.id = n; seen.add(n); } done.add(x.id); }); return L; };
 export function clean(e) {
   e = e && typeof e === 'object' ? e : {};
-  const out = { std: arr(e.std, 80).map(String).filter((s) => STD_IDS.has(s)), mat: cleanMat(e.mat), avoid: uniqIds(cleanAvoid(e.avoid)), achieve: uniqIds(cleanAchieve(e.achieve)), credits: uniqIds(cleanCredits(e.credits)), pricing: (() => { const P = cleanPricing(e.pricing); uniqIds(P.cbam); uniqIds(P.exp); return P; })(), bills: cleanBills(e.bills), efsrc: cleanEfSrc(e.efsrc) };
+  const out = { std: arr(e.std, 80).map(String).filter((s) => STD_IDS.has(s)), matx: cleanMatx(e.matx), mat: cleanMat(e.mat, cleanMatx(e.matx)), avoid: uniqIds(cleanAvoid(e.avoid)), achieve: uniqIds(cleanAchieve(e.achieve)), credits: uniqIds(cleanCredits(e.credits)), pricing: (() => { const P = cleanPricing(e.pricing); uniqIds(P.cbam); uniqIds(P.exp); return P; })(), bills: cleanBills(e.bills), efsrc: cleanEfSrc(e.efsrc) };
   SECTIONS.forEach((s) => { out[s.id] = cleanSection(s.id, e[s.id]); });
   // a source record only stands while the field still holds its value (an import or a typed value replaces it)
   Object.keys(out.efsrc).forEach((fk) => { const [sec, key] = fk.split('.'), cur = (out[sec] || {})[key], src = out.efsrc[fk]; if (!(cur == null ? src.value == null : Number(cur) === Number(src.value))) delete out.efsrc[fk]; });
@@ -528,7 +533,7 @@ function socScore(e) {
   core = Math.max(0, Math.min(75, core * 75 / (rs.indigenous ? 69 : 64)));   // the core items add up to 69 at best (64 without the Indigenous items): scaled onto the documented 75 points
   opt += pts(m.dei, 4) + pts(m.parental, 3) + pts(m.wellbeing, 3); opt += Math.min(4, (m.invest || 0) / 50000); opt += Math.min(4, (m.supAudit || 0) / 20); opt += Math.min(3, (m.localPct || 0) / 25);
   opt += Math.min(2, (m.divHires || 0) / 20); opt += m.grievance === 'Formal and published' ? 2 : m.grievance === 'Basic' ? 1 : 0; opt = Math.min(25, opt);
-  if ((w.deaths || 0) > 0) why.push('A fatality in the year: report it openly with the investigation and actions.');
+  if ((w.deaths || 0) > 0 && !String(w.incidents || '').trim()) why.push('A fatality in the year: report it openly. Write the investigation and actions under "Fatalities and serious incidents" at the end of Workforce & safety.');
   if (!has(w.ltifr)) why.push('Add the LTIFR (lost time injuries per million hours).');
   if (h.childLabour !== 'Yes') why.push('Confirm child labour checks across operations and suppliers.');
   if (rs.msLaw && h.modernSlavery !== 'Yes') why.push('Modern slavery statement: ' + rs.msNote);
@@ -603,6 +608,7 @@ export async function save(id, body, by) {
     const x = structuredClone(cur), nx = clean({ ...x, ...(body.patch || {}) }), changed = [];
     SECTIONS.forEach((sec) => { const a = x[sec.id] || {}, b = nx[sec.id]; sec.fields.forEach(([k, label]) => { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) changed.push(sec.title + ': ' + label); }); x[sec.id] = b; });
     if (JSON.stringify(x.std || []) !== JSON.stringify(nx.std)) changed.push('Standards: ' + nx.std.join(', ')); x.std = nx.std;
+    if (JSON.stringify(x.matx || []) !== JSON.stringify(nx.matx)) changed.push('Own material topics: ' + nx.matx.map((t) => t.name).join(', ')); x.matx = nx.matx;
     if (JSON.stringify(x.mat || {}) !== JSON.stringify(nx.mat)) changed.push('Materiality ratings'); x.mat = nx.mat;
     if (JSON.stringify(x.avoid || []) !== JSON.stringify(nx.avoid)) changed.push('Carbon avoidance: ' + nx.avoid.length + ' item' + (nx.avoid.length === 1 ? '' : 's')); x.avoid = nx.avoid;
     if (JSON.stringify(x.credits || []) !== JSON.stringify(nx.credits)) changed.push('Carbon credits register'); x.credits = nx.credits;
@@ -623,7 +629,7 @@ export async function save(id, body, by) {
   return { entity: e, calc: c, cover: coverage(e).by };
 }
 // the notes and Control registers go first: if one fails the report is still there, so deleting it again finishes the job
-export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
+export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); await kv.del('esg-lessons-report:' + e.id).catch(() => {}); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
 export async function lastDoc(id, kind) { return kv.get('esgdoc:' + String(id).replace(/[^A-Z0-9]/gi, '') + ':' + (kind === 'report' ? 'report' : 'statement')); }
 
 // 🧪 a worked example: the three GKH tools' sample data brought together and brought up to date
@@ -674,7 +680,7 @@ const BASE = GROUND + 'Lead with what was done, not what is planned. Readers wan
   'Use **bold** for key points and "- " for bullets inside text values. No emoji. Numbers with thousands separators; emissions in tCO2e. Reply JSON only, with exactly the keys asked for.';
 function facts(e) {
   const c = compute(e), o = e.org || {}, std = (e.std || []).map((s) => (STANDARDS.find((x) => x.id === s) || {}).name).filter(Boolean);
-  const mat = Object.entries(e.mat || {}).filter(([, v]) => v.imp || v.fin).map(([k, v]) => { const t = TOPICS_FULL.find((x) => x[0] === k) || []; return { topic: t[1], pillar: t[2], impact: RATE[v.imp], financial: RATE[v.fin], kinds: v.kind, horizon: v.horizon, stakeholders: v.who, actions: v.action, gri: t[4], esrs: t[5], note: v.note || undefined }; }).sort((a, b) => RATE.indexOf(b.impact) + RATE.indexOf(b.financial) - RATE.indexOf(a.impact) - RATE.indexOf(a.financial));
+  const mat = Object.entries(e.mat || {}).filter(([, v]) => v.imp || v.fin).map(([k, v]) => { const t = topicOf(e, k) || []; return { topic: t[1], pillar: t[2], impact: RATE[v.imp], financial: RATE[v.fin], kinds: v.kind, horizon: v.horizon, stakeholders: v.who, actions: v.action, gri: t[4], esrs: t[5], note: v.note || undefined }; }).sort((a, b) => RATE.indexOf(b.impact) + RATE.indexOf(b.financial) - RATE.indexOf(a.impact) - RATE.indexOf(a.financial));
   const data = {}; SECTIONS.forEach((s) => { const v = e[s.id] || {}; if (Object.keys(v).length) data[s.title] = Object.fromEntries(s.fields.filter((f) => has(v[f[0]])).map((f) => [f[1] + (typeof f[3] === 'string' && f[3] ? ' (' + f[3] + ')' : ''), v[f[0]]])); });
   const rs = rightsScope(o.country, o);
   return { organisation: o, standards_chosen: std, data, jurisdiction: { main_country_of_operation: rs.country || o.country || '', indigenous_peoples_items: rs.indigenous ? 'apply' : 'not applicable in this jurisdiction: do not report them as a gap or a weakness', modern_slavery_statement: rs.msNote || 'good practice' }, results: { emissions_tCO2e: { scope1: c.em.s1t, scope1_by_source: c.em.s1, scope2_location: c.em.s2loc, scope2_market: c.em.s2mkt, scope3: c.em.s3t, scope3_by_category: c.em.s3, total: c.em.total,
@@ -869,6 +875,90 @@ export async function insight(id, pillar, by) {
   await usage(1, r.used || 0);
   return { insight: out, tokens: r.used || 0 };
 }
+/* ---------------- ✨ Ask AI (the ESG & Sustainability section): questions about this report or ESG in general, and suggestions for the registers ---------------- */
+const ASK_SYS = 'You are Champ, a senior ESG and sustainability adviser (GHG Protocol, ISSB IFRS S1/S2, GRI, ESRS, TCFD, TNFD, SBTi, CBAM, carbon markets, human rights due diligence, Bursa Malaysia, SGX, ASX/AASB S2, Saudi and UAE rules). ' +
+  'Answer the question for this organisation, using organisation_data (its figures, jurisdiction, chosen standards, registers) and your own knowledge of the standards and laws. ' +
+  'When you use a figure, it must come from organisation_data; when the data does not say, say so and say what to collect. Never invent the organisation\'s figures, names, policies or certifications. ' +
+  'Laws and standards change: name the rule and its year, and say "check the current version" for dates and thresholds that may have moved. Plain English, practical, no filler. ';
+const ctlBrief = (c) => ({ stakeholders: (c.stk || []).slice(0, 40).map((x) => ({ name: x.name, group: x.group, raci: x.raci, interest: x.interest, influence: x.influence, topics: x.topics })),
+  open_raid_items: (c.raid || []).filter((x) => !['Closed', 'Holds', 'Resolved', 'Delivered'].includes(x.status)).slice(0, 40).map((x) => ({ type: { R: 'risk', A: 'assumption', I: 'issue', D: 'dependency' }[x.type], title: x.title, status: x.status, owner: x.owner })),
+  lessons: (c.lessons || []).slice(0, 20).map((x) => ({ kind: x.kind, what: x.what, next: x.next })) });
+async function aiReady() { if (!llmSetup()) return 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.'; try { await checkLimit(); } catch (err) { return err.message; } return ''; }
+
+export async function ask(id, question, history, by) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
+  const q = str(question, 1500); if (!q) return { error: 'Type a question first.' };
+  const no = await aiReady(); if (no) return { error: no };
+  const ctl = (await kv.get('esgctl:' + e.id).catch(() => null)) || {};
+  const hist = arr(history, 6).map((h) => ({ q: str(h && h.q, 600), a: str(h && h.a, 1500) })).filter((h) => h.q);
+  const r = await llmJson([{ role: 'system', content: ASK_SYS }, { role: 'user', content: JSON.stringify({ task: 'Answer the question. Keys: "answer" (plain text, under 300 words; short paragraphs, or lines starting "- " for lists), ' +
+    '"sources" (up to 4 short strings: the standards, laws or fields of organisation_data you relied on), "followups" (3 short follow-up questions the user may ask next).', question: q, earlier_in_this_chat: hist, organisation_data: facts(e), registers: ctlBrief(ctl) }) }], { maxTokens: 1400, timeoutMs: 120000, temperature: 0.3 })
+    .catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  const d = r.data || {}; await usage(1, r.used || 0);
+  const answer = str(d.answer, 4000); if (!answer) return { error: 'The AI gave no answer. Try asking another way.' };
+  return { answer, sources: arr(d.sources, 4).map((x) => str(x, 160)).filter(Boolean), followups: arr(d.followups, 3).map((x) => str(x, 160)).filter(Boolean), tokens: r.used || 0, by: str(by, 60) };
+}
+
+const SUG = {
+  stk: 'Suggest 6 to 10 stakeholders this organisation should engage for its sustainability report (its industry, country, operations and material topics), not already in registers.stakeholders. Keys: "items": [{"name":"a group or body, e.g. Department of Environment Malaysia, Plantation workers","group":"one of ' + JSON.stringify(['Investors and shareholders', 'Lenders and insurers', 'Board and executives', 'Employees and unions', 'Customers', 'Suppliers and contractors', 'Communities', 'Indigenous peoples', 'Regulators and government', 'NGOs and civil society', 'Industry bodies', 'Rating agencies and assurers', 'Media', 'Other']) + '","role":"what they do in relation to the report","raci":"R|A|C|I","interest":"High|Medium|Low","influence":"High|Medium|Low","how":"Survey|Interview|Workshop|Meeting|AGM or investor call|Site visit|Grievance channel|Newsletter|Other","topics":"the topics they are likely to raise","why":"one sentence"}]. Use real regulator and body names for the country only when you are sure they exist; otherwise describe the group.',
+  raid: 'Suggest 5 to 8 risks, assumptions, issues or dependencies for producing this sustainability report and meeting its standards, from the gaps and figures in organisation_data, not already in registers.open_raid_items. Keys: "items": [{"type":"R|A|I|D","title":"short","detail":"one or two sentences with the data","area":"one of ' + JSON.stringify(['org', 'material', 'carbon', 'scope3', 'resources', 'climate', 'workforce', 'rights', 'community', 'board', 'ethics', 'certs', 'avoid', 'credits', 'pricing', 'statement', 'report', 'other']) + '","p":1-5,"i":1-5,"impact":"High|Medium|Low","priority":"Critical|High|Medium|Low","action":"what to do","why":"one sentence"}].',
+  lessons: 'Suggest 5 to 8 lessons learned from producing this sustainability report, from its gaps, figures, RAID items, notes and stakeholders (registers), not already in registers.lessons. Mix what went well and what to improve. Keys: "items": [{"kind":"To improve|Went well","cat":"one of ' + JSON.stringify(['Data collection', 'Emission factors', 'Scope 3 and suppliers', 'Materiality', 'Stakeholder engagement', 'Assurance', 'Disclosure and standards', 'Targets and transition plan', 'Governance', 'Systems and tools', 'Timeline', 'Other']) + '","area":"one of ' + JSON.stringify(['org', 'material', 'carbon', 'scope3', 'resources', 'climate', 'workforce', 'rights', 'community', 'board', 'ethics', 'certs', 'avoid', 'credits', 'pricing', 'statement', 'report', 'other']) + '","what":"what happened, with the data","cause":"the root cause","next":"what to do next time","why":"one sentence"}].',
+  pricing: 'Suggest the carbon pricing and border adjustment lines this organisation is likely to face, from its industry, country, products and figures, not already in organisation_data.carbon_pricing. Keys: "cbam": [{"market":"EU|UK","good":"one of ' + JSON.stringify(CBAM_GOODS) + '","cn":"CN code if you are sure, else empty","dest":"what and where, e.g. clinker to the Netherlands","tonnes":number or null,"see":embedded tCO2e per tonne or null,"bench":null,"sv":"Default values","note":"what to confirm","why":"one sentence"}] (empty if it makes no CBAM goods), ' +
+    '"exp": [{"scheme":"one id from schemes","site":"the facility or entity","covered":liable tCO2e or null,"price":number or null,"cur":"currency code","note":"what to confirm","why":"one sentence"}] (only schemes that apply in its jurisdictions). Use numbers only when organisation_data supports them; otherwise null and say in note what to collect.'
+};
+export async function suggest(id, what, by) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
+  if (!SUG[what]) return { error: 'Pick stakeholders, the RAID log, lessons or carbon pricing.' };
+  const extra0 = {};
+  const no = await aiReady(); if (no) return { error: no };
+  const ctl = (await kv.get('esgctl:' + e.id).catch(() => null)) || {};
+  if (what === 'lessons') extra0.open_notes = (((await kv.get('esgnotes:' + e.id).catch(() => null)) || {}).notes || []).filter((n) => !n.done).slice(0, 30).map((n) => str(n.text, 300));
+  const extra = what === 'pricing' ? { schemes: CARBON_SCHEMES.filter((x) => x.kind === 'Carbon price').map((x) => ({ id: x.id, name: x.name, where: x.region || x.country || '' })) } : {};
+  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'Return JSON only.' }, { role: 'user', content: JSON.stringify({ task: SUG[what], organisation_data: facts(e), registers: ctlBrief(ctl), ...extra0, ...extra }) }], { maxTokens: 2200, timeoutMs: 150000, temperature: 0.3 })
+    .catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  const d = r.data || {}; await usage(1, r.used || 0);
+  const s = (o, n) => str(o, n), nn = (v) => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
+  if (what === 'pricing') {
+    const ids = new Set(CARBON_SCHEMES.filter((x) => x.kind === 'Carbon price').map((x) => x.id));
+    return { what, tokens: r.used || 0, cbam: arr(d.cbam, 10).map((x) => ({ market: x && x.market === 'UK' ? 'UK' : 'EU', good: CBAM_GOODS.includes(x && x.good) ? x.good : '', cn: s(x && x.cn, 20), dest: s(x && x.dest, 80), tonnes: nn(x && x.tonnes), see: nn(x && x.see), bench: null, sv: 'Default values', note: s(x && x.note, 300), why: s(x && x.why, 300) })).filter((x) => x.good),
+      exp: arr(d.exp, 10).map((x) => ({ scheme: ids.has(x && x.scheme) ? x.scheme : '', site: s(x && x.site, 120), covered: nn(x && x.covered), price: nn(x && x.price), cur: s(x && x.cur, 6) || (e.org || {}).currency || 'AUD', note: s(x && x.note, 300), why: s(x && x.why, 300) })).filter((x) => x.scheme && x.site) };
+  }
+  return { what, tokens: r.used || 0, items: arr(d.items, 12).filter((x) => x && typeof x === 'object').map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => /^(name|group|role|raci|interest|influence|how|topics|why|type|title|detail|area|p|i|impact|priority|action|kind|cat|what|cause|next)$/.test(k)).map(([k, v]) => [k, typeof v === 'number' ? v : s(v, 600)]))).filter((x) => x.name || x.title || x.what) };
+}
+/* ---------------- 📘 the lessons-learned report of an ESG report: 4 illustrated pages and a 90-second video (the same shape as a project's) ---------------- */
+const LL_ICONS = ['calendar', 'money', 'warning', 'people', 'up', 'down', 'check', 'idea', 'puzzle', 'handshake', 'rocket', 'flag', 'gear', 'document', 'clock', 'target'];
+export async function lessonsReport(id, by) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
+  const ctl = (await kv.get('esgctl:' + e.id).catch(() => null)) || {}, L = ctl.lessons || [];
+  if (L.length < 2) return { error: 'Add at least two lessons first (or press ✨ Suggest lessons), then write the report.' };
+  const no = await aiReady(); if (no) return { error: no };
+  const c = compute(e), notes = ((await kv.get('esgnotes:' + e.id).catch(() => null)) || {}).notes || [];
+  const F = { project: (e.org || {}).name || 'ESG report', year: (e.org || {}).year || '', industry: (e.org || {}).industry || '', country: (e.org || {}).country || '', env: c.env.score, soc: c.soc.score, gov: c.gov.score, esg: c.esg, readiness: c.readiness,
+    total_t: c.em.total, lessons: L.length, to_improve: L.filter((x) => x.kind !== 'Went well').length, went_well: L.filter((x) => x.kind === 'Went well').length, actioned: L.filter((x) => x.status === 'Actioned').length,
+    by_cat: L.reduce((o, x) => { const k = x.cat || 'Other'; o[k] = o[k] || [0, 0]; o[k][x.kind === 'Went well' ? 0 : 1]++; return o; }, {}),
+    open_raid: (ctl.raid || []).filter((x) => !['Closed', 'Holds', 'Resolved', 'Delivered'].includes(x.status)).length, stakeholders: (ctl.stk || []).length };
+  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'You write a lessons-learned report for this sustainability reporting cycle, for the team that will do next year\'s report. Return JSON only.' }, { role: 'user', content: JSON.stringify({
+    task: 'Write the lessons-learned report. Keys: "title" (short), "subtitle", "headline" (one sentence), "story" (2 or 3 short paragraphs: how the cycle went, with the figures), ' +
+      '"went_well": [3 to 5 {"title","detail","icon"}], "went_wrong": [3 to 5 {"title","detail","cause","icon"}], "recommendations": [4 to 6 {"title","detail","owner","when","applies_to"}], "reuse": [4 to 6 short checklist items for next year], "quote" (one sentence a team member might say), "video": {"title"}. ' +
+      'icon is one of ' + JSON.stringify(LL_ICONS) + '. Base every point on the lessons, the registers and organisation_data; do not invent figures or names.',
+    lessons: L.slice(0, 60).map((x) => ({ kind: x.kind, category: x.cat, section: x.area, what: x.what, cause: x.cause, next: x.next, owner: x.owner, status: x.status })),
+    registers: ctlBrief(ctl), open_notes: notes.filter((n) => !n.done).slice(0, 20).map((n) => n.text), organisation_data: facts(e) }) }], { maxTokens: 3500, timeoutMs: 180000, temperature: 0.4 }).catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  await usage(1, r.used || 0);
+  const d = r.data || {}, ic = (v) => (LL_ICONS.includes(v) ? v : 'idea'), t = (v, n) => str(v, n);
+  const data = { title: t(d.title, 120) || 'Lessons learned', subtitle: t(d.subtitle, 200), headline: t(d.headline, 300), story: arr(d.story, 3).map((x) => t(x, 900)).filter(Boolean),
+    went_well: arr(d.went_well, 5).map((x) => ({ title: t(x && x.title, 120), detail: t(x && x.detail, 500), icon: ic(x && x.icon) })).filter((x) => x.title),
+    went_wrong: arr(d.went_wrong, 5).map((x) => ({ title: t(x && x.title, 120), detail: t(x && x.detail, 500), cause: t(x && x.cause, 300), icon: ic(x && x.icon) })).filter((x) => x.title),
+    recommendations: arr(d.recommendations, 6).map((x) => ({ title: t(x && x.title, 140), detail: t(x && x.detail, 500), owner: t(x && x.owner, 80), when: t(x && x.when, 80), applies_to: t(x && x.applies_to, 120) })).filter((x) => x.title),
+    reuse: arr(d.reuse, 6).map((x) => t(x, 200)).filter(Boolean), quote: t(d.quote, 300), video: { title: t(d.video && d.video.title, 120) } };
+  if (!data.story.length || !data.went_well.length && !data.went_wrong.length) return { error: 'The AI did not write the report. Try again.' };
+  const rep = { at: Date.now(), by: str(by, 60), data, facts: F, tokens: r.used || 0 };
+  await kv.update('esg-lessons-report:' + e.id, (cur) => (cur && cur.at > rep.at ? cur : rep), () => null);   // two people writing it at once: the later one is kept
+  return { report: rep, tokens: r.used || 0 };
+}
+export async function lessonsReportGet(id) { return (await kv.get('esg-lessons-report:' + String(id || '').replace(/[^A-Z0-9]/gi, '')).catch(() => null)) || null; }
 /* ---------------- 🌱 the CSO view: every reporting entity at a glance, for the Chief Sustainability Officer ---------------- */
 // The reporting calendar (checked November 2026); a date is shown when one of the entity's chosen standards (or its country) applies.
 export const CALENDAR = [

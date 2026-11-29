@@ -25,6 +25,7 @@ export async function add(id, body, by, byName) {   // byName: the writer's Toda
   const text = str(body.text, 1500); if (!text) return { error: 'Write the note first.', code: 400 };
   const sec = SECS.includes(body.sec) ? body.sec : 'overview';
   const n = { id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), sec, c: ['R', 'A', 'G'].includes(body.c) ? body.c : 'G', text, by: str(by, 80) || 'Someone', byName: str(byName, 80), at: Date.now(), done: false, doneBy: '', due: ymd(body.due), editedAt: 0, editedBy: '' };
+  const fld = str(body.fld, 40).replace(/[^\w]/g, ''); if (fld) { n.fld = fld; n.fldName = str(body.fldName, 100); }   // 🗒 a note on one field of the section
   let full = false;
   const r = await kv.update(key(id), (x) => { full = false; x.notes = x.notes || []; if (x.notes.length >= MAX) { const done = x.notes.findIndex((q) => q.done); if (done < 0) { full = true; return x; } x.notes.splice(done, 1); } x.notes = x.notes.concat([n]); return x; }, () => ({ notes: [] }));   // the oldest done note makes room; open notes are never dropped
   if (full) return { error: 'This report has ' + MAX + ' open notes: tick some done (or delete them) before adding more.', code: 409 };

@@ -10,7 +10,7 @@
   var STK = { R: ['Urgent', '#DC2626'], A: ['Semi-urgent', '#D97706'], G: ['Fine', '#16A34A'] };
   var NAME = { overview: 'Overview', org: 'Organisation', standards: 'Standards', material: 'Material topics', achieve: 'Achievements', carbon: 'Scope 1 & 2', scope3: 'Scope 3', resources: 'Energy, water & waste', climate: 'Climate risk',
     workforce: 'Workforce & safety', rights: 'Human rights', community: 'Community', board: 'Board', ethics: 'Ethics & risk', certs: 'Certifications', avoid: 'Avoided emissions', credits: 'Carbon credits', pricing: 'Pricing & CBAM', statement: 'Statement', report: 'ESG report', records: 'Records', stake: 'Stakeholders', raid: 'RAID log', lessons: 'Lessons learned' };
-  var N = {}, YOU = '', PEOPLE = null, cur = { id: '', tab: '' }, ST = { col: 'G', edit: '', all: false };
+  var N = {}, YOU = '', PEOPLE = null, cur = { id: '', tab: '' }, ST = { col: 'G', edit: '', all: false, fld: '', fldName: '' };
   var me = function () { return (M.me && (M.me.name || M.me.user)) || 'Admin'; };
   var isOwner = function () { return !!(M.me && M.me.owner); };
   var openOf = function (L) { return L.filter(function (n) { return !n.done; }); };
@@ -31,11 +31,27 @@
       if (!b) { b = document.createElement('b'); b.className = 'esn-dot'; a.appendChild(b); }
       b.className = 'esn-dot stk-' + c; b.textContent = o.length; b.title = o.length + ' open note' + (o.length > 1 ? 's' : '') + ': ' + o[o.length - 1].text.slice(0, 80);
     });
+    fieldBtns();
     var btn = document.getElementById('esnBtn'); if (!btn) return;
     var S = cur.tab === 'overview' ? L : L.filter(function (n) { return n.sec === cur.tab; }), o = openOf(S), c = top(S);
     btn.className = 'btn btn-sm esn-btn stk-' + (c || 'X');
     btn.innerHTML = '🗒 Notes' + (o.length ? ' <b>' + o.length + '</b>' : c === 'B' ? ' ✓' : '');
     btn.title = cur.tab === 'overview' ? 'Every note on this report' : 'Notes on ' + (NAME[cur.tab] || 'this section') + ': leave a remark for the team; @ someone to send it to their Today';
+  }
+  // 🗒 a small note button on every field of a form section, with a coloured count of its open notes
+  function fieldBtns() {
+    var body = document.getElementById('esgBody'), id = cur.id, sec = cur.tab; if (!body) return;
+    body.querySelectorAll('[data-s][data-k]').forEach(function (el) {
+      var lab = el.closest('label'), k = el.getAttribute('data-k'); if (!lab || el.getAttribute('data-s') !== sec) return;
+      var sp = lab.querySelector(':scope > span'); if (!sp) return;
+      var b = sp.querySelector('.esn-f'), L = (N[id] || []).filter(function (n) { return n.sec === sec && n.fld === k; }), o = openOf(L), c = top(L);
+      if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'esn-f'; sp.appendChild(b);
+        b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); ST.fld = k; ST.fldSec = sec; ST.fldName = sp.firstChild ? String(sp.firstChild.textContent || '').trim() : k; panel(b, '', true); }; }
+      b.className = 'esn-f' + (o.length ? ' stk-' + c + ' has' : L.length ? ' done' : '');
+      b.innerHTML = '🗒' + (o.length ? '<b>' + o.length + '</b>' : '');
+      b.title = o.length ? o.length + ' open note' + (o.length > 1 ? 's' : '') + ' on this field: ' + o[o.length - 1].text.slice(0, 80) : 'Leave a note on this field for the team (@ someone to send it to their Today)';
+      b.setAttribute('aria-label', 'Notes on ' + (sp.firstChild ? sp.firstChild.textContent : k));
+    });
   }
   function load(id) { return api('esgNotes', { id: id }).then(function (d) { N[id] = d.notes || []; if (d.you) YOU = d.you; if (cur.id === id) { badges(); var p = document.getElementById('esnPop'); if (p) p._draw(); } }).catch(function () {}); }
 
@@ -44,39 +60,45 @@
     var changed = cur.id !== id; cur = { id: id, tab: tab };
     var head = document.querySelector('.plan-head'), imp = document.getElementById('esgImp');
     if (head && imp && !document.getElementById('esnBtn')) { var b = document.createElement('button'); b.type = 'button'; b.id = 'esnBtn'; b.className = 'btn btn-sm esn-btn'; b.innerHTML = '🗒 Notes'; head.insertBefore(b, imp); b.onclick = function () { panel(b); }; }
-    var p = document.getElementById('esnPop'); if (p) { if (changed) p.remove(); else p._draw(); }
+    var p = document.getElementById('esnPop'); if (p) { if (changed || (ST.fld && ST.fldSec !== tab)) { p.remove(); ST.fld = ''; } else p._draw(); }
     badges(); load(id);
     var fc = M.focus; if (fc && fc.esg === id && fc.note && Date.now() - (fc.at || 0) < 20000) { M.focus = null; setTimeout(function () { var bt = document.getElementById('esnBtn'); if (bt) panel(bt, fc.note); }, 400); }   // 🎯 from Today: open the note
   }
 
   /* ---------- the panel ---------- */
-  function panel(anchor, hl) {
-    var old = document.getElementById('esnPop'); if (old) { old.remove(); if (!hl) return; }
-    if (!PEOPLE) api('esgNotePeople', {}).then(function (d) { PEOPLE = d.people || []; }).catch(function () { PEOPLE = []; });
-    var pop = document.createElement('div'); pop.id = 'esnPop'; pop.className = 'stkpop esn-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Notes'); document.body.appendChild(pop);
+  function panel(anchor, hl, forField) {
+    if (!forField) { ST.fld = ''; ST.fldName = ''; }
+    var old = document.getElementById('esnPop'); if (old) { var same = old._anchor === anchor; old.remove(); if (!hl && same) return; }
+    // @ people: the staff logins, and the 👥 Stakeholder register of this report
+    // asked again each time the panel opens: the Stakeholder register may have changed
+    { var pid = cur.id; Promise.all([api('esgNotePeople', {}).catch(function () { return { people: [] }; }), api('esgCtlGet', { id: pid }).catch(function () { return { stk: [] }; })]).then(function (rs) {
+      var seen = {}, L = []; (rs[0].people || []).forEach(function (p) { var k = p.name.toLowerCase(); if (!seen[k]) { seen[k] = 1; L.push(p); } });
+      (rs[1].stk || []).forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !seen[k]) { seen[k] = 1; L.push({ name: x.name, role: [x.group, x.role].filter(Boolean).join(' · '), stk: true }); } else if (seen[k]) L.forEach(function (p) { if (p.name.toLowerCase() === k) p.inReg = true; }); });
+      L._for = pid; if (cur.id === pid) PEOPLE = L; }); }
+    var pop = document.createElement('div'); pop._anchor = anchor; pop.id = 'esnPop'; pop.className = 'stkpop esn-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Notes'); document.body.appendChild(pop);
     var id = cur.id, first = true;
     // a redraw keeps what is being typed (a note not saved yet, its due date)
     var keep = function () { var ta = document.getElementById('esnTx'), du = document.getElementById('esnDue'); return { tx: ta ? ta.value : '', due: du ? du.value : '' }; };
     var save = function (p, ok, clear) { var k = keep(); return p.then(function (d) { N[id] = d.notes || N[id]; if (d.you) YOU = d.you; if (clear) k = { tx: '', due: '' }; badges(); draw(k); if (ok) toast(ok); return true; }).catch(function (e) { toast(e.message, true); var b = pop.querySelector('[data-eadd]'); if (b) b.disabled = false; return false; }); };
     var draw = function (kp) {
       kp = kp || keep();
-      var sec = cur.tab, all = sec === 'overview' || ST.all, L = (N[id] || []).filter(function (n) { return all || n.sec === sec; }).slice().sort(function (a, b) { return (a.done - b.done) || (b.at - a.at); }), col = ST.col;
-      pop.innerHTML = '<div class="stk-h"><b>🗒 Notes</b><span class="stk-t">' + esc(all ? 'Every section of this report' : NAME[sec] || '') + '</span><span class="sp"></span>' +
-        (sec !== 'overview' ? '<label class="esn-all" title="Show the notes on every section"><input type="checkbox" data-eall' + (ST.all ? ' checked' : '') + '> All sections</label>' : '') +
+      var fld = ST.fld, sec = fld ? ST.fldSec || cur.tab : cur.tab, all = !fld && (sec === 'overview' || ST.all), L = (N[id] || []).filter(function (n) { return fld ? n.sec === sec && n.fld === fld : all || n.sec === sec; }).slice().sort(function (a, b) { return (a.done - b.done) || (b.at - a.at); }), col = ST.col;
+      pop.innerHTML = '<div class="stk-h"><b>🗒 Notes</b><span class="stk-t">' + esc(fld ? (NAME[sec] || '') + ' › ' + ST.fldName : all ? 'Every section of this report' : NAME[sec] || '') + '</span><span class="sp"></span>' +
+        (sec !== 'overview' && !fld ? '<label class="esn-all" title="Show the notes on every section"><input type="checkbox" data-eall' + (ST.all ? ' checked' : '') + '> All sections</label>' : '') +
         '<button type="button" class="stk-x" data-eclose title="Close (Esc)">✕</button></div>' +
         '<div class="stk-list">' + (L.length ? L.map(function (x) {
           var ed = ST.edit === x.id, mine = (YOU && x.by === YOU) || x.by === me() || isOwner();
           return '<div class="stk-n stk-' + x.c + (x.done ? ' done' : '') + (hl === x.id ? ' esn-hl' : '') + '" data-nid="' + esc(x.id) + '"><div class="stk-m">' +
             '<label class="stk-ck" title="' + (x.done ? 'Done: untick to open it again' : 'Tick when it is done') + '"><input type="checkbox" data-edone' + (x.done ? ' checked' : '') + '></label>' +
             (x.done ? '<span class="stk-tag stk-alldone">✓ Done</span>' : '<span class="stk-tag">' + STK[x.c][0] + '</span>') +
-            (all ? '<a class="esn-sec" href="#esg/' + esc(id) + '/' + esc(x.sec) + '">' + esc(NAME[x.sec] || x.sec) + '</a>' : '') +
+            (all ? '<a class="esn-sec" href="#esg/' + esc(id) + '/' + esc(x.sec) + '">' + esc(NAME[x.sec] || x.sec) + '</a>' : '') + (x.fld && !fld ? '<span class="esn-fld" title="A note on this field">› ' + esc(x.fldName || x.fld) + '</span>' : '') +
             '<small>' + esc(x.by || '') + ' · ' + esc(when(x.at)) + (x.due ? ' · due ' + esc(pretty(x.due)) : '') + (x.editedAt ? ' · edited' : '') + (x.done && x.doneBy ? ' · done by ' + esc(x.doneBy) : '') + '</small><span class="sp"></span>' +
             (ed || x.done ? '' : '<button type="button" data-eed title="Edit">✎</button>') + (mine && !ed ? '<button type="button" data-edel title="Delete">🗑</button>' : '') + '</div>' +
             (ed ? '<div class="stk-ed"><textarea data-etx rows="3" maxlength="1500">' + esc(x.text) + '</textarea><div class="stk-row">' + ['R', 'A', 'G'].map(function (k) { return '<button type="button" class="stk-c stk-' + k + (x.c === k ? ' on' : '') + '" data-ecol2="' + k + '"><i></i>' + STK[k][0] + '</button>'; }).join('') +
               '<span class="sp"></span><button type="button" class="btn btn-sm" data-ecancel>Cancel</button><button type="button" class="btn btn-sm btn-gold" data-esave>💾 Save</button></div></div>'
               : '<div class="stk-tx" data-eedit title="Double-click to edit">' + mention(tagify(esc(x.text))).replace(/\n/g, '<br>') + '</div>') + '</div>'; }).join('')
           : '<p class="muted" style="margin:6px 2px">No notes yet. Leave a remark for the team: a figure to check, a document still missing, what to fix before the report goes out. Type @ to send it to someone\'s Today.</p>') + '</div>' +
-        (sec === 'overview' && !all ? '' : '<div class="stk-add"><textarea id="esnTx" rows="2" maxlength="1500" placeholder="' + esc('Note on ' + (NAME[sec === 'overview' ? 'overview' : sec] || 'this section') + ': Enter saves, Shift+Enter for a new line, @ to send it to someone') + '"></textarea><div class="stk-row">' +
+        (sec === 'overview' && !all ? '' : '<div class="stk-add"><textarea id="esnTx" rows="2" maxlength="1500" placeholder="' + esc('Note on ' + (fld ? ST.fldName : NAME[sec === 'overview' ? 'overview' : sec] || 'this section') + ': Enter saves, Shift+Enter for a new line, @ to send it to someone') + '"></textarea><div class="stk-row">' +
           ['R', 'A', 'G'].map(function (k) { return '<button type="button" class="stk-c stk-' + k + (col === k ? ' on' : '') + '" data-ecol="' + k + '"><i></i>' + STK[k][0] + '</button>'; }).join('') +
           '<label class="stk-due" title="Optional: when it must be sorted by">Due by <input type="date" id="esnDue"></label><span class="sp"></span><button type="button" class="btn btn-sm btn-gold" data-eadd>💾 Save note</button></div></div>');
       place();
@@ -85,7 +107,7 @@
       pop.querySelectorAll('[data-ecol]').forEach(function (b) { b.onclick = function () { ST.col = b.getAttribute('data-ecol'); pop.querySelectorAll('[data-ecol]').forEach(function (q) { q.classList.toggle('on', q === b); }); }; });
       var nidOf = function (el) { return el.closest('[data-nid]').getAttribute('data-nid'); };
       var add = pop.querySelector('[data-eadd]'); if (add) add.onclick = function () { var ta = document.getElementById('esnTx'), tx = ta.value.trim(); if (!tx) { ta.focus(); return; }
-        add.disabled = true; save(api('esgNoteAdd', { id: id, sec: sec === 'overview' ? 'overview' : sec, c: ST.col, text: tx, due: (document.getElementById('esnDue') || {}).value || '' }), /@\S/.test(tx) ? '🗒 Saved: it is in the Today of the people you @mentioned' : '🗒 Note saved', true); };
+        add.disabled = true; save(api('esgNoteAdd', { id: id, sec: sec === 'overview' ? 'overview' : sec, fld: fld, fldName: fld ? ST.fldName : '', c: ST.col, text: tx, due: (document.getElementById('esnDue') || {}).value || '' }), /@\S/.test(tx) ? '🗒 Saved: it is in the Today of the people you @mentioned' : '🗒 Note saved', true); };
       pop.querySelectorAll('[data-edone]').forEach(function (b) { b.onchange = function () { save(api('esgNoteSet', { id: id, nid: nidOf(b), done: b.checked })); }; });
       pop.querySelectorAll('[data-edel]').forEach(function (b) { b.onclick = function () { save(api('esgNoteSet', { id: id, nid: nidOf(b), del: true }), 'Note deleted'); }; });
       var edit = function (el) { ST.edit = nidOf(el); var n = (N[id] || []).filter(function (q) { return q.id === ST.edit; })[0]; ST.ecol = n ? n.c : 'G'; draw(); var t = pop.querySelector('[data-etx]'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } };
@@ -118,8 +140,8 @@
       if (!box) { box = document.createElement('div'); box.className = 'stk-at'; box.onmousedown = function (e) { e.preventDefault(); }; document.body.appendChild(box); }
       var pr = (ta.closest('.stkpop') || ta).getBoundingClientRect(), bw = 240, x = pr.left - 8 - bw >= 8 ? pr.left - 8 - bw : Math.min(innerWidth - bw - 8, pr.right + 8), rc = ta.getBoundingClientRect();
       box.style.position = 'fixed'; box.style.left = x + 'px'; box.style.top = Math.max(8, Math.min(rc.top, innerHeight - 320)) + 'px'; box.style.width = bw + 'px';
-      box.innerHTML = PEOPLE == null ? '<p>Loading the people…</p>' : !hits.length ? '<p>No one by that name. People with a Champ login can be @mentioned.</p>'
-        : '<p class="stk-at-n">Send it to their Today</p>' + hits.map(function (p, i) { return '<button type="button" class="' + (i === sel ? 'on' : '') + '" data-at="' + esc(p.name) + '"><b>' + esc(p.name) + '</b>' + (p.role ? '<small>' + esc(p.role) + '</small>' : '') + '</button>'; }).join('');
+      box.innerHTML = PEOPLE == null ? '<p>Loading the people…</p>' : !hits.length ? '<p>No one by that name. Add them to the 👥 Stakeholder register (Control), or give them a Champ login.</p>'
+        : '<p class="stk-at-n">Send it to their Today</p>' + hits.map(function (p, i) { return '<button type="button" class="' + (i === sel ? 'on' : '') + '" data-at="' + esc(p.name) + '"><b>' + esc(p.name) + (p.stk ? ' <span class="esn-stk" title="From the Stakeholder register: no Champ login, so it is not sent to a Today">👥</span>' : p.inReg ? ' <span class="esn-stk" title="In the Stakeholder register">👥</span>' : '') + '</b>' + (p.role ? '<small>' + esc(p.role) + '</small>' : '') + '</button>'; }).join('');
       box.querySelectorAll('[data-at]').forEach(function (b) { b.onclick = function () { pick(b.getAttribute('data-at')); }; });
     };
     ta.addEventListener('input', function () { sel = 0; draw(); }); ta.addEventListener('blur', function () { setTimeout(close, 150); });
@@ -133,5 +155,5 @@
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var p = document.getElementById('esnPop'); if (p && !document.querySelector('.stk-at')) p.remove(); } });
   window.addEventListener('hashchange', function () { if (!/^#esg\//.test(location.hash)) { var p = document.getElementById('esnPop'); if (p) p.remove(); } });
-  M.esgNotes = { attach: attach, reload: load };
+  M.esgNotes = { attach: attach, reload: load, fields: fieldBtns };
 })();

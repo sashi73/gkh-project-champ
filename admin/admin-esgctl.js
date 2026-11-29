@@ -34,6 +34,7 @@
     ['Suppliers and contractors', 'Key suppliers', 'C', 'Medium', 'Medium'], ['Communities', 'Local communities', 'C', 'High', 'Low'], ['Regulators and government', 'Regulator', 'I', 'Medium', 'High'],
     ['Lenders and insurers', 'Banks and lenders', 'I', 'Medium', 'High'], ['NGOs and civil society', 'NGOs', 'I', 'High', 'Medium']];
 
+  var aiSaved = false;   // set while the report's pending edits have just been saved, so the AI reads the latest figures
   var R = {}, CH = {}, S = { kind: '', id: '', box: null, e: null, type: '', open: true, q: '', grid: '' }, PEOPLE = null;
 
   // 🚦 the same rules as the server (netlify/lib/esg-control.mjs) and a project's RAID log
@@ -91,7 +92,7 @@
           '<td><small>' + esc(x.topics || '') + '</small></td><td class="nowrap">' + esc(day(x.last)) + '</td><td class="nowrap' + (late ? ' rd-late' : '') + '">' + esc(day(x.next)) + '</td>' +
           '<td class="nowrap"><button type="button" class="btn btn-sm" data-ec-ed="' + esc(x.id) + '">Edit</button></td></tr>'; }).join('') + '</tbody></table></div>';
     return '<div class="raid ec">' + head('👥', 'Stakeholders', 'Everyone who affects or is affected by the organisation\'s sustainability performance: who they are, how much they care and can influence, how you engage them and what they raise (GRI 2-29, and the input to the material topics). Owners in the RAID log are picked from here.',
-      '<button type="button" class="btn btn-sm btn-gold" data-ec-add>＋ Add stakeholder</button>') +
+      '<button type="button" class="btn btn-sm btn-ai" data-ec-ai="stk">✨ Suggest with AI</button><button type="button" class="btn btn-sm btn-gold" data-ec-add>＋ Add stakeholder</button>') +
       (starters.length ? '<div class="ch-skchips"><span class="muted">Commonly engaged:</span>' + starters.map(function (s) { return '<button type="button" class="ch-skchip" data-ec-start="' + STARTERS.indexOf(s) + '">＋ ' + esc(s[1]) + '</button>'; }).join('') + '</div>' : '') +
       (L.length && nA !== 1 ? '<p class="ch-skmsg">⚠ ' + (nA ? nA + ' stakeholders are Accountable: usually one person or body (often the board) signs off the report.' : 'Nobody is Accountable yet: name who signs off the report, usually the board or its sustainability committee.') + '</p>' : '') +
       '<div class="rd-main"><section class="card rd-reg">' + bar([['', 'All']].concat(GROUPS.filter(function (g) { return have[g]; }).map(function (g) { return [g, g]; })), S.type, 'Search stakeholders…') + table + '</section>' +
@@ -126,28 +127,111 @@
           '<td class="nowrap"><button type="button" class="btn btn-sm" data-ec-ed="' + esc(x.id) + '">Edit</button></td></tr>'; }).join('') + '</tbody></table></div>';
     var add = S.type ? '<button type="button" class="btn btn-sm btn-gold" data-ec-add="' + S.type + '">＋ Add ' + esc(TYPES[S.type][0].toLowerCase()) + '</button>' :
       '<details class="rd-addm"><summary class="btn btn-sm btn-gold rd-add">＋ Add…</summary><div class="rd-addl" role="menu">' + ['R', 'A', 'I', 'D'].map(function (t) { return '<button type="button" role="menuitem" data-ec-add="' + t + '">' + TYPES[t][2] + ' ' + esc(TYPES[t][0]) + '</button>'; }).join('') + '</div></details>';
-    return '<div class="raid ec">' + head('🧩', 'RAID log', 'Risks, assumptions, issues and dependencies for this report, each against the section it affects. The same rules as a project\'s RAID log: red to act now, amber to watch. An item with an owner and a date shows in that person\'s 🎯 Today.', add) + quads +
+    return '<div class="raid ec">' + head('🧩', 'RAID log', 'Risks, assumptions, issues and dependencies for this report, each against the section it affects. The same rules as a project\'s RAID log: red to act now, amber to watch. An item with an owner and a date shows in that person\'s 🎯 Today.', '<button type="button" class="btn btn-sm btn-ai" data-ec-ai="raid">✨ Find with AI</button>' + add) + quads +
       '<div class="rd-main"><section class="card rd-reg">' + bar([['', 'All'], ['R', 'Risks'], ['A', 'Assumptions'], ['I', 'Issues'], ['D', 'Dependencies']], S.type, 'Search the RAID log…') + table + '</section>' +
       '<aside class="rd-side"><section class="card"><h3>Risk heat map</h3>' + heat + '<p class="muted rd-note">Open risks by probability and impact. Red: act now.</p></section>' +
       '<section class="card"><h3>Due in the next 14 days</h3>' + (soon.length ? '<ul class="rd-soon">' + soon.map(function (x) { return '<li>' + dot(x.rag) + '<span><b>' + esc(x.ref) + '</b> ' + esc(x.title) + '</span><span class="' + (x.date < td ? 'rd-late' : 'muted') + '">' + esc(day(x.date)) + '</span></li>'; }).join('') + '</ul>' : '<p class="muted">Nothing due.</p>') + '</section></aside></div></div>';
   }
 
-  /* ---------- 📘 Lessons learned ---------- */
+  /* ---------- 📘 Lessons learned: the same page as a project's (add, ✨ suggest, 📚 library, 📄 the illustrated report and the 90-second video) ---------- */
+  var LL = {};   // report id → { lib, rep (undefined: loading), hide: {}, open: {} }
+  var llOf = function (id) { var o = LL[id] = LL[id] || { lib: null, rep: undefined, hide: {}, open: {} };
+    if (!o.loading) { o.loading = 1; api('esgLessonsLibrary', { id: id, limit: 12 }).then(function (r) { o.lib = r; if (S.id === id && S.kind === 'lessons') draw(); }).catch(function () { o.lib = { lessons: [] }; });
+      api('esgLessonsReportGet', { id: id }).then(function (r) { o.rep = r.report || null; if (S.id === id && S.kind === 'lessons') draw(); }).catch(function () { o.rep = null; }); }
+    return o; };
+  var dmy = function (ms) { return new Date(ms).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }); };
+  function catBars(L) {   // went well / to improve, by category (drawn, no chart library)
+    var by = {}; L.forEach(function (x) { var k = x.cat || 'Other'; by[k] = by[k] || [0, 0]; by[k][x.kind === 'Went well' ? 0 : 1]++; });
+    var K = Object.keys(by).sort(function (a, b) { return (by[b][0] + by[b][1]) - (by[a][0] + by[a][1]); }).slice(0, 8), mx = Math.max.apply(null, K.map(function (k) { return by[k][0] + by[k][1]; }).concat([1]));
+    return K.length ? '<div class="ec-bars" role="img" aria-label="Lessons by category">' + K.map(function (k) { var w = by[k][0] / mx * 100, i = by[k][1] / mx * 100;
+      return '<div class="ec-bar"><span>' + esc(k) + '</span><i><b class="g" style="width:' + w + '%"></b><b class="r" style="width:' + i + '%"></b></i><em>' + (by[k][0] ? '👍 ' + by[k][0] : '') + (by[k][1] ? ' 🔧 ' + by[k][1] : '') + '</em></div>'; }).join('') + '</div>' : '';
+  }
   function lessonsHtml() {
-    var L = reg().lessons, F = L.filter(function (x) { return (!S.type || x.kind === S.type || x.cat === S.type) && (!S.open || x.status !== 'Actioned') && hit(x, ['what', 'cause', 'next', 'owner', 'cat']); });
-    var by = {}; L.forEach(function (x) { by[x.cat] = by[x.cat] || { w: 0, i: 0 }; by[x.cat][x.kind === 'Went well' ? 'w' : 'i']++; });
-    var cats = Object.keys(by).sort(function (a, b) { return (by[b].w + by[b].i) - (by[a].w + by[a].i); });
-    var table = !F.length ? '<div class="empty rd-empty">' + (L.length ? 'Nothing matches.' : 'No lessons yet. Capture them as you go: what made the data hard to collect, what the assurer asked for, which supplier answered quickly. Next year\'s report starts from here.') + '</div>' :
-      '<div class="table-wrap"><table class="rt rd-tab"><thead><tr><th></th><th>Lesson</th><th>Category</th><th>Next time</th><th>Owner</th><th>Status</th><th></th></tr></thead><tbody>' +
-      F.map(function (x) { return '<tr class="' + (x.status === 'Actioned' ? 'tdone' : '') + '"><td>' + (x.kind === 'Went well' ? '<span title="Went well">👍</span>' : '<span title="To improve">🔧</span>') + '</td>' +
-        '<td><b class="rd-ti">' + esc(x.what) + '</b>' + (x.cause ? '<small class="rd-de">Why: ' + esc(x.cause) + '</small>' : '') + '<small class="rd-de">' + esc([x.area && x.area !== 'other' ? AREA[x.area] : '', day(x.date)].filter(Boolean).join(' · ')) + '</small></td>' +
-        '<td>' + esc(x.cat) + '</td><td><small>' + esc(x.next || '') + '</small></td><td>' + esc(x.owner || '') + '</td><td>' + esc(x.status) + '</td><td class="nowrap"><button type="button" class="btn btn-sm" data-ec-ed="' + esc(x.id) + '">Edit</button></td></tr>'; }).join('') + '</tbody></table></div>';
-    var w = L.filter(function (x) { return x.kind === 'Went well'; }).length;
-    return '<div class="raid ec">' + head('📘', 'Lessons learned', 'What went well and what to improve in this reporting cycle: data collection, emission factors, suppliers, materiality, assurance and disclosure. Mark a lesson Actioned once next year\'s process has changed.',
-      '<button type="button" class="btn btn-sm btn-gold" data-ec-add>＋ Add lesson</button>') +
-      '<div class="rd-main"><section class="card rd-reg">' + bar([['', 'All'], ['To improve', '🔧 To improve'], ['Went well', '👍 Went well']], S.type, 'Search the lessons…') + table + '</section>' +
-      '<aside class="rd-side"><section class="card"><h3>At a glance</h3><div class="ec-ll"><span><b>' + (L.length - w) + '</b> to improve</span><span><b>' + w + '</b> went well</span><span><b>' + L.filter(function (x) { return x.status === 'Actioned'; }).length + '</b> actioned</span></div></section>' +
-      '<section class="card"><h3>By category</h3>' + (cats.length ? '<ul class="rd-soon">' + cats.map(function (c) { return '<li><button type="button" class="ec-cat" data-ec-f="' + esc(c) + '">' + esc(c) + '</button><span class="muted">' + (by[c].i ? '🔧 ' + by[c].i : '') + (by[c].w ? ' 👍 ' + by[c].w : '') + '</span></li>'; }).join('') + '</ul>' : '<p class="muted">None yet.</p>') + '</section></aside></div></div>';
+    var id = S.id, o = llOf(id), L = reg().lessons, F = L.filter(function (x) { return (!S.type || x.kind === S.type || x.cat === S.type) && (!S.open || x.status !== 'Actioned') && hit(x, ['title', 'what', 'cause', 'next', 'owner', 'cat']); });
+    var w = L.filter(function (x) { return x.kind === 'Went well'; }).length, used = {}; L.forEach(function (x) { if (x.ref) used[x.ref] = 1; });
+    var sug = ((o.lib || {}).lessons || []).filter(function (x) { var k = x.rid + ':' + x.iid; return !used[k] && !o.hide[k]; }).slice(0, 6);
+    var item = function (x) { var op = o.open[x.id], pos = x.kind === 'Went well';
+      return '<div class="ll-item ' + (pos ? 'pos' : 'neg') + (x.status === 'Actioned' ? ' ec-done' : '') + '"><div class="ll-ih" data-ec-llo="' + esc(x.id) + '" role="button" tabindex="0" aria-expanded="' + !!op + '"><span class="ll-dot">' + (pos ? '👍' : '🔧') + '</span><b>' + esc(x.title || x.what.slice(0, 90)) + '</b>' +
+        '<span class="ll-tag">' + esc(x.cat) + '</span>' + (x.area && x.area !== 'other' ? '<span class="ll-tag">' + esc(AREA[x.area] || x.area) + '</span>' : '') + (x.source === 'ai' ? '<span class="ll-tag">✨ AI</span>' : x.source === 'library' ? '<span class="ll-tag" title="' + esc(x.from) + '">📚 ' + esc(x.from) + '</span>' : '') +
+        '<span class="sp"></span><span class="ll-tag">' + (x.status === 'Actioned' ? '✓ Actioned' : 'Captured') + '</span></div>' +
+        (op ? '<div class="ll-body"><p><b>What happened:</b> ' + esc(x.what) + '</p>' + (x.cause ? '<p><b>Root cause:</b> ' + esc(x.cause) + '</p>' : '') + (x.next ? '<p><b>Next time:</b> ' + esc(x.next) + '</p>' : '') +
+          '<p class="muted" style="font-size:12px">' + esc([x.owner, x.date ? day(x.date) : ''].filter(Boolean).join(' · ')) + '</p><div class="ll-ib"><button type="button" class="btn btn-sm" data-ec-ed="' + esc(x.id) + '">✎ Edit</button><button type="button" class="btn btn-sm" data-ec-llact="' + esc(x.id) + '">' + (x.status === 'Actioned' ? '↺ Not actioned yet' : '✓ Mark actioned') + '</button></div></div>' : '') + '</div>'; };
+    return '<div class="ec ll-esg"><div class="card ll-top"><div class="ll-h"><div><h3 style="margin:0">📘 Lessons learned</h3><p class="muted" style="margin:2px 0 0;font-size:12.5px">Capture lessons as the reporting cycle runs: data collection, emission factors, suppliers, materiality, assurance and disclosure. Every ESG report in Project Champ learns from the library.</p></div><span class="sp"></span>' +
+        '<button class="btn btn-sm" data-ec-add type="button">＋ Add a lesson</button><button class="btn btn-sm" data-ec-ai="lessons" type="button" title="The AI reads this report\'s gaps, figures, RAID log, notes and stakeholders, and drafts lessons for you to tick">✨ Suggest lessons</button>' +
+        '<button class="btn btn-sm" data-ec-lib type="button">📚 Lessons library</button><button class="btn btn-sm btn-gold" data-ec-llrep type="button" title="The AI writes a 4-page illustrated lessons-learned report, with a 90-second video">📄 ' + (o.rep ? 'Rewrite the report' : 'Write the report') + '</button><button type="button" class="btn btn-sm" data-ec-csv>⬇ CSV</button></div>' +
+        '<div class="ll-stat"><span>📘 <b>' + L.length + '</b> lesson' + (L.length === 1 ? '' : 's') + '</span><span>👍 ' + w + ' to repeat</span><span>🔧 ' + (L.length - w) + ' to improve</span><span>✓ ' + L.filter(function (x) { return x.status === 'Actioned'; }).length + ' actioned</span>' +
+          (o.rep ? '<button class="ll-link" data-ec-llopen type="button">📄 Open the report (' + esc(dmy(o.rep.at)) + ') ›</button>' : o.rep === undefined ? '<span class="muted">Loading the report…</span>' : '') + '</div>' + catBars(L) + '</div>' +
+      (sug.length ? '<div class="card ll-past"><h4 style="margin:0 0 4px">📚 From other ESG reports <small class="muted" style="font-weight:400">lessons other companies learned that fit this one</small></h4><div class="ll-cards">' + sug.map(function (x) { var k = x.rid + ':' + x.iid;
+        return '<div class="ll-card ' + (x.kind === 'Went well' ? 'pos' : 'neg') + '"><div class="ll-ct"><b>' + esc(x.what.slice(0, 110)) + '</b><small class="muted">' + esc([x.company, x.industry, x.cat].filter(Boolean).join(' · ')) + '</small></div>' + (x.next ? '<p>➜ ' + esc(x.next) + '</p>' : '') +
+          '<div class="ll-use"><button class="btn btn-sm" data-ec-libadd="' + esc(k) + '">＋ Lesson</button><button class="btn btn-sm" data-ec-librisk="' + esc(k) + '">⚠ As a risk</button><button class="btn btn-sm" data-ec-libno="' + esc(k) + '" title="Not relevant here">✕</button></div></div>'; }).join('') + '</div></div>' : '') +
+      '<div class="card">' + bar([['', 'All'], ['To improve', '🔧 To improve'], ['Went well', '👍 Went well']], S.type, 'Search the lessons…') +
+      '<div class="ll-log">' + (F.length ? F.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).map(item).join('') : '<div class="dm-empty">' + (L.length ? 'Nothing matches.' : 'No lessons yet. Add one as soon as something teaches the team something, or press ✨ Suggest lessons and the AI drafts them from this report.') + '</div>') + '</div></div></div>';
+  }
+  function saveLesson(rid, it, ok) { return api('esgCtlSave', { id: rid, kind: 'lessons', item: it }).then(function (d) { CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; if (S.id === rid) draw(); if (ok) toast(ok); return d; }); }
+  function fromLib(x, how, rid) {   // rid: the report it is added to (the one the library was opened for); rejects on failure so the button can be pressed again
+    rid = rid || S.id; var k = x.rid + ':' + x.iid;
+    if (how === 'risk') return api('esgCtlSave', { id: rid, kind: 'raid', item: { type: 'R', title: (x.what || '').slice(0, 190), detail: 'From ' + x.company + (x.cause ? ': ' + x.cause : ''), area: x.area || 'other', action: x.next || '', p: 3, i: 3, date: addDays(today(), 14) } })
+      .then(function (d) { CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; llOf(rid).hide[k] = 1; if (S.id === rid) draw(); toast('Added to the RAID log as a risk'); }, function (e) { fail(e); throw e; });
+    return saveLesson(rid, { kind: x.kind, cat: x.cat, area: x.area, what: x.what, cause: x.cause, next: x.next, status: 'Captured', date: today(), source: 'library', ref: k, from: x.company }, 'Lesson added from ' + x.company).catch(function (e) { fail(e); throw e; });
+  }
+  function libraryModal() {
+    var rid = S.id;
+    M.modal('<h2>📚 Lessons library</h2><p class="muted" style="margin:-4px 0 8px">Every lesson from the other ESG reports in Project Champ, closest to this one first (same industry and country). Search, then reuse one here.</p><input id="ecLlQ" type="search" placeholder="🔎 e.g. supplier data, grid factor, assurance, materiality" style="width:100%"><div id="ecLlL" style="margin-top:10px"><p class="muted">Loading…</p></div><div class="actions"><button class="btn" data-close type="button">Close</button></div>');
+    var show = function (q) { api('esgLessonsLibrary', { id: rid, q: q, limit: 60 }).then(function (r) { var box = document.getElementById('ecLlL'); if (!box) return;
+      box.innerHTML = (r.lessons.length ? r.lessons.map(function (x) { return '<div class="ll-card ' + (x.kind === 'Went well' ? 'pos' : 'neg') + '"><div class="ll-ct"><b>' + esc(x.what.slice(0, 140)) + '</b><small class="muted">' + esc([x.company, x.industry, x.country, x.cat].filter(Boolean).join(' · ')) + '</small></div>' + (x.next ? '<p><small>➜ ' + esc(x.next) + '</small></p>' : '') +
+        '<div class="ll-use"><button class="btn btn-sm" data-ecpick="' + esc(x.rid + ':' + x.iid) + '">＋ Use as a lesson here</button></div></div>'; }).join('') : '<p class="muted">' + (q ? 'Nothing found.' : 'No lessons in the other ESG reports yet.') + '</p>') + '<p class="muted" style="font-size:12px">' + r.total + ' lesson' + (r.total === 1 ? '' : 's') + ' in the library.</p>';
+      box.querySelectorAll('[data-ecpick]').forEach(function (b) { b.onclick = function () { var x = r.lessons.filter(function (y) { return y.rid + ':' + y.iid === b.getAttribute('data-ecpick'); })[0]; if (!x) return; b.disabled = true; fromLib(x, 'lesson', rid).then(function () { b.textContent = '✓ Added'; }, function () { b.disabled = false; }); }; }); }).catch(fail); };
+    var t; document.getElementById('ecLlQ').oninput = function () { clearTimeout(t); var q = this.value; t = setTimeout(function () { show(q); }, 350); }; show('');
+  }
+  function writeReport() {
+    if (!aiSaved) { var me0 = S.id; return (M.esgFlush ? M.esgFlush() : Promise.resolve()).then(function () { if (S.id === me0) { aiSaved = true; try { writeReport(); } finally { aiSaved = false; } } }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); }
+    var rid = S.id; if (reg().lessons.length < 2) return toast('Add at least two lessons first (or press ✨ Suggest lessons), then write the report.', true);
+    if (!M.esgBg) return toast('Reload the page to use the AI.', true);
+    M.modal('<h2>📄 The lessons-learned report</h2><p class="muted" style="margin:-4px 0 10px">The AI reads the lessons, the report\'s figures, the RAID log, the notes and the stakeholders, and writes a 4-page illustrated report with a 90-second video. This takes a minute or two.</p><div id="ecLlW" class="rd-wait"><span class="spin"></span> ✨ Writing the report…</div>');
+    M.esgBg({ mode: 'esgLessonsReport', esg: rid }, function (r) { var o = llOf(rid); o.rep = r.report; if (document.getElementById('ecLlW')) M.closeModal(); if (S.id === rid) draw(); openReport(r.report); },
+      function (e) { var w = document.getElementById('ecLlW'); if (w) w.outerHTML = '<p class="err">' + esc(e.message) + '</p><div class="actions"><button class="btn" data-close type="button">Close</button></div>'; else toast(e.message, true); });
+  }
+  // 📄 the report: four A4 pages in the project report's style (the same .ll-* look), printable, as Word, with the 90-second video
+  function openReport(rep) {
+    if (!rep) return; var D = rep.data, F = rep.facts, K = M.lessonsKit || {}, ic = function (k) { return K.icon ? K.icon(k, 30) : ''; };
+    var old = document.getElementById('llDoc'); if (old) old.remove();
+    var kpi = function (lab, val, sub, cls) { return '<div class="ll-k ' + (cls || '') + '"><small>' + esc(lab) + '</small><b>' + esc(val) + '</b><span>' + esc(sub || '') + '</span></div>'; };
+    var tone = function (v) { return v >= 70 ? 'good' : v >= 50 ? 'warn' : 'bad'; };
+    var foot = function (n) { return '<div class="ll-foot"><span>' + esc(D.title) + ' · ' + esc(F.project) + '</span><span>Project Champ · page ' + n + ' of 4</span></div>'; };
+    var cards = function (arr, cls) { return (arr || []).map(function (x) { return '<div class="ll-rc ' + cls + '">' + ic(x.icon) + '<div><b>' + esc(x.title) + '</b><p>' + esc(x.detail) + '</p>' + (x.cause ? '<p class="ll-cause"><b>Root cause:</b> ' + esc(x.cause) + '</p>' : '') + '</div></div>'; }).join(''); };
+    var bars = function (rows) { var mx = Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1])); return '<div class="ec-bars">' + rows.map(function (r) { return '<div class="ec-bar"><span>' + esc(r[0]) + '</span><i><b class="' + (r[2] || 'g') + '" style="width:' + (r[1] / mx * 100) + '%"></b></i><em>' + esc(r[3] != null ? r[3] : r[1]) + '</em></div>'; }).join('') + '</div>'; };
+    var byCat = Object.keys(F.by_cat || {}).map(function (k) { return [k, F.by_cat[k][0] + F.by_cat[k][1], F.by_cat[k][1] >= F.by_cat[k][0] ? 'r' : 'g', '👍 ' + F.by_cat[k][0] + '  🔧 ' + F.by_cat[k][1]]; }).sort(function (a, b) { return b[1] - a[1]; });
+    var story = K.parts5 ? K.parts5(D) : [];
+    var html = '<div id="llDoc" class="ll-doc"><div class="ll-bar"><b>📄 ' + esc(D.title) + '</b><span class="sp"></span>' +
+      (K.video ? '<button class="btn btn-sm" id="llVid" type="button">🎬 Play the 90-second video</button>' : '') + '<button class="btn btn-sm" id="llPrint" type="button">🖨 Print or save as PDF</button><button class="btn btn-sm" id="llWord" type="button">⬇ Word</button><button class="btn btn-sm" id="llClose" type="button">✕ Close</button></div><div class="ll-pages">' +
+      '<section class="ll-pg"><div class="ll-cover"><small>LESSONS LEARNED · ' + esc((F.year || '') + ' · ' + dmy(rep.at)) + '</small><h1>' + esc(D.title) + '</h1><p>' + esc(D.subtitle) + '</p></div><p class="ll-head">' + esc(D.headline) + '</p>' +
+        '<div class="ll-kpis">' + kpi('Environment', F.env + ' / 100', '', tone(F.env)) + kpi('Social', F.soc + ' / 100', '', tone(F.soc)) + kpi('Governance', F.gov + ' / 100', '', tone(F.gov)) + kpi('Report readiness', (F.readiness != null ? F.readiness + '%' : '–'), F.lessons + ' lessons · ' + F.actioned + ' actioned', tone(F.readiness || 0)) + '</div>' +
+        '<div class="ll-two"><div>' + (D.story || []).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div><div class="ll-gr"><h4>Scores out of 100</h4>' + bars([['Environment', F.env, F.env >= 50 ? 'g' : 'r'], ['Social', F.soc, F.soc >= 50 ? 'g' : 'r'], ['Governance', F.gov, F.gov >= 50 ? 'g' : 'r'], ['Overall ESG', F.esg, F.esg >= 50 ? 'g' : 'r']]) + '</div></div>' + foot(1) + '</section>' +
+      '<section class="ll-pg"><h2 class="ll-h2 good">👍 What went well</h2><div class="ll-rcs">' + cards(D.went_well, 'good') + '</div>' + (D.quote ? '<blockquote class="ll-q">“' + esc(D.quote) + '”</blockquote>' : '') + foot(2) + '</section>' +
+      '<section class="ll-pg"><h2 class="ll-h2 bad">🔧 What to improve</h2><div class="ll-rcs">' + cards(D.went_wrong, 'bad') + '</div><div class="ll-gr"><h4>Lessons by category</h4>' + bars(byCat) + '</div>' + foot(3) + '</section>' +
+      '<section class="ll-pg"><h2 class="ll-h2">➜ Recommendations for next year</h2><table class="ll-rec"><thead><tr><th>#</th><th>Recommendation</th><th>Owner</th><th>When</th><th>Applies to</th></tr></thead><tbody>' + (D.recommendations || []).map(function (r, i) { return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.title) + '</b><br><small>' + esc(r.detail) + '</small></td><td>' + esc(r.owner) + '</td><td>' + esc(r.when) + '</td><td>' + esc(r.applies_to) + '</td></tr>'; }).join('') + '</tbody></table>' +
+        '<div class="ll-two"><div><h4>📚 Checklist for next year\'s report</h4><ul class="ll-chk">' + (D.reuse || []).map(function (x) { return '<li>☐ ' + esc(x) + '</li>'; }).join('') + '</ul></div><div><h4>🎬 The story in 90 seconds</h4><div class="ll-story">' + story.map(function (s, i) { return '<p><b>' + (i + 1) + '. ' + esc(s.head) + '</b><br><small>' + esc(s.say) + '</small></p>'; }).join('') + '</div></div></div>' +
+        '<p class="muted" style="font-size:11px;margin-top:10px">Written by AI from this report\'s lessons, figures and registers. Check it before you share it.</p>' + foot(4) + '</section></div></div>';
+    document.body.insertAdjacentHTML('beforeend', html); document.body.classList.add('ll-open');
+    var close = function () { var d = document.getElementById('llDoc'); if (d) d.remove(); document.body.classList.remove('ll-open'); if (K.stop) K.stop(); };
+    document.getElementById('llClose').onclick = close;
+    document.getElementById('llPrint').onclick = function () { window.print(); };
+    document.getElementById('llWord').onclick = function () { word(rep).then(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = ('Lessons learned - ' + F.project).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 90) + '.docx'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800); }).catch(fail); };
+    var vb = document.getElementById('llVid'); if (vb) vb.onclick = function () { K.video(rep); };
+  }
+  var loadJs = function (src, ok) { return ok() ? Promise.resolve() : new Promise(function (res, rej) { var s0 = document.createElement('script'); s0.src = src; s0.onload = function () { ok() ? res() : rej(new Error('Could not load ' + src)); }; s0.onerror = function () { rej(new Error('Could not load the Word maker. Check the connection and try again.')); }; document.head.appendChild(s0); }); };
+  function word(rep) {
+    var D = rep.data, F = rep.facts;
+    return loadJs('vendor/docx.iife.js?v=951', function () { return !!window.docx; }).then(function () {
+      var X = window.docx, P = function (t, o) { return new X.Paragraph(Object.assign({ children: [new X.TextRun(Object.assign({ text: String(t || '') }, (o && o.run) || {}))] }, o || {})); }, H = function (t) { return new X.Paragraph({ text: t, heading: X.HeadingLevel.HEADING_2 }); };
+      var kids = [new X.Paragraph({ text: D.title, heading: X.HeadingLevel.TITLE }), P(D.subtitle), P(F.project + (F.year ? ' · ' + F.year : '')), P(D.headline, { run: { bold: true } }),
+        P('Environment ' + F.env + ' · Social ' + F.soc + ' · Governance ' + F.gov + ' (out of 100) · report readiness ' + (F.readiness != null ? F.readiness + '%' : '–') + ' · ' + F.lessons + ' lessons, ' + F.actioned + ' actioned')]
+        .concat((D.story || []).map(function (x) { return P(x); })).concat([H('What went well')]).concat([].concat.apply([], (D.went_well || []).map(function (x) { return [P(x.title, { run: { bold: true } }), P(x.detail)]; })))
+        .concat([H('What to improve')]).concat([].concat.apply([], (D.went_wrong || []).map(function (x) { return [P(x.title, { run: { bold: true } }), P(x.detail), P('Root cause: ' + (x.cause || ''), { run: { italics: true } })]; })))
+        .concat([H('Recommendations for next year')]).concat((D.recommendations || []).map(function (r, i) { return P((i + 1) + '. ' + r.title + ': ' + r.detail + ' (' + [r.owner, r.when, r.applies_to].filter(Boolean).join(' · ') + ')'); }))
+        .concat([H('Checklist for next year\'s report')]).concat((D.reuse || []).map(function (x) { return P('☐ ' + x); })).concat(D.quote ? [P('“' + D.quote + '”', { run: { italics: true } })] : []);
+      return X.Packer.toBlob(new X.Document({ creator: 'Project Champ', title: D.title, sections: [{ children: kids }] }));
+    });
   }
 
   /* ---------- the edit form (one modal for all three) ---------- */
@@ -174,7 +258,7 @@
         (type === 'R' ? two(sel('p', 'Probability (1 to 5)', [1, 2, 3, 4, 5]), sel('i', 'Impact (1 to 5)', [1, 2, 3, 4, 5])) : type === 'A' ? sel('impact', 'Impact if it does not hold', HML) : type === 'I' ? sel('priority', 'Priority', ['Critical', 'High', 'Medium', 'Low']) : '') +
         two(inp('owner', 'Owner', '', 'From the stakeholders or the team'), inp('date', DL[type], 'date')) + sel('status', 'Status', STATUS[type]) + area('action', type === 'I' ? 'Resolution' : 'Action', 'What will be done, by whom');
     } else { title = '📘 ' + (x ? 'Edit lesson' : 'New lesson');
-      F = two(sel('kind', 'Kind', ['To improve', 'Went well']), sel('cat', 'Category', CATS)) + area('what', 'What happened', 'e.g. Fuel card data came in three formats and took two weeks to clean') + area('cause', 'Why (root cause)') +
+      F = inp('title', 'Lesson (short title)', '', 'e.g. Ask suppliers for data in Q1, not Q3') + two(sel('kind', 'Kind', ['To improve', 'Went well']), sel('cat', 'Category', CATS)) + area('what', 'What happened', 'e.g. Fuel card data came in three formats and took two weeks to clean') + area('cause', 'Why (root cause)') +
         area('next', 'Next time', 'What to do differently, or keep doing') + areaSel + two(inp('owner', 'Owner'), inp('date', 'Date', 'date')) + sel('status', 'Status', ['Captured', 'Actioned']);
     }
     M.modal('<h2>' + esc(title) + '</h2><form id="ecF" class="champ-form">' + F + '<datalist id="ecOwners">' + owners().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
@@ -189,6 +273,24 @@
     var del = document.getElementById('ecDel');
     if (del) del.onclick = function () { M.confirmBox('Delete this item?', '“' + esc(x.name || x.title || x.what || '') + '” is removed from the register. This cannot be undone.', 'Delete', true).then(function (ok) { if (!ok) return;
       api('esgCtlDel', { id: rid, kind: kind, iid: x.id }).then(function (d) { done(d, 'Deleted'); }).catch(fail); }); };
+  }
+
+  /* ---------- ✨ the AI suggests stakeholders or RAID items from the report; the ticked ones are added one by one ---------- */
+  function aiSuggest(kind) {
+    if (!M.esgAi) return toast('Reload the page to use the AI.', true);
+    if (!aiSaved) { var me0 = S.id; return (M.esgFlush ? M.esgFlush() : Promise.resolve()).then(function () { if (S.id === me0) { aiSaved = true; try { aiSuggest(kind); } finally { aiSaved = false; } } }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); }
+    var rid = S.id, stk = kind === 'stk', les = kind === 'lessons';
+    M.esgAi.pick({ title: les ? '✨ Lessons suggested by AI' : stk ? '✨ Stakeholders suggested by AI' : '✨ RAID items found by AI', intro: les ? 'Champ reads this report\'s gaps, figures, RAID log, notes and stakeholders, and drafts lessons: what went well and what to improve.' : stk ? 'Champ looks at the industry, the country, the operations and the material topics for the groups you should engage.' : 'Champ reads the report\'s gaps and figures for risks, assumptions, issues and dependencies to producing it.',
+      payload: { mode: 'esgSuggest', esg: rid, what: kind },
+      rows: function (r) { return (r.items || []).map(function (x) { return { value: x, html: les
+        ? '<b>' + (x.kind === 'Went well' ? '👍 ' : '🔧 ') + esc(x.what || '') + '</b> <span class="muted">' + esc(x.cat || '') + (x.area && AREA[x.area] ? ' · ' + esc(AREA[x.area]) : '') + '</span><small>' + (x.cause ? 'Why: ' + esc(x.cause) + ' ' : '') + (x.next ? '➜ ' + esc(x.next) : '') + '</small>'
+        : stk
+        ? '<b>' + esc(x.name) + '</b> <span class="muted">' + esc(x.group || '') + (x.raci ? ' · ' + esc(x.raci) : '') + ' · interest ' + esc(x.interest || '') + ', influence ' + esc(x.influence || '') + '</span><small>' + esc(x.topics || '') + (x.why ? ' – ' + esc(x.why) : '') + '</small>'
+        : '<span class="rd-t rd-t' + esc(x.type) + '">' + ((TYPES[x.type] || TYPES.R)[2]) + ' ' + esc((TYPES[x.type] || TYPES.R)[0]) + '</span> <b>' + esc(x.title) + '</b>' + (x.area && AREA[x.area] ? ' <span class="muted">· ' + esc(AREA[x.area]) + '</span>' : '') + '<small>' + esc(x.detail || x.why || '') + (x.action ? ' → ' + esc(x.action) : '') + '</small>' }; }); },
+      apply: function (L) { var n = 0, td = today();
+        return L.reduce(function (p, x) { return p.then(function () { if (x._saved) return; var it = Object.assign({}, x); delete it.why; delete it._saved; if (les) { it.status = 'Captured'; it.date = td; it.source = 'ai'; } else if (!stk) { it.date = it.date || addDays(td, 14); it.status = ''; }
+          return api('esgCtlSave', { id: rid, kind: kind, item: it }).then(function (d) { x._saved = true; n++; CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; }); }); }, Promise.resolve())
+          .then(function () { if (S.id === rid) draw(); return n; }, function (e) { if (S.id === rid) draw(); throw e; }); } });
   }
 
   /* ---------- ⬇ a spreadsheet of the register (CSV, opens in Excel or Google Sheets) ---------- */
@@ -212,6 +314,16 @@
     var o = b.querySelector('[data-ec-open]'); if (o) o.onchange = function () { S.open = o.checked; draw(); };
     var q = b.querySelector('[data-ec-q]'); if (q) q.oninput = function () { S.q = q.value; var at = q.selectionStart; draw(); var q2 = S.box.querySelector('[data-ec-q]'); if (q2) { q2.focus(); try { q2.setSelectionRange(at, at); } catch (x) {} } };
     var c = b.querySelector('[data-ec-csv]'); if (c) c.onclick = csv;
+    b.querySelectorAll('[data-ec-llo]').forEach(function (h) { var t = function () { var o = llOf(S.id), k = h.getAttribute('data-ec-llo'); o.open[k] = !o.open[k]; draw(); }; h.onclick = t; h.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t(); } }; });
+    b.querySelectorAll('[data-ec-llact]').forEach(function (x) { x.onclick = function () { var it = reg().lessons.filter(function (y) { return y.id === x.getAttribute('data-ec-llact'); })[0]; if (!it) return; x.disabled = true; saveLesson(S.id, Object.assign({}, it, { status: it.status === 'Actioned' ? 'Captured' : 'Actioned' }), it.status === 'Actioned' ? 'Back to captured' : '✓ Actioned').catch(function (e) { x.disabled = false; fail(e); }); }; });
+    var libFind = function (k) { return ((llOf(S.id).lib || {}).lessons || []).filter(function (y) { return y.rid + ':' + y.iid === k; })[0]; };
+    b.querySelectorAll('[data-ec-libadd]').forEach(function (x) { x.onclick = function () { var l = libFind(x.getAttribute('data-ec-libadd')); if (l) { x.disabled = true; fromLib(l, 'lesson').catch(function () { x.disabled = false; }); } }; });
+    b.querySelectorAll('[data-ec-librisk]').forEach(function (x) { x.onclick = function () { var l = libFind(x.getAttribute('data-ec-librisk')); if (l) { x.disabled = true; fromLib(l, 'risk').catch(function () { x.disabled = false; }); } }; });
+    b.querySelectorAll('[data-ec-libno]').forEach(function (x) { x.onclick = function () { llOf(S.id).hide[x.getAttribute('data-ec-libno')] = 1; draw(); }; });
+    var lb = b.querySelector('[data-ec-lib]'); if (lb) lb.onclick = libraryModal;
+    var lr = b.querySelector('[data-ec-llrep]'); if (lr) lr.onclick = writeReport;
+    var lo = b.querySelector('[data-ec-llopen]'); if (lo) lo.onclick = function () { openReport(llOf(S.id).rep); };
+    b.querySelectorAll('[data-ec-ai]').forEach(function (x) { x.onclick = function () { aiSuggest(x.getAttribute('data-ec-ai')); }; });
   }
 
   M.esgCtl = { show: show, _: { rag: rag, quad: quad } };
