@@ -82,6 +82,8 @@ export function withLangMsgs(messages, l = reqLang()) {
 }
 export async function llmJson(messages, { maxTokens = 500, timeoutMs = aiTimeout(), temperature = 0.1, textOk = '' } = {}) {
   messages = withLangMsgs(messages);
+  // DeepSeek's JSON mode refuses a prompt that never says "json": make sure every call does
+  if (!messages.some((m) => /json/i.test(String(m.content || '')))) { const i = messages.findIndex((m) => m.role === 'system'); messages = messages.slice(); if (i >= 0) messages[i] = { ...messages[i], content: String(messages[i].content) + '\nReply with one JSON object only.' }; else messages.unshift({ role: 'system', content: 'Reply with one JSON object only.' }); }
   const L = llmSetup();
   if (!L) { const e = new Error('AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.'); e.code = 503; e.mbs = true; throw e; }
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs);

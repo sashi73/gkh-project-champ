@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 415,
+  "build": 416,
   "commit": "",
-  "branch": "esg-close",
+  "branch": "esg-ask-fix",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-11-30 10:20",
+  "builtAt": "2026-11-30 10:40",
   "site": ""
 };

@@ -2,7 +2,7 @@
    - ask anything about this company's ESG reporting, or ESG in general; the AI reads the report's figures, jurisdiction,
      registers (stakeholders, RAID log, lessons) and the documents on the right, and answers with its sources
    - every question and answer is kept for the whole team (newest open, older folded), and can be cleared
-   - an answer can suggest RAID items and stakeholders: tick them and they go into the Control registers
+   - an answer can suggest RAID items and stakeholders: a pop-up lists them ticked, and the ticked ones go into the Control registers
    - documents (PDF, Word, text) are read in the browser (M.piExtract, as for projects) and kept with this report
    Server: esgAskGet / esgAskClear / esgAskDocAdd / esgAskDocDel (netlify/lib/esg-ask.mjs); answers via M.esgBg (mode esgAsk, tab). */
 (function () {
@@ -32,8 +32,7 @@
     return '<div class="pi-a' + (f ? ' pi-folded' : '') + '"><div class="pi-q"><span class="pi-qt">“' + esc(e.q) + '”</span><button type="button" class="btn btn-sm" data-eafold="' + k + '" aria-expanded="' + !f + '">' + (f ? '▸' : '▾') + '</button></div>' +
       (f ? '' : '<div class="eai-a" style="max-width:none">' + fmt(e.a || e.answer) + '</div>' +
         ((e.sources || []).length ? '<small class="eai-src">Based on: ' + esc(e.sources.join(' · ')) + '</small>' : '') +
-        ((e.raid || []).length ? '<div class="ea-add"><b>🧩 For the RAID log</b>' + e.raid.map(function (x, j) { return '<label><input type="checkbox" data-eapick="' + k + ':r:' + j + '"' + (P['r' + j] ? ' checked' : '') + '> ' + esc(TYP[x.type] || '') + ' <b>' + esc(x.title) + '</b> <small class="muted">' + esc(x.detail || '') + '</small></label>'; }).join('') + '<button type="button" class="btn btn-sm btn-gold" data-eaaddr="' + k + '">Add the ticked ones to the RAID log</button></div>' : '') +
-        ((e.stakeholders || []).length ? '<div class="ea-add"><b>👥 For the stakeholders</b>' + e.stakeholders.map(function (x, j) { return '<label><input type="checkbox" data-eapick="' + k + ':s:' + j + '"' + (P['s' + j] ? ' checked' : '') + '> <b>' + esc(x.name) + '</b> <small class="muted">' + esc([x.group, x.why].filter(Boolean).join(' · ')) + '</small></label>'; }).join('') + '<button type="button" class="btn btn-sm btn-gold" data-eaadds="' + k + '">Add the ticked ones to the stakeholders</button></div>' : '') +
+        ((e.raid || []).length || (e.stakeholders || []).length ? '<div class="ea-add ea-sug"><span>✨ Suggested: ' + [(e.raid || []).length ? (e.raid.length + ' for the RAID log') : '', (e.stakeholders || []).length ? (e.stakeholders.length + ' stakeholder' + (e.stakeholders.length > 1 ? 's' : '')) : ''].filter(Boolean).join(' and ') + '</span><button type="button" class="btn btn-sm btn-gold" data-eapop="' + k + '">Review and add…</button></div>' : '') +
         '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' + (e.followups || []).map(function (q) { return '<button class="pi-chip" type="button" data-eafu="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>' +
         '<small class="muted" style="display:block;margin-top:6px">' + esc([e.by, e.at ? when(e.at) : '', (e.docs || []).length ? 'read ' + e.docs.join(', ') : ''].filter(Boolean).join(' · ')) + '</small>') + '</div>';
   }
@@ -56,16 +55,38 @@
     var tk = { q: q, n: ++S.seq }; S.pend[id] = tk; S.draft = ''; draw();
     var mine = function () { return S.pend[id] === tk; }, done = function () { if (mine()) delete S.pend[id]; };   // only this request clears its own report's pending state
     (M.esgFlush ? M.esgFlush() : Promise.resolve()).then(function () {
-      M.esgBg({ mode: 'esgAsk', esg: id, q: q, tab: true }, function (r) { var was = mine(); done(); if (!was || S.id !== id) return; S.d.log = (S.d.log || []).concat([r]).slice(-60); S.open = {}; draw(); },
+      M.esgBg({ mode: 'esgAsk', esg: id, q: q, tab: true }, function (r) { var was = mine(); done(); if (!was || S.id !== id) return; S.d.log = (S.d.log || []).concat([r]).slice(-60); S.open = {}; draw(); if ((r.raid || []).length || (r.stakeholders || []).length) pop(S.d.log.length - 1); },
         function (e) { var was = mine(); done(); if (!was || S.id !== id) return; S.draft = q; draw(); fail(e); });
     }, function (e) { var was = mine(); done(); if (!was || S.id !== id) return; S.draft = q; draw(); toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); });
   }
-  function addTo(kind, k) {
-    var e = (S.d.log || [])[k], id = S.id, P = S.picks[k] || {}, L = kind === 'raid' ? e.raid.filter(function (x, j) { return P['r' + j]; }) : e.stakeholders.filter(function (x, j) { return P['s' + j]; });
-    if (!L.length) return toast('Tick at least one first.', true);
-    var d0 = new Date(); d0.setDate(d0.getDate() + 14); var due = d0.toISOString().slice(0, 10), n = 0;
-    L.reduce(function (p, x) { return p.then(function () { return api('esgCtlSave', { id: id, kind: kind === 'raid' ? 'raid' : 'stk', item: kind === 'raid' ? { type: x.type, title: x.title, detail: 'From Ask AI: ' + (x.detail || '') + ' (question: ' + e.q.slice(0, 200) + ')', area: x.area, date: due } : { name: x.name, group: x.group, topics: x.why } }).then(function () { n++; }); }); }, Promise.resolve())
-      .then(function () { S.picks[k] = {}; draw(); toast(n + ' added to ' + (kind === 'raid' ? 'the RAID log' : 'the stakeholders')); }, function (er) { draw(); fail(er); });
+  // ✨ the AI's suggested RAID items and stakeholders in a pop-up, like the project plan: ticked by default, ones already in a register marked, the ticked ones go straight into the registers
+  var RG = { R: 'Risk', A: 'Assumption', I: 'Issue', D: 'Dependency' }, RC = { R: 'Responsible', A: 'Accountable', C: 'Consulted', I: 'Informed' };
+  var low = function (v) { return String(v || '').trim().toLowerCase(); };
+  function pop(k) {
+    var e = (S.d.log || [])[k], id = S.id; if (!e) return;
+    api('esgCtlGet', { id: id }).then(function (reg) {
+      var haveS = (reg.stk || []).map(function (x) { return low(x.name); }), haveR = (reg.raid || []).map(function (x) { return low(x.title); });
+      var R = e.raid || [], K = e.stakeholders || [], inR = function (x) { return haveR.indexOf(low(x.title)) >= 0; }, inK = function (x) { return haveS.indexOf(low(x.name)) >= 0; };
+      var cb = function (attr, j, have, label) { return have ? '<span class="pi-have" title="Already in the register">✓ Listed</span>' : '<input type="checkbox" class="pi-cb" ' + attr + '="' + j + '" checked aria-label="Add ' + esc(label) + '">'; };
+      M.modal('<h2>✨ Suggestions from Ask AI</h2><p class="muted" style="margin:-4px 0 10px">For “' + esc(String(e.q).slice(0, 160)) + '”. Untick any you don\'t want; the ticked ones go into the registers on the ESG &amp; Sustainability pane. You can edit them there.</p>' +
+        (K.length ? '<h3 style="margin:10px 0 6px">👥 Stakeholder register</h3><div class="table-wrap"><table class="pi-tbl"><thead><tr><th><input type="checkbox" data-eaall="s" checked aria-label="All stakeholders"></th><th>Name</th><th>Group</th><th>Role</th><th>RACI</th><th>Interest</th><th>Influence</th><th>Why</th></tr></thead><tbody>' +
+          K.map(function (x, j) { return '<tr><td>' + cb('data-eask', j, inK(x), x.name) + '</td><td><b>' + esc(x.name) + '</b></td><td>' + esc(x.group || '') + '</td><td>' + esc(x.role || '') + '</td><td><span class="raci raci-' + esc(x.raci || 'I') + '" title="' + esc(RC[x.raci] || '') + '">' + esc(x.raci || 'I') + '</span></td><td>' + esc(x.interest || '') + '</td><td>' + esc(x.influence || '') + '</td><td>' + esc(x.why || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+        (R.length ? '<h3 style="margin:14px 0 6px">🧩 RAID log</h3><div class="table-wrap"><table class="pi-tbl"><thead><tr><th><input type="checkbox" data-eaall="r" checked aria-label="All RAID items"></th><th>Type</th><th>Item</th><th>P</th><th>I</th><th>Priority</th><th>Action</th></tr></thead><tbody>' +
+          R.map(function (x, j) { return '<tr><td>' + cb('data-earr', j, inR(x), x.title) + '</td><td>' + esc(RG[x.type] || 'Risk') + '</td><td><b>' + esc(x.title) + '</b><br><small class="muted">' + esc(x.detail || '') + '</small></td><td>' + (x.p || 3) + '</td><td>' + (x.i || 3) + '</td><td>' + esc(x.priority || 'Medium') + '</td><td>' + esc(x.action || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+        '<div class="row" style="gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn" data-close>Not now</button><button type="button" class="btn btn-gold" id="eaPopGo">Add the ticked ones</button></div>');
+      document.querySelectorAll('[data-eaall]').forEach(function (a) { a.onchange = function () { document.querySelectorAll(a.getAttribute('data-eaall') === 's' ? '[data-eask]' : '[data-earr]').forEach(function (c) { c.checked = a.checked; }); }; });
+      document.getElementById('eaPopGo').onclick = function () {
+        var go = this, pS = [].map.call(document.querySelectorAll('[data-eask]:checked'), function (c) { return K[+c.getAttribute('data-eask')]; }), pR = [].map.call(document.querySelectorAll('[data-earr]:checked'), function (c) { return R[+c.getAttribute('data-earr')]; });
+        if (!pS.length && !pR.length) return toast('Tick at least one first.', true);
+        go.disabled = true; go.textContent = 'Adding…';
+        var d0 = new Date(); d0.setDate(d0.getDate() + 14); var due = d0.toISOString().slice(0, 10), nS = 0, nR = 0, why = ' (Ask AI: “' + String(e.q).slice(0, 160) + '”)';
+        var jobs = pS.map(function (x) { return function () { return api('esgCtlSave', { id: id, kind: 'stk', item: { name: x.name, group: x.group, role: x.role, raci: x.raci, interest: x.interest, influence: x.influence, topics: x.why, note: 'Suggested by Ask AI' + why } }).then(function () { nS++; }); }; })
+          .concat(pR.map(function (x) { return function () { return api('esgCtlSave', { id: id, kind: 'raid', item: { type: x.type, title: x.title, detail: (x.detail || '') + why, area: x.area, p: x.p, i: x.i, priority: x.priority, impact: x.i >= 4 ? 'High' : x.i <= 2 ? 'Low' : 'Medium', action: x.action, owner: x.owner, date: due } }).then(function () { nR++; }); }; }));
+        jobs.reduce(function (p0, f) { return p0.then(f); }, Promise.resolve()).then(function () {
+          M.closeModal(); toast([nS ? nS + ' added to the stakeholders' : '', nR ? nR + ' added to the RAID log' : ''].filter(Boolean).join(', ')); draw();
+        }, function (er) { go.disabled = false; go.textContent = 'Add the ticked ones'; fail(er); toast([nS ? nS + ' stakeholders' : '', nR ? nR + ' RAID items' : ''].filter(Boolean).join(' and ') + (nS || nR ? ' were added before the error' : ''), true); });
+      };
+    }).catch(fail);
   }
   function upload(files) {
     var id = S.id, box = document.getElementById('eaUp');
@@ -85,9 +106,7 @@
     var cl = function (keep) { var id = S.id; M.confirmBox(keep ? 'Keep only the 3 newest?' : 'Clear all the answers?', (keep ? 'The older answers' : 'Every question and answer') + ' on this report are cleared for everyone. The documents, the RAID log and the stakeholders stay.', keep ? 'Clear older' : 'Clear all', true).then(function (y) { if (!y) return;
       api('esgAskClear', { id: id, keep: keep ? 3 : 0 }).then(function (r) { if (S.id !== id) return; S.d.log = r.log; S.open = {}; S.picks = {}; draw(); toast(r.cleared + ' cleared'); }).catch(fail); }); };
     var c0 = document.getElementById('eaClear'); if (c0) c0.onclick = function () { cl(false); }; var c3 = document.getElementById('eaKeep'); if (c3) c3.onclick = function () { cl(true); };
-    b.querySelectorAll('[data-eapick]').forEach(function (x) { x.onchange = function () { var k = x.getAttribute('data-eapick').split(':'); S.picks[k[0]] = S.picks[k[0]] || {}; S.picks[k[0]][k[1] + k[2]] = x.checked; }; });
-    b.querySelectorAll('[data-eaaddr]').forEach(function (x) { x.onclick = function () { addTo('raid', +x.getAttribute('data-eaaddr')); }; });
-    b.querySelectorAll('[data-eaadds]').forEach(function (x) { x.onclick = function () { addTo('stk', +x.getAttribute('data-eaadds')); }; });
+    b.querySelectorAll('[data-eapop]').forEach(function (x) { x.onclick = function () { pop(+x.getAttribute('data-eapop')); }; });
     document.getElementById('eaFile').onchange = function () { upload([].slice.call(this.files)); this.value = ''; };
     b.querySelectorAll('[data-eadel]').forEach(function (x) { x.onclick = function () { var did = x.getAttribute('data-eadel'), id = S.id, dd = S.d.docs.filter(function (y) { return y.id === did; })[0]; if (!dd) return;
       M.confirmBox('Delete this document?', '“' + esc(dd.name) + '” is removed from this report. Answers already given stay.', 'Delete', true).then(function (y) { if (!y) return; api('esgAskDocDel', { id: id, did: did }).then(function () { if (S.id !== id) return; S.d.docs = S.d.docs.filter(function (z) { return z.id !== did; }); draw(); toast('Document deleted'); }).catch(fail); }); }; });
