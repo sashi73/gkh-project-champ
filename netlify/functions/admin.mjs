@@ -316,7 +316,7 @@ async function handle(req, context) {
         const CEO = await import('../lib/ceo.mjs'), r = await CEO.briefPdf(); return r.error ? bad(r.error, 404) : out(200, r);
       }
       // 🌿 ESG & Sustainability: reporting entities (an organisation and its reporting year), their E, S and G data, scores, standards and the AI-written documents (netlify/lib/esg.mjs). Open to every signed-in user.
-      case 'esgSchema': { const E = await import('../lib/esg.mjs'), CT = await import('../lib/countries.mjs'); return out(200, { indigenous: [...CT.INDIGENOUS], msLaw: [...CT.MS_LAW], sections: E.SECTIONS, industryGroups: E.INDUSTRY_GROUPS, countries: (await import('../lib/countries.mjs')).COUNTRIES, countryStd: (await import('../lib/countries.mjs')).COUNTRY_STD, globalStd: (await import('../lib/countries.mjs')).GLOBAL_STD, ownIssb: (await import('../lib/countries.mjs')).OWN_ISSB_CODES, countryFset: Object.fromEntries((await import('../lib/countries.mjs')).COUNTRIES.map((c) => [c[0], E.fsetFor(c[0])])), achAreas: E.ACH_AREAS, achStatus: E.ACH_STATUS, achPillars: E.ACH_PILLARS, stdGroups: E.STD_GROUPS, standards: E.STANDARDS, topics: E.TOPICS, factorSets: E.FACTOR_SETS, s3: E.S3_DEFAULTS, disclosures: E.DISCLOSURES, method: E.METHOD, avoidCats: E.AVOID_CATS, avoidStatus: E.AVOID_STATUS, avoidVerify: E.AVOID_VERIFY, creditTypes: E.CREDIT_TYPES, avoidTemplates: E.AVOID_TEMPLATES, schemes: E.CARBON_SCHEMES, cbamGoods: E.CBAM_GOODS, cbamFactor: E.CBAM_FACTOR, creditStds: E.CREDIT_STANDARDS, creditUses: E.CREDIT_USES, fields: E.fieldList(), sdgs: E.SDGS, topicsFull: E.TOPICS_FULL, iroKinds: E.IRO_KINDS, horizons: E.HORIZONS, sectorTopics: E.SECTOR_TOPICS }); }
+      case 'esgSchema': { const E = await import('../lib/esg.mjs'), CT = await import('../lib/countries.mjs'); return out(200, { topicLib: E.TOPIC_LIBRARY, indigenous: [...CT.INDIGENOUS], msLaw: [...CT.MS_LAW], sections: E.SECTIONS, industryGroups: E.INDUSTRY_GROUPS, countries: (await import('../lib/countries.mjs')).COUNTRIES, countryStd: (await import('../lib/countries.mjs')).COUNTRY_STD, globalStd: (await import('../lib/countries.mjs')).GLOBAL_STD, ownIssb: (await import('../lib/countries.mjs')).OWN_ISSB_CODES, countryFset: Object.fromEntries((await import('../lib/countries.mjs')).COUNTRIES.map((c) => [c[0], E.fsetFor(c[0])])), achAreas: E.ACH_AREAS, achStatus: E.ACH_STATUS, achPillars: E.ACH_PILLARS, stdGroups: E.STD_GROUPS, standards: E.STANDARDS, topics: E.TOPICS, factorSets: E.FACTOR_SETS, s3: E.S3_DEFAULTS, disclosures: E.DISCLOSURES, method: E.METHOD, avoidCats: E.AVOID_CATS, avoidStatus: E.AVOID_STATUS, avoidVerify: E.AVOID_VERIFY, creditTypes: E.CREDIT_TYPES, avoidTemplates: E.AVOID_TEMPLATES, schemes: E.CARBON_SCHEMES, cbamGoods: E.CBAM_GOODS, cbamFactor: E.CBAM_FACTOR, creditStds: E.CREDIT_STANDARDS, creditUses: E.CREDIT_USES, fields: E.fieldList(), sdgs: E.SDGS, topicsFull: E.TOPICS_FULL, iroKinds: E.IRO_KINDS, horizons: E.HORIZONS, sectorTopics: E.SECTOR_TOPICS }); }
       case 'esgPhotoPlan': {   // 📰 which pages of a magazine-style report get a photo, and what each shows (the AI decides: none to 20)
         const r = await (await import('../lib/stock.mjs')).photoPlan(body); return r.error ? bad(r.error, r.code || 400) : out(200, r); }
       case 'esgStockPhoto': {   // 🖼 a free stock photo for the report styles (netlify/lib/stock.mjs): searched and downloaded here, never from a URL the browser sends
@@ -364,6 +364,18 @@ async function handle(req, context) {
           const L = await U.list(); return out(200, { people: L.filter((u) => u.active !== false && u.name && ['person', 'email'].includes(u.kind || 'person')).map((u) => ({ name: u.name, role: u.role || '' })).concat(ctx.name && !L.some((u) => u.name === ctx.name) ? [{ name: ctx.name, role: ctx.role || '' }] : []).slice(0, 300) }); }
         const r = action === 'esgNotes' ? await EN.list(body.id) : action === 'esgNoteAdd' ? await EN.add(body.id, body, by, ctx.name || '') : await EN.set(body.id, body.nid, body, ctx, by);
         if (r.error) return bad(r.error, r.code || 400);
+        if ((action === 'esgNoteAdd' || (action === 'esgNoteSet' && !body.del && body.text != null)) && r.note && !r.note.raid) { const n = r.note,   /* a RAID tag added later, while editing the note, counts too; a note already in the log is not added twice */ T = (await import('../../assets/note-tags.js')).tagsIn(n.text), type = T.includes('blocker') || T.includes('issue') ? 'I' : T.includes('waiting') ? 'D' : T.includes('risk') ? 'R' : '';
+          if (type) {   // 🧩 a note tagged #risk, #issue, #blocker or #waiting goes into the RAID log too, linked back to the note
+            const EC = await import('../lib/esg-control.mjs'), ctl0 = (await EC.get(body.id).catch(() => ({}))) || {};
+            const names = [...new Set([...(await U.list().catch(() => [])).map((u) => u.name), ctx.name, ...((ctl0.stk || []).map((x) => x.name))].filter(Boolean))].sort((a, b) => b.length - a.length);   // longest first, so "Sashi Sivam" beats "Sashi"
+            const owner = names.find((nm) => n.text.includes('@' + nm)) || '';
+            let plain = String(n.text).replace(/(^|\s)#[\p{L}_]+/gu, ' '); names.forEach((nm) => { plain = plain.split('@' + nm).join(' '); });
+            plain = plain.replace(/\s+/g, ' ').trim() || n.text;
+            const rr = await EC.save(body.id, 'raid', { type, title: plain.slice(0, 190), detail: 'From a note' + (n.fldName ? ' on ' + n.fldName : '') + ' by ' + (ctx.name || by) + ': ' + n.text.slice(0, 900), area: EC.AREAS.includes(n.sec) ? n.sec : 'other', owner, date: n.due || '', priority: T.includes('blocker') ? 'Critical' : 'High', impact: 'High', p: 3, i: 4, note: n.id }, by).catch((e) => ({ error: e.message }));
+            if (rr.item) { const k = (rr.reg.raid || []).filter((x) => x.type === type), ref = type + (k.findIndex((x) => x.id === rr.item.id) + 1);
+              let linked = false; for (let t = 0; t < 2 && !linked; t++) linked = await EN.link(body.id, n.id, { raid: rr.item.id, raidRef: ref }).then(() => true, () => false);   // tried twice
+              n.raid = rr.item.id; n.raidRef = ref; if (!linked) r.raidError = 'The note is saved and in the RAID log as ' + ref + ', but the link on the note could not be saved.'; }
+            else r.raidError = 'The note is saved, but it could not be added to the RAID log' + (rr.error ? ': ' + rr.error : '') + '. Add it there by hand, or edit the note and save it again.'; } }
         r.you = by;   // who the notes are written as here, so the page knows which ones are yours
         if (action === 'esgNoteAdd') await A.audit(who, `ESG: a note on ${EN.SEC_NAME[r.note.sec] || r.note.sec} for ${r.name}`).catch(() => {});
         return out(200, r);
@@ -386,6 +398,14 @@ async function handle(req, context) {
         return out(200, { entity: e, calc: E.compute(e), cover: E.coverage(e).by, docs: { statement: st, report: rp } }); }
       case 'esgCreate': case 'esgSample': { const E = await import('../lib/esg.mjs'), r = action === 'esgSample' ? await E.sample(by) : await E.create(body, by); if (r.error) return bad(r.error, r.code || 400);
         await A.audit(who, `ESG: reporting entity ${action === 'esgSample' ? 'sample ' : ''}created: ${(r.entity.org || {}).name}`); return out(200, r); }
+      case 'esgAskGet': case 'esgAskClear': case 'esgAskDocAdd': case 'esgAskDocDel': {   // 🧠 the Ask AI tile of an ESG report (netlify/lib/esg-ask.mjs)
+        const EA = await import('../lib/esg-ask.mjs'), r = action === 'esgAskGet' ? await EA.get(body.id) : action === 'esgAskClear' ? await EA.clear(body.id, body.keep) : action === 'esgAskDocAdd' ? await EA.docAdd(body.id, body, ctx.name || by) : await EA.docDel(body.id, body.did);
+        if (r.error) return bad(r.error, r.code || 400);
+        if (action !== 'esgAskGet') await A.audit(who, 'ESG: Ask AI ' + (action === 'esgAskClear' ? 'answers cleared' : action === 'esgAskDocAdd' ? 'document added: ' + (r.doc || {}).name : 'document deleted')).catch(() => {});
+        return out(200, r); }
+      case 'esgImgPut': case 'esgImgGet': case 'esgImgDel': {   // 🏁 achievement photos (netlify/lib/esg.mjs)
+        const E = await import('../lib/esg.mjs'), r = action === 'esgImgPut' ? await E.imgPut(body.id, body.data) : action === 'esgImgGet' ? await E.imgGet(body.id, body.img) : await E.imgDel(body.id, body.img);
+        return r.error ? bad(r.error, r.code || 400) : out(200, r); }
       case 'esgLessonsLibrary': { if (ctx.scope) return bad('The lessons library is for staff logins.', 403); const EC = await import('../lib/esg-control.mjs'); return out(200, await EC.library(body.id, String(body.q || '').slice(0, 120), Number(body.limit) || 60)); }   // 📚 lessons from the other ESG reports
       case 'esgLessonsReportGet': { const E = await import('../lib/esg.mjs'); return out(200, { report: await E.lessonsReportGet(body.id) }); }
       case 'esgCtlGet': case 'esgCtlSave': case 'esgCtlDel': {   // 🧭 the Control registers of an ESG report: stakeholders, RAID log, lessons learned (netlify/lib/esg-control.mjs)
@@ -396,7 +416,9 @@ async function handle(req, context) {
         if (action !== 'esgCtlGet') { const it = r.item || {}; await A.audit(who, `ESG: ${lbl} ${action === 'esgCtlDel' ? 'deleted' : body.item && body.item.id ? 'changed' : 'added'}: ${String(it.name || it.title || it.what || '').slice(0, 80)}`).catch(() => {}); }
         return out(200, r);
       }
-      case 'esgSave': { const E = await import('../lib/esg.mjs'), r = await E.save(body.id, { rev: body.rev, patch: body.patch, source: clean(body.source, 80) }, by); if (r.error) return out(r.code || 400, { error: r.error, entity: r.entity }); return out(200, r); }
+      case 'esgSave': { const E = await import('../lib/esg.mjs'), r = await E.save(body.id, { rev: body.rev, patch: body.patch, source: clean(body.source, 80) }, by); if (r.error) return out(r.code || 400, { error: r.error, entity: r.entity });
+        if (body.patch && body.patch.org && r.entity) { const EC = await import('../lib/esg-control.mjs'); r.sponsor = await EC.syncSponsor(r.entity.id, r.entity.org, by).catch(() => null); }   // the contact person is the Sponsor
+        return out(200, r); }
       case 'esgDelete': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('Not found', 404);
         if (!(ctx.owner || e.by === by || ['CEO', 'PMO Director'].includes(ctx.role))) return bad('Only the person who created this report, the CEO or the super user can delete it.', 403);
         const r = await E.remove(e.id, by); await A.audit(who, `ESG: reporting entity deleted: ${r.name}`); return out(200, r); }

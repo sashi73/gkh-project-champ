@@ -35,7 +35,7 @@
       '.call{background:var(--tint);border-left:1.6mm solid var(--a2);border-radius:2.5mm;padding:4mm 5mm;margin:3mm 0;break-inside:avoid}.call b.t{display:block;color:var(--a1);margin-bottom:1mm}.call.dark{background:var(--a1);color:#fff}.call.dark b.t{color:var(--a4)}' +
       'table{width:100%;border-collapse:collapse;margin:2mm 0 4mm;font-size:7.6pt;break-inside:auto}th{background:var(--a1);color:#fff;text-align:left;padding:1.8mm 2.2mm;font-weight:600}td{padding:1.6mm 2.2mm;border-bottom:.2mm solid rgba(0,0,0,.12)}tr{break-inside:avoid}tr:nth-child(even) td{background:var(--tint)}' +
       'td.G{background:#15803D!important;color:#fff;text-align:center}td.A{background:#D97706!important;color:#fff;text-align:center}td.R{background:#B91C1C!important;color:#fff;text-align:center}td.tot{font-weight:700}' +
-      '.tnote{font-size:7pt;font-style:italic;opacity:.75;margin:-2mm 0 4mm}.cvnote{position:absolute;left:14mm;right:14mm;bottom:8mm;font-size:7pt;color:#fff;text-shadow:0 .4mm 1.5mm rgba(0,0,0,.6);z-index:5}.cvhead{position:absolute;right:14mm;top:22mm;text-align:right;font-size:7pt;color:#fff;text-shadow:0 .4mm 1.5mm rgba(0,0,0,.6);z-index:5}.fig{margin:3mm 0 5mm;text-align:center;break-inside:avoid}.fig img{max-width:100%;max-height:120mm;border-radius:2mm}.cap{font-size:7pt;text-transform:uppercase;letter-spacing:.05em;font-weight:600;opacity:.75;margin-bottom:1.5mm}' +
+      '.tnote{font-size:7pt;font-style:italic;opacity:.75;margin:-2mm 0 4mm}.cvnote{position:absolute;left:14mm;right:14mm;bottom:8mm;font-size:7pt;color:#fff;text-shadow:0 .4mm 1.5mm rgba(0,0,0,.6);z-index:5}.cvhead{position:absolute;right:14mm;top:22mm;text-align:right;font-size:7pt;color:#fff;text-shadow:0 .4mm 1.5mm rgba(0,0,0,.6);z-index:5}.fig{margin:3mm 0 5mm;text-align:center;break-inside:avoid}.fig img{max-width:100%;max-height:120mm;border-radius:2mm}.fig.bare img{border-radius:0;max-height:150mm}.cap{font-size:7pt;text-transform:uppercase;letter-spacing:.05em;font-weight:600;opacity:.75;margin-bottom:1.5mm}' +
       '.sign{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.sg{background:var(--tint);border-radius:3mm;padding:4mm 5mm;break-inside:avoid}.sg .ln{margin-top:10mm;border-top:.3mm solid currentColor;padding-top:1mm;font-size:6.5pt}' +
       '.strip{height:42mm;background-size:cover;background-position:center;margin:4mm -14mm -16mm;break-inside:avoid}.inph{height:60mm;background-size:cover;background-position:center;border-radius:3mm;margin:3mm 0 5mm;break-inside:avoid}' +
       '.toc li{list-style:none;display:flex;align-items:baseline;gap:3mm;padding:2.2mm 0;border-bottom:.25mm solid rgba(0,0,0,.12);font-size:10pt}.toc li i{flex:1}.toc li b{font-weight:600}.toc .pt{margin-top:4mm;font-size:7.5pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--a2);border:0}' +
@@ -79,7 +79,7 @@
       if (b.t === 'callout') return '<div class="call' + (b.dark ? ' dark' : '') + '">' + (b.title ? '<b class="t">' + esc(b.title) + '</b>' : '') + md(b.text || '') + '</div>';
       if (b.t === 'table') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + tbl(b);
       if (b.t === 'kv') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + tbl({ head: b.head || ['', ''], rows: (b.rows || []).map(function (r) { return [{ t: r[0], b: true }, r[1]]; }) });
-      if ((b.t === 'chart' || b.t === 'image') && b._img) return '<div class="fig">' + (b.title ? '<div class="cap">' + esc(b.title) + '</div>' : '') + '<img src="' + b._img.url + '" alt="' + esc(b.title || '') + '"></div>';
+      if ((b.t === 'chart' || b.t === 'image') && b._img) return '<div class="fig' + (b._img.bare ? ' bare' : '') + '">' + (b.title ? '<div class="cap">' + esc(b.title) + '</div>' : '') + '<img src="' + b._img.url + '" alt="' + esc(b.title || '') + '"></div>';
       if (b.t === 'sign') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + (b.intro ? '<p>' + esc(b.intro) + '</p>' : '') + '<div class="sign">' + (b.rows || []).map(function (r) { return '<div class="sg"><small>' + esc(r.role) + '</small><br><b>' + esc(r.name || ' ') + '</b><div class="ln">' + esc(WD('signature')) + ' · ' + esc(WD('date')) + '</div></div>'; }).join('') + '</div>';
       return '';
     }).join('');
@@ -117,10 +117,10 @@
       var inner = (ch.lead ? '<p class="lead">' + esc(ch.lead) + '</p>' : '') + blocks(D, ch, md, WD);
       var photoIn = ph && (st === 'national') ? '<div class="strip" style="background-image:url(' + ph + ')"></div>' : ph && (st === 'canopy' || st === 'aurora' || st === 'signal') ? '<div class="inph' + (st === 'aurora' ? ' duo' : st === 'signal' ? ' mono' : '') + '" style="background-image:url(' + ph + ')"></div>' : '';
       // a short chapter (little text, no table or figure) lets the next one follow on the same page: no near-empty pages
-      var next = chs[i + 1], short = inner.replace(/data:[^"')]+/g, '').length < 1600 && !/<table|class="fig"|class="cards"/.test(inner) && next && !next.divider;
+      var next = chs[i + 1], short = inner.replace(/data:[^"')]+/g, '').length < 1600 && !/<table|class="fig[" ]|class="cards"/.test(inner) && next && !next.divider;
       o.push('<section class="pg ch' + (short ? ' flow' : '') + (st === 'national' && i % 3 === 1 ? ' alt' : '') + '">' + tab + '<div class="body">' + (st === 'canopy' || st === 'aurora' || st === 'signal' ? photoIn : '') + inner + (st === 'national' ? photoIn : '') + '</div>' + foot(ch.no ? String(ch.no).padStart(2, '0') : '') + '</section>');
     });
-    return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(D.title || 'Report') + '</title><style>' + css(st) + '</style></head><body>' + o.join('') + '</body></html>';
+    return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(D.title || 'Report') + '</title><style>' + css(st) + '</style></head><body>' + o.join('') + (M.studio && M.studio._ && M.studio._.closingHtml ? M.studio._.closingHtml(D) : '') + '</body></html>';
   }
 
   // ---- 🖼 the photos: the user's first, then what the AI's plan asks for (each fetched once, made smaller in the browser)
@@ -153,12 +153,35 @@
     });
   }
 
+  // 🎨 a toolbar on the magazine tab (not printed): save it as a PDF, and the steps to open it in Canva, where every page becomes an editable page
+  function canvaBar(win, D) {
+    var d = win.document, file = String((D.title || 'ESG report') + ' magazine').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80);
+    d.head.insertAdjacentHTML('beforeend', '<style>.cbar{position:fixed;top:10px;right:10px;z-index:99;display:flex;gap:6px;font:600 13px/1.2 Poppins,Arial,sans-serif}.cbar button{border:0;border-radius:9px;padding:9px 13px;cursor:pointer;font:inherit;box-shadow:0 2px 10px rgba(0,0,0,.18)}.cbar .pdf{background:#fff;color:#111}.cbar .cv{background:linear-gradient(135deg,#00C4CC,#7D2AE8);color:#fff}' +
+      '.cpop{position:fixed;top:56px;right:10px;z-index:99;width:360px;max-width:calc(100vw - 20px);max-height:calc(100vh - 70px);overflow-y:auto;box-sizing:border-box;background:#fff;color:#1f2937;border-radius:12px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 Poppins,Arial,sans-serif}.cpop h3{margin:0 0 8px;font-size:15px}.cpop ol{margin:0 0 10px;padding-left:18px}.cpop li{margin-bottom:6px}.cpop .row{display:flex;gap:6px;justify-content:flex-end}.cpop button{border:1px solid #ddd;background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer;font:inherit}.cpop button.go{background:#7D2AE8;border-color:#7D2AE8;color:#fff}' +
+      '@media print{.cbar,.cpop{display:none!important}}</style>');
+    d.body.insertAdjacentHTML('beforeend', '<div class="cbar" role="toolbar" aria-label="Magazine"><button class="pdf" type="button" id="cbPdf">🖨 Save as PDF</button><button class="cv" type="button" id="cbCanva">🎨 Edit in Canva</button></div>');
+    d.title = file;   /* the PDF is saved under this name */
+    d.getElementById('cbPdf').onclick = function () { win.print(); };
+    d.getElementById('cbCanva').onclick = function () {
+      var old = d.getElementById('cbPop'); if (old) { old.remove(); return; }
+      d.body.insertAdjacentHTML('beforeend', '<div class="cpop" id="cbPop" role="dialog" aria-label="Edit in Canva"><h3>🎨 Open this magazine in Canva</h3><ol>' +
+        '<li><b>Save it as a PDF</b>: press Save as PDF, choose <i>Save as PDF</i> as the printer, paper A4, margins None, and tick <i>Background graphics</i>.</li>' +
+        '<li><b>Import it into Canva</b>: on Canva\'s home page press <i>Upload</i> (or drag the PDF onto the page), or <i>Create a design › Import file</i>.</li>' +
+        '<li><b>Edit it</b>: every page becomes a Canva page. Swap a photo by dragging one from <i>Uploads</i> or <i>Photos</i> onto it, and click any text to change it.</li></ol>' +
+        '<p style="margin:0 0 10px;color:#6b7280;font-size:12px">Canva may set some text in a similar font; your brand fonts can be picked in Canva.</p>' +
+        '<div class="row"><button type="button" id="cbClose">Close</button><button type="button" id="cbPdf2">1. Save as PDF</button><button type="button" class="go" id="cbOpen">2. Open Canva</button></div></div>');
+      d.getElementById('cbClose').onclick = function () { d.getElementById('cbPop').remove(); };
+      d.getElementById('cbPdf2').onclick = function () { win.print(); };
+      d.getElementById('cbOpen').onclick = function () { win.open('https://www.canva.com/', '_blank', 'noopener'); };
+    };
+  }
   // 📰 make it: the same document, prepared as for the PDF (charts drawn), photos found, then printed from a new tab
   function make(D, win, st, say) {
     (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); });   // decided in English, before the text is translated
     st = STYLES[st] ? st : 'national'; var S = M.studio._;
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       var h = build(D, st, P, S.md, S.WD); win.document.open(); win.document.write(h); win.document.close();
+      try { canvaBar(win, D); } catch (e) { /* the toolbar is a help, never in the way of the magazine */ }
       setTimeout(function () { try { win.focus(); win.print(); } catch (e) { /* the user prints from the tab */ } }, 1200);
       return { printed: true, photos: Object.keys(P.ch).length + (P.cover ? 1 : 0), plan: P.plan && P.plan.source, html: h };
     });
@@ -170,5 +193,5 @@
     var h = build(D, STYLES[st] ? st : 'national', { ch: {} }, S.md, S.WD); if (pages === 1) h = h.replace(/<section class="pg ch[\s\S]*<\/section>/, '');
     return h;
   }
-  M.mag = { styles: function () { return Object.keys(STYLES).map(function (k) { return { id: k, name: STYLES[k][0], about: STYLES[k][1] }; }); }, make: make, preview: preview, build: build };
+  M.mag = { styles: function () { return Object.keys(STYLES).map(function (k) { return { id: k, name: STYLES[k][0], about: STYLES[k][1] }; }); }, make: make, preview: preview, build: build, canvaBar: canvaBar };
 })();

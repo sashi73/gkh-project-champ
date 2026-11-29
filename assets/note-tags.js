@@ -7,12 +7,13 @@ export const TAGS = [
   { id: 'decision', i: '⚖️', c: '#7C3AED', n: 'Decision', m: 'A decision is needed from someone.' },
   { id: 'waiting', i: '⏳', c: '#CA8A04', n: 'Waiting', m: 'Waiting on someone outside the team: supplier, client, approval.' },
   { id: 'action', i: '✅', c: '#2563EB', n: 'Action', m: 'A specific to-do for someone.' },
+  { id: 'proof', i: '📎', c: '#0E7490', n: 'Proof', m: 'Evidence behind a figure or claim: an invoice, meter reading, certificate or photo, for the assurer.' },
   { id: 'risk', i: '⚠️', c: '#B45309', n: 'Risk', m: 'Might go wrong: worth watching.' },
   { id: 'idea', i: '💡', c: '#0D9488', n: 'Idea', m: 'An improvement idea (kaizen).' },
   { id: 'fyi', i: 'ℹ️', c: '#64748B', n: 'FYI', m: 'For information: no action needed.' }
 ];
 const BY = Object.fromEntries(TAGS.map((t) => [t.id, t]));
-const ALIAS = { block: 'blocker', blocked: 'blocker', blockers: 'blocker', issues: 'issue', risks: 'risk', decide: 'decision', wait: 'waiting', todo: 'action', actions: 'action', ideas: 'idea', info: 'fyi' };
+const ALIAS = { block: 'blocker', blocked: 'blocker', blockers: 'blocker', issues: 'issue', risks: 'risk', decide: 'decision', wait: 'waiting', todo: 'action', actions: 'action', ideas: 'idea', info: 'fyi', evidence: 'proof', proofs: 'proof' };
 export const tagOf = (w) => { const k = String(w || '').toLowerCase(); return BY[k] || BY[ALIAS[k]] || null; };
 // the tags in a note, in the list's order, each once
 export function tagsIn(text) {

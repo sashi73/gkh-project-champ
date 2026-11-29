@@ -418,4 +418,9 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 407 | 1.0.407| 2026-11-30 01:49| carbon-markets| `e18db8c` | Merge remote-tracking branch 'champ/main' into carbon-markets |
 | 408 | 1.0.408| 2026-11-30 01:59| carbon-markets| `d7e5f30` | Carbon markets PR: review fixes (banner knows AU/UK/UAE in capitals, rights note waits for its country, Najd's SAR 90 replaces the old 0, to |
 | 409 | 1.0.409| 2026-11-30 02:09| carbon-markets| `45a099c` | Review fixes: country codes never change the form while typing, the top-up picks the sample's own year, prices someone set are kept |
-| 410 | 1.0.410 | 2026-11-30 02:19 | carbon-markets | _this commit_ | _see git log_ |
+| 410 | 1.0.410| 2026-11-30 02:19| carbon-markets| `63f1530` | ESG: carbon markets for three sample companies, and the jurisdiction shown on every company (#185) |
+| 411 | 1.0.411| 2026-11-30 08:31| sdg-art| `450700b` | SDG artwork from the supplied high-resolution graphics, and the magazine opens in Canva |
+| 412 | 1.0.412| 2026-11-30 09:09| sdg-art| `1422ec1` | SDG wheel blends with any page (transparent PNG, no frame, PNG kept in the PDF and Word); add a topic: pick from 36 more topics (filled in f |
+| 413 | 1.0.413| 2026-11-30 09:36| esg-tags-ach| `2887688` | ESG: note tags with #proof and RAID hand-off, achievement photos and AI help, the Ask AI tile; review fixes |
+| 414 | 1.0.414| 2026-11-30 10:01| esg-close| `f1fb210` | ESG: Conclusion and Looking ahead, Disclaimer page, back cover; review fixes |
+| 415 | 1.0.415 | 2026-11-30 10:20 | esg-close | _this commit_ | _see git log_ |

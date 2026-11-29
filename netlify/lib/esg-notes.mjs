@@ -62,3 +62,9 @@ export async function forMe(isMine) {
   return out;
 }
 export async function markDone(id, nid, by) { return set(id, nid, { done: true }, null, by); }
+
+// 🧩 remember the RAID item a note became (set by admin.mjs when a note is tagged #risk, #issue, #blocker or #waiting)
+export async function link(id, nid, o) {
+  id = String(id || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24);
+  await kv.update(key(id), (x) => { const n = (x.notes || []).find((q) => q.id === nid); if (n) { n.raid = String(o.raid || '').slice(0, 24); n.raidRef = String(o.raidRef || '').slice(0, 8); } return x; }, () => ({ notes: [] }));
+}

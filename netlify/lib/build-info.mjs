@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 410,
+  "build": 415,
   "commit": "",
-  "branch": "carbon-markets",
+  "branch": "esg-close",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-11-30 02:19",
+  "builtAt": "2026-11-30 10:20",
   "site": ""
 };

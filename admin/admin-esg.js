@@ -27,7 +27,7 @@
     ['Governance', 'egov', [['board', 'Board'], ['ethics', 'Ethics & risk'], ['certs', 'Certifications']]],
     ['Carbon avoidance & credits', 'eavoid', [['avoid', 'Avoided emissions'], ['credits', 'Carbon credits'], ['pricing', 'Pricing & CBAM']]],
     ['Control', 'ectl', [['stake', 'Stakeholders'], ['raid', 'RAID log'], ['lessons', 'Lessons learned']]],
-    ['Reporting', 'erep', [['statement', 'Statement'], ['report', 'ESG report'], ['records', 'Records']]]];
+    ['Reporting', 'erep', [['statement', 'Statement'], ['report', 'ESG report'], ['records', 'Records'], ['ask', 'Ask AI']]]];
   var ICO = {
     overview: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     org: '<path d="M4 21V5l8-3 8 3v16"/><path d="M9 21v-5h6v5M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01"/>', standards: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12l2 2 4-4M10 17h6"/>',
@@ -40,6 +40,7 @@
     ethics: '<path d="M12 3 4 6v6c0 4.5 3.3 8 8 9 4.7-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>', certs: '<circle cx="12" cy="9" r="6"/><path d="m9 14.5-2 6.5 5-3 5 3-2-6.5"/>',
     avoid: '<path d="M12 21c-4-3-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-3 8-7 11z"/><path d="M9 11.5c1.5-1 4.5-1 6 0M12 7v8"/>', pricing: '<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/><path d="M18 14.5v3M16.8 16h2.4"/>', credits: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/>',
     statement: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 10h7M9 14h7M9 18h4"/>', report: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h12M9 7h6M9 11h6"/>', records: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>' };
+  ICO.ask = '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>';
   ICO.stake = '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/>';
   ICO.raid = '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>';
   ICO.lessons = '<path d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3z"/><path d="M9.5 20h5M10.5 22h3"/>';
@@ -130,7 +131,7 @@
       '<span class="esg-saved muted" id="esgSaved" aria-live="polite"></span>' + (o.name ? '<a class="btn btn-sm" id="esgVault" href="#svault/' + esc(String(o.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)) + '/performance" title="This company\'s Sustainability vault: data by month, evidence, suppliers, progress">🗄 Vault</a>' : '') + '<button class="btn btn-sm btn-ai" id="esgAsk" type="button" title="Ask about this report or ESG in general">✨ Ask AI</button><button class="btn btn-sm" id="esgImp" type="button">📥 Import</button><button class="btn btn-sm" id="esgDel" type="button" title="Delete this ESG report">🗑</button></div>' +
       '<div id="esgJur">' + jurHtml() + '</div><div class="grid pkpis" id="esgTiles">' + tilesHtml() + '</div>' + tabsHtml() + '<div id="esgBody"></div>';
     $('#esgImp').onclick = function () { flush().catch(function () {}); importModal(); };
-    $('#esgAsk').onclick = function () { if (!M.esgAi) return toast('Reload the page to use Ask AI.', true); var aid = V.id; flush().then(function () { if (V.id !== aid) return; M.esgAi.ask(V.id, V.e, V.tab); }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); };
+    $('#esgAsk').onclick = function () { if (!M.esgAi) return toast('Reload the page to use Ask AI.', true); var aid = V.id; flush().then(function () { if (V.id !== aid) return; location.hash = '#esg/' + encodeURIComponent(V.id) + '/ask'; }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); };
     $('#esgDel').onclick = function () { M.confirmBox('Delete this ESG report?', 'This deletes <b>' + esc(o.name || 'this report') + '</b>, its data, its AI narratives and its history. It cannot be undone.', 'Delete', true).then(function (ok) { if (!ok) return; api('esgDelete', { id: V.id }).then(function () { V.e = null; toast('Deleted'); location.hash = '#esg'; }).catch(fail); }); };
     var on = view().querySelector('#planTabs .tab.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (x) {}
     body();
@@ -148,9 +149,12 @@
     else if (t === 'statement' || t === 'report') b.innerHTML = docTab(t);
     else if (t === 'records') b.innerHTML = recordsTab();
     else if (CTL[t]) b.innerHTML = '<div id="esgCtl"><div class="empty">Loading…</div></div>';
+    else if (t === 'ask') b.innerHTML = '<div id="esgAskBox"></div>';
+    else if (t === 'org') b.innerHTML = formTab(t) + brandCard();
     else b.innerHTML = formTab(t);
     wire(b);
     if (M.esgNotes && M.esgNotes.fields) M.esgNotes.fields();   // 🗒 the field note buttons after every redraw
+    if (t === 'ask') { if (M.esgAsk) M.esgAsk.show($('#esgAskBox'), V.id); else $('#esgAskBox').innerHTML = '<div class="empty">Reload the page to open Ask AI.</div>'; }
     if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
   }
   // after a save: the tiles and the live results change, the fields being typed in stay as they are
@@ -551,17 +555,38 @@
       '<p class="muted" style="font-size:13px;margin:6px 0 0"><b>Impact</b>: how much the organisation affects people and the planet (GRI 3, ESRS impact materiality). <b>Financial</b>: how much the topic can affect cash flows, cost of capital or value (IFRS S1, ESRS financial materiality). Rating both is double materiality. Press a topic for its references, the kind of impact, horizon, stakeholders and response.</p></div>' +
       '<div class="card esg-list">' + rows + '</div></div><div><div class="card" id="esgLive">' + live('material') + '</div></div></div>';
   }
-  // ＋ a topic of the organisation's own: name, pillar, what it covers, references
+  // ＋ a topic of the organisation's own: picked from the library (📚, filled in for you) or typed; never a second copy of a topic already there
+  var STOPW = { and: 1, the: 1, of: 1, for: 1, with: 1, our: 1, its: 1, in: 1, on: 1, to: 1 };
+  var toks = function (t) { return String(t || '').toLowerCase().replace(/&/g, ' and ').split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && !STOPW[w]; }).map(function (w) { return w.replace(/(ies)$/, 'y').replace(/s$/, ''); }); };
+  function dupOf(name, skipId) {   // the topic already on the page that this name repeats, or null
+    var a = toks(name), nm0 = String(name || '').trim().toLowerCase(); if (!nm0) return null; var A = {}; a.forEach(function (w) { A[w] = 1; });
+    var all = (SC.topicsFull || []).map(function (t) { return { id: t[0], name: t[1], pillar: t[2] }; }).concat((V.e.matx || []).filter(function (x) { return x.id !== skipId; }).map(function (x) { return { id: x.id, name: x.name, pillar: x.pillar, own: true }; }));
+    return all.filter(function (t) { var b = toks(t.name), B = {}, both = 0; b.forEach(function (w) { B[w] = 1; }); Object.keys(B).forEach(function (w) { if (A[w]) both++; }); var u = Object.keys(Object.assign({}, A, B)).length;
+      if (String(t.name || '').trim().toLowerCase() === nm0) return true; if (!a.length) return false;   // short or non-English names: the exact name only
+      return a.join(' ') === b.join(' ') || (u && both / u >= 0.6) || (both >= 2 && (both === Object.keys(A).length || both === Object.keys(B).length)); })[0] || null;
+  }
   function matxEdit(k) {
-    var t = k ? (V.e.matx || []).filter(function (y) { return y.id === k; })[0] : null, sub = (V.subs || {}).material || 'E', eid = V.id;
+    var t = k ? (V.e.matx || []).filter(function (y) { return y.id === k; })[0] : null, sub = (V.subs || {}).material || 'E', eid = V.id, PN = { E: 'Environment', S: 'Social', G: 'Governance' };
     if (!t && (V.e.matx || []).length >= 30) return toast('A report can have 30 topics of its own: remove one first.', true);
-    M.modal('<h2>' + (t ? '✎ Edit topic' : '＋ Add a material topic') + '</h2><p class="muted">For a topic that matters to this organisation but is not on the sector list, e.g. haze and open burning, river water quality, or AI ethics. You rate it like any other topic.</p>' +
-      '<form id="mxF" class="champ-form"><label>Topic<input name="tname" required maxlength="100" value="' + esc(t ? t.name : '') + '" placeholder="e.g. Haze and open burning"></label>' +
-      '<label>Pillar<select name="pillar">' + [['E', 'Environment'], ['S', 'Social'], ['G', 'Governance']].map(function (p) { return '<option value="' + p[0] + '"' + ((t ? t.pillar : sub) === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select></label>' +
+    var LIB = (SC.topicLib || []).filter(function (x) { return !dupOf(x[0], k); });   // the library, less what is already on the page
+    M.modal('<h2>' + (t ? '✎ Edit topic' : '＋ Add a material topic') + '</h2><p class="muted">Pick one from the list (what it covers and the references are filled in for you), or type a topic of your own. Topics already on the page are not offered again.</p>' +
+      '<form id="mxF" class="champ-form">' + (t ? '' : '<label>📚 Pick from the list <span class="muted" style="font-weight:400">(' + LIB.length + ' more topics)</span><input id="mxQ" type="search" placeholder="🔎 Search, e.g. haze, migrant workers, plastic" autocomplete="off"></label>' +
+        '<select id="mxL" size="6" aria-label="Topics to pick from" style="width:100%;margin:-4px 0 8px">' + ['E', 'S', 'G'].map(function (p) { var G = LIB.filter(function (x) { return x[1] === p; }); return G.length ? '<optgroup label="' + PN[p] + '">' + G.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[0]) + '</option>'; }).join('') + '</optgroup>' : ''; }).join('') + '</select>' +
+        '<p class="muted" style="margin:0 0 6px;font-size:12.5px">…or type your own:</p>') +
+      '<label>Topic<input name="tname" required maxlength="100" value="' + esc(t ? t.name : '') + '" placeholder="e.g. Haze and open burning" autocomplete="off"></label><p class="err" id="mxDup" role="alert" style="margin:-4px 0 8px" hidden></p>' +
+      '<label>Pillar<select name="pillar">' + ['E', 'S', 'G'].map(function (p) { return '<option value="' + p + '"' + ((t ? t.pillar : sub) === p ? ' selected' : '') + '>' + PN[p] + '</option>'; }).join('') + '</select></label>' +
       '<label>What it covers<textarea name="desc" rows="3" maxlength="300">' + esc(t ? t.desc : '') + '</textarea></label><label>References (optional)<input name="refs" maxlength="120" value="' + esc(t ? t.refs : '') + '" placeholder="e.g. GRI 305 · ESRS E2"></label>' +
       '<div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-gold" type="submit">' + (t ? 'Save' : 'Add the topic') + '</button></div></form>');
-    var f = document.getElementById('mxF'); setTimeout(function () { f.tname.focus(); }, 30);
-    f.onsubmit = function (ev) { ev.preventDefault(); var o = { name: f.tname.value.trim(), pillar: f.pillar.value, desc: f.desc.value.trim(), refs: f.refs.value.trim() }; if (!o.name) return;
+    var f = document.getElementById('mxF'), dupBox = document.getElementById('mxDup'), lst = document.getElementById('mxL'), q = document.getElementById('mxQ');
+    var check = function () { var d = dupOf(f.tname.value, k); if (!d) { dupBox.hidden = true; return null; }
+      dupBox.hidden = false; dupBox.innerHTML = '“' + esc(d.name) + '” is already on the page (' + PN[d.pillar] + (d.own ? ', added by you' : '') + '): rate it there instead. <button type="button" class="btn btn-sm" id="mxGo">Show it</button>';
+      document.getElementById('mxGo').onclick = function () { M.closeModal(); V.subs = V.subs || {}; V.subs.material = d.pillar; V.open.mat = d.id; body(); }; return d; };
+    f.tname.oninput = check;
+    if (lst) { lst.onchange = function () { var x = LIB.filter(function (y) { return y[0] === lst.value; })[0]; if (!x) return; f.tname.value = x[0]; f.pillar.value = x[1]; f.desc.value = x[2]; f.refs.value = x[3]; check(); };
+      q.oninput = function () { var w = q.value.trim().toLowerCase(); [].forEach.call(lst.querySelectorAll('option'), function (o) { var x = LIB.filter(function (y) { return y[0] === o.value; })[0]; o.hidden = !!w && (x[0] + ' ' + x[2] + ' ' + x[3]).toLowerCase().indexOf(w) < 0; }); };
+      q.onkeydown = function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); lst.focus(); } }; }
+    setTimeout(function () { (q || f.tname).focus(); }, 30);
+    f.onsubmit = function (ev) { ev.preventDefault(); var o = { name: f.tname.value.trim(), pillar: f.pillar.value, desc: f.desc.value.trim(), refs: f.refs.value.trim() }; if (!o.name) return; if (check()) return;
       if (V.id !== eid) { M.closeModal(); return; } V.e.matx = V.e.matx || []; var t2 = k ? V.e.matx.filter(function (y) { return y.id === k; })[0] : null;   // the saved list may have been replaced while the form was open
       if (k && !t2) { M.closeModal(); return toast('That topic was removed meanwhile.', true); } if (t2) Object.assign(t2, o); else { o.id = 'x' + rid().slice(0, 10).toUpperCase(); V.e.matx.push(o); V.open.mat = o.id; }
       V.subs = V.subs || {}; V.subs.material = o.pillar; M.closeModal(); touch('matx'); body(); toast(t ? 'Topic saved' : 'Topic added: rate its impact and financial effect'); };
@@ -604,6 +629,17 @@
         return '<tr><td>' + esc(x.label) + '</td><td class="r muted">' + nf(x.prev, 2) + ' → <b>' + nf(x.now, 2) + '</b> <small>' + esc(x.unit || '') + '</small></td><td class="r"><span class="pill t-' + (x.better === 'better' ? 'green' : x.better === 'worse' ? 'red' : '') + '">' + esc(chg(x)) + '</span></td></tr>'; }).join('') + '</tbody></table>'; }).join('') +
       '<p class="muted" style="font-size:12px;margin:10px 0 0">These lead each pillar in the statement and the report, beside your achievements, so readers see what was done before what is planned.</p>';
   }
+  // 🖼 achievement photos: fetched once, kept for the session
+  var IMGC = {}, IMGP = {};
+  function imgLoad(id, k) { if (IMGC[k]) return Promise.resolve(IMGC[k]); return IMGP[k] || (IMGP[k] = api('esgImgGet', { id: id, img: k }).then(function (r0) { IMGC[k] = r0.url; return r0.url; }, function () { delete IMGP[k]; return null; })); }
+  function achAiShow(aid, r0) {   // ✨ what the AI wrote, to take or leave
+    M.modal('<h2>✨ The AI\'s draft</h2><p class="muted" style="margin:-4px 0 10px">Check the figures before you use it. Nothing is saved until you press Use it.</p><form id="aaF" class="champ-form"><label>Result<input name="result" maxlength="400" value="' + esc(r0.result || '') + '"></label><label>The story for the report<textarea name="story" rows="7" maxlength="1500">' + esc(r0.story || '') + '</textarea></label>' +
+      (r0.measure && r0.measure.metric ? '<label class="row" style="gap:8px;font-weight:400"><input type="checkbox" name="meas" checked> Also set the measure: ' + esc(r0.measure.metric) + (r0.measure.unit ? ' (' + esc(r0.measure.unit) + ')' : '') + ', better when ' + esc(r0.measure.better) + '</label>' : '') +
+      '<div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-gold" type="submit">Use it</button></div></form>');
+    var f = document.getElementById('aaF'); f.onsubmit = function (ev) { ev.preventDefault(); var a = (V.e.achieve || []).filter(function (y) { return y.id === aid; })[0]; if (!a) { M.closeModal(); return toast('That achievement is not there any more.', true); }
+      a.result = f.result.value.trim(); a.story = f.story.value.trim(); if (f.meas && f.meas.checked && !a.metric) { a.metric = r0.measure.metric; a.unit = a.unit || r0.measure.unit; a.better = r0.measure.better; }
+      M.closeModal(); touch('achieve'); if (V.tab === 'achieve') { var y = scrollY; body(); scrollTo(0, y); } toast('Result and story added: check them, then they go into the report'); };
+  }
   function achieveTab() {
     var L = V.e.achieve || [], K = (PROG[V.e.id] || {}).kpis || [];
     var head = '<span>What we did</span><span>Pillar · area</span><span>Status</span><span class="r">Result</span><span></span>';
@@ -614,8 +650,11 @@
         '<label>Area<select data-ah="area"><option value="">–</option>' + opts(areas, x.area) + '</select></label><label>Status<select data-ah="status">' + opts(SC.achStatus || ['Done', 'Under way'], x.status || 'Done') + '</select></label><label>When' + inp('data-ah', 'when', x.when, ' maxlength="30" placeholder="e.g. March 2026"') + '</label>' +
         '<label class="full">Result' + inp('data-ah', 'result', x.result, ' maxlength="400" placeholder="What changed because of it, in a sentence, with a figure if you have one"') + '</label>' +
         '<label>Measure (optional)' + inp('data-ah', 'metric', x.metric, ' maxlength="100" placeholder="e.g. Fuel efficiency"') + '</label><label>Last year' + numIn('data-ah', 'prev', x.prev, x.unit || '') + '</label><label>This year' + numIn('data-ah', 'now', x.now, x.unit || '') + '</label>' +
-        '<label>Unit' + inp('data-ah', 'unit', x.unit, ' maxlength="40" placeholder="L per 100 RTK, %, t…"') + '</label><label>Better when<select data-ah="better">' + opts(['lower', 'higher'], x.better || 'lower') + '</select></label></div>' +
-        '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn btn-sm" type="button" data-ahdel="' + i + '">🗑 Remove</button></div>'; };
+        '<label>Unit' + inp('data-ah', 'unit', x.unit, ' maxlength="40" placeholder="L per 100 RTK, %, t…"') + '</label><label>Better when<select data-ah="better">' + opts(['lower', 'higher'], x.better || 'lower') + '</select></label>' +
+        '<label class="full">The story for the report <span class="muted" style="font-weight:400">(optional: what was done, why it mattered, the result, what comes next)</span><textarea data-ah="story" rows="4" maxlength="1500" placeholder="A short paragraph the ESG report tells about this achievement">' + esc(x.story || '') + '</textarea></label>' +
+        '<div class="full ah-ph"><b>Photos</b> <span class="muted">' + (x.photos || []).length + ' of 3 · shown with this achievement in the ESG report</span><div class="ah-phr">' + (x.photos || []).map(function (p, j) { return '<figure class="ah-phf"><img data-imgid="' + esc(p.id) + '" alt="' + esc(p.cap || x.what || 'Achievement photo') + '"' + (IMGC[p.id] ? ' src="' + IMGC[p.id] + '"' : '') + '><input data-ahcap="' + i + ':' + j + '" value="' + esc(p.cap || '') + '" maxlength="120" placeholder="Caption" aria-label="Caption for photo ' + (j + 1) + '"><button type="button" class="esg-phx" data-ahphx="' + i + ':' + j + '" aria-label="Remove photo ' + (j + 1) + '">✕</button></figure>'; }).join('') +
+          ((x.photos || []).length < 3 ? '<button class="btn btn-sm" type="button" data-ahphadd="' + i + '">＋ Add photos</button><input type="file" data-ahphin="' + i + '" accept="image/*" multiple hidden>' : '') + '</div></div></div>' +
+        '<div class="row" style="justify-content:flex-end;margin-top:8px;gap:6px"><button class="btn btn-sm btn-ai" type="button" data-ahai="' + i + '" title="The AI drafts the result and the story from what you entered and the report\'s figures">✨ Help me write it</button><button class="btn btn-sm" type="button" data-ahdel="' + i + '">🗑 Remove</button></div>'; };
     return '<div class="esg-split"><div><div class="card"><div class="row"><h3 style="margin:0">Achievements this year</h3><span class="sp"></span>' +
       (K.length ? '<select id="ahKpi" aria-label="Add a measure your sector usually reports"><option value="">＋ A measure for your sector…</option>' + K.map(function (k, j) { return '<option value="' + j + '">' + esc(k[0] + ' (' + k[1] + ')') + '</option>'; }).join('') + '</select>' : '') +
       '<button class="btn btn-sm btn-gold" type="button" id="ahAdd">＋ Add an achievement</button></div>' +
@@ -641,8 +680,66 @@
       var pv = P.prev || 'Last year';
       B.push({ t: 'stats', items: [{ v: String(P.items.filter(function (x) { return x.better === 'better'; }).length), l: 'measures improved on ' + pv }, { v: String(P.items.filter(function (x) { return x.better === 'worse'; }).length), l: 'measures got worse' }, { v: String(A.filter(function (x) { return x.status === 'Done'; }).length), l: 'initiatives delivered' }].concat(P.indexYoy != null ? [{ v: (P.indexYoy >= 0 ? '+' : '') + nf(P.indexYoy, 1) + '%', l: 'GKH ESG Progress Index' + (P.target ? ' · ' + P.target + ' for the target' : '') }] : []) });
       B.push({ t: 'table', title: P.now + ' against ' + pv, head: ['Pillar', 'Measure', pv, P.now, 'Change'], rows: P.items.slice(0, small ? (D_LIM ? 6 : 10) : 24).map(function (x) { return [PILN[x.pillar] || '', { t: x.label, b: true }, { t: nf(x.prev, 2) + (x.unit ? ' ' + x.unit : ''), right: true }, { t: nf(x.now, 2) + (x.unit ? ' ' + x.unit : ''), right: true }, { t: chg(x), right: true, rag: x.better === 'better' ? 'G' : x.better === 'worse' ? 'R' : 'A' }]; }) });
-    } else B.push({ t: 'callout', title: 'The first year measured', text: 'There is no earlier year to compare with yet, so this year is the baseline that next year\'s progress will be measured against.' });
+    }
+    if (!small) { var AD = A.filter(function (x) { return x.story || ACHCOL[x.id]; }).slice(0, 10);   // 🏁 the achievements in detail: their photos and stories (the full report)
+      if (AD.length) { B.push({ t: 'h', text: 'Our achievements in detail' }); AD.forEach(function (x) { if (ACHCOL[x.id]) B.push(ACHCOL[x.id]); else B.push({ t: 'h', text: x.what }); if (x.story) B.push({ t: 'p', text: x.story, noTr: false }); }); } }
+    if (!(P && (P.prev || P.items.length)) && !(PROG[V.e.id] && PROG[V.e.id].failed)) B.push({ t: 'callout', title: 'The first year measured', text: 'There is no earlier year to compare with yet, so this year is the baseline that next year\'s progress will be measured against.' });
     return B.filter(Boolean);
+  }
+  // 🏢 the logo for the back cover (kept on the server like the achievement photos); without one, a wordmark is drawn from the name
+  function brandCard() { var lg = (V.e.brand || {}).logo;
+    if (lg && !IMGC[lg]) imgLoad(V.e.id, lg).then(function (u) { var im = document.getElementById('brLogo'); if (u && im) im.src = u; });
+    return '<div class="card" style="margin-top:14px"><div class="row"><h3 style="margin:0">Logo</h3><span class="sp"></span>' + (lg ? '<button class="btn btn-sm" type="button" id="brDel">🗑 Remove</button>' : '') + '<label class="btn btn-sm btn-gold" for="brIn">' + (lg ? 'Replace' : '＋ Upload the logo') + '</label><input type="file" id="brIn" accept="image/*" hidden></div>' +
+      '<p class="muted" style="font-size:13px;margin:6px 0 0">Shown on the back cover of the statement and the report. A PNG with a transparent background looks best. Without one, the back cover shows the name as a designed wordmark (with the tagline above, if there is one).</p>' +
+      (lg ? '<div class="br-logo"><img id="brLogo" alt="Logo"' + (IMGC[lg] ? ' src="' + IMGC[lg] + '"' : '') + '></div>' : '') + '</div>';
+  }
+  function logoShrink(f) { return new Promise(function (ok) { var r0 = new FileReader(); r0.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/png')); }; im.onerror = function () { ok(null); }; im.src = r0.result; }; r0.onerror = function () { ok(null); }; r0.readAsDataURL(f); }); }
+  // ⚖ the closing pages of both documents: the disclaimer (the client and Global Knowledge House) and the back cover, made before the document
+  var CLOSE = {}, GKHG = null;
+  function closingPrep(snap) {
+    var o = snap.org || {}, name = o.name || 'The organisation', id = snap.id, e = snap.e || {}, lg = (e.brand || {}).logo, T0 = ((M.studio && M.studio.themes && M.studio.themes()) || []).filter(function (t) { return t.id === THEME; })[0] || { ink: '#0C3A2C', accent: '#4CA860', light: '#A8DC7C', paper: '#F0F7F1' };
+    var own = name + ' & Global Knowledge House';
+    var dis = { title: 'Disclaimer', paras: ['All rights reserved. This document or any part thereof may not, without the written consent of ' + own + ', be copied, reprinted or reproduced in any material form including, but not limited to, photocopying, transcribing, transmitting or storing it in any medium, or translating it into any language, in any form or by any means, whether electronic, mechanical, xerographic, optical, magnetic or otherwise.',
+        'Unless otherwise indicated, the information in this document is proprietary and confidential, and all copyright, trade marks, trade names, patents and other intellectual property rights in the documentation are the exclusive property of ' + own + ', unless otherwise specified. The information, including but not limited to data, drawings, specifications, documentation, software listings, source or object code, shall not at any time be disclosed directly or indirectly to any third party without the prior written consent of ' + own + '.',
+        'This document contains forward-looking statements and estimates based on information available when it was prepared. Figures marked as estimates or indicative defaults may change as better data becomes available. Nothing in it is financial, legal or investment advice.'],
+      thanks: 'We thank you for your continued support in our efforts to contribute to the ESG and SDG initiatives.',
+      contact: { org: name, left: String(o.address || '').split(/\n|,\s*(?=\S)/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 4), right: [o.website, o.phone, [o.contact, o.contactRole].filter(Boolean).join(', '), o.contactEmail, o.contactPhone].filter(Boolean) }, ink: T0.ink, accent: T0.accent, light: T0.light, paper: T0.paper };
+    var loadImg = function (u) { return u ? new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = u; }) : Promise.resolve(null); };
+    var PS = photoSet(id), circ = [].concat(PS.gen.slice(1, 3), PS.E.slice(0, 1), PS.S.slice(0, 1), PS.G.slice(0, 1), PS.gen.slice(3)).slice(0, 5).map(function (p) { return p.u; }), back = (PS.back || [])[0];
+    GKHG = GKHG || loadImg('/assets/gkh-globe.webp');
+    return Promise.all([lg ? imgLoad(id, lg).then(loadImg) : Promise.resolve(null), loadImg(back && back.u), GKHG].concat(circ.map(loadImg))).then(function (L) {
+      var logo = L[0], bg = L[1], globe = L[2], C0 = L.slice(3).filter(Boolean), W = 1240, H = 1754, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d');
+      var gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, T0.ink); gr.addColorStop(1, T0.accent); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      if (bg) { var k = Math.max(W / bg.width, H / bg.height), sw = W / k, sh = H / k; g.globalAlpha = 0.55; g.drawImage(bg, (bg.width - sw) / 2, (bg.height - sh) / 2, sw, sh, 0, 0, W, H); g.globalAlpha = 1; var ov = g.createLinearGradient(0, 0, 0, H); ov.addColorStop(0, 'rgba(0,0,0,.15)'); ov.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = ov; g.fillRect(0, 0, W, H); }
+      g.save(); g.globalAlpha = 0.13; g.fillStyle = '#fff'; [[620, 140, 260], [860, 330, 200], [90, 960, 260], [980, 1460, 180], [1100, 1600, 140]].forEach(function (q, i) { g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0] + q[2], q[1]); g.lineTo(q[0] + q[2] - q[2] * 0.45, q[1] + q[2] * 0.55); g.lineTo(q[0] - q[2] * 0.45, q[1] + q[2] * 0.55); g.closePath(); if (i % 2) { g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); } else g.fill(); }); g.restore();   // light parallelograms, as in the sample
+      // the logo, or a wordmark of the name
+      if (logo) { var lk = Math.min(640 / logo.width, 260 / logo.height); g.drawImage(logo, (W - logo.width * lk) / 2, 640 - logo.height * lk / 2, logo.width * lk, logo.height * lk); }
+      else { g.fillStyle = '#fff'; g.textAlign = 'center'; var fs = 96, nm = name.toUpperCase(); g.font = 'italic 800 ' + fs + 'px Poppins, Arial, sans-serif'; while (g.measureText(nm).width > 980 && fs > 40) { fs -= 4; g.font = 'italic 800 ' + fs + 'px Poppins, Arial, sans-serif'; } g.fillText(nm, W / 2, 660); g.fillStyle = T0.light; g.fillRect(W / 2 - Math.min(490, g.measureText(nm).width / 2), 684, Math.min(980, g.measureText(nm).width), 6);
+        if (o.tagline) { g.fillStyle = '#fff'; g.font = '500 34px Poppins, Arial, sans-serif'; g.fillText(String(o.tagline).toUpperCase().split('').join(String.fromCharCode(8202)), W / 2, 744); } }
+      // round photos from the report
+      var spots = [[230, 1250, 150], [450, 1350, 140], [700, 1270, 140], [960, 1180, 150], [880, 1420, 140]];
+      C0.forEach(function (im, i) { var q = spots[i], k = Math.max(2 * q[2] / im.width, 2 * q[2] / im.height), sw = 2 * q[2] / k, sh = 2 * q[2] / k; g.save(); g.beginPath(); g.arc(q[0], q[1], q[2], 0, Math.PI * 2); g.closePath(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 24; g.fillStyle = '#fff'; g.fill(); g.clip(); g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, q[0] - q[2], q[1] - q[2], 2 * q[2], 2 * q[2]); g.restore(); });
+      // designed and developed by Global Knowledge House
+      if (globe) g.drawImage(globe, 60, 1610, 70, 70 * globe.height / globe.width);
+      g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '700 24px Poppins, Arial, sans-serif'; ['DESIGNED & DEVELOPED BY', 'GLOBAL KNOWLEDGE HOUSE'].forEach(function (t, i) { g.fillText(t, 146, 1640 + i * 32); });
+      CLOSE[id] = { disclaimer: dis, back: { url: cv.toDataURL('image/jpeg', 0.9), w: W, h: H } };
+    }).catch(function () { CLOSE[id] = { disclaimer: dis, back: null }; });
+  }
+  // the conclusion when the narrative was written before it had one: put together from the figures
+  function conclusionOf(X, S) {
+    var c = X.c, o = X.o, nm = o.name || 'The organisation';
+    return { conclusion: S.conclusion || (nm + '\'s sustainability performance this year is summarised by an ESG score of ' + c.esg + ' out of 100: environment ' + c.env.score + ', social ' + c.soc.score + ' and governance ' + c.gov.score + '. Total measured emissions were ' + nf(X.em.total) + ' tCO2e, and the report is ' + c.readiness + '% ready against the chosen standards. ' + ((c.env.why || []).concat(c.soc.why || [], c.gov.why || []).length ? 'The main areas still to strengthen are: ' + (c.env.why || []).concat(c.soc.why || [], c.gov.why || []).slice(0, 3).join(' ') : '')),
+      ahead: S.looking_ahead || (nm + ' will keep integrating sustainability into its strategy, measuring what matters, closing the data gaps above, and reporting transparently on progress against its targets each year.') };
+  }
+  // 🖼 each achievement's photos side by side with their captions, drawn once before a document is made (an image block for the studio)
+  var ACHCOL = {};
+  function achCollages(snap) {
+    ACHCOL = {}; var L = ((snap && snap.achieve) || []).filter(function (x) { return (x.photos || []).length; }).slice(0, 10);
+    return Promise.all(L.map(function (a) { return Promise.all(a.photos.map(function (p) { return imgLoad(snap.id, p.id).then(function (u) { return u ? new Promise(function (ok) { var im = new Image(); im.onload = function () { ok({ im: im, cap: p.cap }); }; im.onerror = function () { ok(null); }; im.src = u; }) : null; }); }))
+      .then(function (P) { P = P.filter(Boolean); if (!P.length) return; var n = P.length, pw = 640, ph = 440, cap = P.some(function (x) { return x.cap; }) ? 70 : 0, gap = 24, W = n * pw + (n - 1) * gap, H = ph + cap, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+        P.forEach(function (x, i) { var im = x.im, k = Math.max(pw / im.width, ph / im.height), sw = pw / k, sh = ph / k; g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, i * (pw + gap), 0, pw, ph);   // cropped to fill, centred
+          if (x.cap) { g.fillStyle = '#334155'; g.font = '500 26px Poppins, Arial, sans-serif'; g.textAlign = 'left'; var t = x.cap; while (g.measureText(t).width > pw - 8 && t.length > 4) t = t.slice(0, -2); if (t !== x.cap) t = t.replace(/.$/, '…'); g.fillText(t, i * (pw + gap) + 4, ph + 44); } });
+        ACHCOL[a.id] = { t: 'image', title: a.what, url: cv.toDataURL('image/jpeg', 0.88), iw: W, ih: H, maxH: n === 1 ? 95 : 70 }; }); })).catch(function () { /* a document without the photos rather than none */ });
   }
   function avoidTab() {
     var L = V.e.avoid || [], calcs = {}; (V.calc.avoid.items || []).forEach(function (x) { calcs[x.id] = x.t; });
@@ -765,7 +862,7 @@
   //    environment, social and governance (their chapters in the magazine). Made smaller in the browser and kept in this browser
   //    (IndexedDB, room for all 40; photos kept by an older version in localStorage move into General). Each photo is { u: picture, c: credit }.
   var PGROUPS = [['gen', 'General', 'the cover, part pages and chapter bands, then any chapter'], ['E', 'Environment', 'environment and climate chapters'], ['S', 'Social', 'people, safety, rights and community chapters'], ['G', 'Governance', 'board, ethics and risk chapters']], PMAX = 10;
-  var emptySet = function () { return { gen: [], E: [], S: [], G: [] }; };
+  var emptySet = function () { return { gen: [], E: [], S: [], G: [], back: [] }; };
   var idb = function () { return new Promise(function (ok, no) { if (!window.indexedDB) return no(new Error('no IndexedDB')); var r = indexedDB.open('champ-esg-photos', 1); r.onupgradeneeded = function () { r.result.createObjectStore('p'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); };
   var idbDo = function (mode, fn) { return idb().then(function (db) { return new Promise(function (ok, no) { var tx = db.transaction('p', mode), rq = fn(tx.objectStore('p')); tx.oncomplete = function () { ok(rq && rq.result); }; tx.onerror = tx.onabort = function () { no(tx.error || new Error('The browser could not keep the photos')); }; }); }); };
   var PLOAD = {};
@@ -773,7 +870,7 @@
     if (PLOAD[id]) return PLOAD[id];
     var bad = false;
     return (PLOAD[id] = idbDo('readonly', function (st) { return st.get(id); }).catch(function () { bad = true; return null; }).then(function (v) {
-      var set = emptySet(); if (bad) set._ro = true; /* could not read what is kept: never write over it */ if (v && typeof v === 'object') PGROUPS.forEach(function (g) { set[g[0]] = (v[g[0]] || []).filter(function (p) { return p && p.u; }).slice(0, PMAX); });
+      var set = emptySet(); if (bad) set._ro = true; /* could not read what is kept: never write over it */ if (v && typeof v === 'object') PGROUPS.forEach(function (g) { set[g[0]] = (v[g[0]] || []).filter(function (p) { return p && p.u; }).slice(0, PMAX); }); set.back = ((v && v.back) || []).filter(function (p) { return p && p.u; }).slice(0, 1);
       var old = null; if (!bad) try { old = JSON.parse(localStorage.getItem('champ-esg-photos:' + id) || 'null'); } catch (e) { old = null; }   /* moved only after the saved ones were read */
       if (Array.isArray(old) && old.length) { set.gen = old.map(function (p) { return typeof p === 'string' ? { u: p, c: '' } : p; }).filter(function (p) { return p && p.u; }).concat(set.gen).slice(0, PMAX);
         idbDo('readwrite', function (st) { return st.put(set, id); }).then(function () { try { localStorage.removeItem('champ-esg-photos:' + id); } catch (e) { /* kept: moved next time */ } }).catch(function () {}); }
@@ -794,6 +891,11 @@
           (L.length < PMAX ? '<button class="btn btn-sm" type="button" data-phadd="' + g[0] + '">＋ Add photos</button><input type="file" data-phin="' + g[0] + '" accept="image/*" multiple hidden>' : '') + '</div>' +
           (L.length < PMAX ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input data-phq="' + g[0] + '" value="' + esc(q) + '" aria-label="Words to search free ' + esc(g[1].toLowerCase()) + ' photos for" style="flex:1;min-width:160px"><button class="btn btn-sm" type="button" data-phstock="' + g[0] + '">🖼 Find 3 free photos</button></div>' : '') +
           (L.some(function (p) { return p.c; }) ? '<p class="muted" style="font-size:11px;margin:4px 0 0">' + L.map(function (p, i) { return p.c ? (i + 1) + ': ' + esc(p.c) : ''; }).filter(Boolean).join(' · ') + '</p>' : '') + '</div>'; }).join('') +
+      (function () { var bk = (S.back || [])[0], all = photosOf(id);   // 🖼 the back cover: a picture of its own, or one of the photos above
+        return '<div class="esg-phg"><div class="esg-phh"><b>Back cover</b> <span class="muted">the last page of both documents, behind the logo</span></div><div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-start">' +
+          (bk ? '<figure class="esg-phf"><img src="' + esc(bk.u) + '" alt="Back cover picture" class="esg-ph"><figcaption>back cover</figcaption><button type="button" class="esg-phx" data-phx="back:0" aria-label="Remove the back cover picture">✕</button></figure>' : '') +
+          '<button class="btn btn-sm" type="button" data-phadd="back">' + (bk ? 'Replace' : '＋ Upload a picture') + '</button><input type="file" data-phin="back" accept="image/*" hidden></div>' +
+          (all.length ? '<p class="muted" style="font-size:12px;margin:6px 0 4px">…or pick one of the photos above:</p><div class="row" style="gap:4px;flex-wrap:wrap">' + all.slice(0, 40).map(function (p, i) { return '<button type="button" class="esg-phpick' + (bk && bk.u === p.u ? ' on' : '') + '" data-phback="' + i + '" aria-label="Use photo ' + (i + 1) + ' for the back cover"><img src="' + esc(p.u) + '" alt=""></button>'; }).join('') + '</div>' : '') + '</div>'; })() +
       (n ? '<button class="btn btn-sm" type="button" id="dPhotoClr" style="margin-top:6px">Remove all photos</button>' : '') +
       '<p class="muted" style="font-size:12px;margin:6px 0 0">' + (st ? 'This style puts the first three General photos on the cover, the part pages and the chapter bands. ' : 'The five styles (Horizon, Canopy, Atlas, Aurora and Signal) use the first three General photos. ') + 'The magazine uses them all: Environment, Social and Governance photos go to their chapters, General ones to the cover and any chapter left; the AI finds free photos for the rest. Stock photos are free to use (Pexels, or CC0 and public-domain photos from Openverse). Photos stay in this browser.</p></div>';
   }
@@ -801,11 +903,12 @@
   function wirePhotos() {
     var redraw = function () { var b = $('#dPhotoBox'); if (b) { b.outerHTML = photoBox(); wirePhotos(); } },
       keep = function (id, set) { var ro = (PHOTOS[id] || {})._ro; PHOTOS[id] = set; if (ro) { set._ro = true; toast('These photos are used now, but this browser could not open the saved ones, so nothing is saved over them.', true); return; } idbDo('readwrite', function (st) { return st.put(set, id); }).catch(function (e) { toast('These photos are used now, but this browser could not keep them for next time' + (e && e.name === 'QuotaExceededError' ? ' (it is out of space).' : '.'), true); }); },
-      put = function (id, g, gen, L, msg) { if (PGEN[id + g] !== gen) return; var set = Object.assign(emptySet(), photoSet(id)); set[g] = set[g].concat(L).slice(0, PMAX); keep(id, set); if (V.e && V.e.id === id) redraw(); if (msg) toast(msg); };
+      put = function (id, g, gen, L, msg) { if (PGEN[id + g] !== gen) return; var set = Object.assign(emptySet(), photoSet(id)); set[g] = (g === 'back' ? L : set[g].concat(L)).slice(0, g === 'back' ? 1 : PMAX); /* the back cover holds one picture: a new one replaces it */ keep(id, set); if (V.e && V.e.id === id) redraw(); if (msg) toast(msg); };
     document.querySelectorAll('[data-phadd]').forEach(function (b) { b.onclick = function () { var i = document.querySelector('[data-phin="' + b.getAttribute('data-phadd') + '"]'); if (i) i.click(); }; });
-    document.querySelectorAll('[data-phin]').forEach(function (inp) { inp.onchange = function () { var id = V.e.id, g = inp.getAttribute('data-phin'), gen = PGEN[id + g] = (PGEN[id + g] || 0) + 1, room = PMAX - photoSet(id)[g].length, all = [].slice.call(inp.files || []).filter(function (f) { return /^image\//.test(f.type); }), F = all.slice(0, room); if (!F.length) return;
+    document.querySelectorAll('[data-phin]').forEach(function (inp) { inp.onchange = function () { var id = V.e.id, g = inp.getAttribute('data-phin'), gen = PGEN[id + g] = (PGEN[id + g] || 0) + 1, room = g === 'back' ? 1 : PMAX - photoSet(id)[g].length, all = [].slice.call(inp.files || []).filter(function (f) { return /^image\//.test(f.type); }), F = all.slice(0, room); if (!F.length) return;
       Promise.all(F.map(shrink)).then(function (L) { L = L.filter(Boolean); if (!L.length) { toast('Those photos could not be read: try JPG or PNG.'); return; } put(id, g, gen, L.map(function (u) { return { u: u, c: '' }; }), L.length + ' photo' + (L.length === 1 ? '' : 's') + ' added' + (all.length > room ? ' (' + (all.length - room) + ' left out: 10 per group)' : '')); }).catch(fail); }; });
     document.querySelectorAll('[data-phx]').forEach(function (b) { b.onclick = function () { var id = V.e.id, k = b.getAttribute('data-phx').split(':'), set = Object.assign(emptySet(), photoSet(id)); PGEN[id + k[0]] = (PGEN[id + k[0]] || 0) + 1; set[k[0]] = set[k[0]].slice(); set[k[0]].splice(Number(k[1]), 1); keep(id, set); redraw(); }; });
+    document.querySelectorAll('[data-phback]').forEach(function (b0) { b0.onclick = function () { var id = V.e.id, p = photosOf(id)[+b0.getAttribute('data-phback')]; if (!p) return; var set = Object.assign(emptySet(), photoSet(id)); PGEN[id + 'back'] = (PGEN[id + 'back'] || 0) + 1; set.back = [{ u: p.u, c: p.c || '' }]; keep(id, set); redraw(); toast('That photo is now on the back cover'); }; });
     var clr = $('#dPhotoClr'); if (clr) clr.onclick = function () { var id = V.e.id; M.confirmBox('Remove all photos?', 'Every photo in the four groups is removed from this browser for this report.', 'Remove all', true).then(function (ok) { if (!ok) return; PGROUPS.forEach(function (g) { PGEN[id + g[0]] = (PGEN[id + g[0]] || 0) + 1; }); keep(id, emptySet()); redraw(); }); };
     document.querySelectorAll('[data-phstock]').forEach(function (sb) { sb.onclick = function () { var id = V.e.id, g = sb.getAttribute('data-phstock'), gen = PGEN[id + g] = (PGEN[id + g] || 0) + 1, qi = document.querySelector('[data-phq="' + g + '"]'), q = ((qi && qi.value) || '').trim(), k = 'q' + g + id, room = PMAX - photoSet(id)[g].length;
       if (q.length < 2) { toast('Type a few words to search for, for example "palm plantation river".'); return; } if (room < 1) return;
@@ -987,9 +1090,9 @@
     THEME = $('#dTheme').value || 'forest';
     var snap = { e: V.e, docs: V.docs, N: V.docs[kind], org: JSON.parse(JSON.stringify(V.e.org || {})), id: V.e.id },   // the organisation as it was when the document started: filing never reads a later edit
       same = function () { if (V.e !== snap.e) throw new Error('Another report was opened while this one was being prepared. Go back to it and make the document again.'); };
-    var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }); var PS = photoSet(snap.id); D0.photoSets = { gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return enrich(D0, kind); };
+    var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }); D0.closing = CLOSE[snap.id] || null; var PS = photoSet(snap.id); D0.photoSets = { gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return enrich(D0, kind); };
     say('Gathering the figures…');
-    return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), loadPhotos(snap.id)])
+    return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), loadPhotos(snap.id).then(function () { return closingPrep(snap); }), achCollages({ id: snap.id, achieve: (snap.e || {}).achieve })])
       .then(function () { return makeDoc2(kind, fmt, lang, build, say, snap, win); }).catch(function (e) { say(''); if (win) win.close(); fail(e); });
   }
   function makeDoc2(kind, fmt, lang, build, say, snap, win) {
@@ -1054,8 +1157,11 @@
   var SDGI = null, SDGJ = {};
   // one goal's icon as a small JPEG, for a table cell (none until the icons have loaded)
   function sdgIcon(n) { if (!SDGI) return undefined; if (SDGJ[n]) return SDGJ[n]; var cv = document.createElement('canvas'); cv.width = cv.height = 128; cv.getContext('2d').drawImage(SDGI[n - 1], 0, 0, 128, 128); return (SDGJ[n] = cv.toDataURL('image/jpeg', 0.9)); }
-  function loadSdg() { if (SDGI) return Promise.resolve(SDGI); return Promise.all(Array.from({ length: 17 }, function (x, i) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-' + ('0' + (i + 1)).slice(-2) + '.png'; }); }))
-    .then(function (L) { if (L.every(Boolean)) SDGI = L; return SDGI; }); }
+  function loadSdg() { if (SDGI) return loadWheel().then(function () { return SDGI; });   /* the wheel is tried again if it failed before */ return Promise.all(Array.from({ length: 17 }, function (x, i) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-' + ('0' + (i + 1)).slice(-2) + '.png?v=3'; }); }).concat([loadWheel()]))
+    .then(function (L) { L = L.slice(0, 17); if (L.every(Boolean)) SDGI = L; return SDGI; }); }
+  // 🎡 the 17 goals as one wheel, the picture that opens the SDG chapter of the report (assets/sdg/sdg-wheel.jpg)
+  var SDGW = null;
+  function loadWheel() { if (SDGW) return Promise.resolve(SDGW); return new Promise(function (res) { var im = new Image(); im.onload = function () { var cv = document.createElement('canvas'); cv.width = cv.height = 1400; cv.getContext('2d').drawImage(im, 0, 0, 1400, 1400); SDGW = { t: 'image', title: 'The 17 UN Sustainable Development Goals', url: cv.toDataURL('image/png'), iw: 1400, ih: 1400, maxH: 110, bare: true }; res(SDGW); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-wheel.png?v=2'; }); }   /* transparent PNG and no frame: it sits on the page colour of any style */
   // the icons of the goals a chapter contributes to, in a row
   function sdgStrip(goals, title) {
     if (!SDGI || !goals || !goals.length) return null; var n = goals.length, s0 = 256, gap = 22, W = n * s0 + (n - 1) * gap, H = s0, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
@@ -1118,6 +1224,7 @@
       ch('Avoided emissions', 'Beyond our footprint', [T(S.avoided, X.av.total ? null : 'No avoided emissions recorded for this year.'), X.av.total ? { t: 'stats', items: [{ v: nf(X.av.total), l: 'tCO2e avoided' }, { v: nf(X.av.delivered), l: 'from delivered projects' }, { v: nf(X.av.credits), l: 'tCO2e of credits retired' }] } : null,
         { t: 'callout', title: 'Reported separately', text: 'Avoided emissions are reported beside the Scope 1, 2 and 3 inventory and are not subtracted from it, in line with the WBCSD Guidance on Avoided Emissions and the GHG Protocol.' }]),
       ch('Targets and outlook', 'Next', [(S.targets || []).length ? { t: 'table', head: ['Target', 'Baseline', 'Status'], rows: S.targets.map(function (x) { return [{ t: x.target, b: true }, x.baseline, { t: x.status, center: true, rag: /track|achieved/i.test(x.status) ? 'G' : /watch/i.test(x.status) ? 'A' : undefined }]; }), widths: [3, 2, 1], noTr: nl } : null, T(S.outlook)]),
+      (function () { var K = conclusionOf(X, S); return ch('Conclusion', 'Conclusion', [T(S.conclusion, K.conclusion), { t: 'callout', title: 'Looking ahead', text: K.ahead, big: true, noTr: !!S.looking_ahead && nl }]); })(),
       ch('Content index', 'Standards', [lim < 2 && X.idx.length ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7 } : { t: 'table', head: ['Standard', 'Coverage'], rows: (X.e.std || []).map(function (s) { return [(SC.std[s] || {}).name || s, { t: (X.c.coverage[s] || 0) + '%', right: true }]; }), widths: [4, 1] }])
     ];
     return { lang: lang, flow: true, cover: 'band', kicker: 'Sustainability statement', title: X.o.name || 'Sustainability statement', subtitle: [X.o.year, X.o.industry].filter(Boolean).join(' · '), short: 'Sustainability statement',
@@ -1145,7 +1252,7 @@
     C.push(ch('Our organisation', 'Profile', [T(S.organisation_profile, X.o.about || miss)], 'What we do and where'));
     C.push(ch('Sustainability strategy', 'Strategy', [T(S.strategy, miss)], 'Our pillars and priorities'));
     var SR = sdgRows(X, S), hi = SR.filter(function (x) { return /high/i.test(x.rel); });
-    C.push(ch('UN Sustainable Development Goals', 'SDGs', [T(S.sdg_overview, miss), sdgMap(SR, THEME, false), hi.length ? { t: 'cards', cols: 3, items: hi.slice(0, 6).map(function (x) { return { title: x.goal, text: x.text, tag: 'High relevance' }; }), noTr: nl } : null, sdgTable(SR, nl, false)], 'How we contribute to the 17 goals of the 2030 Agenda'));
+    C.push(ch('UN Sustainable Development Goals', 'SDGs', [SDGW, T(S.sdg_overview, miss), sdgMap(SR, THEME, false), hi.length ? { t: 'cards', cols: 3, items: hi.slice(0, 6).map(function (x) { return { title: x.goal, text: x.text, tag: 'High relevance' }; }), noTr: nl } : null, sdgTable(SR, nl, false)], 'How we contribute to the 17 goals of the 2030 Agenda'));
     C.push(ch('Stakeholder engagement', 'Stakeholders', [T(S.stakeholder_engagement, miss), tbl('stakeholders', ['Stakeholder group', 'What they care about', 'How we engage', 'How often'], ['group', 'concerns', 'how_engaged', 'frequency'], [1.4, 2.4, 2.2, 1])], 'Who we listen to'));
     C.push(ch('Materiality', 'What matters', [T(S.materiality, miss), tbl('material_topics', ['Topic', 'Pillar', 'Impact', 'Financial', 'Why it matters'], ['topic', 'pillar', 'impact', 'financial', 'why'], [2, 0.6, 0.8, 0.8, 3.4]) || (X.mat.length ? { t: 'table', head: ['Topic', 'Pillar', 'Impact', 'Financial', 'GRI · ESRS'], rows: X.mat.map(function (m) { return [{ t: m.tp[1], b: true }, m.tp[2], RT[m.m.imp], RT[m.m.fin], refsOf(m.tp[0])]; }), widths: [2.6, 0.6, 0.9, 0.9, 1.6] } : null)], 'Double materiality: impact and financial'));
     if (X.mat.length) C[C.length - 1].blocks.push({ t: 'table', title: 'Material topics: impacts, risks and opportunities', head: ['Topic', 'Kind', 'Horizon', 'Raised by', 'Our response', 'GRI · ESRS'], rows: X.mat.map(function (m) { return [{ t: m.tp[1], b: true }, (m.m.kind || []).join('; '), (m.m.horizon || '').replace(/ \(.*\)$/, ''), m.m.who || '', m.m.action || m.m.note || '', refsOf(m.tp[0])]; }), widths: [1.6, 1.3, 0.8, 1.2, 2.4, 1.1], size: 7.2 });
@@ -1202,6 +1309,7 @@
         var eff = v != null ? v : defOf(sec, k), same = d && Number(d.value) === Number(eff), setL = sec === 'carbon' && k !== 'refGwp' ? 'Factor set: ' + ((SC.factorSets[(X.e.carbon || {}).fset] || SC.factorSets.IPCC).label) : 'GKH indicative default';
         if (eff == null || eff === '') return null; return [{ t: f.label.replace(/^Factor: /, ''), b: true }, { t: String(eff), right: true }, f.unit, same ? d.label : v != null ? 'Entered by the organisation' : setL]; }).filter(Boolean);
       return rows.length ? { t: 'table', title: 'Emission factors used', head: ['Factor', 'Value', 'Unit', 'Source'], rows: rows, widths: [1.4, 0.8, 1, 3], size: 7.4 } : null; })()], 'Data sources, controls and assurance'));
+    (function () { var K = conclusionOf(X, S); C.push(ch('Conclusion', 'Conclusion', [T(S.conclusion, K.conclusion), { t: 'callout', title: 'Looking ahead', text: K.ahead, big: true, noTr: !!S.looking_ahead && nl }], 'What this report shows, and where we go next')); })();
     C.push(ch('Appendix: content index', 'Appendix', [X.idx.length ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7.2 } : T('Choose the standards in the Standards tab to build the content index.')], 'Where each disclosure is answered'));
     C.push(ch('Appendix: glossary and forward-looking statements', 'Appendix', [tbl('glossary', ['Term', 'Meaning'], ['term', 'meaning'], [1.3, 4]), T(S.forward_looking),
       { t: 'sign', title: 'Approval', intro: 'This ESG report was approved by the board on the date below.', rows: [{ role: 'Chair of the board', name: '' }, { role: 'Chief executive officer', name: '' }] }], 'Terms used, and approval'));
@@ -1254,6 +1362,24 @@
     var nid = function () { return 'N' + rid().slice(0, 10).toUpperCase(); };
     var add = function (key, L, item) { item.id = nid(); L.push(item); V.open[key] = item.id; touch(key === 'cbam' || key === 'exp' ? 'pricing' : key); body(); };
     if ($('#progRetry')) $('#progRetry').onclick = function () { var id = V.e.id; delete PROG[id]; this.disabled = true; loadProg(id).then(function () { if (V.tab === 'achieve' && V.e.id === id) { var y = scrollY; body(); scrollTo(0, y); } }); };
+    // 🏁 achievement photos (kept on the server, up to three each) and ✨ the AI helping to write the result
+    b.querySelectorAll('img[data-imgid]').forEach(function (im) { var k = im.getAttribute('data-imgid'); if (!im.getAttribute('src')) imgLoad(V.e.id, k).then(function (u) { if (u) im.src = u; }); });
+    b.querySelectorAll('[data-ahphadd]').forEach(function (x) { x.onclick = function () { var f = b.querySelector('[data-ahphin="' + x.getAttribute('data-ahphadd') + '"]'); if (f) f.click(); }; });
+    b.querySelectorAll('[data-ahphin]').forEach(function (inp0) { inp0.onchange = function () { var i = +inp0.getAttribute('data-ahphin'), id = V.e.id, it = (V.e.achieve || [])[i]; if (!it) return; var room = 3 - (it.photos || []).length, F = [].slice.call(inp0.files || []).filter(function (f) { return /^image\//.test(f.type); }).slice(0, room); if (!F.length) return;
+      toast('Adding ' + F.length + ' photo' + (F.length > 1 ? 's' : '') + '…');
+      F.reduce(function (p, f) { return p.then(function () { return shrink(f).then(function (u) { if (!u) throw new Error('That photo could not be read: try JPG or PNG.'); return api('esgImgPut', { id: id, data: u }).then(function (r0) { IMGC[r0.img] = u; if (V.e.id !== id) return; var a = (V.e.achieve || []).filter(function (y) { return y.id === it.id; })[0]; if (!a) return; a.photos = (a.photos || []).concat([{ id: r0.img, cap: '' }]).slice(0, 3); touch('achieve'); }); }); }); }, Promise.resolve())
+        .then(function () { if (V.e.id === id && V.tab === 'achieve') { var y = scrollY; body(); scrollTo(0, y); } }, function (e) { fail(e); if (V.e.id === id && V.tab === 'achieve') body(); }); }; });
+    b.querySelectorAll('[data-ahcap]').forEach(function (c) { c.oninput = function () { var k = c.getAttribute('data-ahcap').split(':'), it = (V.e.achieve || [])[+k[0]], p = it && (it.photos || [])[+k[1]]; if (!p) return; p.cap = c.value; touch('achieve'); }; });
+    b.querySelectorAll('[data-ahphx]').forEach(function (x) { x.onclick = function () { var k = x.getAttribute('data-ahphx').split(':'), it = (V.e.achieve || [])[+k[0]], id = V.e.id; if (!it || !it.photos) return; var gone = it.photos.splice(+k[1], 1)[0]; touch('achieve'); var y = scrollY; body(); scrollTo(0, y);
+      if (gone) flush().then(function () { return api('esgImgDel', { id: id, img: gone.id }); }).catch(function () { /* a picture left behind is deleted with the report */ }); }; });
+    b.querySelectorAll('[data-ahai]').forEach(function (x) { x.onclick = function () { var it = (V.e.achieve || [])[+x.getAttribute('data-ahai')], id = V.e.id; if (!it) return; if (!String(it.what || '').trim() || it.what === 'New achievement') return toast('Write what was done first.', true);
+      x.disabled = true; x.textContent = '✨ Writing…';
+      flush().then(function () { bg({ mode: 'esgAchWrite', esg: id, ach: it }, function (r0) { x.disabled = false; x.textContent = '✨ Help me write it'; if (V.e.id !== id) return; achAiShow(it.id, r0); }, function (e) { x.disabled = false; x.textContent = '✨ Help me write it'; fail(e); }); }, function (e) { x.disabled = false; x.textContent = '✨ Help me write it'; fail(e); }); }; });
+    // 🏢 the logo
+    if ($('#brIn')) $('#brIn').onchange = function () { var f = this.files && this.files[0], id = V.e.id, old = (V.e.brand || {}).logo; if (!f) return;
+      logoShrink(f).then(function (u) { if (!u) throw new Error('That logo could not be read: try PNG or JPG.'); return api('esgImgPut', { id: id, data: u }).then(function (r0) { IMGC[r0.img] = u; if (V.e.id !== id) return; V.e.brand = Object.assign({}, V.e.brand, { logo: r0.img }); touch('brand'); if (V.tab === 'org') body(); toast('Logo added: it goes on the back cover');
+        if (old) flush().then(function () { return api('esgImgDel', { id: id, img: old }); }).catch(function () {}); }); }).catch(fail); };
+    if ($('#brDel')) $('#brDel').onclick = function () { var id = V.e.id, old = (V.e.brand || {}).logo; V.e.brand = Object.assign({}, V.e.brand, { logo: '' }); touch('brand'); body(); if (old) flush().then(function () { return api('esgImgDel', { id: id, img: old }); }).catch(function () {}); };
     if ($('#ahAdd')) $('#ahAdd').onclick = function () { V.e.achieve = V.e.achieve || []; add('achieve', V.e.achieve, { what: 'New achievement', pillar: 'C', status: 'Done', better: 'lower' }); };
     if ($('#ahKpi')) $('#ahKpi').onchange = function () { var k = ((PROG[V.e.id] || {}).kpis || [])[+this.value]; if (!k) return; V.e.achieve = V.e.achieve || []; add('achieve', V.e.achieve, { what: k[0], metric: k[0], unit: k[1], better: k[2], pillar: k[3], status: 'Done' }); };
     if ($('#avAdd')) $('#avAdd').onclick = function () { V.e.avoid = V.e.avoid || []; add('avoid', V.e.avoid, { name: 'New project or solution', cat: 'Other', attr: 100, status: 'Planned', verify: 'Estimate' }); };
@@ -1339,5 +1465,5 @@
 
   M.addView('esg', 'ESG & Sustainability', function (parts) { return parts[0] ? entityPage(parts[0], parts[1]) : listPage(); }, 'esg');
   M.esgReadSheet = readSheet;   // the CSV and Excel reader, also used by the Sustainability vault
-  M.esg = { enrich: enrich, loadProg: loadProg, trend: TREND, loadSdg: loadSdg, reportDoc: reportDoc, statementDoc: statementDoc, state: function () { return V; } };   // for tests
+  M.esg = { closingPrep: closingPrep, closing: function (id) { return CLOSE[id]; }, enrich: enrich, loadProg: loadProg, trend: TREND, loadSdg: loadSdg, reportDoc: reportDoc, statementDoc: statementDoc, state: function () { return V; } };   // for tests
 })();

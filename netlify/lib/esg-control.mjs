@@ -28,12 +28,12 @@ function clean(kind, b, old) {
   if (kind === 'stk') {
     const name = str(b.name, 120); if (!name) return { error: 'Type the stakeholder\'s name or group first.' };
     return { ...base, name, group: pick(b.group, GROUPS, 'Other'), role: str(b.role, 120), raci: pick(b.raci, ['R', 'A', 'C', 'I'], 'I'), interest: pick(b.interest, HML, 'Medium'), influence: pick(b.influence, HML, 'Medium'),
-      how: pick(b.how, METHODS, ''), topics: str(b.topics, 400), last: ymd(b.last), next: ymd(b.next), email: str(b.email, 120), phone: str(b.phone, 40), note: str(b.note, 800) };
+      how: pick(b.how, METHODS, ''), topics: str(b.topics, 400), last: ymd(b.last), next: ymd(b.next), email: str(b.email, 120), phone: str(b.phone, 40), note: str(b.note, 800), src: pick(b.src || (old && old.src), ['', 'org'], '') };   // src 'org': the Sponsor kept in step with the Organisation tab
   }
   if (kind === 'raid') {
     const type = pick(b.type, ['R', 'A', 'I', 'D'], 'R'), title = str(b.title, 200); if (!title) return { error: 'Give the item a short title first.' };
     return { ...base, type, title, detail: str(b.detail, 1200), area: pick(b.area, AREAS, 'other'), owner: str(b.owner, 120), p: int15(b.p, 3), i: int15(b.i, 3), impact: pick(b.impact, HML, 'Medium'),
-      priority: pick(b.priority, ['Critical', 'High', 'Medium', 'Low'], 'Medium'), status: pick(b.status, STATUS[type], STATUS[type][0]), date: ymd(b.date), action: str(b.action, 1200) };
+      priority: pick(b.priority, ['Critical', 'High', 'Medium', 'Low'], 'Medium'), status: pick(b.status, STATUS[type], STATUS[type][0]), date: ymd(b.date), action: str(b.action, 1200), note: str(b.note || (old && old.note), 24) };   // note: the sticky note it came from
   }
   const what = str(b.what, 1200); if (!what) return { error: 'Write what happened first.' };
   return { ...base, title: str(b.title, 200), source: pick(b.source, ['', 'ai', 'library'], ''), ref: str(b.ref, 60), from: str(b.from, 160), kind: pick(b.kind, ['To improve', 'Went well'], 'To improve'), cat: pick(b.cat, CATS, 'Other'), area: pick(b.area, AREAS, 'other'), what, cause: str(b.cause, 1200), next: str(b.next, 1200),
@@ -74,6 +74,25 @@ export async function save(id, kind, item, by) {
     x.rev = (x.rev || 0) + 1; saved = c; return x;
   }, empty);
   return err || { item: saved, reg: { ...empty(), ...r } };
+}
+
+// 🤝 the organisation's report contact is the Sponsor in the stakeholder list: added once, then kept in step with the Organisation tab
+export async function syncSponsor(id, o, by) {
+  id = idOf(id); o = o || {}; const name = str(o.contact, 120); if (!name) return null;
+  let done = null;
+  await kv.update(key(id), (x) => {
+    done = null; x.stk = x.stk || [];
+    const i = x.stk.findIndex((q) => q.src === 'org'), old = i >= 0 ? x.stk[i] : null;
+    const want = { name, role: 'Sponsor' + (o.contactRole ? ': ' + str(o.contactRole, 100) : ''), email: str(o.contactEmail, 120), phone: str(o.contactPhone || o.phone, 40) };
+    if (old && old.name === want.name && old.role === want.role && old.email === want.email && old.phone === want.phone) return x;   // nothing changed
+    if (!old && x.stk.length >= MAX) return x;
+    const c = clean('stk', { group: 'Board and executives', raci: 'A', interest: 'High', influence: 'High', topics: 'The sustainability report', ...(old || {}), ...want, src: 'org' }, old);
+    if (c.error) return x;
+    c.by = old ? old.by : str(by, 80); c.at = old ? old.at : Date.now(); if (old) { c.editedAt = Date.now(); c.editedBy = str(by, 80); }
+    if (old) x.stk[i] = c; else x.stk.push(c);
+    x.rev = (x.rev || 0) + 1; done = c; return x;
+  }, empty);
+  return done;
 }
 
 export async function remove(id, kind, iid) {
