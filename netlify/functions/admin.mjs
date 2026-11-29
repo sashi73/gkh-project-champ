@@ -386,6 +386,8 @@ async function handle(req, context) {
         return out(200, { entity: e, calc: E.compute(e), cover: E.coverage(e).by, docs: { statement: st, report: rp } }); }
       case 'esgCreate': case 'esgSample': { const E = await import('../lib/esg.mjs'), r = action === 'esgSample' ? await E.sample(by) : await E.create(body, by); if (r.error) return bad(r.error, r.code || 400);
         await A.audit(who, `ESG: reporting entity ${action === 'esgSample' ? 'sample ' : ''}created: ${(r.entity.org || {}).name}`); return out(200, r); }
+      case 'esgLessonsLibrary': { const EC = await import('../lib/esg-control.mjs'); return out(200, await EC.library(body.id, String(body.q || '').slice(0, 120), Number(body.limit) || 60)); }   // 📚 lessons from the other ESG reports
+      case 'esgLessonsReportGet': { const E = await import('../lib/esg.mjs'); return out(200, { report: await E.lessonsReportGet(body.id) }); }
       case 'esgCtlGet': case 'esgCtlSave': case 'esgCtlDel': {   // 🧭 the Control registers of an ESG report: stakeholders, RAID log, lessons learned (netlify/lib/esg-control.mjs)
         const EC = await import('../lib/esg-control.mjs');
         const r = action === 'esgCtlGet' ? await EC.get(body.id) : action === 'esgCtlSave' ? await EC.save(body.id, body.kind, body.item, by) : await EC.remove(body.id, body.kind, String(body.iid || '').slice(0, 24));

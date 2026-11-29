@@ -629,7 +629,7 @@ export async function save(id, body, by) {
   return { entity: e, calc: c, cover: coverage(e).by };
 }
 // the notes and Control registers go first: if one fails the report is still there, so deleting it again finishes the job
-export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
+export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); await kv.del('esg-lessons-report:' + e.id).catch(() => {}); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
 export async function lastDoc(id, kind) { return kv.get('esgdoc:' + String(id).replace(/[^A-Z0-9]/gi, '') + ':' + (kind === 'report' ? 'report' : 'statement')); }
 
 // 🧪 a worked example: the three GKH tools' sample data brought together and brought up to date
@@ -903,12 +903,13 @@ export async function ask(id, question, history, by) {
 const SUG = {
   stk: 'Suggest 6 to 10 stakeholders this organisation should engage for its sustainability report (its industry, country, operations and material topics), not already in registers.stakeholders. Keys: "items": [{"name":"a group or body, e.g. Department of Environment Malaysia, Plantation workers","group":"one of ' + JSON.stringify(['Investors and shareholders', 'Lenders and insurers', 'Board and executives', 'Employees and unions', 'Customers', 'Suppliers and contractors', 'Communities', 'Indigenous peoples', 'Regulators and government', 'NGOs and civil society', 'Industry bodies', 'Rating agencies and assurers', 'Media', 'Other']) + '","role":"what they do in relation to the report","raci":"R|A|C|I","interest":"High|Medium|Low","influence":"High|Medium|Low","how":"Survey|Interview|Workshop|Meeting|AGM or investor call|Site visit|Grievance channel|Newsletter|Other","topics":"the topics they are likely to raise","why":"one sentence"}]. Use real regulator and body names for the country only when you are sure they exist; otherwise describe the group.',
   raid: 'Suggest 5 to 8 risks, assumptions, issues or dependencies for producing this sustainability report and meeting its standards, from the gaps and figures in organisation_data, not already in registers.open_raid_items. Keys: "items": [{"type":"R|A|I|D","title":"short","detail":"one or two sentences with the data","area":"one of ' + JSON.stringify(['org', 'material', 'carbon', 'scope3', 'resources', 'climate', 'workforce', 'rights', 'community', 'board', 'ethics', 'certs', 'avoid', 'credits', 'pricing', 'statement', 'report', 'other']) + '","p":1-5,"i":1-5,"impact":"High|Medium|Low","priority":"Critical|High|Medium|Low","action":"what to do","why":"one sentence"}].',
+  lessons: 'Suggest 5 to 8 lessons learned from producing this sustainability report, from its gaps, figures, RAID items, notes and stakeholders (registers), not already in registers.lessons. Mix what went well and what to improve. Keys: "items": [{"kind":"To improve|Went well","cat":"one of ' + JSON.stringify(['Data collection', 'Emission factors', 'Scope 3 and suppliers', 'Materiality', 'Stakeholder engagement', 'Assurance', 'Disclosure and standards', 'Targets and transition plan', 'Governance', 'Systems and tools', 'Timeline', 'Other']) + '","area":"one of ' + JSON.stringify(['org', 'material', 'carbon', 'scope3', 'resources', 'climate', 'workforce', 'rights', 'community', 'board', 'ethics', 'certs', 'avoid', 'credits', 'pricing', 'statement', 'report', 'other']) + '","what":"what happened, with the data","cause":"the root cause","next":"what to do next time","why":"one sentence"}].',
   pricing: 'Suggest the carbon pricing and border adjustment lines this organisation is likely to face, from its industry, country, products and figures, not already in organisation_data.carbon_pricing. Keys: "cbam": [{"market":"EU|UK","good":"one of ' + JSON.stringify(CBAM_GOODS) + '","cn":"CN code if you are sure, else empty","dest":"what and where, e.g. clinker to the Netherlands","tonnes":number or null,"see":embedded tCO2e per tonne or null,"bench":null,"sv":"Default values","note":"what to confirm","why":"one sentence"}] (empty if it makes no CBAM goods), ' +
     '"exp": [{"scheme":"one id from schemes","site":"the facility or entity","covered":liable tCO2e or null,"price":number or null,"cur":"currency code","note":"what to confirm","why":"one sentence"}] (only schemes that apply in its jurisdictions). Use numbers only when organisation_data supports them; otherwise null and say in note what to collect.'
 };
 export async function suggest(id, what, by) {
   const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
-  if (!SUG[what]) return { error: 'Pick stakeholders, the RAID log or carbon pricing.' };
+  if (!SUG[what]) return { error: 'Pick stakeholders, the RAID log, lessons or carbon pricing.' };
   const no = await aiReady(); if (no) return { error: no };
   const ctl = (await kv.get('esgctl:' + e.id).catch(() => null)) || {};
   const extra = what === 'pricing' ? { schemes: CARBON_SCHEMES.filter((x) => x.kind === 'Carbon price').map((x) => ({ id: x.id, name: x.name, where: x.region || x.country || '' })) } : {};
@@ -922,8 +923,40 @@ export async function suggest(id, what, by) {
     return { what, tokens: r.used || 0, cbam: arr(d.cbam, 10).map((x) => ({ market: x && x.market === 'UK' ? 'UK' : 'EU', good: CBAM_GOODS.includes(x && x.good) ? x.good : '', cn: s(x && x.cn, 20), dest: s(x && x.dest, 80), tonnes: nn(x && x.tonnes), see: nn(x && x.see), bench: null, sv: 'Default values', note: s(x && x.note, 300), why: s(x && x.why, 300) })).filter((x) => x.good),
       exp: arr(d.exp, 10).map((x) => ({ scheme: ids.has(x && x.scheme) ? x.scheme : '', site: s(x && x.site, 120), covered: nn(x && x.covered), price: nn(x && x.price), cur: s(x && x.cur, 6) || (e.org || {}).currency || 'AUD', note: s(x && x.note, 300), why: s(x && x.why, 300) })).filter((x) => x.scheme && x.site) };
   }
-  return { what, tokens: r.used || 0, items: arr(d.items, 12).filter((x) => x && typeof x === 'object').map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => /^(name|group|role|raci|interest|influence|how|topics|why|type|title|detail|area|p|i|impact|priority|action)$/.test(k)).map(([k, v]) => [k, typeof v === 'number' ? v : s(v, 600)]))).filter((x) => x.name || x.title) };
+  return { what, tokens: r.used || 0, items: arr(d.items, 12).filter((x) => x && typeof x === 'object').map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => /^(name|group|role|raci|interest|influence|how|topics|why|type|title|detail|area|p|i|impact|priority|action|kind|cat|what|cause|next)$/.test(k)).map(([k, v]) => [k, typeof v === 'number' ? v : s(v, 600)]))).filter((x) => x.name || x.title || x.what) };
 }
+/* ---------------- 📘 the lessons-learned report of an ESG report: 4 illustrated pages and a 90-second video (the same shape as a project's) ---------------- */
+const LL_ICONS = ['calendar', 'money', 'warning', 'people', 'up', 'down', 'check', 'idea', 'puzzle', 'handshake', 'rocket', 'flag', 'gear', 'document', 'clock', 'target'];
+export async function lessonsReport(id, by) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
+  const ctl = (await kv.get('esgctl:' + e.id).catch(() => null)) || {}, L = ctl.lessons || [];
+  if (L.length < 2) return { error: 'Add at least two lessons first (or press ✨ Suggest lessons), then write the report.' };
+  const no = await aiReady(); if (no) return { error: no };
+  const c = compute(e), notes = ((await kv.get('esgnotes:' + e.id).catch(() => null)) || {}).notes || [];
+  const F = { project: (e.org || {}).name || 'ESG report', year: (e.org || {}).year || '', industry: (e.org || {}).industry || '', country: (e.org || {}).country || '', env: c.env.score, soc: c.soc.score, gov: c.gov.score, esg: c.esg, readiness: c.readiness,
+    total_t: c.em.total, lessons: L.length, to_improve: L.filter((x) => x.kind !== 'Went well').length, went_well: L.filter((x) => x.kind === 'Went well').length, actioned: L.filter((x) => x.status === 'Actioned').length,
+    by_cat: L.reduce((o, x) => { const k = x.cat || 'Other'; o[k] = o[k] || [0, 0]; o[k][x.kind === 'Went well' ? 0 : 1]++; return o; }, {}),
+    open_raid: (ctl.raid || []).filter((x) => !['Closed', 'Holds', 'Resolved', 'Delivered'].includes(x.status)).length, stakeholders: (ctl.stk || []).length };
+  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'You write a lessons-learned report for this sustainability reporting cycle, for the team that will do next year\'s report. Return JSON only.' }, { role: 'user', content: JSON.stringify({
+    task: 'Write the lessons-learned report. Keys: "title" (short), "subtitle", "headline" (one sentence), "story" (2 or 3 short paragraphs: how the cycle went, with the figures), ' +
+      '"went_well": [3 to 5 {"title","detail","icon"}], "went_wrong": [3 to 5 {"title","detail","cause","icon"}], "recommendations": [4 to 6 {"title","detail","owner","when","applies_to"}], "reuse": [4 to 6 short checklist items for next year], "quote" (one sentence a team member might say), "video": {"title"}. ' +
+      'icon is one of ' + JSON.stringify(LL_ICONS) + '. Base every point on the lessons, the registers and organisation_data; do not invent figures or names.',
+    lessons: L.slice(0, 60).map((x) => ({ kind: x.kind, category: x.cat, section: x.area, what: x.what, cause: x.cause, next: x.next, owner: x.owner, status: x.status })),
+    registers: ctlBrief(ctl), open_notes: notes.filter((n) => !n.done).slice(0, 20).map((n) => n.text), organisation_data: facts(e) }) }], { maxTokens: 3500, timeoutMs: 180000, temperature: 0.4 }).catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  await usage(1, r.used || 0);
+  const d = r.data || {}, ic = (v) => (LL_ICONS.includes(v) ? v : 'idea'), t = (v, n) => str(v, n);
+  const data = { title: t(d.title, 120) || 'Lessons learned', subtitle: t(d.subtitle, 200), headline: t(d.headline, 300), story: arr(d.story, 3).map((x) => t(x, 900)).filter(Boolean),
+    went_well: arr(d.went_well, 5).map((x) => ({ title: t(x && x.title, 120), detail: t(x && x.detail, 500), icon: ic(x && x.icon) })).filter((x) => x.title),
+    went_wrong: arr(d.went_wrong, 5).map((x) => ({ title: t(x && x.title, 120), detail: t(x && x.detail, 500), cause: t(x && x.cause, 300), icon: ic(x && x.icon) })).filter((x) => x.title),
+    recommendations: arr(d.recommendations, 6).map((x) => ({ title: t(x && x.title, 140), detail: t(x && x.detail, 500), owner: t(x && x.owner, 80), when: t(x && x.when, 80), applies_to: t(x && x.applies_to, 120) })).filter((x) => x.title),
+    reuse: arr(d.reuse, 6).map((x) => t(x, 200)).filter(Boolean), quote: t(d.quote, 300), video: { title: t(d.video && d.video.title, 120) } };
+  if (!data.story.length || !data.went_well.length && !data.went_wrong.length) return { error: 'The AI did not write the report. Try again.' };
+  const rep = { at: Date.now(), by: str(by, 60), data, facts: F, tokens: r.used || 0 };
+  await kv.set('esg-lessons-report:' + e.id, rep);
+  return { report: rep, tokens: r.used || 0 };
+}
+export async function lessonsReportGet(id) { return (await kv.get('esg-lessons-report:' + String(id || '').replace(/[^A-Z0-9]/gi, '')).catch(() => null)) || null; }
 /* ---------------- 🌱 the CSO view: every reporting entity at a glance, for the Chief Sustainability Officer ---------------- */
 // The reporting calendar (checked November 2026); a date is shown when one of the entity's chosen standards (or its country) applies.
 export const CALENDAR = [

@@ -36,7 +36,7 @@ function clean(kind, b, old) {
       priority: pick(b.priority, ['Critical', 'High', 'Medium', 'Low'], 'Medium'), status: pick(b.status, STATUS[type], STATUS[type][0]), date: ymd(b.date), action: str(b.action, 1200) };
   }
   const what = str(b.what, 1200); if (!what) return { error: 'Write what happened first.' };
-  return { ...base, kind: pick(b.kind, ['To improve', 'Went well'], 'To improve'), cat: pick(b.cat, CATS, 'Other'), area: pick(b.area, AREAS, 'other'), what, cause: str(b.cause, 1200), next: str(b.next, 1200),
+  return { ...base, title: str(b.title, 200), source: pick(b.source, ['', 'ai', 'library'], ''), ref: str(b.ref, 60), from: str(b.from, 160), kind: pick(b.kind, ['To improve', 'Went well'], 'To improve'), cat: pick(b.cat, CATS, 'Other'), area: pick(b.area, AREAS, 'other'), what, cause: str(b.cause, 1200), next: str(b.next, 1200),
     owner: str(b.owner, 120), date: ymd(b.date), status: pick(b.status, ['Captured', 'Actioned'], 'Captured') };
 }
 
@@ -92,4 +92,19 @@ export async function forOwner(isMine) {
     b.forEach((id, k) => { ((all[k] || {}).raid || []).forEach((x) => { if (isOpen(x) && x.date && x.owner && isMine(x.owner)) out.push({ esg: id, entity: (idx.ents[id] || {}).name || 'ESG report', item: x }); }); });
   }
   return out;
+}
+
+// 📚 the lessons library: lessons from every other ESG report, the ones closest to this report first (same industry, country, words)
+const WORDS = (t) => new Set(String(t || '').toLowerCase().match(/[a-z]{4,}/g) || []);
+export async function library(id, q, limit = 60) {
+  id = idOf(id); const idx = (await kv.get('esg-index')) || { ents: {} }, me = (idx.ents || {})[id] || {}, ids = Object.keys(idx.ents || {}).filter((x) => x !== id), out = [];
+  const meE = id ? await entity(id) : null, ind = ((meE && meE.org) || {}).industry || '', cty = ((meE && meE.org) || {}).country || '', qw = WORDS(q);
+  for (let i = 0; i < ids.length; i += 200) {
+    const b = ids.slice(i, i + 200), all = await kv.getMany(b.map(key)), ents = await kv.getMany(b.map((x) => 'esg:' + x));
+    b.forEach((rid, k) => { const o = ((ents[k] || {}).org) || {}; ((all[k] || {}).lessons || []).forEach((l) => {
+      const text = [l.what, l.cause, l.next, l.cat].join(' '), w = WORDS(text); let score = (o.industry && o.industry === ind ? 3 : 0) + (o.country && o.country === cty ? 2 : 0) + (l.status === 'Actioned' ? 1 : 0) + (l.next ? 1 : 0);
+      if (qw.size) { let hit = 0; qw.forEach((x) => { if (w.has(x) || text.toLowerCase().indexOf(x) >= 0) hit++; }); if (!hit) return; score += hit * 3; }
+      out.push({ rid, iid: l.id, company: o.name || (idx.ents[rid] || {}).name || 'ESG report', industry: o.industry || '', country: o.country || '', year: o.year || '', kind: l.kind, cat: l.cat, area: l.area, what: l.what, cause: l.cause, next: l.next, score }); }); });
+  }
+  out.sort((a, b) => b.score - a.score); return { lessons: out.slice(0, Math.max(1, Math.min(200, limit))), total: out.length, me: me.name || '' };
 }

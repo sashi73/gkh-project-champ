@@ -382,4 +382,5 @@
   }
 
   M.lessonsTab = tab;
+  M.lessonsKit = { video: video, stop: stopVideo, icon: icon, parts5: parts5 };   // 🌿 shared with the ESG lessons (admin-esgctl.js): the same 90-second video and icons
 })();

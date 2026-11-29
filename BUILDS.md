@@ -410,4 +410,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 399 | 1.0.399| 2026-11-30 00:21| esg-fields| `24e1759` | ESG ⇄ Vault links both ways; vault target text without a target; browser sweep of every ESG page for script errors |
 | 400 | 1.0.400| 2026-11-30 00:32| esg-fields| `a0b238a` | ESG review fixes: field notes after every redraw and in their own section, fresh @ list, AI picker owns its window, Ask AI stays on its repo |
 | 401 | 1.0.401| 2026-11-30 00:42| esg-fields| `c5955c4` | Review fixes: supplier country picked from the list, vault target tile for a net-zero-only target, no net-zero path before the base year |
-| 402 | 1.0.402 | 2026-11-30 00:54 | esg-fields | _this commit_ | _see git log_ |
+| 402 | 1.0.402| 2026-11-30 00:54| esg-fields| `5f62569` | ESG report photos: up to 40 (10 General, 10 Environment, 10 Social, 10 Governance), kept in IndexedDB; the magazine places each group on its |
+| 403 | 1.0.403 | 2026-11-30 01:02 | esg-fields | _this commit_ | _see git log_ |
