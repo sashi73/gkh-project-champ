@@ -72,10 +72,11 @@
   // ✨ suggestions to tick: { title, intro, mode payload, rows(result) → [{ html, value }], apply(values) → Promise }
   function pick(o) {
     if (!M.esgBg) return toast('Reload the page to use the AI.', true);
-    M.modal('<h2>' + esc(o.title) + '</h2><p class="muted">' + esc(o.intro) + '</p><div class="rd-wait"><span class="spin"></span> Champ is reading the report… (up to a minute)</div>');
-    var token = {}; pick.cur = token;
+    var mine = function () { var w = document.getElementById('eaiWait'); return pick.cur === token && open() !== false && !!w && w.getAttribute('data-tok') === token; };
+    var token = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); pick.cur = token;
+    M.modal('<h2>' + esc(o.title) + '</h2><p class="muted">' + esc(o.intro) + '</p><div class="rd-wait" id="eaiWait" data-tok="' + token + '"><span class="spin"></span> Champ is reading the report… (up to a minute)</div>');
     M.esgBg(o.payload, function (r) {
-      if (pick.cur !== token || open() === false) return;   // closed while it was thinking
+      if (!mine()) return;   // closed, or another form opened, while it was thinking
       var rows = o.rows(r);
       if (!rows.length) { M.modal('<h2>' + esc(o.title) + '</h2><p>Nothing new to suggest: the AI found nothing missing.</p><div class="actions"><button class="btn" data-close>Close</button></div>'); return; }
       M.modal('<h2>' + esc(o.title) + '</h2><p class="muted">Tick the ones to add. You can change each one after it is added. Figures are only filled in where the report supports them.</p>' +
@@ -87,7 +88,7 @@
         if (!pickd.length) return toast('Tick at least one, or press Cancel', true);
         var btn = f.querySelector('[type=submit]'); btn.disabled = true;
         Promise.resolve().then(function () { return o.apply(pickd); }).then(function (n) { if (document.getElementById('eaiPick') === f) M.closeModal(); toast('Added ' + (n || pickd.length)); }).catch(function (e) { btn.disabled = false; toast((e && e.message) || 'Could not add them', true); }); };
-    }, function (err) { if (pick.cur !== token || open() === false) return; M.modal('<h2>' + esc(o.title) + '</h2><p class="err">' + esc((err && err.message) || 'The AI could not finish') + '</p><div class="actions"><button class="btn" data-close>Close</button></div>'); });
+    }, function (err) { if (!mine()) return; M.modal('<h2>' + esc(o.title) + '</h2><p class="err">' + esc((err && err.message) || 'The AI could not finish') + '</p><div class="actions"><button class="btn" data-close>Close</button></div>'); });
   }
 
   M.esgAi = { ask: ask, pick: pick, _: { fmt: fmt } };

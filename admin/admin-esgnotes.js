@@ -46,7 +46,7 @@
       var sp = lab.querySelector(':scope > span'); if (!sp) return;
       var b = sp.querySelector('.esn-f'), L = (N[id] || []).filter(function (n) { return n.sec === sec && n.fld === k; }), o = openOf(L), c = top(L);
       if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'esn-f'; sp.appendChild(b);
-        b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); ST.fld = k; ST.fldName = sp.firstChild ? String(sp.firstChild.textContent || '').trim() : k; panel(b, '', true); }; }
+        b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); ST.fld = k; ST.fldSec = sec; ST.fldName = sp.firstChild ? String(sp.firstChild.textContent || '').trim() : k; panel(b, '', true); }; }
       b.className = 'esn-f' + (o.length ? ' stk-' + c + ' has' : L.length ? ' done' : '');
       b.innerHTML = '🗒' + (o.length ? '<b>' + o.length + '</b>' : '');
       b.title = o.length ? o.length + ' open note' + (o.length > 1 ? 's' : '') + ' on this field: ' + o[o.length - 1].text.slice(0, 80) : 'Leave a note on this field for the team (@ someone to send it to their Today)';
@@ -60,7 +60,7 @@
     var changed = cur.id !== id; cur = { id: id, tab: tab };
     var head = document.querySelector('.plan-head'), imp = document.getElementById('esgImp');
     if (head && imp && !document.getElementById('esnBtn')) { var b = document.createElement('button'); b.type = 'button'; b.id = 'esnBtn'; b.className = 'btn btn-sm esn-btn'; b.innerHTML = '🗒 Notes'; head.insertBefore(b, imp); b.onclick = function () { panel(b); }; }
-    var p = document.getElementById('esnPop'); if (p) { if (changed) p.remove(); else p._draw(); }
+    var p = document.getElementById('esnPop'); if (p) { if (changed || (ST.fld && ST.fldSec !== tab)) { p.remove(); ST.fld = ''; } else p._draw(); }
     badges(); load(id);
     var fc = M.focus; if (fc && fc.esg === id && fc.note && Date.now() - (fc.at || 0) < 20000) { M.focus = null; setTimeout(function () { var bt = document.getElementById('esnBtn'); if (bt) panel(bt, fc.note); }, 400); }   // 🎯 from Today: open the note
   }
@@ -70,7 +70,8 @@
     if (!forField) { ST.fld = ''; ST.fldName = ''; }
     var old = document.getElementById('esnPop'); if (old) { var same = old._anchor === anchor; old.remove(); if (!hl && same) return; }
     // @ people: the staff logins, and the 👥 Stakeholder register of this report
-    if (!PEOPLE || PEOPLE._for !== cur.id) { var pid = cur.id; Promise.all([api('esgNotePeople', {}).catch(function () { return { people: [] }; }), api('esgCtlGet', { id: pid }).catch(function () { return { stk: [] }; })]).then(function (rs) {
+    // asked again each time the panel opens: the Stakeholder register may have changed
+    { var pid = cur.id; Promise.all([api('esgNotePeople', {}).catch(function () { return { people: [] }; }), api('esgCtlGet', { id: pid }).catch(function () { return { stk: [] }; })]).then(function (rs) {
       var seen = {}, L = []; (rs[0].people || []).forEach(function (p) { var k = p.name.toLowerCase(); if (!seen[k]) { seen[k] = 1; L.push(p); } });
       (rs[1].stk || []).forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !seen[k]) { seen[k] = 1; L.push({ name: x.name, role: [x.group, x.role].filter(Boolean).join(' · '), stk: true }); } else if (seen[k]) L.forEach(function (p) { if (p.name.toLowerCase() === k) p.inReg = true; }); });
       L._for = pid; if (cur.id === pid) PEOPLE = L; }); }
@@ -81,7 +82,7 @@
     var save = function (p, ok, clear) { var k = keep(); return p.then(function (d) { N[id] = d.notes || N[id]; if (d.you) YOU = d.you; if (clear) k = { tx: '', due: '' }; badges(); draw(k); if (ok) toast(ok); return true; }).catch(function (e) { toast(e.message, true); var b = pop.querySelector('[data-eadd]'); if (b) b.disabled = false; return false; }); };
     var draw = function (kp) {
       kp = kp || keep();
-      var sec = cur.tab, fld = ST.fld, all = !fld && (sec === 'overview' || ST.all), L = (N[id] || []).filter(function (n) { return fld ? n.sec === sec && n.fld === fld : all || n.sec === sec; }).slice().sort(function (a, b) { return (a.done - b.done) || (b.at - a.at); }), col = ST.col;
+      var fld = ST.fld, sec = fld ? ST.fldSec || cur.tab : cur.tab, all = !fld && (sec === 'overview' || ST.all), L = (N[id] || []).filter(function (n) { return fld ? n.sec === sec && n.fld === fld : all || n.sec === sec; }).slice().sort(function (a, b) { return (a.done - b.done) || (b.at - a.at); }), col = ST.col;
       pop.innerHTML = '<div class="stk-h"><b>🗒 Notes</b><span class="stk-t">' + esc(fld ? (NAME[sec] || '') + ' › ' + ST.fldName : all ? 'Every section of this report' : NAME[sec] || '') + '</span><span class="sp"></span>' +
         (sec !== 'overview' && !fld ? '<label class="esn-all" title="Show the notes on every section"><input type="checkbox" data-eall' + (ST.all ? ' checked' : '') + '> All sections</label>' : '') +
         '<button type="button" class="stk-x" data-eclose title="Close (Esc)">✕</button></div>' +
@@ -154,5 +155,5 @@
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var p = document.getElementById('esnPop'); if (p && !document.querySelector('.stk-at')) p.remove(); } });
   window.addEventListener('hashchange', function () { if (!/^#esg\//.test(location.hash)) { var p = document.getElementById('esnPop'); if (p) p.remove(); } });
-  M.esgNotes = { attach: attach, reload: load };
+  M.esgNotes = { attach: attach, reload: load, fields: fieldBtns };
 })();

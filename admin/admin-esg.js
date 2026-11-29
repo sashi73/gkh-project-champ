@@ -118,7 +118,7 @@
       '<span class="esg-saved muted" id="esgSaved" aria-live="polite"></span>' + (o.name ? '<a class="btn btn-sm" id="esgVault" href="#svault/' + esc(String(o.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)) + '/performance" title="This company\'s Sustainability vault: data by month, evidence, suppliers, progress">🗄 Vault</a>' : '') + '<button class="btn btn-sm btn-ai" id="esgAsk" type="button" title="Ask about this report or ESG in general">✨ Ask AI</button><button class="btn btn-sm" id="esgImp" type="button">📥 Import</button><button class="btn btn-sm" id="esgDel" type="button" title="Delete this ESG report">🗑</button></div>' +
       '<div class="grid pkpis" id="esgTiles">' + tilesHtml() + '</div>' + tabsHtml() + '<div id="esgBody"></div>';
     $('#esgImp').onclick = function () { flush().catch(function () {}); importModal(); };
-    $('#esgAsk').onclick = function () { if (!M.esgAi) return toast('Reload the page to use Ask AI.', true); flush().then(function () { M.esgAi.ask(V.id, V.e, V.tab); }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); };
+    $('#esgAsk').onclick = function () { if (!M.esgAi) return toast('Reload the page to use Ask AI.', true); var aid = V.id; flush().then(function () { if (V.id !== aid) return; M.esgAi.ask(V.id, V.e, V.tab); }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); };
     $('#esgDel').onclick = function () { M.confirmBox('Delete this ESG report?', 'This deletes <b>' + esc(o.name || 'this report') + '</b>, its data, its AI narratives and its history. It cannot be undone.', 'Delete', true).then(function (ok) { if (!ok) return; api('esgDelete', { id: V.id }).then(function () { V.e = null; toast('Deleted'); location.hash = '#esg'; }).catch(fail); }); };
     var on = view().querySelector('#planTabs .tab.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (x) {}
     body();
@@ -138,6 +138,7 @@
     else if (CTL[t]) b.innerHTML = '<div id="esgCtl"><div class="empty">Loading…</div></div>';
     else b.innerHTML = formTab(t);
     wire(b);
+    if (M.esgNotes && M.esgNotes.fields) M.esgNotes.fields();   // 🗒 the field note buttons after every redraw
     if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
   }
   // after a save: the tiles and the live results change, the fields being typed in stay as they are
@@ -538,7 +539,8 @@
   }
   // ＋ a topic of the organisation's own: name, pillar, what it covers, references
   function matxEdit(k) {
-    var t = k ? (V.e.matx || []).filter(function (y) { return y.id === k; })[0] : null, sub = (V.subs || {}).material || 'E';
+    var t = k ? (V.e.matx || []).filter(function (y) { return y.id === k; })[0] : null, sub = (V.subs || {}).material || 'E', eid = V.id;
+    if (!t && (V.e.matx || []).length >= 30) return toast('A report can have 30 topics of its own: remove one first.', true);
     M.modal('<h2>' + (t ? '✎ Edit topic' : '＋ Add a material topic') + '</h2><p class="muted">For a topic that matters to this organisation but is not on the sector list, e.g. haze and open burning, river water quality, or AI ethics. You rate it like any other topic.</p>' +
       '<form id="mxF" class="champ-form"><label>Topic<input name="tname" required maxlength="100" value="' + esc(t ? t.name : '') + '" placeholder="e.g. Haze and open burning"></label>' +
       '<label>Pillar<select name="pillar">' + [['E', 'Environment'], ['S', 'Social'], ['G', 'Governance']].map(function (p) { return '<option value="' + p[0] + '"' + ((t ? t.pillar : sub) === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select></label>' +
@@ -546,7 +548,8 @@
       '<div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-gold" type="submit">' + (t ? 'Save' : 'Add the topic') + '</button></div></form>');
     var f = document.getElementById('mxF'); setTimeout(function () { f.tname.focus(); }, 30);
     f.onsubmit = function (ev) { ev.preventDefault(); var o = { name: f.tname.value.trim(), pillar: f.pillar.value, desc: f.desc.value.trim(), refs: f.refs.value.trim() }; if (!o.name) return;
-      V.e.matx = V.e.matx || []; if (t) Object.assign(t, o); else { o.id = 'x' + rid().slice(0, 10).toUpperCase(); V.e.matx.push(o); V.open.mat = o.id; }
+      if (V.id !== eid) { M.closeModal(); return; } V.e.matx = V.e.matx || []; var t2 = k ? V.e.matx.filter(function (y) { return y.id === k; })[0] : null;   // the saved list may have been replaced while the form was open
+      if (k && !t2) { M.closeModal(); return toast('That topic was removed meanwhile.', true); } if (t2) Object.assign(t2, o); else { o.id = 'x' + rid().slice(0, 10).toUpperCase(); V.e.matx.push(o); V.open.mat = o.id; }
       V.subs = V.subs || {}; V.subs.material = o.pillar; M.closeModal(); touch('matx'); body(); toast(t ? 'Topic saved' : 'Topic added: rate its impact and financial effect'); };
   }
   function live(t) { if (t === 'material') return '<h3>Double materiality matrix</h3>' + matrix(true) + MX_WHY; if (t === 'avoid') return avoidSummary(); if (t === 'achieve') return progSummary(); if (t === 'credits') return creditsSummary(); if (t === 'pricing') return pricingSummary() + (((V.subs || {}).pricing || 'cbam') === 'cbam' ? CBAM_DATES : ''); return ''; }
@@ -698,7 +701,7 @@
       rows: function (r) { return (r.cbam || []).map(function (x) { return { value: { k: 'cbam', x: x }, html: '<b>' + esc(x.market) + ' CBAM · ' + esc(x.good) + '</b>' + (x.dest ? ' – ' + esc(x.dest) : '') + (x.tonnes != null ? ' · ' + nf(x.tonnes) + ' t' : '') + '<small>' + esc(x.why || '') + (x.note ? ' To confirm: ' + esc(x.note) : '') + '</small>' }; })
         .concat((r.exp || []).map(function (x) { return { value: { k: 'exp', x: x }, html: '<b>' + esc(sch[x.scheme] || x.scheme) + '</b> – ' + esc(x.site) + (x.covered != null ? ' · ' + nf(x.covered) + ' tCO2e' : '') + (x.price != null ? ' at ' + nf(x.price) + ' ' + esc(x.cur || cur) : '') + '<small>' + esc(x.why || '') + (x.note ? ' To confirm: ' + esc(x.note) : '') + '</small>' }; })); },
       apply: function (L) { if (V.id !== id) throw new Error('Open the report again: you moved to another one.'); var P = V.e.pricing = V.e.pricing || {}; P.cbam = P.cbam || []; P.exp = P.exp || [];
-        L.forEach(function (o) { var x = Object.assign({}, o.x, { id: 'N' + rid().slice(0, 10).toUpperCase() }); delete x.why; if (o.k === 'cbam') P.cbam.push(x); else P.exp.push(x); }); touch('pricing'); body(); return L.length; } }); }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); });
+        L.forEach(function (o) { var used = {}, nid0 = 'N' + rid().slice(0, 14).toUpperCase(); P.cbam.concat(P.exp).forEach(function (y) { used[y.id] = 1; }); while (used[nid0]) nid0 = 'N' + rid().slice(0, 14).toUpperCase(); var x = Object.assign({}, o.x, { id: nid0 }); delete x.why; if (o.k === 'cbam') P.cbam.push(x); else P.exp.push(x); }); touch('pricing'); body(); return L.length; } }); }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); });
   }
   function pricesSub() {
     var P = V.calc.price, pr = V.e.pricing || {}, prices = SC.schemes.filter(function (x) { return x.kind === 'Carbon price'; }), E2 = {}; (P.exp || []).forEach(function (x) { E2[x.id] = x; });

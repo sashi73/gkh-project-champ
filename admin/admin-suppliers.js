@@ -47,6 +47,7 @@
     // 💱 the currency follows the country, unless it was typed by hand
     var cur = document.getElementById('spCur'), cty = document.getElementById('spC'), auto = true;
     cur.oninput = function () { auto = !cur.value.trim(); };
+    cur.onblur = function () { if (auto) cty.onchange(); };   // cleared: back to the country's currency
     cty.oninput = cty.onchange = function () { var n = cty.value.trim().toLowerCase(), k = Object.keys(d.currencies || {}).filter(function (c) { return c.toLowerCase() === n; })[0]; if (k && auto) cur.value = d.currencies[k]; };
     document.getElementById('spGo').onclick = function () { var g = function (i) { return document.getElementById(i).value; }, bt = this; bt.disabled = true;
       api('esgSupCreate', { key: S.key, supplier: g('spN'), email: g('spE'), country: g('spC'), from: g('spF'), to: g('spT'), level: g('spL'), currency: g('spCur'), note: g('spNote') }).then(function (r) { S.d.requests.unshift(r.request); showLink(r.request, r.token); }).catch(function (e) { bt.disabled = false; fail(e); }); };
