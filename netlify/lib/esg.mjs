@@ -382,9 +382,48 @@ function cleanSection(sec, v) {
   return o;
 }
 const RATE = ['', 'Low', 'Medium', 'High', 'Very high'];
+// 📚 more material topics to pick from when adding one (none repeats a built-in topic): [name, pillar, what it covers, references]
+export const TOPIC_LIBRARY = [
+  ['Deforestation and land conversion', 'E', 'No-deforestation and no-conversion commitments, traceability to plot and EU Deforestation Regulation readiness', 'ESRS E4 · EUDR · NDPE'],
+  ['Haze and open burning', 'E', 'Fires on owned and supplier land, peat, fire prevention and the transboundary haze that follows', 'GRI 305-7 · ASEAN Haze Agreement'],
+  ['Plastic pollution', 'E', 'Plastic put on the market, single-use plastics, leakage to nature and extended producer responsibility', 'GRI 306 · ESRS E5'],
+  ['Food loss and waste', 'E', 'Food lost in production and wasted in operations and with customers, and how it is cut and redistributed', 'GRI 306 · SDG 12.3'],
+  ['Methane emissions', 'E', 'Methane from operations, waste, livestock or oil and gas, how it is measured and cut', 'GRI 305 · OGMP 2.0'],
+  ['Refrigerants and ozone-depleting substances', 'E', 'Leaks of refrigerants with a high warming potential, phase-down and servicing practices', 'GRI 305-6 · Kigali Amendment'],
+  ['Fleet and transport emissions', 'E', 'Emissions and air quality from owned fleets, freight and business travel, and the switch to cleaner vehicles', 'GRI 305 · GLEC Framework'],
+  ['Carbon removals and capture', 'E', 'Removals in the value chain, carbon capture and storage, and how removals are counted against targets', 'GRI 305 · SBTi Net-Zero Standard'],
+  ['Nature-related dependencies and risks', 'E', 'How the business depends on and affects nature, with locations, risks and opportunities', 'TNFD · ESRS E4'],
+  ['Sustainable agriculture and soil health', 'E', 'Farming practices, soil carbon, fertiliser and pesticide use, and smallholder support', 'GRI 13 · ESRS E4'],
+  ['Animal welfare', 'E', 'Welfare standards for animals in operations and the supply chain, and testing on animals', 'GRI 13.11 · SASB'],
+  ['Noise, vibration and light', 'E', 'Noise, vibration and light from sites and transport, and complaints from neighbours', 'ESRS E2'],
+  ['Mine closure, tailings and rehabilitation', 'E', 'Tailings dam safety, closure plans, financial provisions and land rehabilitation', 'GRI 14 · GISTM'],
+  ['Product end-of-life and take-back', 'E', 'Design for repair and recycling, take-back schemes and what happens to products at end of life', 'ESRS E5 · GRI 301-3'],
+  ['Green buildings and sustainable design', 'E', 'Energy, water and materials in buildings designed, built or occupied, and green building ratings', 'GRI 302 · GBI · Green Star · LEED'],
+  ['Migrant and foreign workers', 'S', 'Recruitment fees, passports, housing and fair treatment of migrant workers, directly and through agents', 'GRI 409 · ILO · Dhaka Principles'],
+  ['Process safety and major accidents', 'S', 'Prevention of fires, explosions and releases, emergency response and process safety indicators', 'GRI 403 · ESRS S1 · API RP 754'],
+  ['Road and transport safety', 'S', 'Road safety of drivers, contractors and the public, and fatigue and journey management', 'GRI 403 · ISO 39001'],
+  ['Community health, safety and security', 'S', 'Risks to neighbours from operations, traffic, dams or hazardous materials, and emergency plans', 'GRI 413 · IFC PS4'],
+  ['Land rights and resettlement', 'S', 'Land acquisition, customary land, free prior and informed consent, and resettlement', 'GRI 411 / 413 · IFC PS5'],
+  ['Harassment and violence at work', 'S', 'Sexual harassment, bullying and violence at work, reporting channels and how cases are handled', 'GRI 406 · ILO C190'],
+  ['Security forces and human rights', 'S', 'Use of private and public security around sites, training and incidents', 'Voluntary Principles on Security and Human Rights'],
+  ['Conflict minerals', 'S', 'Tin, tantalum, tungsten, gold and cobalt sourcing, smelter checks and due diligence', 'OECD Due Diligence Guidance · EU 3TG Regulation'],
+  ['Nutrition and health of products', 'S', 'Healthier products, sugar, salt and fat, labelling and marketing to children', 'SASB FB · Access to Nutrition Index'],
+  ['Patient safety and access to medicines', 'S', 'Product safety, clinical trial ethics and affordable access to medicines and care', 'SASB HC · Access to Medicine Index'],
+  ['Affordable housing', 'S', 'Housing within reach of lower and middle incomes, tenant wellbeing and fair rents', 'SASB IF-HB · SDG 11.1'],
+  ['Remuneration linked to sustainability', 'G', 'How executive and staff pay is tied to climate, safety and other sustainability targets', 'GRI 2-19 / 2-20 · MCCG'],
+  ['Anti-money laundering and financial crime', 'G', 'Know-your-customer checks, sanctions, fraud and money laundering controls', 'FATF Recommendations · GRI 205'],
+  ['Sustainable finance and green bonds', 'G', 'Green, social and sustainability-linked financing, use of proceeds and impact reporting', 'ICMA Green Bond Principles · LMA'],
+  ['Shariah compliance and Islamic finance', 'G', 'Shariah governance, compliant products and financing, and their sustainability links', 'AAOIFI · BNM Shariah Governance'],
+  ['Shareholder rights and engagement', 'G', 'Minority shareholder protection, voting, AGMs and engagement with investors on ESG', 'GRI 2-29 · MCCG · G20/OECD Principles'],
+  ['Related-party transactions and family ownership', 'G', 'Transactions with controlling families and related parties, and their approval and disclosure', 'MCCG · Bursa Listing Requirements'],
+  ['Quality and assurance of ESG data', 'G', 'Data controls, internal audit and external assurance of the figures in the sustainability report', 'GRI 2-5 · ISSA 5000 · ISAE 3000'],
+  ['Intellectual property and innovation', 'G', 'Research and development, patents, open innovation and the fair use of intellectual property', 'SASB · GRI 203'],
+  ['Systemic risk (financial institutions)', 'G', 'Capital, liquidity and stress tests, and the institution\'s part in financial stability', 'SASB FN · Basel'],
+  ['Financed emissions and portfolio alignment', 'E', 'Emissions of loans and investments, and how the portfolio aligns with climate targets', 'PCAF · NZBA · IFRS S2']
+];
 // ➕ topics the organisation adds to the sector's list: [{ id, name, pillar, desc, refs }] (rated like any other topic)
 function cleanMatx(L) { const seen = new Set(); return arr(L, 30).map((x) => { x = x && typeof x === 'object' ? x : {}; const id = 'x' + str(x.id, 16).replace(/^x/, '').replace(/[^A-Za-z0-9]/g, '');
-  return { id: id.length > 2 ? id : 'x' + uid(), name: str(x.name, 100), pillar: ['E', 'S', 'G'].includes(x.pillar) ? x.pillar : 'E', desc: str(x.desc, 300), refs: str(x.refs, 120) }; }).filter((x) => x.name && !seen.has(x.id) && seen.add(x.id)); }
+  return { id: id.length > 2 ? id : 'x' + uid(), name: str(x.name, 100), pillar: ['E', 'S', 'G'].includes(x.pillar) ? x.pillar : 'E', desc: str(x.desc, 300), refs: str(x.refs, 120) }; }).filter((x) => { const n = x.name.toLowerCase(); if (!x.name || seen.has(x.id) || seen.has('n:' + n) || TOPICS_FULL.some((t) => t[1].toLowerCase() === n)) return false; seen.add(x.id); seen.add('n:' + n); return true; }); }   // never a copy of a topic already there
 export const topicOf = (e, k) => { const t = TOPICS_FULL.find((x) => x[0] === k); if (t) return t; const c = ((e && e.matx) || []).find((x) => x.id === k); return c ? [c.id, c.name, c.pillar, c.desc, c.refs, '', ''] : null; };
 function cleanMat(m, extra) { const o = {}; TOPICS.concat((extra || []).map((x) => [x.id])).forEach(([k]) => { const x = (m || {})[k]; if (!x) return; const imp = Math.max(0, Math.min(4, Math.round(Number(x.imp) || 0))), fin = Math.max(0, Math.min(4, Math.round(Number(x.fin) || 0)));
   const d = { imp, fin, note: str(x.note, 300), kind: arr(x.kind, 6).map(String).filter((v) => IRO_KINDS.includes(v)), horizon: HORIZONS.includes(x.horizon) ? x.horizon : '', who: str(x.who, 200), action: str(x.action, 300) };

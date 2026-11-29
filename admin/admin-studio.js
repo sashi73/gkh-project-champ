@@ -387,8 +387,8 @@
     function image(b) {
       var im = b._img; if (!im) return; var w = b.w || CW, h = w * im.h / im.w, maxH = b.maxH || 150; if (h > maxH) { w = w * maxH / h; h = maxH; }
       need(h + (b.title ? 9 : 4)); if (b.title) { fnt('b', 8.5); col(C.muted); doc.text(clean(b.title).toUpperCase(), ML, y, { charSpace: 0.4 }); y += 3; }
-      stroke(C.line); doc.setLineWidth(0.25); doc.roundedRect(ML, y, CW, h + 4, 2, 2, 'S');
-      doc.addImage(im.url, 'JPEG', ML + (CW - w) / 2, y + 2, w, h); y += h + 8;
+      if (!im.bare) { stroke(C.line); doc.setLineWidth(0.25); doc.roundedRect(ML, y, CW, h + 4, 2, 2, 'S'); }   // a transparent picture (the SDG wheel) has no frame
+      doc.addImage(im.url, /^data:image\/png/.test(im.url) ? 'PNG' : 'JPEG', ML + (CW - w) / 2, y + 2, w, h); y += h + 8;
     }
     function sign(b) {
       if (b.intro) { need(10); fnt('r', 8.5); col(C.muted); var il = doc.splitTextToSize(clean(b.intro), CW); doc.text(il, ML, y); y += il.length * 3.9 + 3; }
@@ -430,7 +430,7 @@
     var made = Promise.all(pics).then(function (P) { use(D); var p = function (i) { return P[i] || P[i - 1] || P[0] || null; };   // the theme again: another document may have been prepared while the photos loaded
       D._art = D._art || { cover: art('cover', 1240, 1754, 7, p(0)), divider: art('divider', 1240, 1754, 23, p(1)), band: art('band', 1600, 300, 41, p(2)) }; });
     var fonts = document.fonts && document.fonts.load ? Promise.all(['400 20px Poppins', '600 20px Poppins', '800 20px Poppins'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
-    return Promise.all([fonts, made]).then(function () { (D.chapters || []).forEach(function (ch) { (ch.blocks || []).forEach(function (b) { if (b.t === 'chart' && !b._img) b._img = chart(b); if (b.t === 'image' && !b._img && b.url) b._img = { url: b.url, w: b.iw, h: b.ih }; }); }); });
+    return Promise.all([fonts, made]).then(function () { (D.chapters || []).forEach(function (ch) { (ch.blocks || []).forEach(function (b) { if (b.t === 'chart' && !b._img) b._img = chart(b); if (b.t === 'image' && !b._img && b.url) b._img = { url: b.url, w: b.iw, h: b.ih, png: /^data:image\/png/.test(b.url) ? b.url : undefined, bare: !!b.bare }; }); }); });
   }
 
   /* ---------- Word ---------- */
@@ -509,7 +509,7 @@
         if (b.t === 'callout') { kids.push(box([].concat(b.title ? [P(T(b.title, { bold: true, size: 20, color: HEX(b.dark ? C.gold2 : C.goldD) }))] : []).concat([P(rich(b.text || '', { size: 18, color: b.dark ? HEX(C.onDark) : HEX(C.text) }), { spacing: { after: 0, line: 280 } })]), b.dark ? C.ink : C.tint, { bar: 1, pad: 140 })); gap(140); return; }
         if (b.t === 'table') { if (b.title) H3(b.title); return wtable(b); }
         if (b.t === 'kv') { if (b.title) H3(b.title); return wtable({ head: b.head || ['Item', 'Detail'], rows: b.rows.map(function (r) { return [{ t: r[0], b: true }, r[1]]; }), widths: b.widths || [1, 2.4] }); }
-        if (b.t === 'chart' || b.t === 'image') { if (!b._img) return; if (b.title) kids.push(P(T(b.title.toUpperCase(), { bold: true, size: 15, color: HEX(C.muted) }), { spacing: { before: 120 } })); kids.push(P(img(b._img, Math.min(640, b.wpx || 640), 'jpg'), { alignment: X.AlignmentType.CENTER })); gap(80); return; }
+        if (b.t === 'chart' || b.t === 'image') { if (!b._img) return; if (b.title) kids.push(P(T(b.title.toUpperCase(), { bold: true, size: 15, color: HEX(C.muted) }), { spacing: { before: 120 } })); kids.push(P(img(b._img, Math.min(640, b.wpx || 640), b._img.png ? 'png' : 'jpg'), { alignment: X.AlignmentType.CENTER })); gap(80); return; }
         if (b.t === 'sign') { if (b.title) H3(b.title); if (b.intro) kids.push(P(T(b.intro, { color: HEX(C.muted), size: 17 })));
           var sw = [2800, 2800, 2600, 1438]; kids.push(new X.Table({ width: { size: TW, type: X.WidthType.DXA }, columnWidths: sw, borders: NOB, rows: [new X.TableRow({ tableHeader: true, children: [WD('role'), WD('name'), WD('signature'), WD('date')].map(function (h, i) { return new X.TableCell({ width: { size: sw[i], type: X.WidthType.DXA }, shading: shade(C.ink), borders: NOB, margins: { top: 80, bottom: 80, left: 100, right: 100 }, children: [P(T(h, { bold: true, color: HEX(C.gold2), size: 15 }), { spacing: { after: 0 } })] }); }) })]
             .concat((b.rows || []).map(function (r) { return new X.TableRow({ height: { value: 760, rule: X.HeightRule.ATLEAST }, cantSplit: true, children: [r.role, r.name || '', '', ''].map(function (t, i) { return new X.TableCell({ width: { size: sw[i], type: X.WidthType.DXA }, borders: { top: NB, left: NB, right: NB, bottom: LB }, shading: i === 0 ? shade(C.cream) : undefined, margins: { top: 80, bottom: 80, left: 100, right: 100 }, verticalAlign: X.VerticalAlign.CENTER, children: [P(T(t, { bold: i === 0, size: 17 }), { spacing: { after: 0 } })] }); }) }); })) })); gap(); return; }
@@ -592,7 +592,7 @@
       '.call{background:#FFF8E1;border-left:1.6mm solid #C9A227;border-radius:2.5mm;padding:4mm 5mm;margin:3mm 0;break-inside:avoid}.call.dark{background:#0C0B08;color:#ECE6D4}.call b.t{display:block;color:#8A6A00}' +
       'table{width:100%;border-collapse:collapse;margin:2mm 0 4mm;font-size:7.8pt}th{background:#0C0B08;color:#E8C04A;text-align:left;padding:1.8mm 2.2mm;font-weight:600}td{padding:1.8mm 2.2mm;border-bottom:.2mm solid #E3DDD0;vertical-align:middle}tr:nth-child(even) td{background:#FBF8EC}tr{break-inside:avoid}' +
       'td.G{background:#15803D!important;color:#fff;font-weight:600;text-align:center}td.A{background:#D97706!important;color:#fff;font-weight:600;text-align:center}td.R{background:#B91C1C!important;color:#fff;font-weight:600;text-align:center}td.tot{background:#FFF8E1!important;font-weight:600}' +
-      '.fig{border:.25mm solid #E3DDD0;border-radius:2mm;padding:2mm;margin:2mm 0 4mm;text-align:center;break-inside:avoid}.fig img{max-width:100%;max-height:150mm}.cap{font-size:7.5pt;color:#6B665A;text-transform:uppercase;letter-spacing:.04em;font-weight:600}' +
+      '.fig{border:.25mm solid #E3DDD0;border-radius:2mm;padding:2mm;margin:2mm 0 4mm;text-align:center;break-inside:avoid}.fig img{max-width:100%;max-height:150mm}.fig.bare{border:0;padding:0}.cap{font-size:7.5pt;color:#6B665A;text-transform:uppercase;letter-spacing:.04em;font-weight:600}' +
       '.sign{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.sg{background:#FBF8EC;border-left:1.6mm solid #C9A227;border-radius:2.5mm;padding:4mm 5mm 3mm;break-inside:avoid}.sg small{color:#8A6A00;font-weight:600;font-size:6.5pt;text-transform:uppercase}.sg .ln{display:flex;gap:6mm;margin-top:9mm;font-size:6.5pt;color:#6B665A}.sg .ln span{flex:1;border-top:.25mm solid #6B665A;padding-top:1mm}' +
       '.toc p{display:flex;gap:3mm;align-items:baseline;margin:0 0 3mm;font-weight:600;font-size:10.5pt}.toc p i{font-style:normal;background:#0C0B08;color:#E8C04A;border-radius:50%;width:7mm;height:7mm;display:inline-flex;align-items:center;justify-content:center;font-size:7.5pt}.toc .pt{color:#8A6A00;font-size:7.5pt;letter-spacing:.08em;text-transform:uppercase;margin:4mm 0 2mm}' +
       '.flow h2.sec{display:flex;gap:3mm;align-items:center;background:#0C0B08;color:#fff;border-radius:2.2mm;font-size:10.5pt;padding:2mm 3mm;margin:4mm 0 3mm}.flow h2.sec i{font-style:normal;background:#C9A227;color:#0C0B08;border-radius:1.5mm;padding:0 2mm;font-weight:800}' +
@@ -609,7 +609,7 @@
       if (b.t === 'callout') return '<div class="call' + (b.dark ? ' dark' : '') + '">' + (b.title ? '<b class="t">' + esc(b.title) + '</b>' : '') + md(b.text) + '</div>';
       if (b.t === 'table') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + tbl(b);
       if (b.t === 'kv') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + tbl({ head: b.head || ['', ''], rows: b.rows.map(function (r) { return [{ t: r[0], b: true }, r[1]]; }) });
-      if ((b.t === 'chart' || b.t === 'image') && b._img) return '<div class="fig">' + (b.title ? '<div class="cap">' + esc(b.title) + '</div>' : '') + '<img src="' + b._img.url + '"></div>';
+      if ((b.t === 'chart' || b.t === 'image') && b._img) return '<div class="fig' + (b._img.bare ? ' bare' : '') + '">' + (b.title ? '<div class="cap">' + esc(b.title) + '</div>' : '') + '<img src="' + b._img.url + '"></div>';
       if (b.t === 'sign') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + (b.intro ? '<p>' + esc(b.intro) + '</p>' : '') + '<div class="sign">' + (b.rows || []).map(function (r) { return '<div class="sg"><small>' + esc(r.role) + '</small><br><b>' + esc(r.name || ' ') + '</b><div class="ln"><span>' + esc(WD('signature')) + '</span><span style="flex:.6">' + esc(WD('date')) + '</span></div></div>'; }).join('') + '</div>';
       return '';
     };

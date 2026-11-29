@@ -551,17 +551,37 @@
       '<p class="muted" style="font-size:13px;margin:6px 0 0"><b>Impact</b>: how much the organisation affects people and the planet (GRI 3, ESRS impact materiality). <b>Financial</b>: how much the topic can affect cash flows, cost of capital or value (IFRS S1, ESRS financial materiality). Rating both is double materiality. Press a topic for its references, the kind of impact, horizon, stakeholders and response.</p></div>' +
       '<div class="card esg-list">' + rows + '</div></div><div><div class="card" id="esgLive">' + live('material') + '</div></div></div>';
   }
-  // ＋ a topic of the organisation's own: name, pillar, what it covers, references
+  // ＋ a topic of the organisation's own: picked from the library (📚, filled in for you) or typed; never a second copy of a topic already there
+  var STOPW = { and: 1, the: 1, of: 1, for: 1, with: 1, our: 1, its: 1, in: 1, on: 1, to: 1 };
+  var toks = function (t) { return String(t || '').toLowerCase().replace(/&/g, ' and ').split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && !STOPW[w]; }).map(function (w) { return w.replace(/(ies)$/, 'y').replace(/s$/, ''); }); };
+  function dupOf(name, skipId) {   // the topic already on the page that this name repeats, or null
+    var a = toks(name); if (!a.length) return null; var A = {}; a.forEach(function (w) { A[w] = 1; });
+    var all = (SC.topicsFull || []).map(function (t) { return { id: t[0], name: t[1], pillar: t[2] }; }).concat((V.e.matx || []).filter(function (x) { return x.id !== skipId; }).map(function (x) { return { id: x.id, name: x.name, pillar: x.pillar, own: true }; }));
+    return all.filter(function (t) { var b = toks(t.name), B = {}, both = 0; b.forEach(function (w) { B[w] = 1; }); Object.keys(B).forEach(function (w) { if (A[w]) both++; }); var u = Object.keys(Object.assign({}, A, B)).length;
+      return a.join(' ') === b.join(' ') || (u && both / u >= 0.6) || (both >= 2 && (both === Object.keys(A).length || both === Object.keys(B).length)); })[0] || null;
+  }
   function matxEdit(k) {
-    var t = k ? (V.e.matx || []).filter(function (y) { return y.id === k; })[0] : null, sub = (V.subs || {}).material || 'E', eid = V.id;
+    var t = k ? (V.e.matx || []).filter(function (y) { return y.id === k; })[0] : null, sub = (V.subs || {}).material || 'E', eid = V.id, PN = { E: 'Environment', S: 'Social', G: 'Governance' };
     if (!t && (V.e.matx || []).length >= 30) return toast('A report can have 30 topics of its own: remove one first.', true);
-    M.modal('<h2>' + (t ? '✎ Edit topic' : '＋ Add a material topic') + '</h2><p class="muted">For a topic that matters to this organisation but is not on the sector list, e.g. haze and open burning, river water quality, or AI ethics. You rate it like any other topic.</p>' +
-      '<form id="mxF" class="champ-form"><label>Topic<input name="tname" required maxlength="100" value="' + esc(t ? t.name : '') + '" placeholder="e.g. Haze and open burning"></label>' +
-      '<label>Pillar<select name="pillar">' + [['E', 'Environment'], ['S', 'Social'], ['G', 'Governance']].map(function (p) { return '<option value="' + p[0] + '"' + ((t ? t.pillar : sub) === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select></label>' +
+    var LIB = (SC.topicLib || []).filter(function (x) { return !dupOf(x[0], k); });   // the library, less what is already on the page
+    M.modal('<h2>' + (t ? '✎ Edit topic' : '＋ Add a material topic') + '</h2><p class="muted">Pick one from the list (what it covers and the references are filled in for you), or type a topic of your own. Topics already on the page are not offered again.</p>' +
+      '<form id="mxF" class="champ-form">' + (t ? '' : '<label>📚 Pick from the list <span class="muted" style="font-weight:400">(' + LIB.length + ' more topics)</span><input id="mxQ" type="search" placeholder="🔎 Search, e.g. haze, migrant workers, plastic" autocomplete="off"></label>' +
+        '<select id="mxL" size="6" aria-label="Topics to pick from" style="width:100%;margin:-4px 0 8px">' + ['E', 'S', 'G'].map(function (p) { var G = LIB.filter(function (x) { return x[1] === p; }); return G.length ? '<optgroup label="' + PN[p] + '">' + G.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[0]) + '</option>'; }).join('') + '</optgroup>' : ''; }).join('') + '</select>' +
+        '<p class="muted" style="margin:0 0 6px;font-size:12.5px">…or type your own:</p>') +
+      '<label>Topic<input name="tname" required maxlength="100" value="' + esc(t ? t.name : '') + '" placeholder="e.g. Haze and open burning" autocomplete="off"></label><p class="err" id="mxDup" role="alert" style="margin:-4px 0 8px" hidden></p>' +
+      '<label>Pillar<select name="pillar">' + ['E', 'S', 'G'].map(function (p) { return '<option value="' + p + '"' + ((t ? t.pillar : sub) === p ? ' selected' : '') + '>' + PN[p] + '</option>'; }).join('') + '</select></label>' +
       '<label>What it covers<textarea name="desc" rows="3" maxlength="300">' + esc(t ? t.desc : '') + '</textarea></label><label>References (optional)<input name="refs" maxlength="120" value="' + esc(t ? t.refs : '') + '" placeholder="e.g. GRI 305 · ESRS E2"></label>' +
       '<div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-gold" type="submit">' + (t ? 'Save' : 'Add the topic') + '</button></div></form>');
-    var f = document.getElementById('mxF'); setTimeout(function () { f.tname.focus(); }, 30);
-    f.onsubmit = function (ev) { ev.preventDefault(); var o = { name: f.tname.value.trim(), pillar: f.pillar.value, desc: f.desc.value.trim(), refs: f.refs.value.trim() }; if (!o.name) return;
+    var f = document.getElementById('mxF'), dupBox = document.getElementById('mxDup'), lst = document.getElementById('mxL'), q = document.getElementById('mxQ');
+    var check = function () { var d = dupOf(f.tname.value, k); if (!d) { dupBox.hidden = true; return null; }
+      dupBox.hidden = false; dupBox.innerHTML = '“' + esc(d.name) + '” is already on the page (' + PN[d.pillar] + (d.own ? ', added by you' : '') + '): rate it there instead. <button type="button" class="btn btn-sm" id="mxGo">Show it</button>';
+      document.getElementById('mxGo').onclick = function () { M.closeModal(); V.subs = V.subs || {}; V.subs.material = d.pillar; V.open.mat = d.id; body(); }; return d; };
+    f.tname.oninput = check;
+    if (lst) { lst.onchange = function () { var x = LIB.filter(function (y) { return y[0] === lst.value; })[0]; if (!x) return; f.tname.value = x[0]; f.pillar.value = x[1]; f.desc.value = x[2]; f.refs.value = x[3]; check(); };
+      q.oninput = function () { var w = q.value.trim().toLowerCase(); [].forEach.call(lst.querySelectorAll('option'), function (o) { var x = LIB.filter(function (y) { return y[0] === o.value; })[0]; o.hidden = !!w && (x[0] + ' ' + x[2] + ' ' + x[3]).toLowerCase().indexOf(w) < 0; }); };
+      q.onkeydown = function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); lst.focus(); } }; }
+    setTimeout(function () { (q || f.tname).focus(); }, 30);
+    f.onsubmit = function (ev) { ev.preventDefault(); var o = { name: f.tname.value.trim(), pillar: f.pillar.value, desc: f.desc.value.trim(), refs: f.refs.value.trim() }; if (!o.name) return; if (check()) return;
       if (V.id !== eid) { M.closeModal(); return; } V.e.matx = V.e.matx || []; var t2 = k ? V.e.matx.filter(function (y) { return y.id === k; })[0] : null;   // the saved list may have been replaced while the form was open
       if (k && !t2) { M.closeModal(); return toast('That topic was removed meanwhile.', true); } if (t2) Object.assign(t2, o); else { o.id = 'x' + rid().slice(0, 10).toUpperCase(); V.e.matx.push(o); V.open.mat = o.id; }
       V.subs = V.subs || {}; V.subs.material = o.pillar; M.closeModal(); touch('matx'); body(); toast(t ? 'Topic saved' : 'Topic added: rate its impact and financial effect'); };
@@ -1054,11 +1074,11 @@
   var SDGI = null, SDGJ = {};
   // one goal's icon as a small JPEG, for a table cell (none until the icons have loaded)
   function sdgIcon(n) { if (!SDGI) return undefined; if (SDGJ[n]) return SDGJ[n]; var cv = document.createElement('canvas'); cv.width = cv.height = 128; cv.getContext('2d').drawImage(SDGI[n - 1], 0, 0, 128, 128); return (SDGJ[n] = cv.toDataURL('image/jpeg', 0.9)); }
-  function loadSdg() { if (SDGI) return Promise.resolve(SDGI); return Promise.all(Array.from({ length: 17 }, function (x, i) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-' + ('0' + (i + 1)).slice(-2) + '.png?v=3'; }); }).concat([loadWheel()]))
+  function loadSdg() { if (SDGI) return loadWheel().then(function () { return SDGI; });   /* the wheel is tried again if it failed before */ return Promise.all(Array.from({ length: 17 }, function (x, i) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-' + ('0' + (i + 1)).slice(-2) + '.png?v=3'; }); }).concat([loadWheel()]))
     .then(function (L) { L = L.slice(0, 17); if (L.every(Boolean)) SDGI = L; return SDGI; }); }
   // 🎡 the 17 goals as one wheel, the picture that opens the SDG chapter of the report (assets/sdg/sdg-wheel.jpg)
   var SDGW = null;
-  function loadWheel() { if (SDGW) return Promise.resolve(SDGW); return new Promise(function (res) { var im = new Image(); im.onload = function () { var cv = document.createElement('canvas'); cv.width = cv.height = 1400; cv.getContext('2d').drawImage(im, 0, 0, 1400, 1400); SDGW = { t: 'image', title: 'The 17 UN Sustainable Development Goals', url: cv.toDataURL('image/jpeg', 0.9), iw: 1400, ih: 1400, maxH: 110 }; res(SDGW); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-wheel.jpg?v=1'; }); }
+  function loadWheel() { if (SDGW) return Promise.resolve(SDGW); return new Promise(function (res) { var im = new Image(); im.onload = function () { var cv = document.createElement('canvas'); cv.width = cv.height = 1400; cv.getContext('2d').drawImage(im, 0, 0, 1400, 1400); SDGW = { t: 'image', title: 'The 17 UN Sustainable Development Goals', url: cv.toDataURL('image/png'), iw: 1400, ih: 1400, maxH: 110, bare: true }; res(SDGW); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-wheel.png?v=2'; }); }   /* transparent PNG and no frame: it sits on the page colour of any style */
   // the icons of the goals a chapter contributes to, in a row
   function sdgStrip(goals, title) {
     if (!SDGI || !goals || !goals.length) return null; var n = goals.length, s0 = 256, gap = 22, W = n * s0 + (n - 1) * gap, H = s0, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
