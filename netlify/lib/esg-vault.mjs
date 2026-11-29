@@ -199,7 +199,7 @@ export async function analyse(key) {
   // 🎯 the target path (straight line from the base year to the target, then to net zero)
   const T = (v && v.target) || {}, sc = T.scope || '1+2', actual = (r) => (sc === '1+2+3' ? r.m.total : r.m.s12);
   const baseYear = T.baseYear || (base && base.fy) || null, baseRow = rows.find((r) => r.fy === baseYear), baseT = T.baseT != null ? T.baseT : baseRow ? actual(baseRow) : null;
-  const tgtT = baseT != null && T.tgtPct != null ? baseT * (1 - T.tgtPct / 100) : null;
+  const tgtT = baseT != null && T.tgtPct > 0 && T.tgtYear ? baseT * (1 - T.tgtPct / 100) : null;
   const path = (y) => { if (baseT == null || !baseYear) return null; if (T.tgtYear && tgtT != null && y <= T.tgtYear) return y <= baseYear ? baseT : baseT + ((tgtT - baseT) * (y - baseYear)) / (T.tgtYear - baseYear);
     if (T.nzYear && T.tgtYear && tgtT != null && y > T.tgtYear) return y >= T.nzYear ? 0 : tgtT - (tgtT * (y - T.tgtYear)) / (T.nzYear - T.tgtYear); if (T.nzYear && !T.tgtYear) return y >= T.nzYear ? 0 : baseT - (baseT * (y - baseYear)) / (T.nzYear - baseYear); return null; };
   // a year still being gathered is compared at its annual rate (the months so far × 12 ÷ months), and marked as such

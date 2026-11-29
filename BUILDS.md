@@ -406,4 +406,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 395 | 1.0.395| 2026-11-29 23:00| esg-self-notes| `87c488c` | ESG Control registers: Stakeholders, RAID log and Lessons learned |
 | 396 | 1.0.396| 2026-11-29 23:13| esg-self-notes| `2cce1b0` | ESG: Control registers (Stakeholders, RAID log, Lessons learned) and own dated notes in Today (#190) |
 | 397 | 1.0.397| 2026-11-29 23:55| esg-ai-fit| `e358360` | ESG: Ask AI, AI suggestions for stakeholders, RAID and carbon pricing, and a menu that fits |
-| 398 | 1.0.398 | 2026-11-30 00:06 | esg-fields | _this commit_ | _see git log_ |
+| 398 | 1.0.398| 2026-11-30 00:06| esg-fields| `87c80e9` | ESG: own material topics, notes on any field (to Today, @ the Stakeholder register), fatality investigation field, supplier currency from co |
+| 399 | 1.0.399 | 2026-11-30 00:21 | esg-fields | _this commit_ | _see git log_ |
