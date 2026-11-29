@@ -153,12 +153,35 @@
     });
   }
 
+  // 🎨 a toolbar on the magazine tab (not printed): save it as a PDF, and the steps to open it in Canva, where every page becomes an editable page
+  function canvaBar(win, D) {
+    var d = win.document, file = String((D.title || 'ESG report') + ' magazine').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80);
+    d.head.insertAdjacentHTML('beforeend', '<style>.cbar{position:fixed;top:10px;right:10px;z-index:99;display:flex;gap:6px;font:600 13px/1.2 Poppins,Arial,sans-serif}.cbar button{border:0;border-radius:9px;padding:9px 13px;cursor:pointer;font:inherit;box-shadow:0 2px 10px rgba(0,0,0,.18)}.cbar .pdf{background:#fff;color:#111}.cbar .cv{background:linear-gradient(135deg,#00C4CC,#7D2AE8);color:#fff}' +
+      '.cpop{position:fixed;top:56px;right:10px;z-index:99;width:360px;background:#fff;color:#1f2937;border-radius:12px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 Poppins,Arial,sans-serif}.cpop h3{margin:0 0 8px;font-size:15px}.cpop ol{margin:0 0 10px;padding-left:18px}.cpop li{margin-bottom:6px}.cpop .row{display:flex;gap:6px;justify-content:flex-end}.cpop button{border:1px solid #ddd;background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer;font:inherit}.cpop button.go{background:#7D2AE8;border-color:#7D2AE8;color:#fff}' +
+      '@media print{.cbar,.cpop{display:none!important}}</style>');
+    d.body.insertAdjacentHTML('beforeend', '<div class="cbar" role="toolbar" aria-label="Magazine"><button class="pdf" type="button" id="cbPdf">🖨 Save as PDF</button><button class="cv" type="button" id="cbCanva">🎨 Edit in Canva</button></div>');
+    d.title = file;   /* the PDF is saved under this name */
+    d.getElementById('cbPdf').onclick = function () { win.print(); };
+    d.getElementById('cbCanva').onclick = function () {
+      var old = d.getElementById('cbPop'); if (old) { old.remove(); return; }
+      d.body.insertAdjacentHTML('beforeend', '<div class="cpop" id="cbPop" role="dialog" aria-label="Edit in Canva"><h3>🎨 Open this magazine in Canva</h3><ol>' +
+        '<li><b>Save it as a PDF</b>: press Save as PDF, choose <i>Save as PDF</i> as the printer, paper A4, margins None, and tick <i>Background graphics</i>.</li>' +
+        '<li><b>Import it into Canva</b>: on Canva\'s home page press <i>Upload</i> (or drag the PDF onto the page), or <i>Create a design › Import file</i>.</li>' +
+        '<li><b>Edit it</b>: every page becomes a Canva page. Swap a photo by dragging one from <i>Uploads</i> or <i>Photos</i> onto it, and click any text to change it.</li></ol>' +
+        '<p style="margin:0 0 10px;color:#6b7280;font-size:12px">Canva may set some text in a similar font; your brand fonts can be picked in Canva.</p>' +
+        '<div class="row"><button type="button" id="cbClose">Close</button><button type="button" id="cbPdf2">1. Save as PDF</button><button type="button" class="go" id="cbOpen">2. Open Canva</button></div></div>');
+      d.getElementById('cbClose').onclick = function () { d.getElementById('cbPop').remove(); };
+      d.getElementById('cbPdf2').onclick = function () { win.print(); };
+      d.getElementById('cbOpen').onclick = function () { win.open('https://www.canva.com/', '_blank', 'noopener'); };
+    };
+  }
   // 📰 make it: the same document, prepared as for the PDF (charts drawn), photos found, then printed from a new tab
   function make(D, win, st, say) {
     (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); });   // decided in English, before the text is translated
     st = STYLES[st] ? st : 'national'; var S = M.studio._;
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       var h = build(D, st, P, S.md, S.WD); win.document.open(); win.document.write(h); win.document.close();
+      try { canvaBar(win, D); } catch (e) { /* the toolbar is a help, never in the way of the magazine */ }
       setTimeout(function () { try { win.focus(); win.print(); } catch (e) { /* the user prints from the tab */ } }, 1200);
       return { printed: true, photos: Object.keys(P.ch).length + (P.cover ? 1 : 0), plan: P.plan && P.plan.source, html: h };
     });
@@ -170,5 +193,5 @@
     var h = build(D, STYLES[st] ? st : 'national', { ch: {} }, S.md, S.WD); if (pages === 1) h = h.replace(/<section class="pg ch[\s\S]*<\/section>/, '');
     return h;
   }
-  M.mag = { styles: function () { return Object.keys(STYLES).map(function (k) { return { id: k, name: STYLES[k][0], about: STYLES[k][1] }; }); }, make: make, preview: preview, build: build };
+  M.mag = { styles: function () { return Object.keys(STYLES).map(function (k) { return { id: k, name: STYLES[k][0], about: STYLES[k][1] }; }); }, make: make, preview: preview, build: build, canvaBar: canvaBar };
 })();
