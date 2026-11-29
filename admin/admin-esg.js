@@ -55,7 +55,7 @@
   }
   // ⚖ the jurisdiction (the main country of operation): the standards expected there, which of them this report uses, the others chosen, and the human-rights rules
   function jurHtml() {
-    var e = V.e, o = e.org || {}, c = ctyOf(o.country), chosen = e.std || [], exp = stdFor(c), rs = ((V.calc || {}).soc || {}).rightsScope || {};
+    var e = V.e, o = e.org || {}, c = ctyOf(o.country, true), chosen = e.std || [], exp = stdFor(c), rs = ((V.calc || {}).soc || {}).rightsScope || {};
     var nm = function (id) { var x = SC.std[id] || {}; return x.short || x.name || id; }, chip = function (id, on) { return '<a class="jur-chip' + (on ? ' on' : '') + '" href="#esg/' + esc(V.id) + '/standards" title="' + esc((SC.std[id] || {}).name || id) + (on ? ': in this report' : ': expected here, not chosen yet') + '">' + (on ? '✓ ' : '○ ') + esc(nm(id)) + '</a>'; };
     var extra = chosen.filter(function (id) { return exp.indexOf(id) < 0 && SC.std[id]; });
     var upd = !!(c && rs.country && String(rs.country).toLowerCase() !== c[0].toLowerCase());   // the rights note is from a save of another country still on its way
@@ -198,7 +198,7 @@
   // 🌍 the country list: type three letters and the matches appear
   function countryList() { return document.getElementById('esgCountryList') ? '' : '<datalist id="esgCountryList">' + (SC.countries || []).map(function (c) { return '<option value="' + esc(c[0]) + '">' + esc(c[2]) + '</option>'; }).join('') + '</datalist>'; }
   var CTY_ALIAS = { uk: 'GB', usa: 'US', us: 'US', uae: 'AE', ksa: 'SA' };   // the same short names the server accepts (countries.mjs)
-  var ctyOf = function (n) { var raw = String(n || '').trim(); n = raw.toLowerCase(); var code = (CTY_ALIAS[n] && raw === raw.toUpperCase() ? CTY_ALIAS[n] : /^[A-Z]{2}$/.test(raw) ? raw : '').toUpperCase();   /* codes only in capitals (AU, UK), so typing "ma…" never jumps to Morocco */ return (SC.countries || []).filter(function (c) { return c[0].toLowerCase() === n || (code && String(c[1] || '').toUpperCase() === code); })[0] || null; };
+  var ctyOf = function (n, codes) { var raw = String(n || '').trim(); n = raw.toLowerCase(); var code = !codes ? '' : (CTY_ALIAS[n] && raw === raw.toUpperCase() ? CTY_ALIAS[n] : /^[A-Z]{2}$/.test(raw) ? raw : '').toUpperCase();   /* codes only in capitals (AU, UK), so typing "ma…" never jumps to Morocco */ return (SC.countries || []).filter(function (c) { return c[0].toLowerCase() === n || (code && String(c[1] || '').toUpperCase() === code); })[0] || null; };
   var stdFor = function (c) { if (!c) return []; var own = (SC.countryStd || {})[c[1]] || [], L = own.concat((SC.ownIssb || []).indexOf(c[1]) >= 0 ? [] : ['IFRS_S1', 'IFRS_S2']).concat(SC.globalStd || []); return L.filter(function (x, i) { return L.indexOf(x) === i && SC.std[x]; }); };
   // the country chosen: its currency, its usual standards (those of the previous country come off) and its emission factor set
   function applyCountry(prev, now) {
@@ -222,7 +222,7 @@
   function field(sec, f) {
     var k = f[0], label = f[1], t = f[2], opts = f[3], hint = f[4], v = (V.e[sec] || {})[k], unit = typeof opts === 'string' ? opts : t === 'p' ? '%' : '', id = 'ef-' + sec + '-' + k, ctl;
     var val = v == null ? '' : String(v);
-    if (sec === 'rights' && (k === 'indigPolicy' || k === 'indigPct' || k === 'modernSlavery')) { var cty = ctyOf((V.e.org || {}).country) || null;   // ⚖ what applies where the company mainly operates
+    if (sec === 'rights' && (k === 'indigPolicy' || k === 'indigPct' || k === 'modernSlavery')) { var cty = ctyOf((V.e.org || {}).country, true) || null;   // ⚖ what applies where the company mainly operates
       if (cty && k !== 'modernSlavery' && (SC.indigenous || []).indexOf(cty[1]) < 0) hint = 'Not usually reported in ' + cty[0] + ': it does not count towards the Social score there, for or against.';
       if (k === 'modernSlavery') { var rsc = ((V.calc || {}).soc || {}).rightsScope; if (rsc && rsc.msNote) hint = rsc.msNote; } }   // the server's reading of the law: the country and the organisation's size
     if (k === 'country' && (V.lastCtyFor !== V.e.id || V.lastCtyRev !== V.e.rev && !document.activeElement.matches('#ef-org-country'))) { V.lastCtyRev = V.e.rev; V.lastCtyFor = V.e.id; V.lastCty = (ctyOf(val) || [])[0] || ''; }   // the country this report started with

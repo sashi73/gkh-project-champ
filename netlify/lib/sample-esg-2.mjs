@@ -174,16 +174,17 @@ export async function seed2(by) {
 // base years first loaded at implausible levels (−84% and −82% against today): [first value, the corrected one]
 const BASE_FIX = { 'Kinabalu Palm Holdings Berhad': [310000, 52000], 'Najd Cement Company': [7600000, 1450000] };
 export async function topUp2(by) {
-  const E = await import('./esg.mjs'), ents = await E.list(), done = [];
+  const E = await import('./esg.mjs'), S1 = await import('./sample-portfolio.mjs'), ents = await E.list(), done = [];
+  const yearOf = Object.fromEntries([...S1.COMPANIES, ...COMPANIES2].map((c) => [c.name.toLowerCase(), c.year || '']));   // the sample's own report, not a later year someone added
   const missing = [];
   for (const [name, mk] of Object.entries(MARKETS)) {
-    const x = ents.find((y) => String(y.name || '').toLowerCase() === name.toLowerCase()); if (!x) { missing.push(name); continue; }
+    const yr = yearOf[name.toLowerCase()], x = ents.find((y) => String(y.name || '').toLowerCase() === name.toLowerCase() && (!yr || !y.year || y.year === yr)); if (!x) { missing.push(name); continue; }
     const e = await E.get(x.id); if (!e) continue;
     const patch = {}, p = e.pricing || {};
     const names = new Set((e.avoid || []).map((a) => String(a.name || '').toLowerCase())), more = (mk.avoid || []).filter((a) => !names.has(a.name.toLowerCase()));
     if (more.length) patch.avoid = [...(e.avoid || []), ...more];   // added to what is there, never replacing it
     if (!(e.credits || []).length) patch.credits = mk.credits;
-    if (!(p.schemes || []).length && !(p.cbam || []).length && !(p.exp || []).length) patch.pricing = mk.pricing;
+    if (!(p.schemes || []).length && !(p.cbam || []).length && !(p.exp || []).length) patch.pricing = { ...mk.pricing, euaPrice: p.euaPrice != null ? p.euaPrice : mk.pricing.euaPrice, ukRate: p.ukRate != null ? p.ukRate : mk.pricing.ukRate };   // prices someone set are kept
     const cp = (e.climate || {}).carbonPrice; if ((cp == null || (cp === 0 && mk.climate && mk.climate.carbonPrice)) && mk.climate) patch.climate = { ...(e.climate || {}), ...mk.climate };   // 0 was the first sample's default; a price someone typed is kept
     const bt = (e.carbon || {}).baseT, fix = BASE_FIX[name]; if (fix && bt === fix[0]) patch.carbon = { ...(e.carbon || {}), baseT: fix[1] };   // 📏 an implausible first base year (only if nobody changed it)
     if (!Object.keys(patch).length) continue;
