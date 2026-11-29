@@ -50,7 +50,8 @@
     cur.onblur = function () { if (auto) cty.onchange(); };   // cleared: back to the country's currency
     cty.oninput = cty.onchange = function () { var n = cty.value.trim().toLowerCase(), k = Object.keys(d.currencies || {}).filter(function (c) { return c.toLowerCase() === n; })[0]; if (k && auto) cur.value = d.currencies[k]; };
     document.getElementById('spGo').onclick = function () { var g = function (i) { return document.getElementById(i).value; }, bt = this; bt.disabled = true;
-      api('esgSupCreate', { key: S.key, supplier: g('spN'), email: g('spE'), country: g('spC'), from: g('spF'), to: g('spT'), level: g('spL'), currency: g('spCur'), note: g('spNote') }).then(function (r) { S.d.requests.unshift(r.request); showLink(r.request, r.token); }).catch(function (e) { bt.disabled = false; fail(e); }); };
+      var cn = Object.keys(d.currencies || {}).filter(function (c) { return c.toLowerCase() === g('spC').trim().toLowerCase(); })[0]; if (!cn) { bt.disabled = false; toast('Pick the country from the list (as it is spelt there).', true); var ci = document.getElementById('spC'); if (ci) ci.focus(); return; }
+      api('esgSupCreate', { key: S.key, supplier: g('spN'), email: g('spE'), country: cn, from: g('spF'), to: g('spT'), level: g('spL'), currency: g('spCur'), note: g('spNote') }).then(function (r) { S.d.requests.unshift(r.request); showLink(r.request, r.token); }).catch(function (e) { bt.disabled = false; fail(e); }); };
   }
   function showLink(r, token) {
     var u = link(token), subj = 'ESG data request from ' + (M.svault && M.svault.state().A ? M.svault.state().A.name : 'us'), body = 'Hello,\n\nPlease fill in our short ESG data form for ' + mon(r.from) + ' to ' + mon(r.to) + ':\n' + u + '\n\nIt follows Malaysia\'s Simplified ESG Disclosure Guide (SEDG). You can save it and finish later.\n\nThank you';
