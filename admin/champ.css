@@ -1702,7 +1702,7 @@ html.tree-open,html.tree-open body{overflow:hidden}
 .tvx svg.nl .lbl.sb{font-size:20px}.tvx svg.nl .lbl.sm{font-size:15px}.tvx svg.nl .lbl.hb{font-size:22px}.tvx svg.nl .lbl.hm{font-size:15px}   /* level 1 and 1.1 only: bigger words */
 
 /* 🌿 ESG & Sustainability (admin-esg.js): the project page's parts (tiles, grouped tab bar, cards), with ESG colours for the groups */
-.ptg-esetup{--g:#475569;--gt:rgba(71,85,105,.11)}.ptg-eenv{--g:#2E9E6A;--gt:rgba(46,158,106,.12)}.ptg-esoc{--g:#3B6FD8;--gt:rgba(59,111,216,.11)}.ptg-egov{--g:#D9822B;--gt:rgba(217,130,43,.13)}.ptg-eavoid{--g:#0F9F8F;--gt:rgba(15,159,143,.12)}.ptg-erep{--g:#7C5CD6;--gt:rgba(124,92,214,.12)}
+.ptg-esetup{--g:#475569;--gt:rgba(71,85,105,.11)}.ptg-eenv{--g:#2E9E6A;--gt:rgba(46,158,106,.12)}.ptg-esoc{--g:#3B6FD8;--gt:rgba(59,111,216,.11)}.ptg-egov{--g:#D9822B;--gt:rgba(217,130,43,.13)}.ptg-eavoid{--g:#0F9F8F;--gt:rgba(15,159,143,.12)}.ptg-erep{--g:#7C5CD6;--gt:rgba(124,92,214,.12)}.ptg-ectl{--g:#B45309;--gt:rgba(180,83,9,.12)}
 .esg-intro{margin-bottom:14px}.esg-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .esg-step{display:flex;gap:12px;align-items:flex-start}.esg-step>b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(46,158,106,.14);color:#1F7A50;font-weight:800}
 .esg-step h4{margin:2px 0 4px;font-size:14.5px}.esg-step p{margin:0;font-size:13px;line-height:1.45}
@@ -1843,3 +1843,62 @@ html.dark .esg-in i,body.dark .esg-in i,html.dark .esg-dstate,body.dark .esg-dst
 .jur{margin:0 0 12px;padding:10px 14px;border-left:4px solid #C9A227}.jur-warn{border-left-color:#D97706}.jur-h{margin-bottom:6px}.jur-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}.jur-k{font-size:12px;font-weight:600;color:var(--muted,#6b665a);min-width:170px}.jur-chip{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line,#ddd);text-decoration:none;color:inherit;background:transparent}.jur-chip.on{background:#0f7a5c;color:#fff;border-color:#0f7a5c}.jur-notes span:last-child{font-size:12.5px}
 /* 📰 magazine styles and the 2-page preview */
 .mag-box{margin-top:12px}.mag-box summary{cursor:pointer}.mag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:10px}.mag-pick{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--card,#fff);border:2px solid var(--line,#e5e5e5);border-radius:10px;padding:8px;cursor:pointer;font:inherit}.mag-pick.on{border-color:#C9A227;box-shadow:0 0 0 3px rgba(201,162,39,.25)}.mag-pick small{color:var(--muted,#777);font-size:11.5px;line-height:1.35}.mag-thumbs{display:block;height:150px;overflow:hidden;border-radius:6px;background:#eee}.mag-thumbs iframe{border:0;width:1640px;height:1130px;transform:scale(.13);transform-origin:0 0;pointer-events:none}.doc-prev{width:100%;height:70vh;border:1px solid var(--line,#ddd);border-radius:8px;background:#555}
+/* 🗒 notes on an ESG report: a coloured count on each section tile, the Notes button, a section chip in "every section" */
+.esg-tabs .tab{position:relative}
+.esn-dot{position:absolute;top:2px;right:8px;min-width:17px;height:17px;border-radius:99px;background:var(--stk);color:#fff;font:800 10.5px/17px 'Manrope',system-ui,sans-serif;text-align:center;padding:0 4px;box-shadow:0 0 0 2px #fff}
+.esn-btn{background:#FFF9DB;border-color:#EADFA8}.esn-btn b{background:var(--stk);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;margin-left:2px}
+.esn-btn.stk-X b{background:#A39E92}
+.esn-sec{font-size:11px;font-weight:700;color:#5B5644;background:#F1EEE6;border-radius:99px;padding:1px 8px;text-decoration:none}.esn-sec:hover{background:#E9E3D2}
+.esn-all{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#6B665A;cursor:pointer}
+.esn-at{color:#1D4ED8;font-weight:700}
+.esn-hl{box-shadow:0 0 0 2px #C9A227}
+/* 🧭 ESG Control registers (admin-esgctl.js): the power and interest grid, lessons at a glance */
+.ec-grid{display:grid;grid-template-columns:18px 1fr 1fr;grid-template-rows:1fr 1fr 18px;gap:6px}
+.ec-grid .ec-cell{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 9px;border:1px solid var(--line,#e5e7eb);border-radius:10px;background:var(--card,#fff);cursor:pointer;min-height:84px;font:inherit}
+.ec-grid .ec-cell b{font-size:13px}.ec-grid .ec-cell em{font-style:normal;color:var(--muted)}.ec-grid .ec-cell small{color:var(--muted);font-size:11px}.ec-grid .ec-cell span{font-size:12px;line-height:1.35}
+.ec-grid .ec-cell.on{outline:2px solid var(--gold,#B45309);outline-offset:1px}
+.ec-satisfied{grid-column:2;grid-row:1;background:rgba(217,130,43,.08)!important}.ec-close{grid-column:3;grid-row:1;background:rgba(220,38,38,.08)!important}
+.ec-monitor{grid-column:2;grid-row:2}.ec-informed{grid-column:3;grid-row:2;background:rgba(59,111,216,.08)!important}
+.ec-ay{grid-column:1;grid-row:1/3;writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--muted);text-align:center}.ec-ax{grid-column:2/4;grid-row:3;font-size:11px;color:var(--muted);text-align:center}
+.ec-ll{display:flex;gap:10px;flex-wrap:wrap}.ec-ll span{flex:1;min-width:80px;padding:8px;border-radius:10px;background:var(--gt,rgba(0,0,0,.04));text-align:center}.ec-ll b{display:block;font-size:20px}
+.ec-cat{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+
+/* 📐 the ESG menu fits one screen (7 groups, 25 sections): smaller icons and labels, long words break with a hyphen */
+@media (min-width:901px){
+#planTabs.esg-tabs{padding:6px 4px 6px;overflow-x:auto}
+#planTabs.esg-tabs .ptg{flex:1 1 auto;min-width:0;padding:0 1px}
+#planTabs.esg-tabs .ptg-h{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:3px}
+#planTabs.esg-tabs .ptg-row{gap:0}
+#planTabs.esg-tabs .tab{flex:1 1 0;min-width:min-content;padding:3px 1px 4px;gap:3px;font-size:10.5px;line-height:1.2}
+#planTabs.esg-tabs .tab span{max-width:100%;overflow-wrap:normal;hyphens:manual}
+#planTabs.esg-tabs .pt-ic{width:26px;height:26px;border-radius:8px}
+#planTabs.esg-tabs .tab svg{width:15px;height:15px}
+#planTabs.esg-tabs .tab.on::after{bottom:-6px}
+}
+/* ✨ ESG Ask AI (admin-esgai.js) */
+.eai h2 small{font-size:13px;font-weight:500;margin-left:6px}.eai-sub{margin:-4px 0 10px;font-size:13px}
+.eai-log{max-height:min(52vh,520px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px 2px 8px}
+.eai-q{align-self:flex-end;max-width:85%;background:var(--gt,rgba(46,158,106,.12));border-radius:12px 12px 2px 12px;padding:8px 11px;font-weight:600;font-size:14px}
+.eai-a{align-self:flex-start;max-width:95%;background:var(--card,#fff);border:1px solid var(--line,#E7E4DC);border-radius:12px 12px 12px 2px;padding:9px 12px;font-size:14px;line-height:1.5}
+.eai-a p{margin:0 0 6px}.eai-a p:last-child{margin-bottom:0}.eai-a ul{margin:4px 0 6px;padding-left:18px}.eai-src{display:block;margin-top:6px;color:var(--muted);font-size:11.5px}
+.eai-wait{display:flex;align-items:center;gap:8px;color:var(--muted)}.eai-empty{text-align:center;margin:14px 0}
+.eai-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.eai-f{display:flex;gap:8px;align-items:flex-end}.eai-f textarea{flex:1;resize:vertical;min-height:44px}.eai-clear{margin-top:8px}
+.eai-pick{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto;margin:6px 0 10px}
+.eai-pi{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line,#E7E4DC);border-radius:10px;cursor:pointer;font-weight:400}
+.eai-pi input{margin-top:3px}.eai-pi small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.4}
+@media (min-width:901px) and (max-width:1440px){#planTabs.esg-tabs .tab{font-size:10px;padding:3px 0 4px}#planTabs.esg-tabs .pt-ic{width:24px;height:24px}#planTabs.esg-tabs .ptg{padding:0}#planTabs.esg-tabs{padding:6px 2px}}
+@media (min-width:901px){#planTabs.esg-tabs{flex-wrap:wrap;row-gap:8px;overflow-x:visible}}
+/* 🗒 a note on one ESG field (admin-esgnotes.js): faint until hovered or while it has open notes */
+.esn-f{margin-left:6px;padding:0 4px;border:0;border-radius:8px;background:none;font:inherit;font-size:12px;line-height:18px;cursor:pointer;opacity:.28;vertical-align:baseline;transition:opacity .15s}
+label:hover .esn-f,label:focus-within .esn-f,.esn-f:focus-visible,.esn-f.has,.esn-f.done{opacity:1}.esn-f.done{opacity:.6}
+.esn-f b{display:inline-block;min-width:16px;margin-left:2px;padding:0 4px;border-radius:9px;color:#fff;font-size:10.5px;line-height:16px;text-align:center;background:#16A34A}
+.esn-f.stk-R b{background:#DC2626}.esn-f.stk-A b{background:#D97706}
+.esn-fld{font-size:11.5px;color:var(--muted);margin-right:4px}.esn-stk{font-size:11px}
+@media (prefers-reduced-motion:reduce){.esn-f{transition:none}}
+/* 📸 report photos in four groups of 10 (admin-esg.js photoBox) */
+.esg-phg{margin-top:10px;padding:8px 10px;border:1px solid var(--line,#E7E4DC);border-radius:10px}.esg-phh{margin-bottom:6px;font-size:13px}.esg-phh .muted{font-size:12px}
+/* 📘 ESG lessons (admin-esgctl.js): bars drawn without a chart library, an actioned lesson faded */
+.ec-bars{display:flex;flex-direction:column;gap:6px;margin-top:10px}.ec-bar{display:grid;grid-template-columns:minmax(110px,180px) 1fr auto;gap:8px;align-items:center;font-size:12.5px}
+.ec-bar i{display:flex;height:12px;border-radius:6px;background:rgba(0,0,0,.05);overflow:hidden}.ec-bar b{display:block;height:100%}.ec-bar b.g{background:#17B26A}.ec-bar b.r{background:#F79009}.ec-bar em{font-style:normal;color:var(--muted);font-size:12px;white-space:nowrap}
+.ll-item.ec-done{opacity:.7}.ll-esg .ll-top .ll-h{flex-wrap:wrap;gap:6px}

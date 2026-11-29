@@ -288,7 +288,7 @@ async function handle(req, context) {
         const y0 = Math.max(2000, Math.min(2100, +body.from || new Date().getUTCFullYear())), y1 = Math.max(y0, Math.min(y0 + 12, +body.to || y0));
         return out(200, { ...pl, hols: WCAL.holidays(cc, pl.st, y0, y1), from: y0, to: y1 }); }   // the years actually loaded
       // 🎯 Today: the start screen (only what is linked to you), and ✓ done / resolve from it
-      case 'planMyDayGet': return out(200, await myDay(ctx, body));
+      case 'planMyDayGet': return out(200, await myDay({ ...ctx, by }, body));   // by: how this login signs notes, so older notes of its own are found too
       // 🔒 the Finance vault: Program → Project → Contracts / Billing / Invoices / Documents (netlify/lib/vault.mjs checks who may open and file)
       case 'vaultTree': case 'vaultSearch': case 'vaultList': case 'vaultUrl': case 'vaultAdd': case 'vaultFile': case 'vaultDelete': case 'vaultMoveIn': {
         if ((ctx.scope && !(ctx.pgm && ctx.pgm.kind === 'project')) || ctx.kind === 'google' && !['CEO', 'CFO', 'PMO Director', ...U.DELIVERY].includes(ctx.role)) return bad('The Finance vault is not open to this login.', 403);
@@ -358,6 +358,16 @@ async function handle(req, context) {
         if (action === 'esgSupDelete') await A.audit(who, `Supplier ESG data: a request deleted (${key})`);
         return out(200, r);
       }
+      case 'esgNotes': case 'esgNoteAdd': case 'esgNoteSet': case 'esgNotePeople': {   // 🗒 sticky notes on an ESG report (netlify/lib/esg-notes.mjs)
+        const EN = await import('../lib/esg-notes.mjs');
+        if (action === 'esgNotePeople') { if (ctx.scope) return out(200, { people: ctx.name ? [{ name: ctx.name, role: '' }] : [] });   // a scoped login does not see the staff list
+          const L = await U.list(); return out(200, { people: L.filter((u) => u.active !== false && u.name && ['person', 'email'].includes(u.kind || 'person')).map((u) => ({ name: u.name, role: u.role || '' })).concat(ctx.name && !L.some((u) => u.name === ctx.name) ? [{ name: ctx.name, role: ctx.role || '' }] : []).slice(0, 300) }); }
+        const r = action === 'esgNotes' ? await EN.list(body.id) : action === 'esgNoteAdd' ? await EN.add(body.id, body, by, ctx.name || '') : await EN.set(body.id, body.nid, body, ctx, by);
+        if (r.error) return bad(r.error, r.code || 400);
+        r.you = by;   // who the notes are written as here, so the page knows which ones are yours
+        if (action === 'esgNoteAdd') await A.audit(who, `ESG: a note on ${EN.SEC_NAME[r.note.sec] || r.note.sec} for ${r.name}`).catch(() => {});
+        return out(200, r);
+      }
       case 'esgCso': { const E = await import('../lib/esg.mjs'); return out(200, await E.cso(clean(body.year, 20))); }
       case 'sampleSeed': {   // 🧪 sample programs, projects and ESG companies: the super user only
         if (!ctx.owner) return bad('Only the super user loads the sample data.', 403);
@@ -376,6 +386,16 @@ async function handle(req, context) {
         return out(200, { entity: e, calc: E.compute(e), cover: E.coverage(e).by, docs: { statement: st, report: rp } }); }
       case 'esgCreate': case 'esgSample': { const E = await import('../lib/esg.mjs'), r = action === 'esgSample' ? await E.sample(by) : await E.create(body, by); if (r.error) return bad(r.error, r.code || 400);
         await A.audit(who, `ESG: reporting entity ${action === 'esgSample' ? 'sample ' : ''}created: ${(r.entity.org || {}).name}`); return out(200, r); }
+      case 'esgLessonsLibrary': { if (ctx.scope) return bad('The lessons library is for staff logins.', 403); const EC = await import('../lib/esg-control.mjs'); return out(200, await EC.library(body.id, String(body.q || '').slice(0, 120), Number(body.limit) || 60)); }   // 📚 lessons from the other ESG reports
+      case 'esgLessonsReportGet': { const E = await import('../lib/esg.mjs'); return out(200, { report: await E.lessonsReportGet(body.id) }); }
+      case 'esgCtlGet': case 'esgCtlSave': case 'esgCtlDel': {   // 🧭 the Control registers of an ESG report: stakeholders, RAID log, lessons learned (netlify/lib/esg-control.mjs)
+        const EC = await import('../lib/esg-control.mjs');
+        const r = action === 'esgCtlGet' ? await EC.get(body.id) : action === 'esgCtlSave' ? await EC.save(body.id, body.kind, body.item, by) : await EC.remove(body.id, body.kind, String(body.iid || '').slice(0, 24));
+        if (r.error) return bad(r.error, r.code || 400);
+        const lbl = { stk: 'stakeholder', raid: 'RAID item', lessons: 'lesson' }[body.kind];
+        if (action !== 'esgCtlGet') { const it = r.item || {}; await A.audit(who, `ESG: ${lbl} ${action === 'esgCtlDel' ? 'deleted' : body.item && body.item.id ? 'changed' : 'added'}: ${String(it.name || it.title || it.what || '').slice(0, 80)}`).catch(() => {}); }
+        return out(200, r);
+      }
       case 'esgSave': { const E = await import('../lib/esg.mjs'), r = await E.save(body.id, { rev: body.rev, patch: body.patch, source: clean(body.source, 80) }, by); if (r.error) return out(r.code || 400, { error: r.error, entity: r.entity }); return out(200, r); }
       case 'esgDelete': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('Not found', 404);
         if (!(ctx.owner || e.by === by || ['CEO', 'PMO Director'].includes(ctx.role))) return bad('Only the person who created this report, the CEO or the super user can delete it.', 403);

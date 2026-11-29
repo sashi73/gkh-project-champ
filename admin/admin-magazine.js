@@ -125,14 +125,28 @@
 
   // ---- 🖼 the photos: the user's first, then what the AI's plan asks for (each fetched once, made smaller in the browser)
   var shrink = function (src) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { var k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.82)); }; im.onerror = function () { ok(null); }; im.src = src; }); };
+  // which group of photos a chapter belongs to: E, S, G, or '' (general)
+  function pillarOf(c) {
+    var kind = function (t) { t = String(t || '').toLowerCase();
+      if (/environment|climate|emission|carbon|energy|water|waste|biodiversity|nature|pollution|circular/.test(t)) return 'E';
+      if (/social|people|workforce|health|safety|human rights|communit|diversity|inclusion|labour|supplier|customer/.test(t)) return 'S';
+      if (/governance|ethic|board|integrity|cyber|privacy|tax|compliance/.test(t)) return 'G';
+      return ''; };
+    return kind(c.part) || kind(c.title); }
   function photos(D, say) {
     var chs = (D.chapters || []).map(function (c) { return { title: c.title, part: c.part || '', divider: !!c.divider }; }), own = (D.photos || []).slice();
     var P = { ch: {}, credits: [], plan: null };
     return M.api('esgPhotoPlan', { org: D.title, industry: D.industry || '', country: D.country || '', title: D.kicker + ' ' + (D.subtitle || ''), chapters: chs }).catch(function () { return { cover: (D.industry || '') + ' sustainability', chapters: [] }; }).then(function (plan) {
       P.plan = plan; var jobs = [{ k: 'cover', q: plan.cover }].concat((plan.chapters || []).map(function (c) { return { k: c.i, q: c.q }; })), n = jobs.length, done = 0;
-      if (own.length) { P.cover = own.shift(); jobs.shift(); }   // your photos: the cover, then the parts in order
+      var sets = D.photoSets || { gen: own, E: [], S: [], G: [] }, gen = (sets.gen || []).slice(), pil = { E: (sets.E || []).slice(), S: (sets.S || []).slice(), G: (sets.G || []).slice() };
+      var take = function (i, u) { P.ch[i] = u; jobs = jobs.filter(function (j) { return j.k !== i; }); };
+      if (gen.length) { P.cover = gen.shift(); jobs.shift(); }   // your photos: the cover first
       var hasParts = (D.chapters || []).some(function (c) { return c.divider; });
-      (D.chapters || []).forEach(function (c, i) { if ((c.divider || !hasParts) && own.length) { P.ch[i] = own.shift(); jobs = jobs.filter(function (j) { return j.k !== i; }); } });   // statements have no part openers: your photos go to the first chapters
+      // 1. each chapter takes a photo from its own group (Environment, Social, Governance) while there are some
+      (D.chapters || []).forEach(function (c, i) { var p = c.pil != null ? c.pil : pillarOf(c); if (p && pil[p].length) take(i, pil[p].shift()); });
+      // 2. general photos: the part openers (or, in a statement, the first chapters), then any chapter still without one
+      (D.chapters || []).forEach(function (c, i) { if (!P.ch[i] && (c.divider || !hasParts) && gen.length) take(i, gen.shift()); });
+      (D.chapters || []).forEach(function (c, i) { if (!P.ch[i] && gen.length) take(i, gen.shift()); });
       var next = 0, run = function () { var j = jobs[next++]; if (!j) return Promise.resolve();
         return M.api('esgStockPhoto', { q: j.q, i: j.k === 'cover' ? 0 : 1, skip: 0 }).then(function (r) { return shrink(r.url).then(function (u) { if (u) { if (j.k === 'cover') P.cover = u; else P.ch[j.k] = u; P.credits.push(r.credit || ''); } }); }, function () {}).then(function () { done++; if (say) say('Finding photos… ' + done + ' of ' + n); return run(); }); };
       return Promise.all([run(), run(), run(), run()]).then(function () { return P; });   // four at a time
@@ -141,6 +155,7 @@
 
   // 📰 make it: the same document, prepared as for the PDF (charts drawn), photos found, then printed from a new tab
   function make(D, win, st, say) {
+    (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); });   // decided in English, before the text is translated
     st = STYLES[st] ? st : 'national'; var S = M.studio._;
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       var h = build(D, st, P, S.md, S.WD); win.document.open(); win.document.write(h); win.document.close();

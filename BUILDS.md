@@ -395,5 +395,24 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 384 | 1.0.384| 2026-11-27 11:32| samples-2| `e1178ae` | Merge main into rights-jurisdiction |
 | 385 | 1.0.385| 2026-11-27 11:34| rights-jurisdiction| `3901a30` | Merge main into magazine |
 | 386 | 1.0.386| 2026-11-27 11:36| magazine| `a6f5e98` | Merge main into magazine |
-| 387 | 1.0.387| 2026-11-27 11:43| magazine| `774e0a8` | ESG samples: carbon avoidance, credits, pricing and CBAM for Najd Cement, Lion City Marine and Kinabalu Palm; each company shows its jurisdi |
-| 388 | 1.0.388 | 2026-11-27 12:07 | carbon-markets | _this commit_ | _see git log_ |
+| 387 | 1.0.387| 2026-11-27 11:43| magazine| `7aeb0f1` | ESG documents: magazine edition (6 styles, AI-chosen free photos) and a 2-page preview (#184) |
+| 388 | 1.0.388| 2026-11-27 12:19| certs-more| `4b3171a` | ESG: more certifications and systems |
+| 389 | 1.0.389| 2026-11-27 12:28| certs-more| `149530d` | ESG: more certifications and systems (#186) |
+| 390 | 1.0.390| 2026-11-27 12:58| sticky-esg| `7bec5a2` | ESG: sticky notes on every section, pushed to Today with @mentions |
+| 391 | 1.0.391| 2026-11-27 13:13| sticky-esg| `87f93d9` | ESG query & reports: its own page, ESG tables and templates |
+| 392 | 1.0.392| 2026-11-27 13:17| sticky-esg| `99e580c` | ESG notes: review fixes (drafts kept, own notes deletable, retry after failure, no open note dropped, staff-only in Today) |
+| 393 | 1.0.393| 2026-11-27 13:28| sticky-esg| `1f2f2f4` | ESG: sticky notes pushed to Today, and ESG query & reports (#187) |
+| 394 | 1.0.394| 2026-11-29 22:44| esg-self-notes| `2802787` | ESG notes: your own dated notes come back to your Today |
+| 395 | 1.0.395| 2026-11-29 23:00| esg-self-notes| `87c488c` | ESG Control registers: Stakeholders, RAID log and Lessons learned |
+| 396 | 1.0.396| 2026-11-29 23:13| esg-self-notes| `2cce1b0` | ESG: Control registers (Stakeholders, RAID log, Lessons learned) and own dated notes in Today (#190) |
+| 397 | 1.0.397| 2026-11-29 23:55| esg-ai-fit| `e358360` | ESG: Ask AI, AI suggestions for stakeholders, RAID and carbon pricing, and a menu that fits |
+| 398 | 1.0.398| 2026-11-30 00:06| esg-fields| `87c80e9` | ESG: own material topics, notes on any field (to Today, @ the Stakeholder register), fatality investigation field, supplier currency from co |
+| 399 | 1.0.399| 2026-11-30 00:21| esg-fields| `24e1759` | ESG ⇄ Vault links both ways; vault target text without a target; browser sweep of every ESG page for script errors |
+| 400 | 1.0.400| 2026-11-30 00:32| esg-fields| `a0b238a` | ESG review fixes: field notes after every redraw and in their own section, fresh @ list, AI picker owns its window, Ask AI stays on its repo |
+| 401 | 1.0.401| 2026-11-30 00:42| esg-fields| `c5955c4` | Review fixes: supplier country picked from the list, vault target tile for a net-zero-only target, no net-zero path before the base year |
+| 402 | 1.0.402| 2026-11-30 00:54| esg-fields| `5f62569` | ESG report photos: up to 40 (10 General, 10 Environment, 10 Social, 10 Governance), kept in IndexedDB; the magazine places each group on its |
+| 403 | 1.0.403| 2026-11-30 01:02| esg-fields| `09eb135` | ESG Lessons learned like a project's: add a lesson, ✨ suggest lessons, 📚 lessons library across the ESG reports, 📄 the 4-page illustrated  |
+| 404 | 1.0.404| 2026-11-30 01:28| esg-fields| `37cfb49` | Review fixes: photos load before they can change, library additions stay with their report and can be retried, chapter groups decided before |
+| 405 | 1.0.405| 2026-11-30 01:40| esg-fields| `049c670` | Review fixes: the AI on Stakeholders, RAID and Lessons waits for the report's pending edits to save; the lessons library is for staff logins |
+| 406 | 1.0.406| 2026-11-30 01:47| esg-fields| `1938aac` | Merge main into carbon-markets |
+| 407 | 1.0.407 | 2026-11-30 01:49 | carbon-markets | _this commit_ | _see git log_ |
