@@ -1894,3 +1894,5 @@ label:hover .esn-f,label:focus-within .esn-f,.esn-f:focus-visible,.esn-f.has,.es
 .esn-f.stk-R b{background:#DC2626}.esn-f.stk-A b{background:#D97706}
 .esn-fld{font-size:11.5px;color:var(--muted);margin-right:4px}.esn-stk{font-size:11px}
 @media (prefers-reduced-motion:reduce){.esn-f{transition:none}}
+/* 📸 report photos in four groups of 10 (admin-esg.js photoBox) */
+.esg-phg{margin-top:10px;padding:8px 10px;border:1px solid var(--line,#E7E4DC);border-radius:10px}.esg-phh{margin-bottom:6px;font-size:13px}.esg-phh .muted{font-size:12px}

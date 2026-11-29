@@ -936,7 +936,7 @@ try {
         // 📸 the five report styles: each its own artwork, with your photo when there is one, through the same PDF
         await pg.goto(BASE + '/admin/#esg/' + eid + '/report'); await pg.waitForTimeout(1500);
         if (process.env.SAVE_ART) await pg.evaluate(() => { window.CHAMP_ART = []; });
-        const sty = await pg.evaluate(async () => { const S = window.MBS.esg.state(), E = window.MBS.esg, ids = ['horizon', 'canopy', 'atlas', 'aurora', 'signal'], T = window.MBS.studio.themes().filter((t) => t.style), out = { list: [...document.querySelectorAll('#dTheme option')].map((o) => o.value).filter((v) => ids.includes(v)), styles: T.map((t) => t.id), box: !!document.querySelector('#dPhotos'), runs: [] };
+        const sty = await pg.evaluate(async () => { const S = window.MBS.esg.state(), E = window.MBS.esg, ids = ['horizon', 'canopy', 'atlas', 'aurora', 'signal'], T = window.MBS.studio.themes().filter((t) => t.style), out = { list: [...document.querySelectorAll('#dTheme option')].map((o) => o.value).filter((v) => ids.includes(v)), styles: T.map((t) => t.id), box: document.querySelectorAll('[data-phin]').length === 4, runs: [] };
           const c = document.createElement('canvas'); c.width = 600; c.height = 400; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 600, 400); gr.addColorStop(0, '#2b6cb0'); gr.addColorStop(1, '#f6e05e'); g.fillStyle = gr; g.fillRect(0, 0, 600, 400); const ph = c.toDataURL('image/jpeg', 0.8);
           for (const id of ids) for (const photos of [[], [ph]]) { const D0 = E.statementDoc(S.docs.statement, 'en', 2); D0.theme = id; D0.photos = photos; D0._lim = 2; const D = E.enrich(D0, 'statement'); const r = await window.MBS.studio.pdf(D); out.runs.push({ id, photo: !!photos.length, pages: r.pages, size: r.blob.size, art: D._art.cover.url.length, key: D._art.cover.url.length + ':' + D._art.cover.url.slice(D._art.cover.url.length >> 1, (D._art.cover.url.length >> 1) + 40) }); if (window.CHAMP_ART) window.CHAMP_ART.push([id + (photos.length ? '-photo' : ''), D._art.cover.url, D._art.band.url]); }
           return out; });
@@ -944,18 +944,23 @@ try {
         // 🖼 free stock photos found from the report's context, and your own photos added one pick at a time (up to 3)
         const stk = await api('esgStockPhoto', { q: 'airline sky', i: 1 }), stkBad = await api('esgStockPhoto', { q: 'a' });
         await pg.reload(); await pg.waitForTimeout(1500); await pg.selectOption('#dTheme', 'horizon'); await pg.waitForTimeout(300);
-        await pg.evaluate(() => { const id = window.MBS.esg.state().e.id; localStorage.removeItem('champ-esg-photos:' + id); });
-        await pg.reload(); await pg.waitForTimeout(1500); await pg.selectOption('#dTheme', 'horizon'); await pg.waitForTimeout(300);
         const jpg = Buffer.from(await (await fetch(`http://127.0.0.1:${llm.address().port}/img/1.jpg`)).arrayBuffer());
-        await pg.setInputFiles('#dPhotos', [{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: jpg }]); await pg.waitForTimeout(800);
-        await pg.setInputFiles('#dPhotos', [{ name: 'b.jpg', mimeType: 'image/jpeg', buffer: jpg }]); await pg.waitForTimeout(800);
-        const two = await pg.evaluate(() => document.querySelectorAll('#dPhotoBox .esg-ph').length);
-        await pg.click('[data-phx="0"]'); await pg.waitForTimeout(300); const one = await pg.evaluate(() => document.querySelectorAll('#dPhotoBox .esg-ph').length);
-        await pg.fill('#dStockQ', 'airline sky'); await pg.click('#dStock'); await pg.waitForTimeout(3000);
-        const stkUi = await pg.evaluate(() => ({ n: document.querySelectorAll('#dPhotoBox .esg-ph').length, credit: /Openverse/.test(document.querySelector('#dPhotoBox').textContent), kept: JSON.parse(localStorage.getItem('champ-esg-photos:' + window.MBS.esg.state().e.id) || '[]').length }));
-        ok('StockPhotos', '🖼 free stock photos for the report styles: searched from the report\'s context (Openverse CC0 and public domain, or Pexels with a key), downloaded by the server from its own search results only, three added with their credits; your own photos add one pick at a time up to three, each with its own remove button',
-          stk.status === 200 && /^data:image\/jpeg;base64,/.test(stk.j.url) && /CC0, via Openverse/.test(stk.j.credit) && stkBad.status === 400 && STOCKSEEN.some((u) => /license=cc0,pdm/.test(u) && /aspect_ratio=tall/.test(u)) && two === 2 && one === 1 && stkUi.n === 3 && stkUi.credit && stkUi.kept === 3,
-          JSON.stringify([stk.status, stk.j && stk.j.credit, stkBad.status, STOCKSEEN.slice(0, 2), two, one, stkUi]).slice(0, 900));
+        // an older photo kept in localStorage moves into General (IndexedDB), and the localStorage copy goes
+        await pg.evaluate(async (b64) => { const id = window.MBS.esg.state().e.id; await new Promise((ok) => { const r = indexedDB.deleteDatabase('champ-esg-photos'); r.onsuccess = r.onerror = r.onblocked = () => ok(); }); localStorage.setItem('champ-esg-photos:' + id, JSON.stringify([{ u: 'data:image/jpeg;base64,' + b64, c: 'old' }])); }, jpg.toString('base64'));
+        await pg.reload(); await pg.waitForTimeout(2000); await pg.selectOption('#dTheme', 'horizon'); await pg.waitForTimeout(600);
+        const cnt = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('#dPhotoBox .esg-phg')].map((g, i) => [['gen', 'E', 'S', 'G'][i], g.querySelectorAll('.esg-ph').length])));
+        const mig = await cnt(), migLs = await pg.evaluate(() => localStorage.getItem('champ-esg-photos:' + window.MBS.esg.state().e.id));
+        await pg.setInputFiles('[data-phin="gen"]', [{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: jpg }]); await pg.waitForTimeout(800);
+        await pg.setInputFiles('[data-phin="E"]', Array.from({ length: 12 }, (_, i) => ({ name: 'e' + i + '.jpg', mimeType: 'image/jpeg', buffer: jpg }))); await pg.waitForTimeout(2500);
+        const added = await cnt();
+        await pg.click('[data-phx="gen:0"]'); await pg.waitForTimeout(300); const rem = await cnt();
+        await pg.fill('[data-phq="S"]', 'airline crew'); await pg.click('[data-phstock="S"]'); await pg.waitForTimeout(3000);
+        const stkUi = await pg.evaluate(() => ({ credit: /Openverse/.test(document.querySelector('#dPhotoBox').textContent), full: !document.querySelector('[data-phadd="E"]'), total: /\b14 of 40\b/.test(document.querySelector('#dPhotoBox').textContent) }));
+        await pg.reload(); await pg.waitForTimeout(2200); const kept = await cnt();
+        ok('StockPhotos', '🖼 report photos in four groups of 10 (General, Environment, Social, Governance), kept in this browser (IndexedDB): older photos move into General, each group stops at 10, each photo has its own remove button, free stock photos (Openverse CC0 and public domain, or Pexels with a key) fill one group three at a time with their credits, and all of it is still there after a reload',
+          stk.status === 200 && /^data:image\/jpeg;base64,/.test(stk.j.url) && /CC0, via Openverse/.test(stk.j.credit) && stkBad.status === 400 && STOCKSEEN.some((u) => /license=cc0,pdm/.test(u) && /aspect_ratio=tall/.test(u)) &&
+          mig.gen === 1 && migLs === null && added.gen === 2 && added.E === 10 && rem.gen === 1 && stkUi.credit && stkUi.full && stkUi.total && kept.gen === 1 && kept.E === 10 && kept.S === 3 && kept.G === 0,
+          JSON.stringify([stk.status, stk.j && stk.j.credit, stkBad.status, mig, migLs && migLs.length, added, rem, stkUi, kept]).slice(0, 900));
         // 📰 the magazine edition: six styles shown before choosing, the AI's photo plan, every chapter laid out
         await pg.goto(BASE + '/admin/#esg/' + eid + '/report'); await pg.waitForTimeout(1500); await pg.click('#dMagBox summary'); await pg.waitForTimeout(1500);
         const magUi = await pg.evaluate(() => ({ n: document.querySelectorAll('[data-mag]').length, prev: [...document.querySelectorAll('[data-magprev]')].filter((f) => (f.srcdoc || '').length > 3000).length, btn: !!document.querySelector('#dMag'), pv: !!document.querySelector('#dPrev') }));
