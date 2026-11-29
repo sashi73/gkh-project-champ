@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 396,
+  "build": 397,
   "commit": "",
-  "branch": "esg-self-notes",
+  "branch": "esg-ai-fit",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-11-29 23:13",
+  "builtAt": "2026-11-29 23:55",
   "site": ""
 };

@@ -46,10 +46,12 @@
   var CTL = { stake: 'stk', raid: 'raid', lessons: 'lessons' };   // 🧭 the Control registers (admin-esgctl.js)
   var PIL = { env: ['carbon', 'scope3', 'resources', 'climate'], soc: ['workforce', 'rights', 'community'], gov: ['board', 'ethics', 'certs'] };
   var pillarOf = function (t) { return PIL.env.indexOf(t) >= 0 ? 'env' : PIL.soc.indexOf(t) >= 0 ? 'soc' : PIL.gov.indexOf(t) >= 0 ? 'gov' : ''; };
+  // long single words may break with a hyphen, so the whole menu fits on one screen
+  var SOFT = { org: 'Organi\u00adsation', achieve: 'Achieve\u00adments', certs: 'Certifi\u00adcations', stake: 'Stake\u00adholders', standards: 'Stand\u00adards', community: 'Commu\u00adnity', statement: 'State\u00adment', overview: 'Over\u00adview', workforce: 'Workforce & safety', resources: 'Energy, water & waste' };
   function tabsHtml() {
     return '<nav class="tabs ptabs esg-tabs" id="planTabs" aria-label="ESG report sections">' + GROUPS.map(function (g) {
       return '<div class="ptg ptg-' + g[1] + '" style="--n:' + g[2].length + '" role="group" aria-label="' + esc(g[0]) + '"><span class="ptg-h">' + esc(g[0]) + '</span><div class="ptg-row">' + g[2].map(function (t) {
-        return '<a class="tab' + (V.tab === t[0] ? ' on' : '') + '" href="#esg/' + esc(V.id) + '/' + t[0] + '"' + (V.tab === t[0] ? ' aria-current="page"' : '') + ' title="' + esc(t[1]) + '"><i class="pt-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICO[t[0]] || ICO.overview) + '</svg></i><span>' + esc(t[1]) + '</span></a>'; }).join('') + '</div></div>'; }).join('') + '</nav>';
+        return '<a class="tab' + (V.tab === t[0] ? ' on' : '') + '" href="#esg/' + esc(V.id) + '/' + t[0] + '"' + (V.tab === t[0] ? ' aria-current="page"' : '') + ' title="' + esc(t[1]) + '"><i class="pt-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICO[t[0]] || ICO.overview) + '</svg></i><span>' + esc(SOFT[t[0]] || t[1]) + '</span></a>'; }).join('') + '</div></div>'; }).join('') + '</nav>';
   }
   function tile(k, v, s, c) { return '<div class="card kpi rag-card rag-b-' + (c || 'grey') + '"><div class="k">' + esc(k) + ' <span class="dot dot-' + (c || 'grey') + '"></span></div><div class="v" style="font-size:20px">' + esc(v) + '</div><div class="s">' + esc(s) + '</div></div>'; }
   function tilesHtml() {
@@ -113,9 +115,10 @@
     var e = V.e, o = e.org || {};
     document.title = (o.name || 'ESG report') + ' · ESG · GKH Project Champ';
     view().innerHTML = '<div class="row plan-head" style="margin-bottom:12px"><a class="btn btn-sm" href="#esg">← ESG reports</a><h2 style="font-size:21px">' + esc(o.name || 'Untitled') + '</h2><span class="muted">' + esc([o.year, o.industry, o.country].filter(Boolean).join(' · ')) + '</span><span class="sp"></span>' +
-      '<span class="esg-saved muted" id="esgSaved" aria-live="polite"></span><button class="btn btn-sm" id="esgImp" type="button">📥 Import</button><button class="btn btn-sm" id="esgDel" type="button" title="Delete this ESG report">🗑</button></div>' +
+      '<span class="esg-saved muted" id="esgSaved" aria-live="polite"></span><button class="btn btn-sm btn-ai" id="esgAsk" type="button" title="Ask about this report or ESG in general">✨ Ask AI</button><button class="btn btn-sm" id="esgImp" type="button">📥 Import</button><button class="btn btn-sm" id="esgDel" type="button" title="Delete this ESG report">🗑</button></div>' +
       '<div class="grid pkpis" id="esgTiles">' + tilesHtml() + '</div>' + tabsHtml() + '<div id="esgBody"></div>';
     $('#esgImp').onclick = function () { flush().catch(function () {}); importModal(); };
+    $('#esgAsk').onclick = function () { if (!M.esgAi) return toast('Reload the page to use Ask AI.', true); flush().catch(function () {}).then(function () { M.esgAi.ask(V.id, V.e, V.tab); }); };
     $('#esgDel').onclick = function () { M.confirmBox('Delete this ESG report?', 'This deletes <b>' + esc(o.name || 'this report') + '</b>, its data, its AI narratives and its history. It cannot be undone.', 'Delete', true).then(function (ok) { if (!ok) return; api('esgDelete', { id: V.id }).then(function () { V.e = null; toast('Deleted'); location.hash = '#esg'; }).catch(fail); }); };
     var on = view().querySelector('#planTabs .tab.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (x) {}
     body();
@@ -381,6 +384,7 @@
         if (Date.now() - t0 > 900000) throw new Error('The AI is taking too long. Try again.');
         return poll(); }); }).catch(onErr);
   }
+  M.esgBg = bg;   // ✨ for Ask AI and the suggestions (admin-esgai.js, admin-esgctl.js)
   function askInsight(p) {
     var id = V.id, ent = V.e, key = id + ':' + p, show = function () { if (V.e !== ent) return; var b = $('#esgAi-' + p); if (b) { b.outerHTML = insightCard(p); wire($('#esgBody')); } };
     V.ai[key] = true; show();
@@ -664,11 +668,22 @@
       '<label>Quantity' + numIn('data-cb', 'tonnes', x.tonnes, 't') + '</label><label>Specific embedded emissions' + numIn('data-cb', 'see', x.see, 'tCO2e/t') + '</label><label>CBAM benchmark' + numIn('data-cb', 'bench', x.bench, 'tCO2e/t') + '</label><label>Carbon price paid at origin' + numIn('data-cb', 'paid', x.paid, x.market === 'UK' ? '£/t' : '€/t') + '</label></div>' +
       '<p class="muted" style="font-size:12px;margin:6px 0 0">' + (x.market === 'EU' ? 'Certificates = embedded emissions − benchmark × tonnes × the free allocation still given (' + (100 - P.cbamFactor) + '% in ' + P.cbamYear + '). Leave the benchmark blank to see the gross figure.' : 'UK CBAM taxes the embodied direct emissions at the published UK CBAM rate.') + (c.cost != null ? ' Estimate: <b>' + (c.cur === 'GBP' ? '£' : '€') + nf(c.cost) + '</b> on ' + nf(c.liable) + ' tCO2e.' : '') + '</p>' +
       '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn btn-sm" type="button" data-cbdel="' + i + '">🗑 Remove</button></div>'; };
-    return '<div class="esg-split"><div><div class="card"><div class="row"><h3 style="margin:0">Goods covered by a border adjustment</h3><span class="sp"></span><button class="btn btn-sm btn-gold" type="button" id="cbAdd">＋ Add goods</button></div>' +
+    return '<div class="esg-split"><div><div class="card"><div class="row"><h3 style="margin:0">Goods covered by a border adjustment</h3><span class="sp"></span><button class="btn btn-sm btn-ai" type="button" data-prai title="Suggest the CBAM goods and carbon prices that may apply">✨ Fill with AI</button><button class="btn btn-sm btn-gold" type="button" id="cbAdd">＋ Add goods</button></div>' +
       '<p class="muted" style="font-size:13px;margin:8px 0 10px">Iron and steel, aluminium, cement, fertilisers, hydrogen (and electricity, EU only) that you export to or import into the EU or the UK, or handle as a customs representative. The price is your assumption: the EU price follows EU ETS auctions, the UK rate is published quarterly.</p>' +
       '<div class="esg-form esg-form-4"><label>EU certificate price' + numIn('data-pv', 'euaPrice', pr.euaPrice, '€/tCO2e') + '</label><label>UK CBAM rate' + numIn('data-pv', 'ukRate', pr.ukRate, '£/tCO2e') + '</label><label style="grid-column:span 2">EU CBAM factor<span class="esg-fixed">' + P.cbamFactor + '% in ' + P.cbamYear + ' (2.5% 2026 → 100% 2034)</span></label></div></div>' +
       rowList('cbam', pr.cbam || [], head, line, ed, 'No CBAM goods recorded. Add the goods you ship to or bring into the EU or the UK.') + '</div>' +
       '<div><div class="card" id="esgLive">' + live('pricing') + '</div></div></div>';
+  }
+  // ✨ the AI suggests CBAM goods and carbon price exposures from the industry, country and figures; the ticked ones are added
+  function pricingAi() {
+    if (!M.esgAi) return toast('Reload the page to use the AI.', true);
+    var id = V.id, cur = (V.e.org || {}).currency || '', sch = {}; (SC.schemes || []).forEach(function (x) { sch[x.id] = x.name; });
+    flush().catch(function () {}).then(function () { M.esgAi.pick({ title: '✨ Carbon pricing and CBAM with AI', intro: 'Champ looks at the industry, the countries and the figures for border adjustments (CBAM) and carbon taxes or trading schemes that may apply.',
+      payload: { mode: 'esgSuggest', esg: id, what: 'pricing' },
+      rows: function (r) { return (r.cbam || []).map(function (x) { return { value: { k: 'cbam', x: x }, html: '<b>' + esc(x.market) + ' CBAM · ' + esc(x.good) + '</b>' + (x.dest ? ' – ' + esc(x.dest) : '') + (x.tonnes != null ? ' · ' + nf(x.tonnes) + ' t' : '') + '<small>' + esc(x.why || '') + (x.note ? ' To confirm: ' + esc(x.note) : '') + '</small>' }; })
+        .concat((r.exp || []).map(function (x) { return { value: { k: 'exp', x: x }, html: '<b>' + esc(sch[x.scheme] || x.scheme) + '</b> – ' + esc(x.site) + (x.covered != null ? ' · ' + nf(x.covered) + ' tCO2e' : '') + (x.price != null ? ' at ' + nf(x.price) + ' ' + esc(x.cur || cur) : '') + '<small>' + esc(x.why || '') + (x.note ? ' To confirm: ' + esc(x.note) : '') + '</small>' }; })); },
+      apply: function (L) { if (V.id !== id) throw new Error('Open the report again: you moved to another one.'); var P = V.e.pricing = V.e.pricing || {}; P.cbam = P.cbam || []; P.exp = P.exp || [];
+        L.forEach(function (o) { var x = Object.assign({}, o.x, { id: 'N' + rid().slice(0, 10).toUpperCase() }); delete x.why; if (o.k === 'cbam') P.cbam.push(x); else P.exp.push(x); }); touch('pricing'); body(); return L.length; } }); });
   }
   function pricesSub() {
     var P = V.calc.price, pr = V.e.pricing || {}, prices = SC.schemes.filter(function (x) { return x.kind === 'Carbon price'; }), E2 = {}; (P.exp || []).forEach(function (x) { E2[x.id] = x; });
@@ -678,7 +693,7 @@
     var ed = function (x, i) { return '<div class="esg-form esg-form-4" data-exi="' + i + '"><label class="full">Facility or entity' + inp('data-ex', 'site', x.site, ' maxlength="120"') + '</label><label style="grid-column:span 2">Scheme<select data-ex="scheme"><option value="">Choose…</option>' + prices.map(function (s) { return '<option value="' + s.id + '"' + (s.id === x.scheme ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></label>' +
       '<label>Covered emissions' + numIn('data-ex', 'covered', x.covered, 'tCO2e') + '</label><label>Baseline or free allowance' + numIn('data-ex', 'baseline', x.baseline, 'tCO2e') + '</label><label>Price' + numIn('data-ex', 'price', x.price, 'per tCO2e') + '</label><label>Currency' + inp('data-ex', 'cur', x.cur, ' maxlength="6"') + '</label><label>Met with credits' + numIn('data-ex', 'offsetPct', x.offsetPct, '%') + '</label>' +
       '<label class="full">Notes' + inp('data-ex', 'note', x.note, ' maxlength="300"') + '</label></div><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn btn-sm" type="button" data-exdel="' + i + '">🗑 Remove</button></div>'; };
-    return '<div class="esg-split"><div><div class="card"><div class="row"><h3 style="margin:0">Carbon taxes and emissions trading</h3><span class="sp"></span><button class="btn btn-sm btn-gold" type="button" id="exAdd">＋ Add</button></div>' +
+    return '<div class="esg-split"><div><div class="card"><div class="row"><h3 style="margin:0">Carbon taxes and emissions trading</h3><span class="sp"></span><button class="btn btn-sm btn-ai" type="button" data-prai title="Suggest the carbon taxes and trading schemes that may apply">✨ Fill with AI</button><button class="btn btn-sm btn-gold" type="button" id="exAdd">＋ Add</button></div>' +
       '<p class="muted" style="font-size:13px;margin:8px 0 0">Facilities covered by a carbon tax or an ETS, for example a Safeguard facility above its baseline, a Singapore facility over 25,000 t, or a GX-ETS company. The cost is the emissions above the baseline × the price, less the share met with eligible credits.</p></div>' +
       rowList('exp', pr.exp || [], head, line, ed, 'No facility is covered by a carbon tax or ETS yet.') + '</div><div><div class="card" id="esgLive">' + live('pricing') + '</div></div></div>';
   }
@@ -1183,6 +1198,7 @@
     if ($('#avAdd')) $('#avAdd').onclick = function () { V.e.avoid = V.e.avoid || []; add('avoid', V.e.avoid, { name: 'New project or solution', cat: 'Other', attr: 100, status: 'Planned', verify: 'Estimate' }); };
     if ($('#avTpl')) $('#avTpl').onchange = function () { var t = SC.avoidTemplates[+this.value]; if (!t) return; V.e.avoid = V.e.avoid || []; add('avoid', V.e.avoid, { name: t.name, cat: t.cat, unit: t.unit, base: t.base, sol: t.sol, baseline: t.baseline, attr: 100, status: 'Planned', verify: 'Estimate' }); };
     if ($('#crAdd')) $('#crAdd').onclick = function () { V.e.credits = V.e.credits || []; add('credits', V.e.credits, { project: 'New credit retirement', type: 'Removal credit (nature-based)', ccp: 'Unknown', ca: 'Unknown', use: 'Not decided' }); };
+    document.querySelectorAll('[data-prai]').forEach(function (b) { b.onclick = pricingAi; });
     if ($('#cbAdd')) $('#cbAdd').onclick = function () { P0().cbam = P0().cbam || []; add('cbam', P0().cbam, { market: 'EU', good: 'Iron and steel', sv: 'Default values', dest: 'New goods' }); };
     if ($('#exAdd')) $('#exAdd').onclick = function () { P0().exp = P0().exp || []; add('exp', P0().exp, { site: 'New facility', cur: (V.e.org || {}).currency || 'AUD' }); };
     b.querySelectorAll('[data-pv]').forEach(function (el) { el.addEventListener('input', function () { P0()[el.getAttribute('data-pv')] = el.value; touch('pricing'); }); });

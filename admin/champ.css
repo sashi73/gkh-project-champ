@@ -1860,3 +1860,30 @@ html.dark .esg-in i,body.dark .esg-in i,html.dark .esg-dstate,body.dark .esg-dst
 .ec-ay{grid-column:1;grid-row:1/3;writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--muted);text-align:center}.ec-ax{grid-column:2/4;grid-row:3;font-size:11px;color:var(--muted);text-align:center}
 .ec-ll{display:flex;gap:10px;flex-wrap:wrap}.ec-ll span{flex:1;min-width:80px;padding:8px;border-radius:10px;background:var(--gt,rgba(0,0,0,.04));text-align:center}.ec-ll b{display:block;font-size:20px}
 .ec-cat{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+
+/* 📐 the ESG menu fits one screen (7 groups, 25 sections): smaller icons and labels, long words break with a hyphen */
+@media (min-width:901px){
+#planTabs.esg-tabs{padding:6px 4px 6px;overflow-x:auto}
+#planTabs.esg-tabs .ptg{flex:1 1 auto;min-width:0;padding:0 1px}
+#planTabs.esg-tabs .ptg-h{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:3px}
+#planTabs.esg-tabs .ptg-row{gap:0}
+#planTabs.esg-tabs .tab{flex:1 1 0;min-width:min-content;padding:3px 1px 4px;gap:3px;font-size:10.5px;line-height:1.2}
+#planTabs.esg-tabs .tab span{max-width:100%;overflow-wrap:normal;hyphens:manual}
+#planTabs.esg-tabs .pt-ic{width:26px;height:26px;border-radius:8px}
+#planTabs.esg-tabs .tab svg{width:15px;height:15px}
+#planTabs.esg-tabs .tab.on::after{bottom:-6px}
+}
+/* ✨ ESG Ask AI (admin-esgai.js) */
+.eai h2 small{font-size:13px;font-weight:500;margin-left:6px}.eai-sub{margin:-4px 0 10px;font-size:13px}
+.eai-log{max-height:min(52vh,520px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px 2px 8px}
+.eai-q{align-self:flex-end;max-width:85%;background:var(--gt,rgba(46,158,106,.12));border-radius:12px 12px 2px 12px;padding:8px 11px;font-weight:600;font-size:14px}
+.eai-a{align-self:flex-start;max-width:95%;background:var(--card,#fff);border:1px solid var(--line,#E7E4DC);border-radius:12px 12px 12px 2px;padding:9px 12px;font-size:14px;line-height:1.5}
+.eai-a p{margin:0 0 6px}.eai-a p:last-child{margin-bottom:0}.eai-a ul{margin:4px 0 6px;padding-left:18px}.eai-src{display:block;margin-top:6px;color:var(--muted);font-size:11.5px}
+.eai-wait{display:flex;align-items:center;gap:8px;color:var(--muted)}.eai-empty{text-align:center;margin:14px 0}
+.eai-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.eai-f{display:flex;gap:8px;align-items:flex-end}.eai-f textarea{flex:1;resize:vertical;min-height:44px}.eai-clear{margin-top:8px}
+.eai-pick{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto;margin:6px 0 10px}
+.eai-pi{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line,#E7E4DC);border-radius:10px;cursor:pointer;font-weight:400}
+.eai-pi input{margin-top:3px}.eai-pi small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.4}
+@media (min-width:901px) and (max-width:1440px){#planTabs.esg-tabs .tab{font-size:10px;padding:3px 0 4px}#planTabs.esg-tabs .pt-ic{width:24px;height:24px}#planTabs.esg-tabs .ptg{padding:0}#planTabs.esg-tabs{padding:6px 2px}}
+@media (min-width:901px){#planTabs.esg-tabs{flex-wrap:wrap;row-gap:8px;overflow-x:visible}}

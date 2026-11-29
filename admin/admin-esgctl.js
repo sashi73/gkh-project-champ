@@ -91,7 +91,7 @@
           '<td><small>' + esc(x.topics || '') + '</small></td><td class="nowrap">' + esc(day(x.last)) + '</td><td class="nowrap' + (late ? ' rd-late' : '') + '">' + esc(day(x.next)) + '</td>' +
           '<td class="nowrap"><button type="button" class="btn btn-sm" data-ec-ed="' + esc(x.id) + '">Edit</button></td></tr>'; }).join('') + '</tbody></table></div>';
     return '<div class="raid ec">' + head('👥', 'Stakeholders', 'Everyone who affects or is affected by the organisation\'s sustainability performance: who they are, how much they care and can influence, how you engage them and what they raise (GRI 2-29, and the input to the material topics). Owners in the RAID log are picked from here.',
-      '<button type="button" class="btn btn-sm btn-gold" data-ec-add>＋ Add stakeholder</button>') +
+      '<button type="button" class="btn btn-sm btn-ai" data-ec-ai="stk">✨ Suggest with AI</button><button type="button" class="btn btn-sm btn-gold" data-ec-add>＋ Add stakeholder</button>') +
       (starters.length ? '<div class="ch-skchips"><span class="muted">Commonly engaged:</span>' + starters.map(function (s) { return '<button type="button" class="ch-skchip" data-ec-start="' + STARTERS.indexOf(s) + '">＋ ' + esc(s[1]) + '</button>'; }).join('') + '</div>' : '') +
       (L.length && nA !== 1 ? '<p class="ch-skmsg">⚠ ' + (nA ? nA + ' stakeholders are Accountable: usually one person or body (often the board) signs off the report.' : 'Nobody is Accountable yet: name who signs off the report, usually the board or its sustainability committee.') + '</p>' : '') +
       '<div class="rd-main"><section class="card rd-reg">' + bar([['', 'All']].concat(GROUPS.filter(function (g) { return have[g]; }).map(function (g) { return [g, g]; })), S.type, 'Search stakeholders…') + table + '</section>' +
@@ -126,7 +126,7 @@
           '<td class="nowrap"><button type="button" class="btn btn-sm" data-ec-ed="' + esc(x.id) + '">Edit</button></td></tr>'; }).join('') + '</tbody></table></div>';
     var add = S.type ? '<button type="button" class="btn btn-sm btn-gold" data-ec-add="' + S.type + '">＋ Add ' + esc(TYPES[S.type][0].toLowerCase()) + '</button>' :
       '<details class="rd-addm"><summary class="btn btn-sm btn-gold rd-add">＋ Add…</summary><div class="rd-addl" role="menu">' + ['R', 'A', 'I', 'D'].map(function (t) { return '<button type="button" role="menuitem" data-ec-add="' + t + '">' + TYPES[t][2] + ' ' + esc(TYPES[t][0]) + '</button>'; }).join('') + '</div></details>';
-    return '<div class="raid ec">' + head('🧩', 'RAID log', 'Risks, assumptions, issues and dependencies for this report, each against the section it affects. The same rules as a project\'s RAID log: red to act now, amber to watch. An item with an owner and a date shows in that person\'s 🎯 Today.', add) + quads +
+    return '<div class="raid ec">' + head('🧩', 'RAID log', 'Risks, assumptions, issues and dependencies for this report, each against the section it affects. The same rules as a project\'s RAID log: red to act now, amber to watch. An item with an owner and a date shows in that person\'s 🎯 Today.', '<button type="button" class="btn btn-sm btn-ai" data-ec-ai="raid">✨ Find with AI</button>' + add) + quads +
       '<div class="rd-main"><section class="card rd-reg">' + bar([['', 'All'], ['R', 'Risks'], ['A', 'Assumptions'], ['I', 'Issues'], ['D', 'Dependencies']], S.type, 'Search the RAID log…') + table + '</section>' +
       '<aside class="rd-side"><section class="card"><h3>Risk heat map</h3>' + heat + '<p class="muted rd-note">Open risks by probability and impact. Red: act now.</p></section>' +
       '<section class="card"><h3>Due in the next 14 days</h3>' + (soon.length ? '<ul class="rd-soon">' + soon.map(function (x) { return '<li>' + dot(x.rag) + '<span><b>' + esc(x.ref) + '</b> ' + esc(x.title) + '</span><span class="' + (x.date < td ? 'rd-late' : 'muted') + '">' + esc(day(x.date)) + '</span></li>'; }).join('') + '</ul>' : '<p class="muted">Nothing due.</p>') + '</section></aside></div></div>';
@@ -191,6 +191,21 @@
       api('esgCtlDel', { id: rid, kind: kind, iid: x.id }).then(function (d) { done(d, 'Deleted'); }).catch(fail); }); };
   }
 
+  /* ---------- ✨ the AI suggests stakeholders or RAID items from the report; the ticked ones are added one by one ---------- */
+  function aiSuggest(kind) {
+    if (!M.esgAi) return toast('Reload the page to use the AI.', true);
+    var rid = S.id, stk = kind === 'stk';
+    M.esgAi.pick({ title: stk ? '✨ Stakeholders suggested by AI' : '✨ RAID items found by AI', intro: stk ? 'Champ looks at the industry, the country, the operations and the material topics for the groups you should engage.' : 'Champ reads the report\'s gaps and figures for risks, assumptions, issues and dependencies to producing it.',
+      payload: { mode: 'esgSuggest', esg: rid, what: kind },
+      rows: function (r) { return (r.items || []).map(function (x) { return { value: x, html: stk
+        ? '<b>' + esc(x.name) + '</b> <span class="muted">' + esc(x.group || '') + (x.raci ? ' · ' + esc(x.raci) : '') + ' · interest ' + esc(x.interest || '') + ', influence ' + esc(x.influence || '') + '</span><small>' + esc(x.topics || '') + (x.why ? ' – ' + esc(x.why) : '') + '</small>'
+        : '<span class="rd-t rd-t' + esc(x.type) + '">' + ((TYPES[x.type] || TYPES.R)[2]) + ' ' + esc((TYPES[x.type] || TYPES.R)[0]) + '</span> <b>' + esc(x.title) + '</b>' + (x.area && AREA[x.area] ? ' <span class="muted">· ' + esc(AREA[x.area]) + '</span>' : '') + '<small>' + esc(x.detail || x.why || '') + (x.action ? ' → ' + esc(x.action) : '') + '</small>' }; }); },
+      apply: function (L) { var n = 0, td = today();
+        return L.reduce(function (p, x) { return p.then(function () { var it = Object.assign({}, x); delete it.why; if (!stk) { it.date = it.date || addDays(td, 14); it.status = ''; }
+          return api('esgCtlSave', { id: rid, kind: kind, item: it }).then(function (d) { n++; CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; }); }); }, Promise.resolve())
+          .then(function () { if (S.id === rid) draw(); return n; }, function (e) { if (S.id === rid) draw(); throw e; }); } });
+  }
+
   /* ---------- ⬇ a spreadsheet of the register (CSV, opens in Excel or Google Sheets) ---------- */
   function csv() {
     var rows, name = ((S.e && S.e.org) || {}).name || 'ESG report';
@@ -212,6 +227,7 @@
     var o = b.querySelector('[data-ec-open]'); if (o) o.onchange = function () { S.open = o.checked; draw(); };
     var q = b.querySelector('[data-ec-q]'); if (q) q.oninput = function () { S.q = q.value; var at = q.selectionStart; draw(); var q2 = S.box.querySelector('[data-ec-q]'); if (q2) { q2.focus(); try { q2.setSelectionRange(at, at); } catch (x) {} } };
     var c = b.querySelector('[data-ec-csv]'); if (c) c.onclick = csv;
+    b.querySelectorAll('[data-ec-ai]').forEach(function (x) { x.onclick = function () { aiSuggest(x.getAttribute('data-ec-ai')); }; });
   }
 
   M.esgCtl = { show: show, _: { rag: rag, quad: quad } };

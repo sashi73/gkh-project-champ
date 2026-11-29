@@ -869,6 +869,55 @@ export async function insight(id, pillar, by) {
   await usage(1, r.used || 0);
   return { insight: out, tokens: r.used || 0 };
 }
+/* ---------------- ✨ Ask AI (the ESG & Sustainability section): questions about this report or ESG in general, and suggestions for the registers ---------------- */
+const ASK_SYS = 'You are Champ, a senior ESG and sustainability adviser (GHG Protocol, ISSB IFRS S1/S2, GRI, ESRS, TCFD, TNFD, SBTi, CBAM, carbon markets, human rights due diligence, Bursa Malaysia, SGX, ASX/AASB S2, Saudi and UAE rules). ' +
+  'Answer the question for this organisation, using organisation_data (its figures, jurisdiction, chosen standards, registers) and your own knowledge of the standards and laws. ' +
+  'When you use a figure, it must come from organisation_data; when the data does not say, say so and say what to collect. Never invent the organisation\'s figures, names, policies or certifications. ' +
+  'Laws and standards change: name the rule and its year, and say "check the current version" for dates and thresholds that may have moved. Plain English, practical, no filler. ';
+const ctlBrief = (c) => ({ stakeholders: (c.stk || []).slice(0, 40).map((x) => ({ name: x.name, group: x.group, raci: x.raci, interest: x.interest, influence: x.influence, topics: x.topics })),
+  open_raid_items: (c.raid || []).filter((x) => !['Closed', 'Holds', 'Resolved', 'Delivered'].includes(x.status)).slice(0, 40).map((x) => ({ type: { R: 'risk', A: 'assumption', I: 'issue', D: 'dependency' }[x.type], title: x.title, status: x.status, owner: x.owner })),
+  lessons: (c.lessons || []).slice(0, 20).map((x) => ({ kind: x.kind, what: x.what, next: x.next })) });
+async function aiReady() { if (!llmSetup()) return 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.'; try { await checkLimit(); } catch (err) { return err.message; } return ''; }
+
+export async function ask(id, question, history, by) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
+  const q = str(question, 1500); if (!q) return { error: 'Type a question first.' };
+  const no = await aiReady(); if (no) return { error: no };
+  const ctl = (await kv.get('esgctl:' + e.id).catch(() => null)) || {};
+  const hist = arr(history, 6).map((h) => ({ q: str(h && h.q, 600), a: str(h && h.a, 1500) })).filter((h) => h.q);
+  const r = await llmJson([{ role: 'system', content: ASK_SYS }, { role: 'user', content: JSON.stringify({ task: 'Answer the question. Keys: "answer" (plain text, under 300 words; short paragraphs, or lines starting "- " for lists), ' +
+    '"sources" (up to 4 short strings: the standards, laws or fields of organisation_data you relied on), "followups" (3 short follow-up questions the user may ask next).', question: q, earlier_in_this_chat: hist, organisation_data: facts(e), registers: ctlBrief(ctl) }) }], { maxTokens: 1400, timeoutMs: 120000, temperature: 0.3 })
+    .catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  const d = r.data || {}; await usage(1, r.used || 0);
+  const answer = str(d.answer, 4000); if (!answer) return { error: 'The AI gave no answer. Try asking another way.' };
+  return { answer, sources: arr(d.sources, 4).map((x) => str(x, 160)).filter(Boolean), followups: arr(d.followups, 3).map((x) => str(x, 160)).filter(Boolean), tokens: r.used || 0, by: str(by, 60) };
+}
+
+const SUG = {
+  stk: 'Suggest 6 to 10 stakeholders this organisation should engage for its sustainability report (its industry, country, operations and material topics), not already in registers.stakeholders. Keys: "items": [{"name":"a group or body, e.g. Department of Environment Malaysia, Plantation workers","group":"one of ' + JSON.stringify(['Investors and shareholders', 'Lenders and insurers', 'Board and executives', 'Employees and unions', 'Customers', 'Suppliers and contractors', 'Communities', 'Indigenous peoples', 'Regulators and government', 'NGOs and civil society', 'Industry bodies', 'Rating agencies and assurers', 'Media', 'Other']) + '","role":"what they do in relation to the report","raci":"R|A|C|I","interest":"High|Medium|Low","influence":"High|Medium|Low","how":"Survey|Interview|Workshop|Meeting|AGM or investor call|Site visit|Grievance channel|Newsletter|Other","topics":"the topics they are likely to raise","why":"one sentence"}]. Use real regulator and body names for the country only when you are sure they exist; otherwise describe the group.',
+  raid: 'Suggest 5 to 8 risks, assumptions, issues or dependencies for producing this sustainability report and meeting its standards, from the gaps and figures in organisation_data, not already in registers.open_raid_items. Keys: "items": [{"type":"R|A|I|D","title":"short","detail":"one or two sentences with the data","area":"one of ' + JSON.stringify(['org', 'material', 'carbon', 'scope3', 'resources', 'climate', 'workforce', 'rights', 'community', 'board', 'ethics', 'certs', 'avoid', 'credits', 'pricing', 'statement', 'report', 'other']) + '","p":1-5,"i":1-5,"impact":"High|Medium|Low","priority":"Critical|High|Medium|Low","action":"what to do","why":"one sentence"}].',
+  pricing: 'Suggest the carbon pricing and border adjustment lines this organisation is likely to face, from its industry, country, products and figures, not already in organisation_data.carbon_pricing. Keys: "cbam": [{"market":"EU|UK","good":"one of ' + JSON.stringify(CBAM_GOODS) + '","cn":"CN code if you are sure, else empty","dest":"what and where, e.g. clinker to the Netherlands","tonnes":number or null,"see":embedded tCO2e per tonne or null,"bench":null,"sv":"Default values","note":"what to confirm","why":"one sentence"}] (empty if it makes no CBAM goods), ' +
+    '"exp": [{"scheme":"one id from schemes","site":"the facility or entity","covered":liable tCO2e or null,"price":number or null,"cur":"currency code","note":"what to confirm","why":"one sentence"}] (only schemes that apply in its jurisdictions). Use numbers only when organisation_data supports them; otherwise null and say in note what to collect.'
+};
+export async function suggest(id, what, by) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
+  if (!SUG[what]) return { error: 'Pick stakeholders, the RAID log or carbon pricing.' };
+  const no = await aiReady(); if (no) return { error: no };
+  const ctl = (await kv.get('esgctl:' + e.id).catch(() => null)) || {};
+  const extra = what === 'pricing' ? { schemes: CARBON_SCHEMES.filter((x) => x.kind === 'Carbon price').map((x) => ({ id: x.id, name: x.name, where: x.region || x.country || '' })) } : {};
+  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'Return JSON only.' }, { role: 'user', content: JSON.stringify({ task: SUG[what], organisation_data: facts(e), registers: ctlBrief(ctl), ...extra }) }], { maxTokens: 2200, timeoutMs: 150000, temperature: 0.3 })
+    .catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  const d = r.data || {}; await usage(1, r.used || 0);
+  const s = (o, n) => str(o, n), nn = (v) => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
+  if (what === 'pricing') {
+    const ids = new Set(CARBON_SCHEMES.filter((x) => x.kind === 'Carbon price').map((x) => x.id));
+    return { what, tokens: r.used || 0, cbam: arr(d.cbam, 10).map((x) => ({ market: x && x.market === 'UK' ? 'UK' : 'EU', good: CBAM_GOODS.includes(x && x.good) ? x.good : '', cn: s(x && x.cn, 20), dest: s(x && x.dest, 80), tonnes: nn(x && x.tonnes), see: nn(x && x.see), bench: null, sv: 'Default values', note: s(x && x.note, 300), why: s(x && x.why, 300) })).filter((x) => x.good),
+      exp: arr(d.exp, 10).map((x) => ({ scheme: ids.has(x && x.scheme) ? x.scheme : '', site: s(x && x.site, 120), covered: nn(x && x.covered), price: nn(x && x.price), cur: s(x && x.cur, 6) || (e.org || {}).currency || 'AUD', note: s(x && x.note, 300), why: s(x && x.why, 300) })).filter((x) => x.scheme && x.site) };
+  }
+  return { what, tokens: r.used || 0, items: arr(d.items, 12).filter((x) => x && typeof x === 'object').map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => /^(name|group|role|raci|interest|influence|how|topics|why|type|title|detail|area|p|i|impact|priority|action)$/.test(k)).map(([k, v]) => [k, typeof v === 'number' ? v : s(v, 600)]))).filter((x) => x.name || x.title) };
+}
 /* ---------------- 🌱 the CSO view: every reporting entity at a glance, for the Chief Sustainability Officer ---------------- */
 // The reporting calendar (checked November 2026); a date is shown when one of the entity's chosen standards (or its country) applies.
 export const CALENDAR = [
