@@ -87,7 +87,7 @@ export const COMPANIES2 = [
       org: { reg: '1010123456 (sample)', from: '2025-01-01', to: '2025-12-31', revenue: 2100, employees: 1650, listing: 'Listed', boundary: 'Operational control',
         entities: 'Najd Cement: two integrated cement plants near Riyadh and Qassim (9.5 million tonnes of clinker a year) and a ready-mix business.', assurance: 'Limited assurance', assurer: 'To be appointed',
         about: 'A cement and ready-mix producer in central Saudi Arabia. (Sample data: an average performer.)' },
-      carbon: { diesel: 6800000, petrol: 210000, lpg: 0, gas: 14500000, refrig: 600, refGwp: 2088, elec: 1020000, green: 61000, baseYear: '2022', baseT: 7600000 },
+      carbon: { diesel: 6800000, petrol: 210000, lpg: 0, gas: 14500000, refrig: 600, refGwp: 2088, elec: 1020000, green: 61000, baseYear: '2022', baseT: 1450000 },
       scope3: { purch: 820000, freight: 380000000, landfill: 1900, recycled: 6100, air: 2100000, car: 900000, hotel: 3100, commute: 7400000, water: 2400000 },
       resources: { renewPct: 6, waterWd: 2400000, waterStress: 'Yes', wasteT: 8000, hazT: 140, divertPct: 76, iso14001: 'Certified', envFines: 0, biodiv: 'No' },
       climate: { tgtPct: 20, tgtYear: '2030', netZero: '2060', sbti: 'Committed', scenario: 'Yes', transition: 'No', carbonPrice: 0, boardClimate: 'Yes', climatePay: 'No',
@@ -171,20 +171,24 @@ export async function seed2(by) {
 }
 
 // 💱 for companies already loaded before the carbon-market data existed: added once, only where those parts are still empty
+// base years first loaded at implausible levels (−84% and −82% against today): [first value, the corrected one]
+const BASE_FIX = { 'Kinabalu Palm Holdings Berhad': [310000, 52000], 'Najd Cement Company': [7600000, 1450000] };
 export async function topUp2(by) {
   const E = await import('./esg.mjs'), ents = await E.list(), done = [];
+  const missing = [];
   for (const [name, mk] of Object.entries(MARKETS)) {
-    const x = ents.find((y) => String(y.name || '').toLowerCase() === name.toLowerCase()); if (!x) continue;
+    const x = ents.find((y) => String(y.name || '').toLowerCase() === name.toLowerCase()); if (!x) { missing.push(name); continue; }
     const e = await E.get(x.id); if (!e) continue;
     const patch = {}, p = e.pricing || {};
     const names = new Set((e.avoid || []).map((a) => String(a.name || '').toLowerCase())), more = (mk.avoid || []).filter((a) => !names.has(a.name.toLowerCase()));
     if (more.length) patch.avoid = [...(e.avoid || []), ...more];   // added to what is there, never replacing it
     if (!(e.credits || []).length) patch.credits = mk.credits;
     if (!(p.schemes || []).length && !(p.cbam || []).length && !(p.exp || []).length) patch.pricing = mk.pricing;
-    if ((e.climate || {}).carbonPrice == null && mk.climate) patch.climate = { ...(e.climate || {}), ...mk.climate };
+    const cp = (e.climate || {}).carbonPrice; if ((cp == null || (cp === 0 && mk.climate && mk.climate.carbonPrice)) && mk.climate) patch.climate = { ...(e.climate || {}), ...mk.climate };   // 0 was the first sample's default; a price someone typed is kept
+    const bt = (e.carbon || {}).baseT, fix = BASE_FIX[name]; if (fix && bt === fix[0]) patch.carbon = { ...(e.carbon || {}), baseT: fix[1] };   // 📏 an implausible first base year (only if nobody changed it)
     if (!Object.keys(patch).length) continue;
     const r = await E.save(e.id, { patch, rev: e.rev }, by); if (r.error) throw new Error(r.error);
     done.push(name);
   }
-  return done;
+  return { done, missing };
 }

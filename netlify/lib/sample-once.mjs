@@ -31,6 +31,8 @@ export async function runOnce2b(who) {
   let first = false;
   await kv.update('sample-esg-2b', (cur) => { first = false; if (cur && !(cur.running && Date.now() - (cur.at || 0) > 20 * 60e3)) return cur; first = true; return { at: Date.now(), by: who, running: true }; }, () => null);
   if (!first) return null;
-  try { const S2 = await import('./sample-esg-2.mjs'), done = await S2.topUp2(who); await kv.set('sample-esg-2b', { at: Date.now(), by: who, done }); return done; }
+  try { const S2 = await import('./sample-esg-2.mjs'), r = await S2.topUp2(who);
+    if (r.missing.length) { await kv.del('sample-esg-2b').catch(() => {}); return r.done; }   // a company not loaded yet: not marked done, so it runs again once it is
+    await kv.set('sample-esg-2b', { at: Date.now(), by: who, done: r.done }); return r.done; }
   catch (e) { await kv.del('sample-esg-2b').catch(() => {}); throw e; }
 }

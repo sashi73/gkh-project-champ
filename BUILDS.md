@@ -415,4 +415,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 404 | 1.0.404| 2026-11-30 01:28| esg-fields| `37cfb49` | Review fixes: photos load before they can change, library additions stay with their report and can be retried, chapter groups decided before |
 | 405 | 1.0.405| 2026-11-30 01:40| esg-fields| `049c670` | Review fixes: the AI on Stakeholders, RAID and Lessons waits for the report's pending edits to save; the lessons library is for staff logins |
 | 406 | 1.0.406| 2026-11-30 01:47| esg-fields| `1938aac` | Merge main into carbon-markets |
-| 407 | 1.0.407 | 2026-11-30 01:49 | carbon-markets | _this commit_ | _see git log_ |
+| 407 | 1.0.407| 2026-11-30 01:49| carbon-markets| `e18db8c` | Merge remote-tracking branch 'champ/main' into carbon-markets |
+| 408 | 1.0.408 | 2026-11-30 01:59 | carbon-markets | _this commit_ | _see git log_ |

@@ -49,7 +49,7 @@ export const COMPANIES = [
       org: { reg: '201501012345 (sample)', from: '2025-01-01', to: '2025-12-31', revenue: 2650, employees: 8400, listing: 'Bursa Malaysia Main Market', boundary: 'Operational control',
         entities: 'Kinabalu Palm Holdings Berhad: 41,000 hectares of oil palm in Sabah, 6 palm oil mills, 2 kernel crushing plants and a refinery in Sandakan.', assurance: 'Limited assurance', assurer: 'To be appointed',
         about: 'An integrated palm oil group in Sabah growing, milling and refining certified sustainable palm oil for export. (Sample data.)' },
-      carbon: { fset: 'LIB_EF18', diesel: 9400000, petrol: 520000, lpg: 0, gas: 0, refrig: 180, refGwp: 1924, elec: 38500, green: 22000, baseYear: '2022', baseT: 310000 },
+      carbon: { fset: 'LIB_EF18', diesel: 9400000, petrol: 520000, lpg: 0, gas: 0, refrig: 180, refGwp: 1924, elec: 38500, green: 22000, baseYear: '2022', baseT: 52000 },
       scope3: { purch: 980000, freight: 46000000, landfill: 1400, recycled: 61000, air: 2100000, car: 3300000, hotel: 2600, commute: 9800000, water: 0 },
       resources: { renewPct: 57, waterWd: 4100000, waterStress: 'No', wasteT: 62400, hazT: 310, divertPct: 98, iso14001: 'Certified', envFines: 0, biodiv: 'Yes' },
       climate: { tgtPct: 42, tgtYear: '2030', netZero: '2050', sbti: 'Validated', scenario: 'Partly', transition: 'Yes', carbonPrice: 15, boardClimate: 'Yes', climatePay: 'Yes',

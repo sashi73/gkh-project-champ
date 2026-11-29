@@ -58,11 +58,12 @@
     var e = V.e, o = e.org || {}, c = ctyOf(o.country), chosen = e.std || [], exp = stdFor(c), rs = ((V.calc || {}).soc || {}).rightsScope || {};
     var nm = function (id) { var x = SC.std[id] || {}; return x.short || x.name || id; }, chip = function (id, on) { return '<a class="jur-chip' + (on ? ' on' : '') + '" href="#esg/' + esc(V.id) + '/standards" title="' + esc((SC.std[id] || {}).name || id) + (on ? ': in this report' : ': expected here, not chosen yet') + '">' + (on ? '✓ ' : '○ ') + esc(nm(id)) + '</a>'; };
     var extra = chosen.filter(function (id) { return exp.indexOf(id) < 0 && SC.std[id]; });
+    var upd = !!(c && rs.country && String(rs.country).toLowerCase() !== c[0].toLowerCase());   // the rights note is from a save of another country still on its way
     if (!c) return '<div class="card jur jur-warn" role="note">⚖ <b>No country of operation yet.</b> Choose it under <a href="#esg/' + esc(V.id) + '/org">Organisation</a>: the standards, the emission factors and the human-rights rules follow it.</div>';
     return '<div class="card jur" role="note"><div class="jur-h">⚖ <b>' + esc(c[0]) + '</b> <span class="muted">main country of operation: the standards and rules below follow it</span></div>' +
       '<div class="jur-row"><span class="jur-k">Standards for ' + esc(c[0]) + '</span>' + exp.map(function (id) { return chip(id, chosen.indexOf(id) >= 0); }).join('') + '</div>' +
       (extra.length ? '<div class="jur-row"><span class="jur-k">Also in this report</span>' + extra.map(function (id) { return chip(id, true); }).join('') + '</div>' : '') +
-      '<div class="jur-row jur-notes"><span class="jur-k">Human rights</span><span>' + (rs.indigenous === false ? 'Indigenous peoples items: not applicable in ' + esc(c[0]) + ' (they do not count for or against).' : 'Indigenous peoples items apply in ' + esc(c[0]) + '.') + (rs.msNote ? ' ' + esc(rs.msNote) : '') + '</span></div></div>';
+      '<div class="jur-row jur-notes"><span class="jur-k">Human rights</span><span>' + (upd ? 'Updating for ' + esc(c[0]) + '…' : rs.indigenous === false ? 'Indigenous peoples items: not applicable in ' + esc(c[0]) + ' (they do not count for or against).' : 'Indigenous peoples items apply in ' + esc(c[0]) + '.') + (rs.msNote && !upd ? ' ' + esc(rs.msNote) : '') + '</span></div></div>';
   }
   function tile(k, v, s, c) { return '<div class="card kpi rag-card rag-b-' + (c || 'grey') + '"><div class="k">' + esc(k) + ' <span class="dot dot-' + (c || 'grey') + '"></span></div><div class="v" style="font-size:20px">' + esc(v) + '</div><div class="s">' + esc(s) + '</div></div>'; }
   function tilesHtml() {
@@ -196,7 +197,8 @@
     return G0.map(function (g0) { return '<optgroup label="' + esc(g0[0]) + '">' + g0[1].map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</optgroup>'; }).join(''); }
   // 🌍 the country list: type three letters and the matches appear
   function countryList() { return document.getElementById('esgCountryList') ? '' : '<datalist id="esgCountryList">' + (SC.countries || []).map(function (c) { return '<option value="' + esc(c[0]) + '">' + esc(c[2]) + '</option>'; }).join('') + '</datalist>'; }
-  var ctyOf = function (n) { n = String(n || '').trim().toLowerCase(); return (SC.countries || []).filter(function (c) { return c[0].toLowerCase() === n; })[0] || null; };
+  var CTY_ALIAS = { uk: 'GB', usa: 'US', us: 'US', uae: 'AE', ksa: 'SA' };   // the same short names the server accepts (countries.mjs)
+  var ctyOf = function (n) { var raw = String(n || '').trim(); n = raw.toLowerCase(); var code = (CTY_ALIAS[n] && raw === raw.toUpperCase() ? CTY_ALIAS[n] : /^[A-Z]{2}$/.test(raw) ? raw : '').toUpperCase();   /* codes only in capitals (AU, UK), so typing "ma…" never jumps to Morocco */ return (SC.countries || []).filter(function (c) { return c[0].toLowerCase() === n || (code && String(c[1] || '').toUpperCase() === code); })[0] || null; };
   var stdFor = function (c) { if (!c) return []; var own = (SC.countryStd || {})[c[1]] || [], L = own.concat((SC.ownIssb || []).indexOf(c[1]) >= 0 ? [] : ['IFRS_S1', 'IFRS_S2']).concat(SC.globalStd || []); return L.filter(function (x, i) { return L.indexOf(x) === i && SC.std[x]; }); };
   // the country chosen: its currency, its usual standards (those of the previous country come off) and its emission factor set
   function applyCountry(prev, now) {
