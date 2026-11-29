@@ -910,10 +910,12 @@ const SUG = {
 export async function suggest(id, what, by) {
   const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
   if (!SUG[what]) return { error: 'Pick stakeholders, the RAID log, lessons or carbon pricing.' };
+  const extra0 = {};
   const no = await aiReady(); if (no) return { error: no };
   const ctl = (await kv.get('esgctl:' + e.id).catch(() => null)) || {};
+  if (what === 'lessons') extra0.open_notes = (((await kv.get('esgnotes:' + e.id).catch(() => null)) || {}).notes || []).filter((n) => !n.done).slice(0, 30).map((n) => str(n.text, 300));
   const extra = what === 'pricing' ? { schemes: CARBON_SCHEMES.filter((x) => x.kind === 'Carbon price').map((x) => ({ id: x.id, name: x.name, where: x.region || x.country || '' })) } : {};
-  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'Return JSON only.' }, { role: 'user', content: JSON.stringify({ task: SUG[what], organisation_data: facts(e), registers: ctlBrief(ctl), ...extra }) }], { maxTokens: 2200, timeoutMs: 150000, temperature: 0.3 })
+  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'Return JSON only.' }, { role: 'user', content: JSON.stringify({ task: SUG[what], organisation_data: facts(e), registers: ctlBrief(ctl), ...extra0, ...extra }) }], { maxTokens: 2200, timeoutMs: 150000, temperature: 0.3 })
     .catch((err) => ({ error: err.message }));
   if (r.error) return { error: r.error };
   const d = r.data || {}; await usage(1, r.used || 0);
@@ -953,7 +955,7 @@ export async function lessonsReport(id, by) {
     reuse: arr(d.reuse, 6).map((x) => t(x, 200)).filter(Boolean), quote: t(d.quote, 300), video: { title: t(d.video && d.video.title, 120) } };
   if (!data.story.length || !data.went_well.length && !data.went_wrong.length) return { error: 'The AI did not write the report. Try again.' };
   const rep = { at: Date.now(), by: str(by, 60), data, facts: F, tokens: r.used || 0 };
-  await kv.set('esg-lessons-report:' + e.id, rep);
+  await kv.update('esg-lessons-report:' + e.id, (cur) => (cur && cur.at > rep.at ? cur : rep), () => null);   // two people writing it at once: the later one is kept
   return { report: rep, tokens: r.used || 0 };
 }
 export async function lessonsReportGet(id) { return (await kv.get('esg-lessons-report:' + String(id || '').replace(/[^A-Z0-9]/gi, '')).catch(() => null)) || null; }

@@ -143,7 +143,7 @@
       if (gen.length) { P.cover = gen.shift(); jobs.shift(); }   // your photos: the cover first
       var hasParts = (D.chapters || []).some(function (c) { return c.divider; });
       // 1. each chapter takes a photo from its own group (Environment, Social, Governance) while there are some
-      (D.chapters || []).forEach(function (c, i) { var p = pillarOf(c); if (p && pil[p].length) take(i, pil[p].shift()); });
+      (D.chapters || []).forEach(function (c, i) { var p = c.pil != null ? c.pil : pillarOf(c); if (p && pil[p].length) take(i, pil[p].shift()); });
       // 2. general photos: the part openers (or, in a statement, the first chapters), then any chapter still without one
       (D.chapters || []).forEach(function (c, i) { if (!P.ch[i] && (c.divider || !hasParts) && gen.length) take(i, gen.shift()); });
       (D.chapters || []).forEach(function (c, i) { if (!P.ch[i] && gen.length) take(i, gen.shift()); });
@@ -155,6 +155,7 @@
 
   // 📰 make it: the same document, prepared as for the PDF (charts drawn), photos found, then printed from a new tab
   function make(D, win, st, say) {
+    (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); });   // decided in English, before the text is translated
     st = STYLES[st] ? st : 'national'; var S = M.studio._;
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       var h = build(D, st, P, S.md, S.WD); win.document.open(); win.document.write(h); win.document.close();

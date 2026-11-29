@@ -102,9 +102,9 @@ export async function library(id, q, limit = 60) {
   for (let i = 0; i < ids.length; i += 200) {
     const b = ids.slice(i, i + 200), all = await kv.getMany(b.map(key)), ents = await kv.getMany(b.map((x) => 'esg:' + x));
     b.forEach((rid, k) => { const o = ((ents[k] || {}).org) || {}; ((all[k] || {}).lessons || []).forEach((l) => {
-      const text = [l.what, l.cause, l.next, l.cat].join(' '), w = WORDS(text); let score = (o.industry && o.industry === ind ? 3 : 0) + (o.country && o.country === cty ? 2 : 0) + (l.status === 'Actioned' ? 1 : 0) + (l.next ? 1 : 0);
+      const text = [l.title, l.what, l.cause, l.next, l.cat].join(' '), w = WORDS(text); let score = (o.industry && o.industry === ind ? 3 : 0) + (o.country && o.country === cty ? 2 : 0) + (l.status === 'Actioned' ? 1 : 0) + (l.next ? 1 : 0);
       if (qw.size) { let hit = 0; qw.forEach((x) => { if (w.has(x) || text.toLowerCase().indexOf(x) >= 0) hit++; }); if (!hit) return; score += hit * 3; }
-      out.push({ rid, iid: l.id, company: o.name || (idx.ents[rid] || {}).name || 'ESG report', industry: o.industry || '', country: o.country || '', year: o.year || '', kind: l.kind, cat: l.cat, area: l.area, what: l.what, cause: l.cause, next: l.next, score }); }); });
+      out.push({ rid, iid: l.id, company: o.name || (idx.ents[rid] || {}).name || 'ESG report', industry: o.industry || '', country: o.country || '', year: o.year || '', kind: l.kind, cat: l.cat, area: l.area, title: l.title || '', what: l.what, cause: l.cause, next: l.next, score }); }); });
   }
   out.sort((a, b) => b.score - a.score); return { lessons: out.slice(0, Math.max(1, Math.min(200, limit))), total: out.length, me: me.name || '' };
 }

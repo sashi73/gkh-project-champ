@@ -757,8 +757,9 @@
   var PLOAD = {};
   function loadPhotos(id) {   // once per report: from IndexedDB, plus any older photos in localStorage
     if (PLOAD[id]) return PLOAD[id];
-    return (PLOAD[id] = idbDo('readonly', function (st) { return st.get(id); }).catch(function () { return null; }).then(function (v) {
-      var set = emptySet(); if (v && typeof v === 'object') PGROUPS.forEach(function (g) { set[g[0]] = (v[g[0]] || []).filter(function (p) { return p && p.u; }).slice(0, PMAX); });
+    var bad = false;
+    return (PLOAD[id] = idbDo('readonly', function (st) { return st.get(id); }).catch(function () { bad = true; return null; }).then(function (v) {
+      var set = emptySet(); if (bad) set._ro = true; /* could not read what is kept: never write over it */ if (v && typeof v === 'object') PGROUPS.forEach(function (g) { set[g[0]] = (v[g[0]] || []).filter(function (p) { return p && p.u; }).slice(0, PMAX); });
       var old = null; try { old = JSON.parse(localStorage.getItem('champ-esg-photos:' + id) || 'null'); } catch (e) { old = null; }
       if (Array.isArray(old) && old.length) { set.gen = old.map(function (p) { return typeof p === 'string' ? { u: p, c: '' } : p; }).filter(function (p) { return p && p.u; }).concat(set.gen).slice(0, PMAX);
         idbDo('readwrite', function (st) { return st.put(set, id); }).then(function () { try { localStorage.removeItem('champ-esg-photos:' + id); } catch (e) { /* kept: moved next time */ } }).catch(function () {}); }
@@ -770,7 +771,7 @@
     if (typeof src === 'string') return go(src); var r = new FileReader(); r.onload = function () { go(r.result); }; r.onerror = function () { ok(null); }; r.readAsDataURL(src); }); }
   var PSKIP = {};
   function photoBox() { var id = V.e.id, S = photoSet(id), n = photosOf(id).length, st = /^(horizon|canopy|atlas|aurora|signal)$/.test(THEME), o = V.e.org || {};
-    if (!PHOTOS[id]) loadPhotos(id).then(function () { if (V.e && V.e.id === id) { var b = $('#dPhotoBox'); if (b) { b.outerHTML = photoBox(); wirePhotos(); } } });
+    if (!PHOTOS[id]) { loadPhotos(id).then(function () { if (V.e && V.e.id === id) { var b = $('#dPhotoBox'); if (b) { b.outerHTML = photoBox(); wirePhotos(); } } }); return '<div class="esg-photos" id="dPhotoBox"><p class="muted">Loading your photos…</p></div>'; }   // no adding until the saved ones are in
     var place = function (g, i) { return g === 'gen' ? (['cover', 'part pages', 'chapter bands'][i] || 'a chapter') : ''; };
     return '<div class="esg-photos" id="dPhotoBox"><div style="font-weight:600">Photos for the report <span class="muted" style="font-weight:400">(optional, up to 10 in each group, ' + n + ' of 40)</span></div>' +
       PGROUPS.map(function (g) { var L = S[g[0]], q = PSKIP['q' + g[0] + id] || ([o.industry, { gen: 'sustainability', E: 'environment nature', S: 'people workplace', G: 'boardroom governance' }[g[0]]].filter(Boolean).join(' '));
@@ -785,7 +786,7 @@
   var PGEN = {};   // a new pick, a search or "Remove" makes any photos still being prepared stale
   function wirePhotos() {
     var redraw = function () { var b = $('#dPhotoBox'); if (b) { b.outerHTML = photoBox(); wirePhotos(); } },
-      keep = function (id, set) { PHOTOS[id] = set; idbDo('readwrite', function (st) { return st.put(set, id); }).catch(function (e) { toast('These photos are used now, but this browser could not keep them for next time' + (e && e.name === 'QuotaExceededError' ? ' (it is out of space).' : '.'), true); }); },
+      keep = function (id, set) { var ro = (PHOTOS[id] || {})._ro; PHOTOS[id] = set; if (ro) { set._ro = true; toast('These photos are used now, but this browser could not open the saved ones, so nothing is saved over them.', true); return; } idbDo('readwrite', function (st) { return st.put(set, id); }).catch(function (e) { toast('These photos are used now, but this browser could not keep them for next time' + (e && e.name === 'QuotaExceededError' ? ' (it is out of space).' : '.'), true); }); },
       put = function (id, g, gen, L, msg) { if (PGEN[id + g] !== gen) return; var set = Object.assign(emptySet(), photoSet(id)); set[g] = set[g].concat(L).slice(0, PMAX); keep(id, set); if (V.e && V.e.id === id) redraw(); if (msg) toast(msg); };
     document.querySelectorAll('[data-phadd]').forEach(function (b) { b.onclick = function () { var i = document.querySelector('[data-phin="' + b.getAttribute('data-phadd') + '"]'); if (i) i.click(); }; });
     document.querySelectorAll('[data-phin]').forEach(function (inp) { inp.onchange = function () { var id = V.e.id, g = inp.getAttribute('data-phin'), gen = PGEN[id + g] = (PGEN[id + g] || 0) + 1, room = PMAX - photoSet(id)[g].length, all = [].slice.call(inp.files || []).filter(function (f) { return /^image\//.test(f.type); }), F = all.slice(0, room); if (!F.length) return;

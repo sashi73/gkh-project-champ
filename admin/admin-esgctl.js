@@ -167,11 +167,11 @@
       '<div class="ll-log">' + (F.length ? F.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).map(item).join('') : '<div class="dm-empty">' + (L.length ? 'Nothing matches.' : 'No lessons yet. Add one as soon as something teaches the team something, or press ✨ Suggest lessons and the AI drafts them from this report.') + '</div>') + '</div></div></div>';
   }
   function saveLesson(rid, it, ok) { return api('esgCtlSave', { id: rid, kind: 'lessons', item: it }).then(function (d) { CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; if (S.id === rid) draw(); if (ok) toast(ok); return d; }); }
-  function fromLib(x, how) {
-    var rid = S.id, k = x.rid + ':' + x.iid;
+  function fromLib(x, how, rid) {   // rid: the report it is added to (the one the library was opened for); rejects on failure so the button can be pressed again
+    rid = rid || S.id; var k = x.rid + ':' + x.iid;
     if (how === 'risk') return api('esgCtlSave', { id: rid, kind: 'raid', item: { type: 'R', title: (x.what || '').slice(0, 190), detail: 'From ' + x.company + (x.cause ? ': ' + x.cause : ''), area: x.area || 'other', action: x.next || '', p: 3, i: 3, date: addDays(today(), 14) } })
-      .then(function (d) { CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; llOf(rid).hide[k] = 1; if (S.id === rid) draw(); toast('Added to the RAID log as a risk'); }).catch(fail);
-    return saveLesson(rid, { kind: x.kind, cat: x.cat, area: x.area, what: x.what, cause: x.cause, next: x.next, status: 'Captured', date: today(), source: 'library', ref: k, from: x.company }, 'Lesson added from ' + x.company).catch(fail);
+      .then(function (d) { CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; llOf(rid).hide[k] = 1; if (S.id === rid) draw(); toast('Added to the RAID log as a risk'); }, function (e) { fail(e); throw e; });
+    return saveLesson(rid, { kind: x.kind, cat: x.cat, area: x.area, what: x.what, cause: x.cause, next: x.next, status: 'Captured', date: today(), source: 'library', ref: k, from: x.company }, 'Lesson added from ' + x.company).catch(function (e) { fail(e); throw e; });
   }
   function libraryModal() {
     var rid = S.id;
@@ -179,7 +179,7 @@
     var show = function (q) { api('esgLessonsLibrary', { id: rid, q: q, limit: 60 }).then(function (r) { var box = document.getElementById('ecLlL'); if (!box) return;
       box.innerHTML = (r.lessons.length ? r.lessons.map(function (x) { return '<div class="ll-card ' + (x.kind === 'Went well' ? 'pos' : 'neg') + '"><div class="ll-ct"><b>' + esc(x.what.slice(0, 140)) + '</b><small class="muted">' + esc([x.company, x.industry, x.country, x.cat].filter(Boolean).join(' · ')) + '</small></div>' + (x.next ? '<p><small>➜ ' + esc(x.next) + '</small></p>' : '') +
         '<div class="ll-use"><button class="btn btn-sm" data-ecpick="' + esc(x.rid + ':' + x.iid) + '">＋ Use as a lesson here</button></div></div>'; }).join('') : '<p class="muted">' + (q ? 'Nothing found.' : 'No lessons in the other ESG reports yet.') + '</p>') + '<p class="muted" style="font-size:12px">' + r.total + ' lesson' + (r.total === 1 ? '' : 's') + ' in the library.</p>';
-      box.querySelectorAll('[data-ecpick]').forEach(function (b) { b.onclick = function () { var x = r.lessons.filter(function (y) { return y.rid + ':' + y.iid === b.getAttribute('data-ecpick'); })[0]; if (!x) return; b.disabled = true; fromLib(x, 'lesson').then(function () { b.textContent = '✓ Added'; }); }; }); }).catch(fail); };
+      box.querySelectorAll('[data-ecpick]').forEach(function (b) { b.onclick = function () { var x = r.lessons.filter(function (y) { return y.rid + ':' + y.iid === b.getAttribute('data-ecpick'); })[0]; if (!x) return; b.disabled = true; fromLib(x, 'lesson', rid).then(function () { b.textContent = '✓ Added'; }, function () { b.disabled = false; }); }; }); }).catch(fail); };
     var t; document.getElementById('ecLlQ').oninput = function () { clearTimeout(t); var q = this.value; t = setTimeout(function () { show(q); }, 350); }; show('');
   }
   function writeReport() {
@@ -314,8 +314,8 @@
     b.querySelectorAll('[data-ec-llo]').forEach(function (h) { var t = function () { var o = llOf(S.id), k = h.getAttribute('data-ec-llo'); o.open[k] = !o.open[k]; draw(); }; h.onclick = t; h.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t(); } }; });
     b.querySelectorAll('[data-ec-llact]').forEach(function (x) { x.onclick = function () { var it = reg().lessons.filter(function (y) { return y.id === x.getAttribute('data-ec-llact'); })[0]; if (!it) return; x.disabled = true; saveLesson(S.id, Object.assign({}, it, { status: it.status === 'Actioned' ? 'Captured' : 'Actioned' }), it.status === 'Actioned' ? 'Back to captured' : '✓ Actioned').catch(function (e) { x.disabled = false; fail(e); }); }; });
     var libFind = function (k) { return ((llOf(S.id).lib || {}).lessons || []).filter(function (y) { return y.rid + ':' + y.iid === k; })[0]; };
-    b.querySelectorAll('[data-ec-libadd]').forEach(function (x) { x.onclick = function () { var l = libFind(x.getAttribute('data-ec-libadd')); if (l) { x.disabled = true; fromLib(l, 'lesson'); } }; });
-    b.querySelectorAll('[data-ec-librisk]').forEach(function (x) { x.onclick = function () { var l = libFind(x.getAttribute('data-ec-librisk')); if (l) { x.disabled = true; fromLib(l, 'risk'); } }; });
+    b.querySelectorAll('[data-ec-libadd]').forEach(function (x) { x.onclick = function () { var l = libFind(x.getAttribute('data-ec-libadd')); if (l) { x.disabled = true; fromLib(l, 'lesson').catch(function () { x.disabled = false; }); } }; });
+    b.querySelectorAll('[data-ec-librisk]').forEach(function (x) { x.onclick = function () { var l = libFind(x.getAttribute('data-ec-librisk')); if (l) { x.disabled = true; fromLib(l, 'risk').catch(function () { x.disabled = false; }); } }; });
     b.querySelectorAll('[data-ec-libno]').forEach(function (x) { x.onclick = function () { llOf(S.id).hide[x.getAttribute('data-ec-libno')] = 1; draw(); }; });
     var lb = b.querySelector('[data-ec-lib]'); if (lb) lb.onclick = libraryModal;
     var lr = b.querySelector('[data-ec-llrep]'); if (lr) lr.onclick = writeReport;
