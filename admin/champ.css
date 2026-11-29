@@ -1902,3 +1902,12 @@ label:hover .esn-f,label:focus-within .esn-f,.esn-f:focus-visible,.esn-f.has,.es
 .ec-bars{display:flex;flex-direction:column;gap:6px;margin-top:10px}.ec-bar{display:grid;grid-template-columns:minmax(110px,180px) 1fr auto;gap:8px;align-items:center;font-size:12.5px}
 .ec-bar i{display:flex;height:12px;border-radius:6px;background:rgba(0,0,0,.05);overflow:hidden}.ec-bar b{display:block;height:100%}.ec-bar b.g{background:#17B26A}.ec-bar b.r{background:#F79009}.ec-bar em{font-style:normal;color:var(--muted);font-size:12px;white-space:nowrap}
 .ll-item.ec-done{opacity:.7}.ll-esg .ll-top .ll-h{flex-wrap:wrap;gap:6px}
+.esn-raid{font-size:11px;font-weight:700;color:#B45309;text-decoration:none;margin-left:6px;padding:0 6px;border-radius:99px;background:rgba(180,83,9,.1)}.esn-raid:hover{text-decoration:underline}
+/* 🏁 achievement photos (admin-esg.js) */
+.ah-ph{margin-top:4px}.ah-phr{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:6px}
+.ah-phf{position:relative;margin:0;width:150px}.ah-phf img{display:block;width:150px;height:100px;object-fit:cover;border-radius:8px;background:rgba(0,0,0,.05)}.ah-phf input{width:100%;margin-top:4px;font-size:12px}
+.ah-phf .esg-phx{position:absolute;top:4px;right:4px}
+/* 🧠 the ESG Ask AI tile, dark like a project's, and its "add to the registers" boxes */
+#planTabs.esg-tabs .tab[href$="/ask"] .pt-ic{background:#151515;color:#E8C04A}#planTabs.esg-tabs .tab[href$="/ask"].on .pt-ic{background:linear-gradient(135deg,#151515,#4A3B12);color:#FFD866}
+html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic{background:#E8C04A;color:#151515}
+.ea-add{margin-top:10px;padding:8px 10px;border:1px dashed var(--line,#E7E4DC);border-radius:10px;display:flex;flex-direction:column;gap:4px}.ea-add label{font-weight:400;font-size:13px;display:flex;gap:6px;align-items:baseline}.ea-add .btn{align-self:flex-start;margin-top:4px}

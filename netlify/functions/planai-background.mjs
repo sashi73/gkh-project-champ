@@ -59,6 +59,13 @@ async function run(req) {
       await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
       return ok();
     }
+    if (body.mode === 'esgAchWrite') {   // ✨ the AI helps write one achievement's result and story (nothing saved until the user takes it)
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const E = await import('../lib/esg.mjs'), r = await E.achWrite(String(body.esg || '').slice(0, 24), body.ach, `Admin (${session.u})`).catch((e) => ({ error: e.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      if (!r.error) await A.audit(session.u, `ESG: AI helped write an achievement (${r.tokens} tokens)`).catch(() => {});
+      return ok();
+    }
     if (body.mode === 'esgLessonsReport') {   // 📘 the lessons-learned report of an ESG report (4 pages and the video script)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs'), r = await E.lessonsReport(String(body.esg || '').slice(0, 24), `Admin (${session.u})`).catch((e) => ({ error: e.message }));
@@ -69,7 +76,7 @@ async function run(req) {
     if (body.mode === 'esgAsk' || body.mode === 'esgSuggest') {   // ✨ ESG Ask AI: a question about the report or ESG, or suggestions for stakeholders, the RAID log or carbon pricing (nothing saved until the user picks)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs'), eid = String(body.esg || '').slice(0, 24);
-      const r = body.mode === 'esgAsk' ? await E.ask(eid, body.q, body.hist, `Admin (${session.u})`).catch((e) => ({ error: e.message })) : await E.suggest(eid, String(body.what || ''), `Admin (${session.u})`).catch((e) => ({ error: e.message }));
+      const r = body.mode === 'esgAsk' ? await E.ask(eid, body.q, body.hist, `Admin (${session.u})`, { tab: !!body.tab }).catch((e) => ({ error: e.message })) : await E.suggest(eid, String(body.what || ''), `Admin (${session.u})`).catch((e) => ({ error: e.message }));
       await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
       if (!r.error) await A.audit(session.u, body.mode === 'esgAsk' ? `ESG: asked AI (${r.tokens} tokens)` : `ESG: AI suggestions for ${body.what} (${r.tokens} tokens)`).catch(() => {});
       return ok();

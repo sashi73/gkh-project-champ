@@ -349,7 +349,8 @@ export function sectorKpis(industry) { return (SECTOR_KPIS.find(([re]) => re.tes
 function cleanAchieve(L) {
   return arr(L, 80).filter((x) => x && typeof x === 'object' && (x.id || String(x.what || '').trim())).map((x) => { const pil = ACH_PILLARS.some((p) => p[0] === x.pillar) ? x.pillar : 'C';
     return { id: str(x.id, 20).replace(/[^A-Za-z0-9]/g, '') || uid(), pillar: pil, area: (ACH_AREAS[pil] || []).includes(x.area) ? x.area : str(x.area, 80), what: str(x.what, 160), result: str(x.result, 400),
-      metric: str(x.metric, 100), unit: str(x.unit, 40), prev: num(x.prev), now: num(x.now), better: x.better === 'higher' ? 'higher' : 'lower', status: ACH_STATUS.includes(x.status) ? x.status : 'Done', when: str(x.when, 30) }; });   // a record being edited stays, even with its title cleared for a moment
+      metric: str(x.metric, 100), unit: str(x.unit, 40), prev: num(x.prev), now: num(x.now), better: x.better === 'higher' ? 'higher' : 'lower', status: ACH_STATUS.includes(x.status) ? x.status : 'Done', when: str(x.when, 30),
+      story: str(x.story, 1500), photos: arr(x.photos, 3).map((p) => ({ id: str(p && p.id, 24).replace(/[^A-Za-z0-9]/g, ''), cap: str(p && p.cap, 120) })).filter((p) => p.id) }; });   // story: the longer account for the report; photos: up to three, kept as esgimg:<report>:<id>   // a record being edited stays, even with its title cleared for a moment
 }
 function cleanAvoid(L) {
   return arr(L, 60).map((x) => { x = x && typeof x === 'object' ? x : {}; const q = num(x.qty), b = num(x.base), s0 = num(x.sol), at = num(x.attr);
@@ -424,6 +425,13 @@ export const TOPIC_LIBRARY = [
 // ➕ topics the organisation adds to the sector's list: [{ id, name, pillar, desc, refs }] (rated like any other topic)
 function cleanMatx(L) { const seen = new Set(); return arr(L, 30).map((x) => { x = x && typeof x === 'object' ? x : {}; const id = 'x' + str(x.id, 16).replace(/^x/, '').replace(/[^A-Za-z0-9]/g, '');
   return { id: id.length > 2 ? id : 'x' + uid(), name: str(x.name, 100), pillar: ['E', 'S', 'G'].includes(x.pillar) ? x.pillar : 'E', desc: str(x.desc, 300), refs: str(x.refs, 120) }; }).filter((x) => { const n = x.name.toLowerCase(); if (!x.name || seen.has(x.id) || seen.has('n:' + n) || TOPICS_FULL.some((t) => t[1].toLowerCase() === n)) return false; seen.add(x.id); seen.add('n:' + n); return true; }); }   // never a copy of a topic already there
+// a topic of their own that turned out to repeat a built-in one (or another of theirs): its rating moves to the one kept, when that has none
+function keepRatings(e) {
+  const m = { ...((e && e.mat) || {}) }, kept = new Map(cleanMatx(e && e.matx).map((x) => [x.name.toLowerCase(), x.id]));
+  arr(e && e.matx, 30).forEach((x) => { if (!x || !x.id || !m[x.id]) return; const n = String(x.name || '').trim().toLowerCase(), tgt = (TOPICS_FULL.find((t) => t[1].toLowerCase() === n) || [])[0] || kept.get(n);
+    if (tgt && tgt !== x.id && !m[tgt]) m[tgt] = m[x.id]; });
+  return m;
+}
 export const topicOf = (e, k) => { const t = TOPICS_FULL.find((x) => x[0] === k); if (t) return t; const c = ((e && e.matx) || []).find((x) => x.id === k); return c ? [c.id, c.name, c.pillar, c.desc, c.refs, '', ''] : null; };
 function cleanMat(m, extra) { const o = {}; TOPICS.concat((extra || []).map((x) => [x.id])).forEach(([k]) => { const x = (m || {})[k]; if (!x) return; const imp = Math.max(0, Math.min(4, Math.round(Number(x.imp) || 0))), fin = Math.max(0, Math.min(4, Math.round(Number(x.fin) || 0)));
   const d = { imp, fin, note: str(x.note, 300), kind: arr(x.kind, 6).map(String).filter((v) => IRO_KINDS.includes(v)), horizon: HORIZONS.includes(x.horizon) ? x.horizon : '', who: str(x.who, 200), action: str(x.action, 300) };
@@ -511,7 +519,7 @@ function cleanEfSrc(o) { const out = {}; if (o && typeof o === 'object') Object.
 const uniqIds = (L) => { const seen = new Set(L.map((x) => x.id).filter(Boolean)), done = new Set(); L.forEach((x) => { if (!x.id || done.has(x.id)) { let n; do n = uid(); while (seen.has(n)); x.id = n; seen.add(n); } done.add(x.id); }); return L; };
 export function clean(e) {
   e = e && typeof e === 'object' ? e : {};
-  const out = { std: arr(e.std, 80).map(String).filter((s) => STD_IDS.has(s)), matx: cleanMatx(e.matx), mat: cleanMat(e.mat, cleanMatx(e.matx)), avoid: uniqIds(cleanAvoid(e.avoid)), achieve: uniqIds(cleanAchieve(e.achieve)), credits: uniqIds(cleanCredits(e.credits)), pricing: (() => { const P = cleanPricing(e.pricing); uniqIds(P.cbam); uniqIds(P.exp); return P; })(), bills: cleanBills(e.bills), efsrc: cleanEfSrc(e.efsrc) };
+  const out = { std: arr(e.std, 80).map(String).filter((s) => STD_IDS.has(s)), matx: cleanMatx(e.matx), mat: cleanMat(keepRatings(e), cleanMatx(e.matx)), avoid: uniqIds(cleanAvoid(e.avoid)), achieve: uniqIds(cleanAchieve(e.achieve)), credits: uniqIds(cleanCredits(e.credits)), pricing: (() => { const P = cleanPricing(e.pricing); uniqIds(P.cbam); uniqIds(P.exp); return P; })(), bills: cleanBills(e.bills), efsrc: cleanEfSrc(e.efsrc) };
   SECTIONS.forEach((s) => { out[s.id] = cleanSection(s.id, e[s.id]); });
   // a source record only stands while the field still holds its value (an import or a typed value replaces it)
   Object.keys(out.efsrc).forEach((fk) => { const [sec, key] = fk.split('.'), cur = (out[sec] || {})[key], src = out.efsrc[fk]; if (!(cur == null ? src.value == null : Number(cur) === Number(src.value))) delete out.efsrc[fk]; });
@@ -668,7 +676,7 @@ export async function save(id, body, by) {
   return { entity: e, calc: c, cover: coverage(e).by };
 }
 // the notes and Control registers go first: if one fails the report is still there, so deleting it again finishes the job
-export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); await kv.del('esg-lessons-report:' + e.id).catch(() => {}); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
+export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); await (await import('./esg-ask.mjs')).remove(e.id).catch(() => {}); for (const a of e.achieve || []) for (const p of a.photos || []) await kv.del('esgimg:' + e.id + ':' + p.id).catch(() => {}); await kv.del('esg-lessons-report:' + e.id).catch(() => {}); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
 export async function lastDoc(id, kind) { return kv.get('esgdoc:' + String(id).replace(/[^A-Z0-9]/gi, '') + ':' + (kind === 'report' ? 'report' : 'statement')); }
 
 // 🧪 a worked example: the three GKH tools' sample data brought together and brought up to date
@@ -924,19 +932,26 @@ const ctlBrief = (c) => ({ stakeholders: (c.stk || []).slice(0, 40).map((x) => (
   lessons: (c.lessons || []).slice(0, 20).map((x) => ({ kind: x.kind, what: x.what, next: x.next })) });
 async function aiReady() { if (!llmSetup()) return 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.'; try { await checkLimit(); } catch (err) { return err.message; } return ''; }
 
-export async function ask(id, question, history, by) {
+export async function ask(id, question, history, by, opt) {   // opt.tab: the Ask AI tile (reads the documents, keeps the answer for the team, may suggest RAID items and stakeholders)
+  opt = opt || {};
   const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
   const q = str(question, 1500); if (!q) return { error: 'Type a question first.' };
   const no = await aiReady(); if (no) return { error: no };
   const ctl = (await kv.get('esgctl:' + e.id).catch(() => null)) || {};
-  const hist = arr(history, 6).map((h) => ({ q: str(h && h.q, 600), a: str(h && h.a, 1500) })).filter((h) => h.q);
+  const EA = opt.tab ? await import('./esg-ask.mjs') : null, kept = EA ? ((await EA.get(e.id)).log || []) : [], docs = EA ? await EA.excerpts(e.id, q) : [];
+  const hist = (EA ? kept.slice(-4) : arr(history, 6)).map((h) => ({ q: str(h && h.q, 600), a: str(h && h.a, 1500) })).filter((h) => h.q);
   const r = await llmJson([{ role: 'system', content: ASK_SYS }, { role: 'user', content: JSON.stringify({ task: 'Answer the question. Keys: "answer" (plain text, under 300 words; short paragraphs, or lines starting "- " for lists), ' +
-    '"sources" (up to 4 short strings: the standards, laws or fields of organisation_data you relied on), "followups" (3 short follow-up questions the user may ask next).', question: q, earlier_in_this_chat: hist, organisation_data: facts(e), registers: ctlBrief(ctl) }) }], { maxTokens: 1400, timeoutMs: 120000, temperature: 0.3 })
+    '"sources" (up to 4 short strings: the standards, laws, documents or fields of organisation_data you relied on), "followups" (3 short follow-up questions the user may ask next)' + (EA ? ', and only when the question asks for them or they clearly follow from the answer: "raid" (up to 6 {"type":"R|A|I|D","title","detail","area"} not already in registers.open_raid_items) and "stakeholders" (up to 6 {"name","group","why"} not already in registers.stakeholders); otherwise empty lists. When documents are given, quote which document a point comes from.' : '.'), question: q, earlier_in_this_chat: hist, organisation_data: facts(e), registers: ctlBrief(ctl), documents: docs }) }], { maxTokens: 1400, timeoutMs: 120000, temperature: 0.3 })
     .catch((err) => ({ error: err.message }));
   if (r.error) return { error: r.error };
   const d = r.data || {}; await usage(1, r.used || 0);
   const answer = str(d.answer, 4000); if (!answer) return { error: 'The AI gave no answer. Try asking another way.' };
-  return { answer, sources: arr(d.sources, 4).map((x) => str(x, 160)).filter(Boolean), followups: arr(d.followups, 3).map((x) => str(x, 160)).filter(Boolean), tokens: r.used || 0, by: str(by, 60) };
+  const AREAS0 = ['org', 'material', 'carbon', 'scope3', 'resources', 'climate', 'workforce', 'rights', 'community', 'board', 'ethics', 'certs', 'avoid', 'credits', 'pricing', 'statement', 'report', 'other'];
+  const out = { q, answer, sources: arr(d.sources, 4).map((x) => str(x, 160)).filter(Boolean), followups: arr(d.followups, 3).map((x) => str(x, 160)).filter(Boolean), tokens: r.used || 0, by: str(by, 60), at: Date.now(),
+    raid: EA ? arr(d.raid, 6).filter((x) => x && x.title).map((x) => ({ type: ['R', 'A', 'I', 'D'].includes(x.type) ? x.type : 'R', title: str(x.title, 190), detail: str(x.detail, 600), area: AREAS0.includes(x.area) ? x.area : 'other' })) : [],
+    stakeholders: EA ? arr(d.stakeholders, 6).filter((x) => x && x.name).map((x) => ({ name: str(x.name, 120), group: str(x.group, 60), why: str(x.why, 300) })) : [], docs: docs.length ? [...new Set(docs.map((x) => x.document))] : [] };
+  if (EA) await EA.addLog(e.id, out);
+  return out;
 }
 
 const SUG = {
@@ -965,6 +980,29 @@ export async function suggest(id, what, by) {
       exp: arr(d.exp, 10).map((x) => ({ scheme: ids.has(x && x.scheme) ? x.scheme : '', site: s(x && x.site, 120), covered: nn(x && x.covered), price: nn(x && x.price), cur: s(x && x.cur, 6) || (e.org || {}).currency || 'AUD', note: s(x && x.note, 300), why: s(x && x.why, 300) })).filter((x) => x.scheme && x.site) };
   }
   return { what, tokens: r.used || 0, items: arr(d.items, 12).filter((x) => x && typeof x === 'object').map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => /^(name|group|role|raci|interest|influence|how|topics|why|type|title|detail|area|p|i|impact|priority|action|kind|cat|what|cause|next)$/.test(k)).map(([k, v]) => [k, typeof v === 'number' ? v : s(v, 600)]))).filter((x) => x.name || x.title || x.what) };
+}
+/* ---------------- 🏁 achievement photos (up to three each, for the report) and ✨ the AI helping to write the result ---------------- */
+const IMG_MAX = 1600000;
+export async function imgPut(id, data) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found', code: 404 };
+  const u = String(data || ''); if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u)) return { error: 'That is not a JPG, PNG or WebP picture.', code: 400 };
+  if (u.length > IMG_MAX) return { error: 'That picture is too large (up to about 1 MB after it is made smaller).', code: 413 };
+  const img = 'P' + uid(); await kv.set('esgimg:' + e.id + ':' + img, { u, at: Date.now() }); return { img };
+}
+export async function imgGet(id, img) { const k = 'esgimg:' + String(id || '').replace(/[^A-Z0-9]/gi, '') + ':' + String(img || '').replace(/[^A-Za-z0-9]/g, ''); const x = await kv.get(k).catch(() => null); return x ? { url: x.u } : { error: 'That picture is not there any more.', code: 404 }; }
+export async function imgDel(id, img) { const e = await get(id); if (!e) return { error: 'This reporting entity was not found', code: 404 }; const im = String(img || '').replace(/[^A-Za-z0-9]/g, '');
+  if ((e.achieve || []).some((a) => (a.photos || []).some((p) => p.id === im))) return { error: 'That picture is still on an achievement.', code: 409 };   // only after it is taken off
+  await kv.del('esgimg:' + e.id + ':' + im).catch(() => {}); return { ok: true }; }
+export async function achWrite(id, ach, by) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
+  const a = cleanAchieve([ach || {}])[0]; if (!a || !a.what) return { error: 'Write what was done first.' };
+  const no = await aiReady(); if (no) return { error: no };
+  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'You help write one achievement for the sustainability report. Past tense ("we cut", "we delivered"). Use only the figures given; where a figure is missing say what to measure, in brackets. Return JSON only.' },
+    { role: 'user', content: JSON.stringify({ task: 'Keys: "result" (one sentence, under 300 characters, what changed because of it, with the figures given), "story" (80 to 140 words for the report: what was done, why it mattered for this organisation, the result with its figures, what comes next), "measure" ({"metric","unit","better":"lower|higher"} if a measure fits and none is given, else null).', achievement: a, organisation_data: facts(e) }) }], { maxTokens: 900, timeoutMs: 90000, temperature: 0.4 }).catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  await usage(1, r.used || 0); const d = r.data || {}, m = d.measure && typeof d.measure === 'object' ? d.measure : null;
+  const out = { result: str(d.result, 400), story: str(d.story, 1500), measure: m ? { metric: str(m.metric, 100), unit: str(m.unit, 40), better: m.better === 'higher' ? 'higher' : 'lower' } : null, tokens: r.used || 0, by: str(by, 60) };
+  return out.result || out.story ? out : { error: 'The AI wrote nothing. Try again.' };
 }
 /* ---------------- 📘 the lessons-learned report of an ESG report: 4 illustrated pages and a 90-second video (the same shape as a project's) ---------------- */
 const LL_ICONS = ['calendar', 'money', 'warning', 'people', 'up', 'down', 'check', 'idea', 'puzzle', 'handshake', 'rocket', 'flag', 'gear', 'document', 'clock', 'target'];

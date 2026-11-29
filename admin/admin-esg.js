@@ -27,7 +27,7 @@
     ['Governance', 'egov', [['board', 'Board'], ['ethics', 'Ethics & risk'], ['certs', 'Certifications']]],
     ['Carbon avoidance & credits', 'eavoid', [['avoid', 'Avoided emissions'], ['credits', 'Carbon credits'], ['pricing', 'Pricing & CBAM']]],
     ['Control', 'ectl', [['stake', 'Stakeholders'], ['raid', 'RAID log'], ['lessons', 'Lessons learned']]],
-    ['Reporting', 'erep', [['statement', 'Statement'], ['report', 'ESG report'], ['records', 'Records']]]];
+    ['Reporting', 'erep', [['statement', 'Statement'], ['report', 'ESG report'], ['records', 'Records'], ['ask', 'Ask AI']]]];
   var ICO = {
     overview: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     org: '<path d="M4 21V5l8-3 8 3v16"/><path d="M9 21v-5h6v5M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01"/>', standards: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12l2 2 4-4M10 17h6"/>',
@@ -40,6 +40,7 @@
     ethics: '<path d="M12 3 4 6v6c0 4.5 3.3 8 8 9 4.7-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>', certs: '<circle cx="12" cy="9" r="6"/><path d="m9 14.5-2 6.5 5-3 5 3-2-6.5"/>',
     avoid: '<path d="M12 21c-4-3-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-3 8-7 11z"/><path d="M9 11.5c1.5-1 4.5-1 6 0M12 7v8"/>', pricing: '<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/><path d="M18 14.5v3M16.8 16h2.4"/>', credits: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/>',
     statement: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 10h7M9 14h7M9 18h4"/>', report: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h12M9 7h6M9 11h6"/>', records: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>' };
+  ICO.ask = '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>';
   ICO.stake = '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/>';
   ICO.raid = '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>';
   ICO.lessons = '<path d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3z"/><path d="M9.5 20h5M10.5 22h3"/>';
@@ -130,7 +131,7 @@
       '<span class="esg-saved muted" id="esgSaved" aria-live="polite"></span>' + (o.name ? '<a class="btn btn-sm" id="esgVault" href="#svault/' + esc(String(o.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)) + '/performance" title="This company\'s Sustainability vault: data by month, evidence, suppliers, progress">🗄 Vault</a>' : '') + '<button class="btn btn-sm btn-ai" id="esgAsk" type="button" title="Ask about this report or ESG in general">✨ Ask AI</button><button class="btn btn-sm" id="esgImp" type="button">📥 Import</button><button class="btn btn-sm" id="esgDel" type="button" title="Delete this ESG report">🗑</button></div>' +
       '<div id="esgJur">' + jurHtml() + '</div><div class="grid pkpis" id="esgTiles">' + tilesHtml() + '</div>' + tabsHtml() + '<div id="esgBody"></div>';
     $('#esgImp').onclick = function () { flush().catch(function () {}); importModal(); };
-    $('#esgAsk').onclick = function () { if (!M.esgAi) return toast('Reload the page to use Ask AI.', true); var aid = V.id; flush().then(function () { if (V.id !== aid) return; M.esgAi.ask(V.id, V.e, V.tab); }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); };
+    $('#esgAsk').onclick = function () { if (!M.esgAi) return toast('Reload the page to use Ask AI.', true); var aid = V.id; flush().then(function () { if (V.id !== aid) return; location.hash = '#esg/' + encodeURIComponent(V.id) + '/ask'; }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); };
     $('#esgDel').onclick = function () { M.confirmBox('Delete this ESG report?', 'This deletes <b>' + esc(o.name || 'this report') + '</b>, its data, its AI narratives and its history. It cannot be undone.', 'Delete', true).then(function (ok) { if (!ok) return; api('esgDelete', { id: V.id }).then(function () { V.e = null; toast('Deleted'); location.hash = '#esg'; }).catch(fail); }); };
     var on = view().querySelector('#planTabs .tab.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (x) {}
     body();
@@ -148,9 +149,11 @@
     else if (t === 'statement' || t === 'report') b.innerHTML = docTab(t);
     else if (t === 'records') b.innerHTML = recordsTab();
     else if (CTL[t]) b.innerHTML = '<div id="esgCtl"><div class="empty">Loading…</div></div>';
+    else if (t === 'ask') b.innerHTML = '<div id="esgAskBox"></div>';
     else b.innerHTML = formTab(t);
     wire(b);
     if (M.esgNotes && M.esgNotes.fields) M.esgNotes.fields();   // 🗒 the field note buttons after every redraw
+    if (t === 'ask') { if (M.esgAsk) M.esgAsk.show($('#esgAskBox'), V.id); else $('#esgAskBox').innerHTML = '<div class="empty">Reload the page to open Ask AI.</div>'; }
     if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
   }
   // after a save: the tiles and the live results change, the fields being typed in stay as they are
@@ -555,9 +558,10 @@
   var STOPW = { and: 1, the: 1, of: 1, for: 1, with: 1, our: 1, its: 1, in: 1, on: 1, to: 1 };
   var toks = function (t) { return String(t || '').toLowerCase().replace(/&/g, ' and ').split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && !STOPW[w]; }).map(function (w) { return w.replace(/(ies)$/, 'y').replace(/s$/, ''); }); };
   function dupOf(name, skipId) {   // the topic already on the page that this name repeats, or null
-    var a = toks(name); if (!a.length) return null; var A = {}; a.forEach(function (w) { A[w] = 1; });
+    var a = toks(name), nm0 = String(name || '').trim().toLowerCase(); if (!nm0) return null; var A = {}; a.forEach(function (w) { A[w] = 1; });
     var all = (SC.topicsFull || []).map(function (t) { return { id: t[0], name: t[1], pillar: t[2] }; }).concat((V.e.matx || []).filter(function (x) { return x.id !== skipId; }).map(function (x) { return { id: x.id, name: x.name, pillar: x.pillar, own: true }; }));
     return all.filter(function (t) { var b = toks(t.name), B = {}, both = 0; b.forEach(function (w) { B[w] = 1; }); Object.keys(B).forEach(function (w) { if (A[w]) both++; }); var u = Object.keys(Object.assign({}, A, B)).length;
+      if (String(t.name || '').trim().toLowerCase() === nm0) return true; if (!a.length) return false;   // short or non-English names: the exact name only
       return a.join(' ') === b.join(' ') || (u && both / u >= 0.6) || (both >= 2 && (both === Object.keys(A).length || both === Object.keys(B).length)); })[0] || null;
   }
   function matxEdit(k) {
@@ -624,6 +628,17 @@
         return '<tr><td>' + esc(x.label) + '</td><td class="r muted">' + nf(x.prev, 2) + ' → <b>' + nf(x.now, 2) + '</b> <small>' + esc(x.unit || '') + '</small></td><td class="r"><span class="pill t-' + (x.better === 'better' ? 'green' : x.better === 'worse' ? 'red' : '') + '">' + esc(chg(x)) + '</span></td></tr>'; }).join('') + '</tbody></table>'; }).join('') +
       '<p class="muted" style="font-size:12px;margin:10px 0 0">These lead each pillar in the statement and the report, beside your achievements, so readers see what was done before what is planned.</p>';
   }
+  // 🖼 achievement photos: fetched once, kept for the session
+  var IMGC = {}, IMGP = {};
+  function imgLoad(id, k) { if (IMGC[k]) return Promise.resolve(IMGC[k]); return IMGP[k] || (IMGP[k] = api('esgImgGet', { id: id, img: k }).then(function (r0) { IMGC[k] = r0.url; return r0.url; }, function () { delete IMGP[k]; return null; })); }
+  function achAiShow(aid, r0) {   // ✨ what the AI wrote, to take or leave
+    M.modal('<h2>✨ The AI\'s draft</h2><p class="muted" style="margin:-4px 0 10px">Check the figures before you use it. Nothing is saved until you press Use it.</p><form id="aaF" class="champ-form"><label>Result<input name="result" maxlength="400" value="' + esc(r0.result || '') + '"></label><label>The story for the report<textarea name="story" rows="7" maxlength="1500">' + esc(r0.story || '') + '</textarea></label>' +
+      (r0.measure && r0.measure.metric ? '<label class="row" style="gap:8px;font-weight:400"><input type="checkbox" name="meas" checked> Also set the measure: ' + esc(r0.measure.metric) + (r0.measure.unit ? ' (' + esc(r0.measure.unit) + ')' : '') + ', better when ' + esc(r0.measure.better) + '</label>' : '') +
+      '<div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-gold" type="submit">Use it</button></div></form>');
+    var f = document.getElementById('aaF'); f.onsubmit = function (ev) { ev.preventDefault(); var a = (V.e.achieve || []).filter(function (y) { return y.id === aid; })[0]; if (!a) { M.closeModal(); return toast('That achievement is not there any more.', true); }
+      a.result = f.result.value.trim(); a.story = f.story.value.trim(); if (f.meas && f.meas.checked && !a.metric) { a.metric = r0.measure.metric; a.unit = a.unit || r0.measure.unit; a.better = r0.measure.better; }
+      M.closeModal(); touch('achieve'); if (V.tab === 'achieve') { var y = scrollY; body(); scrollTo(0, y); } toast('Result and story added: check them, then they go into the report'); };
+  }
   function achieveTab() {
     var L = V.e.achieve || [], K = (PROG[V.e.id] || {}).kpis || [];
     var head = '<span>What we did</span><span>Pillar · area</span><span>Status</span><span class="r">Result</span><span></span>';
@@ -634,8 +649,11 @@
         '<label>Area<select data-ah="area"><option value="">–</option>' + opts(areas, x.area) + '</select></label><label>Status<select data-ah="status">' + opts(SC.achStatus || ['Done', 'Under way'], x.status || 'Done') + '</select></label><label>When' + inp('data-ah', 'when', x.when, ' maxlength="30" placeholder="e.g. March 2026"') + '</label>' +
         '<label class="full">Result' + inp('data-ah', 'result', x.result, ' maxlength="400" placeholder="What changed because of it, in a sentence, with a figure if you have one"') + '</label>' +
         '<label>Measure (optional)' + inp('data-ah', 'metric', x.metric, ' maxlength="100" placeholder="e.g. Fuel efficiency"') + '</label><label>Last year' + numIn('data-ah', 'prev', x.prev, x.unit || '') + '</label><label>This year' + numIn('data-ah', 'now', x.now, x.unit || '') + '</label>' +
-        '<label>Unit' + inp('data-ah', 'unit', x.unit, ' maxlength="40" placeholder="L per 100 RTK, %, t…"') + '</label><label>Better when<select data-ah="better">' + opts(['lower', 'higher'], x.better || 'lower') + '</select></label></div>' +
-        '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn btn-sm" type="button" data-ahdel="' + i + '">🗑 Remove</button></div>'; };
+        '<label>Unit' + inp('data-ah', 'unit', x.unit, ' maxlength="40" placeholder="L per 100 RTK, %, t…"') + '</label><label>Better when<select data-ah="better">' + opts(['lower', 'higher'], x.better || 'lower') + '</select></label>' +
+        '<label class="full">The story for the report <span class="muted" style="font-weight:400">(optional: what was done, why it mattered, the result, what comes next)</span><textarea data-ah="story" rows="4" maxlength="1500" placeholder="A short paragraph the ESG report tells about this achievement">' + esc(x.story || '') + '</textarea></label>' +
+        '<div class="full ah-ph"><b>Photos</b> <span class="muted">' + (x.photos || []).length + ' of 3 · shown with this achievement in the ESG report</span><div class="ah-phr">' + (x.photos || []).map(function (p, j) { return '<figure class="ah-phf"><img data-imgid="' + esc(p.id) + '" alt="' + esc(p.cap || x.what || 'Achievement photo') + '"' + (IMGC[p.id] ? ' src="' + IMGC[p.id] + '"' : '') + '><input data-ahcap="' + i + ':' + j + '" value="' + esc(p.cap || '') + '" maxlength="120" placeholder="Caption" aria-label="Caption for photo ' + (j + 1) + '"><button type="button" class="esg-phx" data-ahphx="' + i + ':' + j + '" aria-label="Remove photo ' + (j + 1) + '">✕</button></figure>'; }).join('') +
+          ((x.photos || []).length < 3 ? '<button class="btn btn-sm" type="button" data-ahphadd="' + i + '">＋ Add photos</button><input type="file" data-ahphin="' + i + '" accept="image/*" multiple hidden>' : '') + '</div></div></div>' +
+        '<div class="row" style="justify-content:flex-end;margin-top:8px;gap:6px"><button class="btn btn-sm btn-ai" type="button" data-ahai="' + i + '" title="The AI drafts the result and the story from what you entered and the report\'s figures">✨ Help me write it</button><button class="btn btn-sm" type="button" data-ahdel="' + i + '">🗑 Remove</button></div>'; };
     return '<div class="esg-split"><div><div class="card"><div class="row"><h3 style="margin:0">Achievements this year</h3><span class="sp"></span>' +
       (K.length ? '<select id="ahKpi" aria-label="Add a measure your sector usually reports"><option value="">＋ A measure for your sector…</option>' + K.map(function (k, j) { return '<option value="' + j + '">' + esc(k[0] + ' (' + k[1] + ')') + '</option>'; }).join('') + '</select>' : '') +
       '<button class="btn btn-sm btn-gold" type="button" id="ahAdd">＋ Add an achievement</button></div>' +
@@ -661,8 +679,21 @@
       var pv = P.prev || 'Last year';
       B.push({ t: 'stats', items: [{ v: String(P.items.filter(function (x) { return x.better === 'better'; }).length), l: 'measures improved on ' + pv }, { v: String(P.items.filter(function (x) { return x.better === 'worse'; }).length), l: 'measures got worse' }, { v: String(A.filter(function (x) { return x.status === 'Done'; }).length), l: 'initiatives delivered' }].concat(P.indexYoy != null ? [{ v: (P.indexYoy >= 0 ? '+' : '') + nf(P.indexYoy, 1) + '%', l: 'GKH ESG Progress Index' + (P.target ? ' · ' + P.target + ' for the target' : '') }] : []) });
       B.push({ t: 'table', title: P.now + ' against ' + pv, head: ['Pillar', 'Measure', pv, P.now, 'Change'], rows: P.items.slice(0, small ? (D_LIM ? 6 : 10) : 24).map(function (x) { return [PILN[x.pillar] || '', { t: x.label, b: true }, { t: nf(x.prev, 2) + (x.unit ? ' ' + x.unit : ''), right: true }, { t: nf(x.now, 2) + (x.unit ? ' ' + x.unit : ''), right: true }, { t: chg(x), right: true, rag: x.better === 'better' ? 'G' : x.better === 'worse' ? 'R' : 'A' }]; }) });
-    } else B.push({ t: 'callout', title: 'The first year measured', text: 'There is no earlier year to compare with yet, so this year is the baseline that next year\'s progress will be measured against.' });
+    }
+    if (!small) { var AD = A.filter(function (x) { return x.story || ACHCOL[x.id]; }).slice(0, 10);   // 🏁 the achievements in detail: their photos and stories (the full report)
+      if (AD.length) { B.push({ t: 'h', text: 'Our achievements in detail' }); AD.forEach(function (x) { if (ACHCOL[x.id]) B.push(ACHCOL[x.id]); else B.push({ t: 'h', text: x.what }); if (x.story) B.push({ t: 'p', text: x.story, noTr: false }); }); } }
+    if (!(P && (P.prev || P.items.length)) && !(PROG[V.e.id] && PROG[V.e.id].failed)) B.push({ t: 'callout', title: 'The first year measured', text: 'There is no earlier year to compare with yet, so this year is the baseline that next year\'s progress will be measured against.' });
     return B.filter(Boolean);
+  }
+  // 🖼 each achievement's photos side by side with their captions, drawn once before a document is made (an image block for the studio)
+  var ACHCOL = {};
+  function achCollages(snap) {
+    ACHCOL = {}; var L = ((snap && snap.achieve) || []).filter(function (x) { return (x.photos || []).length; }).slice(0, 10);
+    return Promise.all(L.map(function (a) { return Promise.all(a.photos.map(function (p) { return imgLoad(snap.id, p.id).then(function (u) { return u ? new Promise(function (ok) { var im = new Image(); im.onload = function () { ok({ im: im, cap: p.cap }); }; im.onerror = function () { ok(null); }; im.src = u; }) : null; }); }))
+      .then(function (P) { P = P.filter(Boolean); if (!P.length) return; var n = P.length, pw = 640, ph = 440, cap = P.some(function (x) { return x.cap; }) ? 70 : 0, gap = 24, W = n * pw + (n - 1) * gap, H = ph + cap, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+        P.forEach(function (x, i) { var im = x.im, k = Math.max(pw / im.width, ph / im.height), sw = pw / k, sh = ph / k; g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, i * (pw + gap), 0, pw, ph);   // cropped to fill, centred
+          if (x.cap) { g.fillStyle = '#334155'; g.font = '500 26px Poppins, Arial, sans-serif'; g.textAlign = 'left'; var t = x.cap; while (g.measureText(t).width > pw - 8 && t.length > 4) t = t.slice(0, -2); if (t !== x.cap) t = t.replace(/.$/, '…'); g.fillText(t, i * (pw + gap) + 4, ph + 44); } });
+        ACHCOL[a.id] = { t: 'image', title: a.what, url: cv.toDataURL('image/jpeg', 0.88), iw: W, ih: H, maxH: n === 1 ? 95 : 70 }; }); })).catch(function () { /* a document without the photos rather than none */ });
   }
   function avoidTab() {
     var L = V.e.avoid || [], calcs = {}; (V.calc.avoid.items || []).forEach(function (x) { calcs[x.id] = x.t; });
@@ -1009,7 +1040,7 @@
       same = function () { if (V.e !== snap.e) throw new Error('Another report was opened while this one was being prepared. Go back to it and make the document again.'); };
     var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }); var PS = photoSet(snap.id); D0.photoSets = { gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return enrich(D0, kind); };
     say('Gathering the figures…');
-    return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), loadPhotos(snap.id)])
+    return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), loadPhotos(snap.id), achCollages(snap)])
       .then(function () { return makeDoc2(kind, fmt, lang, build, say, snap, win); }).catch(function (e) { say(''); if (win) win.close(); fail(e); });
   }
   function makeDoc2(kind, fmt, lang, build, say, snap, win) {
@@ -1277,6 +1308,19 @@
     var nid = function () { return 'N' + rid().slice(0, 10).toUpperCase(); };
     var add = function (key, L, item) { item.id = nid(); L.push(item); V.open[key] = item.id; touch(key === 'cbam' || key === 'exp' ? 'pricing' : key); body(); };
     if ($('#progRetry')) $('#progRetry').onclick = function () { var id = V.e.id; delete PROG[id]; this.disabled = true; loadProg(id).then(function () { if (V.tab === 'achieve' && V.e.id === id) { var y = scrollY; body(); scrollTo(0, y); } }); };
+    // 🏁 achievement photos (kept on the server, up to three each) and ✨ the AI helping to write the result
+    b.querySelectorAll('img[data-imgid]').forEach(function (im) { var k = im.getAttribute('data-imgid'); if (!im.getAttribute('src')) imgLoad(V.e.id, k).then(function (u) { if (u) im.src = u; }); });
+    b.querySelectorAll('[data-ahphadd]').forEach(function (x) { x.onclick = function () { var f = b.querySelector('[data-ahphin="' + x.getAttribute('data-ahphadd') + '"]'); if (f) f.click(); }; });
+    b.querySelectorAll('[data-ahphin]').forEach(function (inp0) { inp0.onchange = function () { var i = +inp0.getAttribute('data-ahphin'), id = V.e.id, it = (V.e.achieve || [])[i]; if (!it) return; var room = 3 - (it.photos || []).length, F = [].slice.call(inp0.files || []).filter(function (f) { return /^image\//.test(f.type); }).slice(0, room); if (!F.length) return;
+      toast('Adding ' + F.length + ' photo' + (F.length > 1 ? 's' : '') + '…');
+      F.reduce(function (p, f) { return p.then(function () { return shrink(f).then(function (u) { if (!u) throw new Error('That photo could not be read: try JPG or PNG.'); return api('esgImgPut', { id: id, data: u }).then(function (r0) { IMGC[r0.img] = u; if (V.e.id !== id) return; var a = (V.e.achieve || []).filter(function (y) { return y.id === it.id; })[0]; if (!a) return; a.photos = (a.photos || []).concat([{ id: r0.img, cap: '' }]).slice(0, 3); touch('achieve'); }); }); }); }, Promise.resolve())
+        .then(function () { if (V.e.id === id && V.tab === 'achieve') { var y = scrollY; body(); scrollTo(0, y); } }, function (e) { fail(e); if (V.e.id === id && V.tab === 'achieve') body(); }); }; });
+    b.querySelectorAll('[data-ahcap]').forEach(function (c) { c.oninput = function () { var k = c.getAttribute('data-ahcap').split(':'), it = (V.e.achieve || [])[+k[0]], p = it && (it.photos || [])[+k[1]]; if (!p) return; p.cap = c.value; touch('achieve'); }; });
+    b.querySelectorAll('[data-ahphx]').forEach(function (x) { x.onclick = function () { var k = x.getAttribute('data-ahphx').split(':'), it = (V.e.achieve || [])[+k[0]], id = V.e.id; if (!it || !it.photos) return; var gone = it.photos.splice(+k[1], 1)[0]; touch('achieve'); var y = scrollY; body(); scrollTo(0, y);
+      if (gone) flush().then(function () { return api('esgImgDel', { id: id, img: gone.id }); }).catch(function () { /* a picture left behind is deleted with the report */ }); }; });
+    b.querySelectorAll('[data-ahai]').forEach(function (x) { x.onclick = function () { var it = (V.e.achieve || [])[+x.getAttribute('data-ahai')], id = V.e.id; if (!it) return; if (!String(it.what || '').trim() || it.what === 'New achievement') return toast('Write what was done first.', true);
+      x.disabled = true; x.textContent = '✨ Writing…';
+      flush().then(function () { bg({ mode: 'esgAchWrite', esg: id, ach: it }, function (r0) { x.disabled = false; x.textContent = '✨ Help me write it'; if (V.e.id !== id) return; achAiShow(it.id, r0); }, function (e) { x.disabled = false; x.textContent = '✨ Help me write it'; fail(e); }); }, function (e) { x.disabled = false; x.textContent = '✨ Help me write it'; fail(e); }); }; });
     if ($('#ahAdd')) $('#ahAdd').onclick = function () { V.e.achieve = V.e.achieve || []; add('achieve', V.e.achieve, { what: 'New achievement', pillar: 'C', status: 'Done', better: 'lower' }); };
     if ($('#ahKpi')) $('#ahKpi').onchange = function () { var k = ((PROG[V.e.id] || {}).kpis || [])[+this.value]; if (!k) return; V.e.achieve = V.e.achieve || []; add('achieve', V.e.achieve, { what: k[0], metric: k[0], unit: k[1], better: k[2], pillar: k[3], status: 'Done' }); };
     if ($('#avAdd')) $('#avAdd').onclick = function () { V.e.avoid = V.e.avoid || []; add('avoid', V.e.avoid, { name: 'New project or solution', cat: 'Other', attr: 100, status: 'Planned', verify: 'Estimate' }); };

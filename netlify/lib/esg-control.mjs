@@ -33,7 +33,7 @@ function clean(kind, b, old) {
   if (kind === 'raid') {
     const type = pick(b.type, ['R', 'A', 'I', 'D'], 'R'), title = str(b.title, 200); if (!title) return { error: 'Give the item a short title first.' };
     return { ...base, type, title, detail: str(b.detail, 1200), area: pick(b.area, AREAS, 'other'), owner: str(b.owner, 120), p: int15(b.p, 3), i: int15(b.i, 3), impact: pick(b.impact, HML, 'Medium'),
-      priority: pick(b.priority, ['Critical', 'High', 'Medium', 'Low'], 'Medium'), status: pick(b.status, STATUS[type], STATUS[type][0]), date: ymd(b.date), action: str(b.action, 1200) };
+      priority: pick(b.priority, ['Critical', 'High', 'Medium', 'Low'], 'Medium'), status: pick(b.status, STATUS[type], STATUS[type][0]), date: ymd(b.date), action: str(b.action, 1200), note: str(b.note || (old && old.note), 24) };   // note: the sticky note it came from
   }
   const what = str(b.what, 1200); if (!what) return { error: 'Write what happened first.' };
   return { ...base, title: str(b.title, 200), source: pick(b.source, ['', 'ai', 'library'], ''), ref: str(b.ref, 60), from: str(b.from, 160), kind: pick(b.kind, ['To improve', 'Went well'], 'To improve'), cat: pick(b.cat, CATS, 'Other'), area: pick(b.area, AREAS, 'other'), what, cause: str(b.cause, 1200), next: str(b.next, 1200),
