@@ -53,6 +53,18 @@
       return '<div class="ptg ptg-' + g[1] + '" style="--n:' + g[2].length + '" role="group" aria-label="' + esc(g[0]) + '"><span class="ptg-h">' + esc(g[0]) + '</span><div class="ptg-row">' + g[2].map(function (t) {
         return '<a class="tab' + (V.tab === t[0] ? ' on' : '') + '" href="#esg/' + esc(V.id) + '/' + t[0] + '"' + (V.tab === t[0] ? ' aria-current="page"' : '') + ' title="' + esc(t[1]) + '"><i class="pt-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICO[t[0]] || ICO.overview) + '</svg></i><span>' + esc(SOFT[t[0]] || t[1]) + '</span></a>'; }).join('') + '</div></div>'; }).join('') + '</nav>';
   }
+  // ⚖ the jurisdiction (the main country of operation): the standards expected there, which of them this report uses, the others chosen, and the human-rights rules
+  function jurHtml() {
+    var e = V.e, o = e.org || {}, c = ctyOf(o.country, true), chosen = e.std || [], exp = stdFor(c), rs = ((V.calc || {}).soc || {}).rightsScope || {};
+    var nm = function (id) { var x = SC.std[id] || {}; return x.short || x.name || id; }, chip = function (id, on) { return '<a class="jur-chip' + (on ? ' on' : '') + '" href="#esg/' + esc(V.id) + '/standards" title="' + esc((SC.std[id] || {}).name || id) + (on ? ': in this report' : ': expected here, not chosen yet') + '">' + (on ? '✓ ' : '○ ') + esc(nm(id)) + '</a>'; };
+    var extra = chosen.filter(function (id) { return exp.indexOf(id) < 0 && SC.std[id]; });
+    var upd = !!(c && rs.country && String(rs.country).toLowerCase() !== c[0].toLowerCase());   // the rights note is from a save of another country still on its way
+    if (!c) return '<div class="card jur jur-warn" role="note">⚖ <b>No country of operation yet.</b> Choose it under <a href="#esg/' + esc(V.id) + '/org">Organisation</a>: the standards, the emission factors and the human-rights rules follow it.</div>';
+    return '<div class="card jur" role="note"><div class="jur-h">⚖ <b>' + esc(c[0]) + '</b> <span class="muted">main country of operation: the standards and rules below follow it</span></div>' +
+      '<div class="jur-row"><span class="jur-k">Standards for ' + esc(c[0]) + '</span>' + exp.map(function (id) { return chip(id, chosen.indexOf(id) >= 0); }).join('') + '</div>' +
+      (extra.length ? '<div class="jur-row"><span class="jur-k">Also in this report</span>' + extra.map(function (id) { return chip(id, true); }).join('') + '</div>' : '') +
+      '<div class="jur-row jur-notes"><span class="jur-k">Human rights</span><span>' + (upd ? 'Updating for ' + esc(c[0]) + '…' : rs.indigenous === false ? 'Indigenous peoples items: not applicable in ' + esc(c[0]) + ' (they do not count for or against).' : 'Indigenous peoples items apply in ' + esc(c[0]) + '.') + (rs.msNote && !upd ? ' ' + esc(rs.msNote) : '') + '</span></div></div>';
+  }
   function tile(k, v, s, c) { return '<div class="card kpi rag-card rag-b-' + (c || 'grey') + '"><div class="k">' + esc(k) + ' <span class="dot dot-' + (c || 'grey') + '"></span></div><div class="v" style="font-size:20px">' + esc(v) + '</div><div class="s">' + esc(s) + '</div></div>'; }
   function tilesHtml() {
     var c = V.calc, e = V.e, std = (e.std || []).map(function (s) { return (SC.std[s] || {}).id; }).filter(Boolean);
@@ -116,7 +128,7 @@
     document.title = (o.name || 'ESG report') + ' · ESG · GKH Project Champ';
     view().innerHTML = '<div class="row plan-head" style="margin-bottom:12px"><a class="btn btn-sm" href="#esg">← ESG reports</a><h2 style="font-size:21px">' + esc(o.name || 'Untitled') + '</h2><span class="muted">' + esc([o.year, o.industry, o.country].filter(Boolean).join(' · ')) + '</span><span class="sp"></span>' +
       '<span class="esg-saved muted" id="esgSaved" aria-live="polite"></span>' + (o.name ? '<a class="btn btn-sm" id="esgVault" href="#svault/' + esc(String(o.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)) + '/performance" title="This company\'s Sustainability vault: data by month, evidence, suppliers, progress">🗄 Vault</a>' : '') + '<button class="btn btn-sm btn-ai" id="esgAsk" type="button" title="Ask about this report or ESG in general">✨ Ask AI</button><button class="btn btn-sm" id="esgImp" type="button">📥 Import</button><button class="btn btn-sm" id="esgDel" type="button" title="Delete this ESG report">🗑</button></div>' +
-      '<div class="grid pkpis" id="esgTiles">' + tilesHtml() + '</div>' + tabsHtml() + '<div id="esgBody"></div>';
+      '<div id="esgJur">' + jurHtml() + '</div><div class="grid pkpis" id="esgTiles">' + tilesHtml() + '</div>' + tabsHtml() + '<div id="esgBody"></div>';
     $('#esgImp').onclick = function () { flush().catch(function () {}); importModal(); };
     $('#esgAsk').onclick = function () { if (!M.esgAi) return toast('Reload the page to use Ask AI.', true); var aid = V.id; flush().then(function () { if (V.id !== aid) return; M.esgAi.ask(V.id, V.e, V.tab); }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); };
     $('#esgDel').onclick = function () { M.confirmBox('Delete this ESG report?', 'This deletes <b>' + esc(o.name || 'this report') + '</b>, its data, its AI narratives and its history. It cannot be undone.', 'Delete', true).then(function (ok) { if (!ok) return; api('esgDelete', { id: V.id }).then(function () { V.e = null; toast('Deleted'); location.hash = '#esg'; }).catch(fail); }); };
@@ -142,7 +154,7 @@
     if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
   }
   // after a save: the tiles and the live results change, the fields being typed in stay as they are
-  function refresh() { var bs = $('#esgBillSum'); if (bs) { bs.innerHTML = billSum(); wireUse(); } if (V.tab === 'standards' && !document.activeElement.matches('input:not([type=checkbox]),select,textarea')) { var y = scrollY; body(); scrollTo(0, y); } var T = $('#esgTiles'); if (T) T.innerHTML = tilesHtml(); var r = $('#esgRes'); if (r) r.innerHTML = results(V.tab); var x = $('#esgLive'); if (x) x.innerHTML = live(V.tab); }
+  function refresh() { var jr = $('#esgJur'); if (jr && SC) jr.innerHTML = jurHtml(); var bs = $('#esgBillSum'); if (bs) { bs.innerHTML = billSum(); wireUse(); } if (V.tab === 'standards' && !document.activeElement.matches('input:not([type=checkbox]),select,textarea')) { var y = scrollY; body(); scrollTo(0, y); } var T = $('#esgTiles'); if (T) T.innerHTML = tilesHtml(); var r = $('#esgRes'); if (r) r.innerHTML = results(V.tab); var x = $('#esgLive'); if (x) x.innerHTML = live(V.tab); }
 
   /* ---------- 💾 saving: a short pause after typing, then the changed sections; each report keeps its own queue ---------- */
   var Q = {};   // report id → { ent, parts, saving, timer, failed }
@@ -185,7 +197,8 @@
     return G0.map(function (g0) { return '<optgroup label="' + esc(g0[0]) + '">' + g0[1].map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</optgroup>'; }).join(''); }
   // 🌍 the country list: type three letters and the matches appear
   function countryList() { return document.getElementById('esgCountryList') ? '' : '<datalist id="esgCountryList">' + (SC.countries || []).map(function (c) { return '<option value="' + esc(c[0]) + '">' + esc(c[2]) + '</option>'; }).join('') + '</datalist>'; }
-  var ctyOf = function (n) { n = String(n || '').trim().toLowerCase(); return (SC.countries || []).filter(function (c) { return c[0].toLowerCase() === n; })[0] || null; };
+  var CTY_ALIAS = { uk: 'GB', usa: 'US', us: 'US', uae: 'AE', ksa: 'SA' };   // the same short names the server accepts (countries.mjs)
+  var ctyOf = function (n, codes) { var raw = String(n || '').trim(); n = raw.toLowerCase(); var code = !codes ? '' : (Object.prototype.hasOwnProperty.call(CTY_ALIAS, n) && raw === raw.toUpperCase() ? CTY_ALIAS[n] : /^[A-Z]{2}$/.test(raw) ? raw : '').toUpperCase();   /* codes only in capitals (AU, UK), so typing "ma…" never jumps to Morocco */ return (SC.countries || []).filter(function (c) { return c[0].toLowerCase() === n || (code && String(c[1] || '').toUpperCase() === code); })[0] || null; };
   var stdFor = function (c) { if (!c) return []; var own = (SC.countryStd || {})[c[1]] || [], L = own.concat((SC.ownIssb || []).indexOf(c[1]) >= 0 ? [] : ['IFRS_S1', 'IFRS_S2']).concat(SC.globalStd || []); return L.filter(function (x, i) { return L.indexOf(x) === i && SC.std[x]; }); };
   // the country chosen: its currency, its usual standards (those of the previous country come off) and its emission factor set
   function applyCountry(prev, now) {
@@ -209,7 +222,7 @@
   function field(sec, f) {
     var k = f[0], label = f[1], t = f[2], opts = f[3], hint = f[4], v = (V.e[sec] || {})[k], unit = typeof opts === 'string' ? opts : t === 'p' ? '%' : '', id = 'ef-' + sec + '-' + k, ctl;
     var val = v == null ? '' : String(v);
-    if (sec === 'rights' && (k === 'indigPolicy' || k === 'indigPct' || k === 'modernSlavery')) { var cty = ctyOf((V.e.org || {}).country) || null;   // ⚖ what applies where the company mainly operates
+    if (sec === 'rights' && (k === 'indigPolicy' || k === 'indigPct' || k === 'modernSlavery')) { var cty = ctyOf((V.e.org || {}).country, true) || null;   // ⚖ what applies where the company mainly operates
       if (cty && k !== 'modernSlavery' && (SC.indigenous || []).indexOf(cty[1]) < 0) hint = 'Not usually reported in ' + cty[0] + ': it does not count towards the Social score there, for or against.';
       if (k === 'modernSlavery') { var rsc = ((V.calc || {}).soc || {}).rightsScope; if (rsc && rsc.msNote) hint = rsc.msNote; } }   // the server's reading of the law: the country and the organisation's size
     if (k === 'country' && (V.lastCtyFor !== V.e.id || V.lastCtyRev !== V.e.rev && !document.activeElement.matches('#ef-org-country'))) { V.lastCtyRev = V.e.rev; V.lastCtyFor = V.e.id; V.lastCty = (ctyOf(val) || [])[0] || ''; }   // the country this report started with
