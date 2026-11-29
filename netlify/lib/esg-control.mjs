@@ -1,0 +1,94 @@
+// 🧭 The Control registers of an ESG report: 👥 Stakeholders, 🧩 RAID log and 📘 Lessons learned.
+//  The same idea as a project's registers, shaped for sustainability reporting: stakeholder groups with their interest,
+//  influence and the material topics they raise (GRI 2-29); risks, assumptions, issues and dependencies against the report's
+//  sections; lessons from each reporting cycle. Kept apart from the report (esgctl:<id>), so a register never clashes with the form.
+//  A RAID item with an owner and a date shows in that person's 🎯 Today (myday.mjs reads them with forOwner).
+import * as kv from './kv.mjs';
+
+const MAX = 400;
+const idOf = (id) => String(id || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24);
+const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
+const ymd = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : '');
+const pick = (v, L, d) => (L.includes(v) ? v : d);
+const int15 = (v, d) => { const n = Math.round(Number(v)); return n >= 1 && n <= 5 ? n : d; };
+const key = (id) => 'esgctl:' + id;
+
+export const KINDS = ['stk', 'raid', 'lessons'];
+export const GROUPS = ['Investors and shareholders', 'Lenders and insurers', 'Board and executives', 'Employees and unions', 'Customers', 'Suppliers and contractors',
+  'Communities', 'Indigenous peoples', 'Regulators and government', 'NGOs and civil society', 'Industry bodies', 'Rating agencies and assurers', 'Media', 'Other'];
+export const METHODS = ['Survey', 'Interview', 'Workshop', 'Meeting', 'AGM or investor call', 'Site visit', 'Grievance channel', 'Newsletter', 'Other'];
+export const AREAS = ['org', 'material', 'carbon', 'scope3', 'resources', 'climate', 'workforce', 'rights', 'community', 'board', 'ethics', 'certs', 'avoid', 'credits', 'pricing', 'statement', 'report', 'other'];
+export const STATUS = { R: ['Open', 'Closed'], A: ['Unchecked', 'Holds', 'Does not hold'], I: ['Open', 'In progress', 'Resolved'], D: ['Waiting', 'At risk', 'Delivered'] };
+export const CATS = ['Data collection', 'Emission factors', 'Scope 3 and suppliers', 'Materiality', 'Stakeholder engagement', 'Assurance', 'Disclosure and standards', 'Targets and transition plan', 'Governance', 'Systems and tools', 'Timeline', 'Other'];
+const HML = ['High', 'Medium', 'Low'];
+
+// one clean item of each kind (unknown fields dropped, lengths capped)
+function clean(kind, b, old) {
+  const base = { id: str(old && old.id, 24) || kind[0] + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) };
+  if (kind === 'stk') {
+    const name = str(b.name, 120); if (!name) return { error: 'Type the stakeholder\'s name or group first.' };
+    return { ...base, name, group: pick(b.group, GROUPS, 'Other'), role: str(b.role, 120), raci: pick(b.raci, ['R', 'A', 'C', 'I'], 'I'), interest: pick(b.interest, HML, 'Medium'), influence: pick(b.influence, HML, 'Medium'),
+      how: pick(b.how, METHODS, ''), topics: str(b.topics, 400), last: ymd(b.last), next: ymd(b.next), email: str(b.email, 120), phone: str(b.phone, 40), note: str(b.note, 800) };
+  }
+  if (kind === 'raid') {
+    const type = pick(b.type, ['R', 'A', 'I', 'D'], 'R'), title = str(b.title, 200); if (!title) return { error: 'Give the item a short title first.' };
+    return { ...base, type, title, detail: str(b.detail, 1200), area: pick(b.area, AREAS, 'other'), owner: str(b.owner, 120), p: int15(b.p, 3), i: int15(b.i, 3), impact: pick(b.impact, HML, 'Medium'),
+      priority: pick(b.priority, ['Critical', 'High', 'Medium', 'Low'], 'Medium'), status: pick(b.status, STATUS[type], STATUS[type][0]), date: ymd(b.date), action: str(b.action, 1200) };
+  }
+  const what = str(b.what, 1200); if (!what) return { error: 'Write what happened first.' };
+  return { ...base, kind: pick(b.kind, ['To improve', 'Went well'], 'To improve'), cat: pick(b.cat, CATS, 'Other'), area: pick(b.area, AREAS, 'other'), what, cause: str(b.cause, 1200), next: str(b.next, 1200),
+    owner: str(b.owner, 120), date: ymd(b.date), status: pick(b.status, ['Captured', 'Actioned'], 'Captured') };
+}
+
+// 🚦 the same rules as a project's RAID log
+export function rag(x, td) {
+  const t = x.type;
+  if (t === 'R') { if (x.status === 'Closed') return 'grey'; const s = (x.p || 3) * (x.i || 3); return s >= 15 ? 'red' : s >= 8 || (x.date && x.date < td) ? 'amber' : 'green'; }
+  if (t === 'A') { if (x.status === 'Does not hold') return 'red'; if (x.status === 'Holds') return 'green'; return x.date && x.date < td ? (x.impact === 'High' ? 'red' : 'amber') : x.impact === 'High' ? 'amber' : 'green'; }
+  if (t === 'I') { if (x.status === 'Resolved') return 'grey'; if (x.date && x.date < td) return 'red'; return x.priority === 'Critical' || x.priority === 'High' ? 'red' : x.priority === 'Medium' ? 'amber' : 'green'; }
+  if (x.status === 'Delivered') return 'grey'; if (x.status === 'At risk' || (x.date && x.date < td)) return 'red'; return 'green';
+}
+export const isOpen = (x) => !['Closed', 'Holds', 'Resolved', 'Delivered'].includes(x.status);
+
+const empty = () => ({ stk: [], raid: [], lessons: [], rev: 0 });
+async function entity(id) { return id ? kv.get('esg:' + id) : null; }
+
+export async function get(id) {
+  id = idOf(id); if (!(await entity(id))) return { error: 'This reporting entity was not found', code: 404 };
+  return { ...empty(), ...((await kv.get(key(id))) || {}) };
+}
+
+// add or change one item (by id); a missing id adds it
+export async function save(id, kind, item, by) {
+  id = idOf(id); if (!KINDS.includes(kind)) return { error: 'Which register?', code: 400 };
+  if (!(await entity(id))) return { error: 'This reporting entity was not found', code: 404 };
+  item = item || {}; let err = null, saved = null;
+  const r = await kv.update(key(id), (x) => {
+    err = null; saved = null; x[kind] = x[kind] || [];
+    const i = item.id ? x[kind].findIndex((q) => q.id === item.id) : -1;
+    if (item.id && i < 0) { err = { error: 'That item is not there any more: it may have been deleted.', code: 404 }; return x; }
+    if (i < 0 && x[kind].length >= MAX) { err = { error: 'This register is full (' + MAX + ' items): delete some first.', code: 409 }; return x; }
+    const c = clean(kind, item, i >= 0 ? x[kind][i] : null); if (c.error) { err = { ...c, code: 400 }; return x; }
+    c.by = i >= 0 ? x[kind][i].by : str(by, 80); c.at = i >= 0 ? x[kind][i].at : Date.now(); if (i >= 0) { c.editedAt = Date.now(); c.editedBy = str(by, 80); }
+    if (i >= 0) x[kind][i] = c; else x[kind].push(c);
+    x.rev = (x.rev || 0) + 1; saved = c; return x;
+  }, empty);
+  return err || { item: saved, reg: { ...empty(), ...r } };
+}
+
+export async function remove(id, kind, iid) {
+  id = idOf(id); if (!KINDS.includes(kind)) return { error: 'Which register?', code: 400 };
+  if (!(await entity(id))) return { error: 'This reporting entity was not found', code: 404 };
+  let gone = null;
+  const r = await kv.update(key(id), (x) => { gone = null; x[kind] = x[kind] || []; const i = x[kind].findIndex((q) => q.id === iid); if (i >= 0) { gone = x[kind][i]; x[kind].splice(i, 1); x.rev = (x.rev || 0) + 1; } return x; }, empty);
+  return gone ? { ok: true, item: gone, reg: { ...empty(), ...r } } : { error: 'That item is not there any more.', code: 404 };
+}
+
+// RAID items still open, with an owner and a date, from every ESG report (for 🎯 Today)
+export async function forOwner(isMine) {
+  const idx = (await kv.get('esg-index')) || { ents: {} }, ids = Object.keys(idx.ents || {}).slice(0, 200);
+  if (!ids.length) return [];
+  const all = await kv.getMany(ids.map(key)), out = [];
+  ids.forEach((id, k) => { ((all[k] || {}).raid || []).forEach((x) => { if (isOpen(x) && x.date && x.owner && isMine(x.owner)) out.push({ esg: id, entity: (idx.ents[id] || {}).name || 'ESG report', item: x }); }); });
+  return out;
+}

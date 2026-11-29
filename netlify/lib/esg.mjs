@@ -622,7 +622,7 @@ export async function save(id, body, by) {
   await kv.update('esg-index', (x) => { x.ents = x.ents || {}; const old = x.ents[e.id]; if (!old || !(old.rev > (e.rev || 0))) x.ents[e.id] = summary(e, c); return x; }, () => ({ ents: {} }));
   return { entity: e, calc: c, cover: coverage(e).by };
 }
-export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
+export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.del('esgnotes:' + e.id).catch(() => {}); await kv.del('esgctl:' + e.id).catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
 export async function lastDoc(id, kind) { return kv.get('esgdoc:' + String(id).replace(/[^A-Z0-9]/gi, '') + ':' + (kind === 'report' ? 'report' : 'statement')); }
 
 // 🧪 a worked example: the three GKH tools' sample data brought together and brought up to date

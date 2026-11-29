@@ -1702,7 +1702,7 @@ html.tree-open,html.tree-open body{overflow:hidden}
 .tvx svg.nl .lbl.sb{font-size:20px}.tvx svg.nl .lbl.sm{font-size:15px}.tvx svg.nl .lbl.hb{font-size:22px}.tvx svg.nl .lbl.hm{font-size:15px}   /* level 1 and 1.1 only: bigger words */
 
 /* 🌿 ESG & Sustainability (admin-esg.js): the project page's parts (tiles, grouped tab bar, cards), with ESG colours for the groups */
-.ptg-esetup{--g:#475569;--gt:rgba(71,85,105,.11)}.ptg-eenv{--g:#2E9E6A;--gt:rgba(46,158,106,.12)}.ptg-esoc{--g:#3B6FD8;--gt:rgba(59,111,216,.11)}.ptg-egov{--g:#D9822B;--gt:rgba(217,130,43,.13)}.ptg-eavoid{--g:#0F9F8F;--gt:rgba(15,159,143,.12)}.ptg-erep{--g:#7C5CD6;--gt:rgba(124,92,214,.12)}
+.ptg-esetup{--g:#475569;--gt:rgba(71,85,105,.11)}.ptg-eenv{--g:#2E9E6A;--gt:rgba(46,158,106,.12)}.ptg-esoc{--g:#3B6FD8;--gt:rgba(59,111,216,.11)}.ptg-egov{--g:#D9822B;--gt:rgba(217,130,43,.13)}.ptg-eavoid{--g:#0F9F8F;--gt:rgba(15,159,143,.12)}.ptg-erep{--g:#7C5CD6;--gt:rgba(124,92,214,.12)}.ptg-ectl{--g:#B45309;--gt:rgba(180,83,9,.12)}
 .esg-intro{margin-bottom:14px}.esg-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .esg-step{display:flex;gap:12px;align-items:flex-start}.esg-step>b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(46,158,106,.14);color:#1F7A50;font-weight:800}
 .esg-step h4{margin:2px 0 4px;font-size:14.5px}.esg-step p{margin:0;font-size:13px;line-height:1.45}
@@ -1850,3 +1850,13 @@ html.dark .esg-in i,body.dark .esg-in i,html.dark .esg-dstate,body.dark .esg-dst
 .esn-all{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#6B665A;cursor:pointer}
 .esn-at{color:#1D4ED8;font-weight:700}
 .esn-hl{box-shadow:0 0 0 2px #C9A227}
+/* 🧭 ESG Control registers (admin-esgctl.js): the power and interest grid, lessons at a glance */
+.ec-grid{display:grid;grid-template-columns:18px 1fr 1fr;grid-template-rows:1fr 1fr 18px;gap:6px}
+.ec-grid .ec-cell{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 9px;border:1px solid var(--line,#e5e7eb);border-radius:10px;background:var(--card,#fff);cursor:pointer;min-height:84px;font:inherit}
+.ec-grid .ec-cell b{font-size:13px}.ec-grid .ec-cell em{font-style:normal;color:var(--muted)}.ec-grid .ec-cell small{color:var(--muted);font-size:11px}.ec-grid .ec-cell span{font-size:12px;line-height:1.35}
+.ec-grid .ec-cell.on{outline:2px solid var(--gold,#B45309);outline-offset:1px}
+.ec-satisfied{grid-column:2;grid-row:1;background:rgba(217,130,43,.08)!important}.ec-close{grid-column:3;grid-row:1;background:rgba(220,38,38,.08)!important}
+.ec-monitor{grid-column:2;grid-row:2}.ec-informed{grid-column:3;grid-row:2;background:rgba(59,111,216,.08)!important}
+.ec-ay{grid-column:1;grid-row:1/3;writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--muted);text-align:center}.ec-ax{grid-column:2/4;grid-row:3;font-size:11px;color:var(--muted);text-align:center}
+.ec-ll{display:flex;gap:10px;flex-wrap:wrap}.ec-ll span{flex:1;min-width:80px;padding:8px;border-radius:10px;background:var(--gt,rgba(0,0,0,.04));text-align:center}.ec-ll b{display:block;font-size:20px}
+.ec-cat{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
