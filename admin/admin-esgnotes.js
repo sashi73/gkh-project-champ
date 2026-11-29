@@ -79,7 +79,7 @@
     var id = cur.id, first = true;
     // a redraw keeps what is being typed (a note not saved yet, its due date)
     var keep = function () { var ta = document.getElementById('esnTx'), du = document.getElementById('esnDue'); return { tx: ta ? ta.value : '', due: du ? du.value : '' }; };
-    var save = function (p, ok, clear) { var k = keep(); return p.then(function (d) { N[id] = d.notes || N[id]; if (d.you) YOU = d.you; if (clear) k = { tx: '', due: '' }; badges(); draw(k); if (ok) toast(ok); return true; }).catch(function (e) { toast(e.message, true); var b = pop.querySelector('[data-eadd]'); if (b) b.disabled = false; return false; }); };
+    var save = function (p, ok, clear) { var k = keep(); return p.then(function (d) { N[id] = d.notes || N[id]; if (d.you) YOU = d.you; if (clear) k = { tx: '', due: '' }; badges(); draw(k); if (d.raidError) toast(d.raidError, true); else if (ok) toast(ok + (d.note && d.note.raidRef ? ': also in the RAID log as ' + d.note.raidRef : '')); return true; }).catch(function (e) { toast(e.message, true); var b = pop.querySelector('[data-eadd]'); if (b) b.disabled = false; return false; }); };
     var draw = function (kp) {
       kp = kp || keep();
       var fld = ST.fld, sec = fld ? ST.fldSec || cur.tab : cur.tab, all = !fld && (sec === 'overview' || ST.all), L = (N[id] || []).filter(function (n) { return fld ? n.sec === sec && n.fld === fld : all || n.sec === sec; }).slice().sort(function (a, b) { return (a.done - b.done) || (b.at - a.at); }), col = ST.col;
@@ -156,7 +156,7 @@
     var old = ta.onkeydown;
     ta.onkeydown = function (e) {
       if (box && hits.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; draw(); return; }
-      if (box && hits.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pick(hits[sel].name); return; }
+      if (box && hits.length && (e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) { e.preventDefault(); pick(hits[sel].name); return; }
       if (box && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
       return old ? old.call(ta, e) : undefined;
     };

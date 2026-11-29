@@ -408,10 +408,22 @@
     cover();
     if (D.toc) contents();
     (D.chapters || []).forEach(function (ch, i) { ch._i = i; if (ch.divider) { divider(ch); y = BOT + 1; return; } chapterHead(ch); (ch.blocks || []).forEach(block); });
+    // ⚖ the closing pages (ESG documents): the disclaimer, then the back cover as the very last page
+    var CL = D.closing, rgb = function (h, d) { h = String(h || d).replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+    if (CL && CL.disclaimer) { var Dd = CL.disclaimer, light = rgb(Dd.light, '#A8DC7C'), ink = rgb(Dd.ink, '#0C3A2C'), mix = function (a, b, t) { return a.map(function (v, i) { return Math.round(v * (1 - t) + b[i] * t); }); };
+      newPage(false); kinds[pageNo()] = 'closing'; fill(mix(light, [255, 255, 255], 0.35)); doc.rect(0, 0, PW, PH, 'F');
+      var yy = 30; fnt('l', 30); col(ink); doc.text('Disclaimer', ML, yy); yy += 9; fnt('r', 8.6); col([30, 41, 59]);
+      Dd.paras.forEach(function (t) { var L = doc.splitTextToSize(clean(t), PW - ML - MR); doc.text(L, ML, yy, { align: 'justify', maxWidth: PW - ML - MR, lineHeightFactor: 1.35 }); yy += L.length * 4.3 + 4; });
+      yy += 4; fnt('l', 21); col(ink); var TL = doc.splitTextToSize(clean(Dd.thanks), PW - ML - MR - 20); doc.text(TL, ML, yy + 6, { lineHeightFactor: 1.15 }); yy += TL.length * 9 + 10;
+      var top = Math.max(yy + 6, 196); fill(ink); doc.roundedRect(-8, top, PW + 16, PH - top + 10, 16, 16, 'F');
+      fnt('b', 12); col([255, 255, 255]); doc.text('CONTACT', ML, top + 24); fnt('b', 8.6); doc.text(clean(Dd.contact.org), ML, top + 36); fnt('r', 8.6);
+      (Dd.contact.left || []).forEach(function (t, i) { doc.text(clean(t), ML, top + 41.5 + i * 5); }); (Dd.contact.right || []).forEach(function (t, i) { doc.text(clean(t), PW / 2 + 6, top + 36 + i * 5); });
+      fnt('r', 7); col(mix(light, [255, 255, 255], 0.3)); doc.text('Designed and developed by Global Knowledge House', ML, PH - 12); }
+    if (CL && CL.back && CL.back.url) { newPage(false); kinds[pageNo()] = 'cover'; doc.addImage(CL.back.url, 'JPEG', 0, 0, PW, PH); }
     // last pass: pages a long table added get the slim band; every page but the cover and dividers gets the footer
     var total = doc.getNumberOfPages(), cur = null;
     for (var pgi = 1; pgi <= total; pgi++) { if (chapAt[pgi]) cur = chapAt[pgi]; var k = kinds[pgi]; doc.setPage(pgi);
-      if (!k) contHead(cur); if (k !== 'cover' && k !== 'divider') footer(pgi); }
+      if (!k) contHead(cur); if (k !== 'cover' && k !== 'divider' && k !== 'closing') footer(pgi); }
     doc.setPage(total);
     return { doc: doc, toc: toc };
   }
@@ -515,6 +527,17 @@
             .concat((b.rows || []).map(function (r) { return new X.TableRow({ height: { value: 760, rule: X.HeightRule.ATLEAST }, cantSplit: true, children: [r.role, r.name || '', '', ''].map(function (t, i) { return new X.TableCell({ width: { size: sw[i], type: X.WidthType.DXA }, borders: { top: NB, left: NB, right: NB, bottom: LB }, shading: i === 0 ? shade(C.cream) : undefined, margins: { top: 80, bottom: 80, left: 100, right: 100 }, verticalAlign: X.VerticalAlign.CENTER, children: [P(T(t, { bold: i === 0, size: 17 }), { spacing: { after: 0 } })] }); }) }); })) })); gap(); return; }
         if (b.t === 'break') kids.push(new X.Paragraph({ children: [new X.PageBreak()] }));
       }
+      // ⚖ the closing pages: the disclaimer, then the back cover
+      var CL = D.closing;
+      if (CL && CL.disclaimer) { var dd = CL.disclaimer, ink = String(dd.ink || '#0C3A2C').replace('#', '');
+        kids.push(new X.Paragraph({ children: [new X.PageBreak()] }));
+        kids.push(P(T(dd.title, { size: 56, color: ink }), { spacing: { after: 160 } }));
+        dd.paras.forEach(function (t) { kids.push(P(T(t, { size: 17 }), { alignment: X.AlignmentType.JUSTIFIED, spacing: { after: 140 } })); });
+        kids.push(P(T(dd.thanks, { size: 38, color: ink }), { spacing: { before: 240, after: 360 } }));
+        kids.push(box([P(T('CONTACT', { bold: true, size: 24, color: 'FFFFFF' }), { spacing: { after: 120 } }), P(T(dd.contact.org, { bold: true, size: 17, color: 'FFFFFF' }))]
+          .concat((dd.contact.left || []).concat(dd.contact.right || []).map(function (t) { return P(T(t, { size: 17, color: 'FFFFFF' })); }))
+          .concat([P(T('Designed and developed by Global Knowledge House', { size: 13, color: 'DDDDDD' }), { spacing: { before: 200 } })]), [parseInt(ink.slice(0, 2), 16), parseInt(ink.slice(2, 4), 16), parseInt(ink.slice(4, 6), 16)], { pad: 300 })); }
+      if (CL && CL.back && CL.back.url) { kids.push(new X.Paragraph({ children: [new X.PageBreak()] })); kids.push(P(img({ url: CL.back.url, w: CL.back.w, h: CL.back.h }, 640, 'jpg'), { alignment: X.AlignmentType.CENTER })); }
       var doc = new X.Document({ creator: 'GKH Project Champ', title: D.title, description: D.subtitle || '',
         styles: { default: { document: { run: { font: FN, size: 18 } } } },
         numbering: { config: [{ reference: 'champdots', levels: [{ level: 0, format: X.LevelFormat.BULLET, text: '•', alignment: X.AlignmentType.LEFT, style: { run: { color: HEX(C.gold) }, paragraph: { indent: { left: 360, hanging: 240 } } } }] }] },
@@ -626,7 +649,20 @@
         o.push('<div class="pg"><div class="band" style="background-image:url(' + A.band.url + ')"><span class="pill">' + esc(ch.kicker || D.short || '') + '</span><h2>' + esc(ch.title) + '</h2><span class="no">' + esc(String(ch.no || '').padStart(2, '0')) + '</span></div><div class="body">' + (ch.lead ? '<p class="lead">' + esc(ch.lead) + '</p>' : '') + (ch.blocks || []).map(blk).join('') + '</div></div>');
       });
     }
-    return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(D.title) + '</title><style>' + css + '</style></head><body>' + o.join('') + '</body></html>';
+    return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(D.title) + '</title><style>' + css + '</style></head><body>' + o.join('') + closingHtml(D) + '</body></html>';
+  }
+  // ⚖ the disclaimer and the back cover as A4 pages (the print view and the magazine)
+  function closingHtml(D) {
+    var CL = D.closing; if (!CL) return ''; var o = '';
+    if (CL.disclaimer) { var d = CL.disclaimer;
+      o += '<section class="pg cl-dis" style="width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always;background:color-mix(in srgb,' + esc(d.light) + ' 65%,#fff);color:#1E293B;padding:18mm 17mm 0;box-sizing:border-box;font-family:Poppins,Arial,sans-serif">' +
+        '<h2 style="font-weight:300;font-size:30pt;margin:0 0 4mm;color:' + esc(d.ink) + '">' + esc(d.title) + '</h2>' + d.paras.map(function (t) { return '<p style="font-size:8.6pt;line-height:1.5;text-align:justify;margin:0 0 3.5mm">' + esc(t) + '</p>'; }).join('') +
+        '<p style="font-weight:300;font-size:21pt;line-height:1.2;margin:8mm 20mm 0 0;color:' + esc(d.ink) + '">' + esc(d.thanks) + '</p>' +
+        '<div style="position:absolute;left:-4mm;right:-4mm;bottom:-6mm;height:88mm;background:' + esc(d.ink) + ';border-radius:16mm 16mm 0 0;color:#fff;padding:12mm 21mm 0;box-sizing:border-box">' +
+        '<b style="font-size:12pt;letter-spacing:.04em">CONTACT</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:6mm;font-size:8.6pt;line-height:1.55"><div><b>' + esc(d.contact.org) + '</b><br>' + (d.contact.left || []).map(esc).join('<br>') + '</div><div>' + (d.contact.right || []).map(esc).join('<br>') + '</div></div>' +
+        '<small style="position:absolute;left:21mm;bottom:14mm;font-size:7pt;opacity:.75">Designed and developed by Global Knowledge House</small></div></section>'; }
+    if (CL.back && CL.back.url) o += '<section class="pg cl-back" style="width:210mm;height:297mm;overflow:hidden;page-break-after:auto"><img src="' + CL.back.url + '" alt="Back cover" style="display:block;width:100%;height:100%;object-fit:cover"></section>';
+    return o;
   }
   function printView(D, win) {
     return Promise.resolve(window.CHAMP_FONTS ? null : load('vendor/poppins.js?v=1', function () { return !!window.CHAMP_FONTS; })).then(function () { return translate(D); }).then(function () { return prep(D); }).then(function () {
@@ -639,5 +675,5 @@
 
   function themes() { return Object.keys(THEMES).map(function (k) { var t = THEMES[k]; return { id: k, style: t[6] || '', name: t[0], ink: '#' + HEX(t[1]), accent: '#' + HEX(t[2]), light: '#' + HEX(t[3]), second: '#' + HEX(t[4]), paper: '#' + HEX(t[5]) }; }); }
   M.studio = { pdf: function (D) { return translate(D).then(function () { return pdf(D); }); }, docx: function (D) { return translate(D).then(function () { return docx(D); }); }, print: printView, html: html, themes: themes, setWords: function (w, l) { CURW = w || {}; CURL = l || 'en'; setTheme('champ'); }, needsPrint: needsPrint, translate: translate, art: art, chart: chart, clean: clean,
-    _: { prep: prep, md: md, esc: esc, WD: WD, fonts: function () { return Promise.resolve(window.CHAMP_FONTS ? null : load('vendor/poppins.js?v=1', function () { return !!window.CHAMP_FONTS; })); } } };   // for the magazine edition (admin-magazine.js)
+    _: { prep: prep, md: md, esc: esc, WD: WD, closingHtml: closingHtml, fonts: function () { return Promise.resolve(window.CHAMP_FONTS ? null : load('vendor/poppins.js?v=1', function () { return !!window.CHAMP_FONTS; })); } } };   // for the magazine edition (admin-magazine.js)
 })();

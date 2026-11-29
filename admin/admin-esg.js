@@ -150,6 +150,7 @@
     else if (t === 'records') b.innerHTML = recordsTab();
     else if (CTL[t]) b.innerHTML = '<div id="esgCtl"><div class="empty">Loading…</div></div>';
     else if (t === 'ask') b.innerHTML = '<div id="esgAskBox"></div>';
+    else if (t === 'org') b.innerHTML = formTab(t) + brandCard();
     else b.innerHTML = formTab(t);
     wire(b);
     if (M.esgNotes && M.esgNotes.fields) M.esgNotes.fields();   // 🗒 the field note buttons after every redraw
@@ -685,6 +686,51 @@
     if (!(P && (P.prev || P.items.length)) && !(PROG[V.e.id] && PROG[V.e.id].failed)) B.push({ t: 'callout', title: 'The first year measured', text: 'There is no earlier year to compare with yet, so this year is the baseline that next year\'s progress will be measured against.' });
     return B.filter(Boolean);
   }
+  // 🏢 the logo for the back cover (kept on the server like the achievement photos); without one, a wordmark is drawn from the name
+  function brandCard() { var lg = (V.e.brand || {}).logo;
+    if (lg && !IMGC[lg]) imgLoad(V.e.id, lg).then(function (u) { var im = document.getElementById('brLogo'); if (u && im) im.src = u; });
+    return '<div class="card" style="margin-top:14px"><div class="row"><h3 style="margin:0">Logo</h3><span class="sp"></span>' + (lg ? '<button class="btn btn-sm" type="button" id="brDel">🗑 Remove</button>' : '') + '<label class="btn btn-sm btn-gold" for="brIn">' + (lg ? 'Replace' : '＋ Upload the logo') + '</label><input type="file" id="brIn" accept="image/*" hidden></div>' +
+      '<p class="muted" style="font-size:13px;margin:6px 0 0">Shown on the back cover of the statement and the report. A PNG with a transparent background looks best. Without one, the back cover shows the name as a designed wordmark (with the tagline above, if there is one).</p>' +
+      (lg ? '<div class="br-logo"><img id="brLogo" alt="Logo"' + (IMGC[lg] ? ' src="' + IMGC[lg] + '"' : '') + '></div>' : '') + '</div>';
+  }
+  function logoShrink(f) { return new Promise(function (ok) { var r0 = new FileReader(); r0.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/png')); }; im.onerror = function () { ok(null); }; im.src = r0.result; }; r0.onerror = function () { ok(null); }; r0.readAsDataURL(f); }); }
+  // ⚖ the closing pages of both documents: the disclaimer (the client and Global Knowledge House) and the back cover, made before the document
+  var CLOSE = {}, GKHG = null;
+  function closingPrep(snap) {
+    var o = snap.org || {}, name = o.name || 'The organisation', id = snap.id, e = snap.e || {}, lg = (e.brand || {}).logo, T0 = ((M.studio && M.studio.themes && M.studio.themes()) || []).filter(function (t) { return t.id === THEME; })[0] || { ink: '#0C3A2C', accent: '#4CA860', light: '#A8DC7C', paper: '#F0F7F1' };
+    var own = name + ' & Global Knowledge House';
+    var dis = { title: 'Disclaimer', paras: ['All rights reserved. This document or any part thereof may not, without the written consent of ' + own + ', be copied, reprinted or reproduced in any material form including, but not limited to, photocopying, transcribing, transmitting or storing it in any medium, or translating it into any language, in any form or by any means, whether electronic, mechanical, xerographic, optical, magnetic or otherwise.',
+        'Unless otherwise indicated, the information in this document is proprietary and confidential, and all copyright, trade marks, trade names, patents and other intellectual property rights in the documentation are the exclusive property of ' + own + ', unless otherwise specified. The information, including but not limited to data, drawings, specifications, documentation, software listings, source or object code, shall not at any time be disclosed directly or indirectly to any third party without the prior written consent of ' + own + '.',
+        'This document contains forward-looking statements and estimates based on information available when it was prepared. Figures marked as estimates or indicative defaults may change as better data becomes available. Nothing in it is financial, legal or investment advice.'],
+      thanks: 'We thank you for your continued support in our efforts to contribute to the ESG and SDG initiatives.',
+      contact: { org: name, left: String(o.address || '').split(/\n|,\s*(?=\S)/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 4), right: [o.website, o.contact, o.contactEmail].filter(Boolean) }, ink: T0.ink, accent: T0.accent, light: T0.light, paper: T0.paper };
+    var loadImg = function (u) { return u ? new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = u; }) : Promise.resolve(null); };
+    var PS = photoSet(id), circ = [].concat(PS.gen.slice(1, 3), PS.E.slice(0, 1), PS.S.slice(0, 1), PS.G.slice(0, 1), PS.gen.slice(3)).slice(0, 5).map(function (p) { return p.u; }), back = (PS.back || [])[0];
+    GKHG = GKHG || loadImg('/assets/gkh-globe.webp');
+    return Promise.all([lg ? imgLoad(id, lg).then(loadImg) : Promise.resolve(null), loadImg(back && back.u), GKHG].concat(circ.map(loadImg))).then(function (L) {
+      var logo = L[0], bg = L[1], globe = L[2], C0 = L.slice(3).filter(Boolean), W = 1240, H = 1754, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d');
+      var gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, T0.ink); gr.addColorStop(1, T0.accent); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      if (bg) { var k = Math.max(W / bg.width, H / bg.height), sw = W / k, sh = H / k; g.globalAlpha = 0.55; g.drawImage(bg, (bg.width - sw) / 2, (bg.height - sh) / 2, sw, sh, 0, 0, W, H); g.globalAlpha = 1; var ov = g.createLinearGradient(0, 0, 0, H); ov.addColorStop(0, 'rgba(0,0,0,.15)'); ov.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = ov; g.fillRect(0, 0, W, H); }
+      g.save(); g.globalAlpha = 0.13; g.fillStyle = '#fff'; [[620, 140, 260], [860, 330, 200], [90, 960, 260], [980, 1460, 180], [1100, 1600, 140]].forEach(function (q, i) { g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0] + q[2], q[1]); g.lineTo(q[0] + q[2] - q[2] * 0.45, q[1] + q[2] * 0.55); g.lineTo(q[0] - q[2] * 0.45, q[1] + q[2] * 0.55); g.closePath(); if (i % 2) { g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); } else g.fill(); }); g.restore();   // light parallelograms, as in the sample
+      // the logo, or a wordmark of the name
+      if (logo) { var lk = Math.min(640 / logo.width, 260 / logo.height); g.drawImage(logo, (W - logo.width * lk) / 2, 640 - logo.height * lk / 2, logo.width * lk, logo.height * lk); }
+      else { g.fillStyle = '#fff'; g.textAlign = 'center'; var fs = 96, nm = name.toUpperCase(); g.font = 'italic 800 ' + fs + 'px Poppins, Arial, sans-serif'; while (g.measureText(nm).width > 980 && fs > 40) { fs -= 4; g.font = 'italic 800 ' + fs + 'px Poppins, Arial, sans-serif'; } g.fillText(nm, W / 2, 660); g.fillStyle = T0.light; g.fillRect(W / 2 - Math.min(490, g.measureText(nm).width / 2), 684, Math.min(980, g.measureText(nm).width), 6);
+        if (o.tagline) { g.fillStyle = '#fff'; g.font = '500 34px Poppins, Arial, sans-serif'; g.fillText(String(o.tagline).toUpperCase().split('').join(String.fromCharCode(8202)), W / 2, 744); } }
+      // round photos from the report
+      var spots = [[230, 1250, 150], [450, 1350, 140], [700, 1270, 140], [960, 1180, 150], [880, 1420, 140]];
+      C0.forEach(function (im, i) { var q = spots[i], k = Math.max(2 * q[2] / im.width, 2 * q[2] / im.height), sw = 2 * q[2] / k, sh = 2 * q[2] / k; g.save(); g.beginPath(); g.arc(q[0], q[1], q[2], 0, Math.PI * 2); g.closePath(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 24; g.fillStyle = '#fff'; g.fill(); g.clip(); g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, q[0] - q[2], q[1] - q[2], 2 * q[2], 2 * q[2]); g.restore(); });
+      // designed and developed by Global Knowledge House
+      if (globe) g.drawImage(globe, 60, 1610, 70, 70 * globe.height / globe.width);
+      g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '700 24px Poppins, Arial, sans-serif'; ['DESIGNED & DEVELOPED BY', 'GLOBAL KNOWLEDGE HOUSE'].forEach(function (t, i) { g.fillText(t, 146, 1640 + i * 32); });
+      CLOSE[id] = { disclaimer: dis, back: { url: cv.toDataURL('image/jpeg', 0.9), w: W, h: H } };
+    }).catch(function () { CLOSE[id] = { disclaimer: dis, back: null }; });
+  }
+  // the conclusion when the narrative was written before it had one: put together from the figures
+  function conclusionOf(X, S) {
+    var c = X.c, o = X.o, nm = o.name || 'The organisation';
+    return { conclusion: S.conclusion || (nm + '\'s sustainability performance this year is summarised by an ESG score of ' + c.esg + ' out of 100: environment ' + c.env.score + ', social ' + c.soc.score + ' and governance ' + c.gov.score + '. Total measured emissions were ' + nf(X.em.total) + ' tCO2e, and the report is ' + c.readiness + '% ready against the chosen standards. ' + ((c.env.why || []).concat(c.soc.why || [], c.gov.why || []).length ? 'The main areas still to strengthen are: ' + (c.env.why || []).concat(c.soc.why || [], c.gov.why || []).slice(0, 3).join(' ') : '')),
+      ahead: S.looking_ahead || (nm + ' will keep integrating sustainability into its strategy, measuring what matters, closing the data gaps above, and reporting transparently on progress against its targets each year.') };
+  }
   // 🖼 each achievement's photos side by side with their captions, drawn once before a document is made (an image block for the studio)
   var ACHCOL = {};
   function achCollages(snap) {
@@ -816,7 +862,7 @@
   //    environment, social and governance (their chapters in the magazine). Made smaller in the browser and kept in this browser
   //    (IndexedDB, room for all 40; photos kept by an older version in localStorage move into General). Each photo is { u: picture, c: credit }.
   var PGROUPS = [['gen', 'General', 'the cover, part pages and chapter bands, then any chapter'], ['E', 'Environment', 'environment and climate chapters'], ['S', 'Social', 'people, safety, rights and community chapters'], ['G', 'Governance', 'board, ethics and risk chapters']], PMAX = 10;
-  var emptySet = function () { return { gen: [], E: [], S: [], G: [] }; };
+  var emptySet = function () { return { gen: [], E: [], S: [], G: [], back: [] }; };
   var idb = function () { return new Promise(function (ok, no) { if (!window.indexedDB) return no(new Error('no IndexedDB')); var r = indexedDB.open('champ-esg-photos', 1); r.onupgradeneeded = function () { r.result.createObjectStore('p'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); };
   var idbDo = function (mode, fn) { return idb().then(function (db) { return new Promise(function (ok, no) { var tx = db.transaction('p', mode), rq = fn(tx.objectStore('p')); tx.oncomplete = function () { ok(rq && rq.result); }; tx.onerror = tx.onabort = function () { no(tx.error || new Error('The browser could not keep the photos')); }; }); }); };
   var PLOAD = {};
@@ -824,7 +870,7 @@
     if (PLOAD[id]) return PLOAD[id];
     var bad = false;
     return (PLOAD[id] = idbDo('readonly', function (st) { return st.get(id); }).catch(function () { bad = true; return null; }).then(function (v) {
-      var set = emptySet(); if (bad) set._ro = true; /* could not read what is kept: never write over it */ if (v && typeof v === 'object') PGROUPS.forEach(function (g) { set[g[0]] = (v[g[0]] || []).filter(function (p) { return p && p.u; }).slice(0, PMAX); });
+      var set = emptySet(); if (bad) set._ro = true; /* could not read what is kept: never write over it */ if (v && typeof v === 'object') PGROUPS.forEach(function (g) { set[g[0]] = (v[g[0]] || []).filter(function (p) { return p && p.u; }).slice(0, PMAX); }); set.back = ((v && v.back) || []).filter(function (p) { return p && p.u; }).slice(0, 1);
       var old = null; if (!bad) try { old = JSON.parse(localStorage.getItem('champ-esg-photos:' + id) || 'null'); } catch (e) { old = null; }   /* moved only after the saved ones were read */
       if (Array.isArray(old) && old.length) { set.gen = old.map(function (p) { return typeof p === 'string' ? { u: p, c: '' } : p; }).filter(function (p) { return p && p.u; }).concat(set.gen).slice(0, PMAX);
         idbDo('readwrite', function (st) { return st.put(set, id); }).then(function () { try { localStorage.removeItem('champ-esg-photos:' + id); } catch (e) { /* kept: moved next time */ } }).catch(function () {}); }
@@ -845,6 +891,11 @@
           (L.length < PMAX ? '<button class="btn btn-sm" type="button" data-phadd="' + g[0] + '">＋ Add photos</button><input type="file" data-phin="' + g[0] + '" accept="image/*" multiple hidden>' : '') + '</div>' +
           (L.length < PMAX ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input data-phq="' + g[0] + '" value="' + esc(q) + '" aria-label="Words to search free ' + esc(g[1].toLowerCase()) + ' photos for" style="flex:1;min-width:160px"><button class="btn btn-sm" type="button" data-phstock="' + g[0] + '">🖼 Find 3 free photos</button></div>' : '') +
           (L.some(function (p) { return p.c; }) ? '<p class="muted" style="font-size:11px;margin:4px 0 0">' + L.map(function (p, i) { return p.c ? (i + 1) + ': ' + esc(p.c) : ''; }).filter(Boolean).join(' · ') + '</p>' : '') + '</div>'; }).join('') +
+      (function () { var bk = (S.back || [])[0], all = photosOf(id);   // 🖼 the back cover: a picture of its own, or one of the photos above
+        return '<div class="esg-phg"><div class="esg-phh"><b>Back cover</b> <span class="muted">the last page of both documents, behind the logo</span></div><div class="row" style="gap:6px;flex-wrap:wrap;align-items:flex-start">' +
+          (bk ? '<figure class="esg-phf"><img src="' + esc(bk.u) + '" alt="Back cover picture" class="esg-ph"><figcaption>back cover</figcaption><button type="button" class="esg-phx" data-phx="back:0" aria-label="Remove the back cover picture">✕</button></figure>' : '') +
+          '<button class="btn btn-sm" type="button" data-phadd="back">' + (bk ? 'Replace' : '＋ Upload a picture') + '</button><input type="file" data-phin="back" accept="image/*" hidden></div>' +
+          (all.length ? '<p class="muted" style="font-size:12px;margin:6px 0 4px">…or pick one of the photos above:</p><div class="row" style="gap:4px;flex-wrap:wrap">' + all.slice(0, 40).map(function (p, i) { return '<button type="button" class="esg-phpick' + (bk && bk.u === p.u ? ' on' : '') + '" data-phback="' + i + '" aria-label="Use photo ' + (i + 1) + ' for the back cover"><img src="' + esc(p.u) + '" alt=""></button>'; }).join('') + '</div>' : '') + '</div>'; })() +
       (n ? '<button class="btn btn-sm" type="button" id="dPhotoClr" style="margin-top:6px">Remove all photos</button>' : '') +
       '<p class="muted" style="font-size:12px;margin:6px 0 0">' + (st ? 'This style puts the first three General photos on the cover, the part pages and the chapter bands. ' : 'The five styles (Horizon, Canopy, Atlas, Aurora and Signal) use the first three General photos. ') + 'The magazine uses them all: Environment, Social and Governance photos go to their chapters, General ones to the cover and any chapter left; the AI finds free photos for the rest. Stock photos are free to use (Pexels, or CC0 and public-domain photos from Openverse). Photos stay in this browser.</p></div>';
   }
@@ -852,11 +903,12 @@
   function wirePhotos() {
     var redraw = function () { var b = $('#dPhotoBox'); if (b) { b.outerHTML = photoBox(); wirePhotos(); } },
       keep = function (id, set) { var ro = (PHOTOS[id] || {})._ro; PHOTOS[id] = set; if (ro) { set._ro = true; toast('These photos are used now, but this browser could not open the saved ones, so nothing is saved over them.', true); return; } idbDo('readwrite', function (st) { return st.put(set, id); }).catch(function (e) { toast('These photos are used now, but this browser could not keep them for next time' + (e && e.name === 'QuotaExceededError' ? ' (it is out of space).' : '.'), true); }); },
-      put = function (id, g, gen, L, msg) { if (PGEN[id + g] !== gen) return; var set = Object.assign(emptySet(), photoSet(id)); set[g] = set[g].concat(L).slice(0, PMAX); keep(id, set); if (V.e && V.e.id === id) redraw(); if (msg) toast(msg); };
+      put = function (id, g, gen, L, msg) { if (PGEN[id + g] !== gen) return; var set = Object.assign(emptySet(), photoSet(id)); set[g] = (g === 'back' ? L : set[g].concat(L)).slice(0, g === 'back' ? 1 : PMAX); /* the back cover holds one picture: a new one replaces it */ keep(id, set); if (V.e && V.e.id === id) redraw(); if (msg) toast(msg); };
     document.querySelectorAll('[data-phadd]').forEach(function (b) { b.onclick = function () { var i = document.querySelector('[data-phin="' + b.getAttribute('data-phadd') + '"]'); if (i) i.click(); }; });
-    document.querySelectorAll('[data-phin]').forEach(function (inp) { inp.onchange = function () { var id = V.e.id, g = inp.getAttribute('data-phin'), gen = PGEN[id + g] = (PGEN[id + g] || 0) + 1, room = PMAX - photoSet(id)[g].length, all = [].slice.call(inp.files || []).filter(function (f) { return /^image\//.test(f.type); }), F = all.slice(0, room); if (!F.length) return;
+    document.querySelectorAll('[data-phin]').forEach(function (inp) { inp.onchange = function () { var id = V.e.id, g = inp.getAttribute('data-phin'), gen = PGEN[id + g] = (PGEN[id + g] || 0) + 1, room = g === 'back' ? 1 : PMAX - photoSet(id)[g].length, all = [].slice.call(inp.files || []).filter(function (f) { return /^image\//.test(f.type); }), F = all.slice(0, room); if (!F.length) return;
       Promise.all(F.map(shrink)).then(function (L) { L = L.filter(Boolean); if (!L.length) { toast('Those photos could not be read: try JPG or PNG.'); return; } put(id, g, gen, L.map(function (u) { return { u: u, c: '' }; }), L.length + ' photo' + (L.length === 1 ? '' : 's') + ' added' + (all.length > room ? ' (' + (all.length - room) + ' left out: 10 per group)' : '')); }).catch(fail); }; });
     document.querySelectorAll('[data-phx]').forEach(function (b) { b.onclick = function () { var id = V.e.id, k = b.getAttribute('data-phx').split(':'), set = Object.assign(emptySet(), photoSet(id)); PGEN[id + k[0]] = (PGEN[id + k[0]] || 0) + 1; set[k[0]] = set[k[0]].slice(); set[k[0]].splice(Number(k[1]), 1); keep(id, set); redraw(); }; });
+    document.querySelectorAll('[data-phback]').forEach(function (b0) { b0.onclick = function () { var id = V.e.id, p = photosOf(id)[+b0.getAttribute('data-phback')]; if (!p) return; var set = Object.assign(emptySet(), photoSet(id)); set.back = [{ u: p.u, c: p.c || '' }]; keep(id, set); redraw(); toast('That photo is now on the back cover'); }; });
     var clr = $('#dPhotoClr'); if (clr) clr.onclick = function () { var id = V.e.id; M.confirmBox('Remove all photos?', 'Every photo in the four groups is removed from this browser for this report.', 'Remove all', true).then(function (ok) { if (!ok) return; PGROUPS.forEach(function (g) { PGEN[id + g[0]] = (PGEN[id + g[0]] || 0) + 1; }); keep(id, emptySet()); redraw(); }); };
     document.querySelectorAll('[data-phstock]').forEach(function (sb) { sb.onclick = function () { var id = V.e.id, g = sb.getAttribute('data-phstock'), gen = PGEN[id + g] = (PGEN[id + g] || 0) + 1, qi = document.querySelector('[data-phq="' + g + '"]'), q = ((qi && qi.value) || '').trim(), k = 'q' + g + id, room = PMAX - photoSet(id)[g].length;
       if (q.length < 2) { toast('Type a few words to search for, for example "palm plantation river".'); return; } if (room < 1) return;
@@ -1038,9 +1090,9 @@
     THEME = $('#dTheme').value || 'forest';
     var snap = { e: V.e, docs: V.docs, N: V.docs[kind], org: JSON.parse(JSON.stringify(V.e.org || {})), id: V.e.id },   // the organisation as it was when the document started: filing never reads a later edit
       same = function () { if (V.e !== snap.e) throw new Error('Another report was opened while this one was being prepared. Go back to it and make the document again.'); };
-    var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }); var PS = photoSet(snap.id); D0.photoSets = { gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return enrich(D0, kind); };
+    var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }); D0.closing = CLOSE[snap.id] || null; var PS = photoSet(snap.id); D0.photoSets = { gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return enrich(D0, kind); };
     say('Gathering the figures…');
-    return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), loadPhotos(snap.id), achCollages(snap)])
+    return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), loadPhotos(snap.id), achCollages({ id: snap.id, achieve: (snap.e || {}).achieve }), closingPrep(snap)])
       .then(function () { return makeDoc2(kind, fmt, lang, build, say, snap, win); }).catch(function (e) { say(''); if (win) win.close(); fail(e); });
   }
   function makeDoc2(kind, fmt, lang, build, say, snap, win) {
@@ -1172,6 +1224,7 @@
       ch('Avoided emissions', 'Beyond our footprint', [T(S.avoided, X.av.total ? null : 'No avoided emissions recorded for this year.'), X.av.total ? { t: 'stats', items: [{ v: nf(X.av.total), l: 'tCO2e avoided' }, { v: nf(X.av.delivered), l: 'from delivered projects' }, { v: nf(X.av.credits), l: 'tCO2e of credits retired' }] } : null,
         { t: 'callout', title: 'Reported separately', text: 'Avoided emissions are reported beside the Scope 1, 2 and 3 inventory and are not subtracted from it, in line with the WBCSD Guidance on Avoided Emissions and the GHG Protocol.' }]),
       ch('Targets and outlook', 'Next', [(S.targets || []).length ? { t: 'table', head: ['Target', 'Baseline', 'Status'], rows: S.targets.map(function (x) { return [{ t: x.target, b: true }, x.baseline, { t: x.status, center: true, rag: /track|achieved/i.test(x.status) ? 'G' : /watch/i.test(x.status) ? 'A' : undefined }]; }), widths: [3, 2, 1], noTr: nl } : null, T(S.outlook)]),
+      (function () { var K = conclusionOf(X, S); return ch('Conclusion', 'Conclusion', [T(K.conclusion), { t: 'callout', title: 'Looking ahead', text: K.ahead, big: true }]); })(),
       ch('Content index', 'Standards', [lim < 2 && X.idx.length ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7 } : { t: 'table', head: ['Standard', 'Coverage'], rows: (X.e.std || []).map(function (s) { return [(SC.std[s] || {}).name || s, { t: (X.c.coverage[s] || 0) + '%', right: true }]; }), widths: [4, 1] }])
     ];
     return { lang: lang, flow: true, cover: 'band', kicker: 'Sustainability statement', title: X.o.name || 'Sustainability statement', subtitle: [X.o.year, X.o.industry].filter(Boolean).join(' · '), short: 'Sustainability statement',
@@ -1256,6 +1309,7 @@
         var eff = v != null ? v : defOf(sec, k), same = d && Number(d.value) === Number(eff), setL = sec === 'carbon' && k !== 'refGwp' ? 'Factor set: ' + ((SC.factorSets[(X.e.carbon || {}).fset] || SC.factorSets.IPCC).label) : 'GKH indicative default';
         if (eff == null || eff === '') return null; return [{ t: f.label.replace(/^Factor: /, ''), b: true }, { t: String(eff), right: true }, f.unit, same ? d.label : v != null ? 'Entered by the organisation' : setL]; }).filter(Boolean);
       return rows.length ? { t: 'table', title: 'Emission factors used', head: ['Factor', 'Value', 'Unit', 'Source'], rows: rows, widths: [1.4, 0.8, 1, 3], size: 7.4 } : null; })()], 'Data sources, controls and assurance'));
+    (function () { var K = conclusionOf(X, S); C.push(ch('Conclusion', 'Conclusion', [T(K.conclusion), { t: 'callout', title: 'Looking ahead', text: K.ahead, big: true }], 'What this report shows, and where we go next')); })();
     C.push(ch('Appendix: content index', 'Appendix', [X.idx.length ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7.2 } : T('Choose the standards in the Standards tab to build the content index.')], 'Where each disclosure is answered'));
     C.push(ch('Appendix: glossary and forward-looking statements', 'Appendix', [tbl('glossary', ['Term', 'Meaning'], ['term', 'meaning'], [1.3, 4]), T(S.forward_looking),
       { t: 'sign', title: 'Approval', intro: 'This ESG report was approved by the board on the date below.', rows: [{ role: 'Chair of the board', name: '' }, { role: 'Chief executive officer', name: '' }] }], 'Terms used, and approval'));
@@ -1321,6 +1375,11 @@
     b.querySelectorAll('[data-ahai]').forEach(function (x) { x.onclick = function () { var it = (V.e.achieve || [])[+x.getAttribute('data-ahai')], id = V.e.id; if (!it) return; if (!String(it.what || '').trim() || it.what === 'New achievement') return toast('Write what was done first.', true);
       x.disabled = true; x.textContent = '✨ Writing…';
       flush().then(function () { bg({ mode: 'esgAchWrite', esg: id, ach: it }, function (r0) { x.disabled = false; x.textContent = '✨ Help me write it'; if (V.e.id !== id) return; achAiShow(it.id, r0); }, function (e) { x.disabled = false; x.textContent = '✨ Help me write it'; fail(e); }); }, function (e) { x.disabled = false; x.textContent = '✨ Help me write it'; fail(e); }); }; });
+    // 🏢 the logo
+    if ($('#brIn')) $('#brIn').onchange = function () { var f = this.files && this.files[0], id = V.e.id, old = (V.e.brand || {}).logo; if (!f) return;
+      logoShrink(f).then(function (u) { if (!u) throw new Error('That logo could not be read: try PNG or JPG.'); return api('esgImgPut', { id: id, data: u }).then(function (r0) { IMGC[r0.img] = u; if (V.e.id !== id) return; V.e.brand = Object.assign({}, V.e.brand, { logo: r0.img }); touch('brand'); if (V.tab === 'org') body(); toast('Logo added: it goes on the back cover');
+        if (old) flush().then(function () { return api('esgImgDel', { id: id, img: old }); }).catch(function () {}); }); }).catch(fail); };
+    if ($('#brDel')) $('#brDel').onclick = function () { var id = V.e.id, old = (V.e.brand || {}).logo; V.e.brand = Object.assign({}, V.e.brand, { logo: '' }); touch('brand'); body(); if (old) flush().then(function () { return api('esgImgDel', { id: id, img: old }); }).catch(function () {}); };
     if ($('#ahAdd')) $('#ahAdd').onclick = function () { V.e.achieve = V.e.achieve || []; add('achieve', V.e.achieve, { what: 'New achievement', pillar: 'C', status: 'Done', better: 'lower' }); };
     if ($('#ahKpi')) $('#ahKpi').onchange = function () { var k = ((PROG[V.e.id] || {}).kpis || [])[+this.value]; if (!k) return; V.e.achieve = V.e.achieve || []; add('achieve', V.e.achieve, { what: k[0], metric: k[0], unit: k[1], better: k[2], pillar: k[3], status: 'Done' }); };
     if ($('#avAdd')) $('#avAdd').onclick = function () { V.e.avoid = V.e.avoid || []; add('avoid', V.e.avoid, { name: 'New project or solution', cat: 'Other', attr: 100, status: 'Planned', verify: 'Estimate' }); };
@@ -1406,5 +1465,5 @@
 
   M.addView('esg', 'ESG & Sustainability', function (parts) { return parts[0] ? entityPage(parts[0], parts[1]) : listPage(); }, 'esg');
   M.esgReadSheet = readSheet;   // the CSV and Excel reader, also used by the Sustainability vault
-  M.esg = { enrich: enrich, loadProg: loadProg, trend: TREND, loadSdg: loadSdg, reportDoc: reportDoc, statementDoc: statementDoc, state: function () { return V; } };   // for tests
+  M.esg = { closingPrep: closingPrep, closing: function (id) { return CLOSE[id]; }, enrich: enrich, loadProg: loadProg, trend: TREND, loadSdg: loadSdg, reportDoc: reportDoc, statementDoc: statementDoc, state: function () { return V; } };   // for tests
 })();

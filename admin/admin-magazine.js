@@ -117,10 +117,10 @@
       var inner = (ch.lead ? '<p class="lead">' + esc(ch.lead) + '</p>' : '') + blocks(D, ch, md, WD);
       var photoIn = ph && (st === 'national') ? '<div class="strip" style="background-image:url(' + ph + ')"></div>' : ph && (st === 'canopy' || st === 'aurora' || st === 'signal') ? '<div class="inph' + (st === 'aurora' ? ' duo' : st === 'signal' ? ' mono' : '') + '" style="background-image:url(' + ph + ')"></div>' : '';
       // a short chapter (little text, no table or figure) lets the next one follow on the same page: no near-empty pages
-      var next = chs[i + 1], short = inner.replace(/data:[^"')]+/g, '').length < 1600 && !/<table|class="fig"|class="cards"/.test(inner) && next && !next.divider;
+      var next = chs[i + 1], short = inner.replace(/data:[^"')]+/g, '').length < 1600 && !/<table|class="fig[" ]|class="cards"/.test(inner) && next && !next.divider;
       o.push('<section class="pg ch' + (short ? ' flow' : '') + (st === 'national' && i % 3 === 1 ? ' alt' : '') + '">' + tab + '<div class="body">' + (st === 'canopy' || st === 'aurora' || st === 'signal' ? photoIn : '') + inner + (st === 'national' ? photoIn : '') + '</div>' + foot(ch.no ? String(ch.no).padStart(2, '0') : '') + '</section>');
     });
-    return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(D.title || 'Report') + '</title><style>' + css(st) + '</style></head><body>' + o.join('') + '</body></html>';
+    return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(D.title || 'Report') + '</title><style>' + css(st) + '</style></head><body>' + o.join('') + (M.studio && M.studio._ && M.studio._.closingHtml ? M.studio._.closingHtml(D) : '') + '</body></html>';
   }
 
   // ---- 🖼 the photos: the user's first, then what the AI's plan asks for (each fetched once, made smaller in the browser)

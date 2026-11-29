@@ -21,7 +21,7 @@
   var folded = function (k) { var o = S.open[k]; return typeof o === 'boolean' ? !o : k < S.d.log.length - 2; };
 
   function show(box, id) {
-    if (!box) return; if (S.id !== id) { S.d = null; S.open = {}; S.picks = {}; S.draft = ''; } S.id = id; S.box = box;
+    if (!box) return; if (S.id !== id) { S.d = null; S.open = {}; S.picks = {}; S.draft = ''; S.busy = ''; } S.id = id; S.box = box;   // a question still running on another report finishes there, not here
     if (S.d) return draw();
     box.innerHTML = '<div class="empty">Loading Ask AI…</div>';
     api('esgAskGet', { id: id }).then(function (d) { if (S.id !== id) return; S.d = d; draw(); }).catch(function (e) { box.innerHTML = '<div class="empty">Could not open Ask AI: ' + esc(e.message) + '</div>'; });

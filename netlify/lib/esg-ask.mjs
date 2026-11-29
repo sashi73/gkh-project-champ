@@ -28,10 +28,11 @@ export async function docAdd(id, b, by) {
   const name = str(b.name, 140).trim(), text = str(b.text, MAXTEXT + 1); if (!name) return { error: 'The document has no name.', code: 400 };
   if (text.replace(/\[page \d+\]/g, '').trim().length < 20) return { error: 'No text was found in “' + name + '”. If it is a scanned PDF, save it as a text PDF or Word file first.', code: 400 };
   const doc = { id: 'D' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), name, kind: KINDS.includes(b.kind) ? b.kind : 'Other', pages: Math.max(0, Math.min(5000, Number(b.pages) || 0)), chars: Math.min(text.length, MAXTEXT), by: str(by, 80), at: Date.now() };
+  await kv.set('esgaskdoc:' + id + ':' + doc.id, { text: text.slice(0, MAXTEXT) });   // the text first: the list never names a document whose text is missing
   let err = null;
-  await kv.update(key(id), (x) => { err = null; x.docs = x.docs || []; if (x.docs.length >= MAXDOCS) { err = { error: 'Up to ' + MAXDOCS + ' documents: delete one first.', code: 409 }; return x; } x.docs.push(doc); return x; }, empty);
-  if (err) return err;
-  await kv.set('esgaskdoc:' + id + ':' + doc.id, { text: text.slice(0, MAXTEXT) });
+  try { await kv.update(key(id), (x) => { err = null; x.docs = x.docs || []; if (x.docs.length >= MAXDOCS) { err = { error: 'Up to ' + MAXDOCS + ' documents: delete one first.', code: 409 }; return x; } x.docs.push(doc); return x; }, empty); }
+  catch (e) { await kv.del('esgaskdoc:' + id + ':' + doc.id).catch(() => {}); throw e; }
+  if (err) { await kv.del('esgaskdoc:' + id + ':' + doc.id).catch(() => {}); return err; }
   return { doc, truncated: text.length > MAXTEXT };
 }
 export async function docDel(id, did) {

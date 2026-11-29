@@ -371,8 +371,11 @@ async function handle(req, context) {
             const owner = names.find((nm) => n.text.includes('@' + nm)) || '';
             let plain = String(n.text).replace(/(^|\s)#[\p{L}_]+/gu, ' '); names.forEach((nm) => { plain = plain.split('@' + nm).join(' '); });
             plain = plain.replace(/\s+/g, ' ').trim() || n.text;
-            const rr = await EC.save(body.id, 'raid', { type, title: plain.slice(0, 190), detail: 'From a note' + (n.fldName ? ' on ' + n.fldName : '') + ' by ' + (ctx.name || by) + ': ' + n.text.slice(0, 900), area: EC.AREAS.includes(n.sec) ? n.sec : 'other', owner, date: n.due || '', priority: T.includes('blocker') ? 'Critical' : 'High', impact: 'High', p: 3, i: 4, note: n.id }, by).catch(() => ({}));
-            if (rr.item) { const k = (rr.reg.raid || []).filter((x) => x.type === type), ref = type + (k.findIndex((x) => x.id === rr.item.id) + 1); await EN.link(body.id, n.id, { raid: rr.item.id, raidRef: ref }).catch(() => {}); n.raid = rr.item.id; n.raidRef = ref; } } }
+            const rr = await EC.save(body.id, 'raid', { type, title: plain.slice(0, 190), detail: 'From a note' + (n.fldName ? ' on ' + n.fldName : '') + ' by ' + (ctx.name || by) + ': ' + n.text.slice(0, 900), area: EC.AREAS.includes(n.sec) ? n.sec : 'other', owner, date: n.due || '', priority: T.includes('blocker') ? 'Critical' : 'High', impact: 'High', p: 3, i: 4, note: n.id }, by).catch((e) => ({ error: e.message }));
+            if (rr.item) { const k = (rr.reg.raid || []).filter((x) => x.type === type), ref = type + (k.findIndex((x) => x.id === rr.item.id) + 1);
+              let linked = false; for (let t = 0; t < 2 && !linked; t++) linked = await EN.link(body.id, n.id, { raid: rr.item.id, raidRef: ref }).then(() => true, () => false);   // tried twice
+              n.raid = rr.item.id; n.raidRef = ref; if (!linked) r.raidError = 'The note is saved and in the RAID log as ' + ref + ', but the link on the note could not be saved.'; }
+            else r.raidError = 'The note is saved, but it could not be added to the RAID log' + (rr.error ? ': ' + rr.error : '') + '. Add it there by hand, or edit the note and save it again.'; } }
         r.you = by;   // who the notes are written as here, so the page knows which ones are yours
         if (action === 'esgNoteAdd') await A.audit(who, `ESG: a note on ${EN.SEC_NAME[r.note.sec] || r.note.sec} for ${r.name}`).catch(() => {});
         return out(200, r);
