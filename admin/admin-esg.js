@@ -761,7 +761,7 @@
     var bad = false;
     return (PLOAD[id] = idbDo('readonly', function (st) { return st.get(id); }).catch(function () { bad = true; return null; }).then(function (v) {
       var set = emptySet(); if (bad) set._ro = true; /* could not read what is kept: never write over it */ if (v && typeof v === 'object') PGROUPS.forEach(function (g) { set[g[0]] = (v[g[0]] || []).filter(function (p) { return p && p.u; }).slice(0, PMAX); });
-      var old = null; try { old = JSON.parse(localStorage.getItem('champ-esg-photos:' + id) || 'null'); } catch (e) { old = null; }
+      var old = null; if (!bad) try { old = JSON.parse(localStorage.getItem('champ-esg-photos:' + id) || 'null'); } catch (e) { old = null; }   /* moved only after the saved ones were read */
       if (Array.isArray(old) && old.length) { set.gen = old.map(function (p) { return typeof p === 'string' ? { u: p, c: '' } : p; }).filter(function (p) { return p && p.u; }).concat(set.gen).slice(0, PMAX);
         idbDo('readwrite', function (st) { return st.put(set, id); }).then(function () { try { localStorage.removeItem('champ-esg-photos:' + id); } catch (e) { /* kept: moved next time */ } }).catch(function () {}); }
       if (!PHOTOS[id]) PHOTOS[id] = set; return PHOTOS[id]; }));
