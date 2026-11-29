@@ -26,6 +26,7 @@
     ['Social', 'esoc', [['workforce', 'Workforce & safety'], ['rights', 'Human rights'], ['community', 'Community']]],
     ['Governance', 'egov', [['board', 'Board'], ['ethics', 'Ethics & risk'], ['certs', 'Certifications']]],
     ['Carbon avoidance & credits', 'eavoid', [['avoid', 'Avoided emissions'], ['credits', 'Carbon credits'], ['pricing', 'Pricing & CBAM']]],
+    ['Control', 'ectl', [['stake', 'Stakeholders'], ['raid', 'RAID log'], ['lessons', 'Lessons learned']]],
     ['Reporting', 'erep', [['statement', 'Statement'], ['report', 'ESG report'], ['records', 'Records']]]];
   var ICO = {
     overview: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -39,6 +40,10 @@
     ethics: '<path d="M12 3 4 6v6c0 4.5 3.3 8 8 9 4.7-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>', certs: '<circle cx="12" cy="9" r="6"/><path d="m9 14.5-2 6.5 5-3 5 3-2-6.5"/>',
     avoid: '<path d="M12 21c-4-3-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-3 8-7 11z"/><path d="M9 11.5c1.5-1 4.5-1 6 0M12 7v8"/>', pricing: '<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/><path d="M18 14.5v3M16.8 16h2.4"/>', credits: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/>',
     statement: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 10h7M9 14h7M9 18h4"/>', report: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h12M9 7h6M9 11h6"/>', records: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>' };
+  ICO.stake = '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/>';
+  ICO.raid = '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>';
+  ICO.lessons = '<path d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3z"/><path d="M9.5 20h5M10.5 22h3"/>';
+  var CTL = { stake: 'stk', raid: 'raid', lessons: 'lessons' };   // 🧭 the Control registers (admin-esgctl.js)
   var PIL = { env: ['carbon', 'scope3', 'resources', 'climate'], soc: ['workforce', 'rights', 'community'], gov: ['board', 'ethics', 'certs'] };
   var pillarOf = function (t) { return PIL.env.indexOf(t) >= 0 ? 'env' : PIL.soc.indexOf(t) >= 0 ? 'soc' : PIL.gov.indexOf(t) >= 0 ? 'gov' : ''; };
   function tabsHtml() {
@@ -127,8 +132,10 @@
     else if (t === 'pricing') b.innerHTML = pricingTab();
     else if (t === 'statement' || t === 'report') b.innerHTML = docTab(t);
     else if (t === 'records') b.innerHTML = recordsTab();
+    else if (CTL[t]) b.innerHTML = '<div id="esgCtl"><div class="empty">Loading…</div></div>';
     else b.innerHTML = formTab(t);
     wire(b);
+    if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
   }
   // after a save: the tiles and the live results change, the fields being typed in stay as they are
   function refresh() { var bs = $('#esgBillSum'); if (bs) { bs.innerHTML = billSum(); wireUse(); } if (V.tab === 'standards' && !document.activeElement.matches('input:not([type=checkbox]),select,textarea')) { var y = scrollY; body(); scrollTo(0, y); } var T = $('#esgTiles'); if (T) T.innerHTML = tilesHtml(); var r = $('#esgRes'); if (r) r.innerHTML = results(V.tab); var x = $('#esgLive'); if (x) x.innerHTML = live(V.tab); }

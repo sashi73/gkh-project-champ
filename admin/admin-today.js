@@ -40,7 +40,7 @@
   function tagged(h) { var g = TG(); if (!g) return h; return h.replace(/(^|[^\p{L}\p{N}_&])#([\p{L}_]+)/gu, function (m, a, w) { var t = g.tagOf(w); return t ? a + '<span class="ntag" style="--tc:' + t.c + '" title="' + esc(t.m) + '">' + t.i + ' #' + t.id + '</span>' : m; }); }
   function rowNote(x, i) {
     return '<tr class="tdy-' + x.rag + (x.when === 'today' ? ' tdy-today' : '') + '" data-n="' + i + '" data-tags="' + esc((x.tags || []).join(' ')) + '" style="--d:' + (i + 3) + '">' + dueCell(x) +
-      '<td><span class="tdy-u tdy-n' + x.c + '">' + esc(x.urgency) + '</span></td><td class="tdy-what">' + (x.mention ? '<span class="tdy-k">@ you</span>' : '') + '<b>' + tagged(esc(String(x.text).slice(0, 220))) + '</b><small>on ' + esc(x.task) + '</small>' + seenOf(x) + '</td>' +
+      '<td><span class="tdy-u tdy-n' + x.c + '">' + esc(x.urgency) + '</span></td><td class="tdy-what">' + (x.mention ? '<span class="tdy-k">@ you</span>' : x.mine ? '<span class="tdy-k" title="Your own note with a due date">⏰ your reminder</span>' : '') + '<b>' + tagged(esc(String(x.text).slice(0, 220))) + '</b><small>on ' + esc(x.task) + '</small>' + seenOf(x) + '</td>' +
       '<td>' + esc(x.by || '—') + '</td><td class="tdy-proj">' + esc(x.project) + '</td><td class="tdy-act">' + '<button type="button" class="btn btn-sm btn-gold" data-open>Open →</button></td></tr>';
   }
   function tagBar(c) { var g = TG(), t = (c && c.tags) || {}; if (!g || !Object.keys(t).length) return '';

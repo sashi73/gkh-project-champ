@@ -105,17 +105,25 @@ export async function myDay(ctx, opts) {
       });
     }
   }
-  // 🌿 sticky notes on ESG reports that @mention you: pushed here (and to the phone app) the same way as a note on a project
+  // 🌿 sticky notes on ESG reports that @mention you: pushed here (and to the phone app) the same way as a note on a project; and your own notes with a due date, as reminders
   { const names = new Set([norm(ctx.name)].filter(Boolean)), ahead = P.addWork(P.nextWork(today, false), 4, false);
-    if (names.size && !ctx.scope) { const L = await EN.forMe((text) => mentions(names, text)).catch(() => []), seenE = await kv.getMany([...new Set(L.map((x) => 'seen:esg:' + x.esg))]).catch(() => []), sk = [...new Set(L.map((x) => 'seen:esg:' + x.esg))];
+    const own = (n) => isMe(names, n.byName) || isMe(names, n.by) || (!!ctx.by && n.by === ctx.by);   // notes written before the writer's name was kept are matched by the login
+    if (names.size && !ctx.scope) { const L = await EN.forMe((text, n) => mentions(names, text) || (!!(n && n.due) && own(n))).catch(() => []), seenE = await kv.getMany([...new Set(L.map((x) => 'seen:esg:' + x.esg))]).catch(() => []), sk = [...new Set(L.map((x) => 'seen:esg:' + x.esg))];
       for (const x of L) { const n = x.note, due = n.due || '';
-        if (isMe(names, n.by) && !mentions(names, n.text)) continue;
+        const said = mentions(names, n.text); if (own(n) && !said && !due) continue;   // your own note comes back to you only when it has a due date
         if (due && due > ahead) { laterNotes++; continue; }
         const v = (seenE[sk.indexOf('seen:esg:' + x.esg)] || {})['n:' + n.id] || {}, tags = tagsIn(n.text);
-        const z = { core: '', esg: x.esg, project: x.entity + ' (ESG)', link: '#esg/' + encodeURIComponent(x.esg) + '/' + n.sec, t: n.sec, nid: n.id, task: EN.SEC_NAME[n.sec] || 'ESG report', text: n.text, tags, by: n.by || '', at: n.at || 0, due, c: n.c, urgency: NOTE[n.c] || 'Fine', mention: true,
+        const z = { core: '', esg: x.esg, project: x.entity + ' (ESG)', link: '#esg/' + encodeURIComponent(x.esg) + '/' + n.sec, t: n.sec, nid: n.id, task: EN.SEC_NAME[n.sec] || 'ESG report', text: n.text, tags, by: n.by || '', at: n.at || 0, due, c: n.c, urgency: NOTE[n.c] || 'Fine', mention: said, mine: !said,
           rag: due && due < today ? 'red' : n.c === 'R' ? 'red' : n.c === 'A' ? 'amber' : 'green', late: !!(due && due < today), viewed: v[me] ? v[me].at : 0, seenBy: Object.entries(v).filter((e) => e[0] !== me).map((e) => ({ name: e[0], at: e[1].at, via: e[1].via })), call: null };
         if (tags.includes('blocker')) { z.rag = 'red'; z.urgency = 'Blocker'; }
         att.push(z); } } }
+  // 🧩 RAID items on ESG reports that you own, with a date: in Things to do, the same work week as project tasks
+  { const names = new Set([norm(ctx.name)].filter(Boolean)), ahead = P.addWork(P.nextWork(today, false), 4, false), soon = P.addWork(today, 1, false);
+    if (names.size && !ctx.scope) { const EC = await import('./esg-control.mjs'), L = await EC.forOwner((o) => isMe(names, o)).catch(() => []), KIND = { R: 'ESG risk review', A: 'ESG assumption check', I: 'ESG issue', D: 'ESG dependency' };
+      for (const x of L) { const it = x.item, due = it.date; if (due > ahead) { later++; continue; }
+        const g = urgency(it.type === 'I' ? it.priority : it.type === 'R' && (it.p || 3) * (it.i || 3) >= 15 ? 'High' : '', due, today, soon);
+        todo.push({ kind: KIND[it.type] || 'ESG item', name: it.title, parent: EN.SEC_NAME[it.area] || 'ESG report', start: '', due, core: '', esg: x.esg, t: 'raid', project: x.entity + ' (ESG)', link: '#esg/' + encodeURIComponent(x.esg) + '/raid',
+          urgency: g.u, lv: g.lv, rag: rag(due, today, soon), call: null, viewed: 0, seenBy: [] }); } } }
   todo.sort((a, b) => b.lv - a.lv || (a.due || '9') .localeCompare(b.due || '9'));
   const cv = { R: 3, A: 2, G: 1 };
   // #blocker first (the andon), then late, then by due date, then by colour; the other tags in their list order when the rest is equal
