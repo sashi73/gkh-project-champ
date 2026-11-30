@@ -512,6 +512,7 @@
   }
   var TREE_WORDS = /\b(circuit ?tree|champ ?tree|tree ?view|(open|show|see)( me)?( the)? (champ |circuit )?tree)\b|^tree$|pokok litar|pokok champ/i;   // 🌳 the circuit tree, full screen
   function ask(q) {
+    if (window.MBS && window.MBS.bumi && window.MBS.bumi.isCall(q)) { window.MBS.bumi.show(); return; }   // 🌍 "Bumi", typed or said: she appears instead of Champ answering
     openPanel(); say('me', q);
     if (TREE_WORDS.test(q.trim()) && M.openTree) { reply('Opening the Champ circuit tree. Tap a branch to light it up; press Close or Esc to come back.'); setTimeout(M.openTree, 400); return; }
     if (stratOn() && !MENU_WORDS.test(q.trim())) return stratAsk(q);
