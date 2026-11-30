@@ -1015,9 +1015,13 @@ try {
               const rg = (await api('esgCtlGet', { id: eid })).j, ci = (rg.con || []).find((x) => x.name === 'Quick Tester'); if (ci) await api('esgCtlDel', { id: eid, kind: 'con', iid: ci.id });
               await pg.click('[data-con-paste]'); await pg.waitForTimeout(300); await pg.fill('#cpT', 'Name | Type | Role | Areas | Email | Phone\nPaste One | Contractor | QA auditor | Setup, G and QA | p1@example.com | 0412 000 111');
               const pv1 = await pg.evaluate(() => document.getElementById('cpGo').disabled && /add the country code/.test(document.getElementById('cpPrev').textContent));
-              await pg.fill('#cpT', 'Paste One | Contractor | QA auditor | Setup, G and QA | p1@example.com | + 61 412 000 111'); await pg.uncheck('#cpAll');
+              await pg.fill('#cpT', ''); await pg.setInputFiles('#cpFile', { name: 'team.csv', mimeType: 'text/csv', buffer: Buffer.from('Email,Name,Role,Areas,Type,Phone\ncsv.one@example.com,Csv One,Social lead,"S, Setup",Consultant,+60 12 220 9669\n') }); await pg.waitForTimeout(500);
+              const csv = await pg.evaluate(() => document.getElementById('cpT').value.trim()); if (csv !== 'Csv One | Consultant | Social lead | S, Setup | csv.one@example.com | +60 12 220 9669') errs.push('the CSV import: ' + csv);
+              await pg.fill('#cpT', 'Paste One | Contractor | QA auditor | Setup, G and QA | p1@example.com | + 61 412 000 111\nSkip Two | Consultant | Analyst | E | bad email'); await pg.uncheck('#cpAll'); await pg.waitForTimeout(100);
+              const pvBad = await pg.evaluate(() => document.getElementById('cpGo').disabled); await pg.uncheck('[data-pick="bad email"]'); await pg.waitForTimeout(100); if (!pvBad) errs.push('a ticked line with a bad email did not stop the paste');
               const pv2 = await pg.evaluate(() => !document.getElementById('cpGo').disabled && /Governance.*Setup.*QA/.test(document.getElementById('cpPrev').textContent));
               await pg.click('#cpGo'); await pg.waitForTimeout(1500); const pv3 = await pg.evaluate(() => [...document.querySelectorAll('.ec-con tbody tr')].some((t) => /Paste One/.test(t.textContent) && /Contractor/.test(t.textContent) && /\+61 412 000 111/.test(t.textContent)));
+              const skipped = await pg.evaluate(() => ![...document.querySelectorAll('.ec-con tbody tr')].some((t) => /Skip Two/.test(t.textContent))); if (!skipped) errs.push('an unticked person was added');
               if (!pv1 || !pv2 || !pv3) errs.push('the consultant paste: ' + JSON.stringify([pv1, pv2, pv3]));
               const rg2 = (await api('esgCtlGet', { id: eid })).j, c2 = (rg2.con || []).find((x) => x.name === 'Paste One'); if (c2) await api('esgCtlDel', { id: eid, kind: 'con', iid: c2.id }); } }
           await pg.goto(BASE + '/admin/#esg/' + eid + '/workforce'); await pg.waitForTimeout(1200);

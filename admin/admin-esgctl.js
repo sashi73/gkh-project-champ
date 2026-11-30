@@ -128,19 +128,43 @@
   }
   function conPaste() {
     var rid = S.id;
-    M.modal('<h2>📋 Paste a list of consultants</h2><p class="muted" style="margin:-4px 0 10px">One person per line: <b>Name | Type | Role | Areas | Email | Phone</b> (tabs or ; work too, so you can paste from a spreadsheet). Type is Consultant or Contractor. Areas: Setup, E, S, G, Carbon avoidance and credits, Scope 3, Vault, QA. Everyone needs an email: it is how they sign in and receive Bumi\'s sticky notes. Phone with its country code, e.g. +61 412 345 678. Someone already listed (same email or name) is updated, not added twice.</p>' +
-      '<form id="cpF" class="champ-form"><textarea id="cpT" rows="8" style="width:100%;font-family:inherit" placeholder="Jane Lee | Consultant | Environmental lead | E, Carbon avoidance and credits | jane@example.com | +61 412 345 678"></textarea>' +
+    M.modal('<h2>📋 Paste or import a list of consultants</h2><p class="muted" style="margin:-4px 0 10px">One person per line: <b>Name | Type | Role | Areas | Email | Phone</b> (tabs or ; work too, so you can paste from a spreadsheet). Type is Consultant or Contractor. Areas: Setup, E, S, G, Carbon avoidance and credits, Scope 3, Vault, QA. Everyone needs an email: it is how they sign in and receive Bumi\'s sticky notes. Phone with its country code, e.g. +61 412 345 678. Someone already listed (same email or name) is updated, not added twice. Or import an Excel or CSV file with those columns (headings in any order). Untick anyone you do not want on this report.</p>' +
+      '<form id="cpF" class="champ-form"><div class="row" style="gap:8px;align-items:center;margin:0 0 8px"><label class="btn btn-sm" style="margin:0;cursor:pointer">📥 Import from Excel or CSV<input type="file" id="cpFile" accept=".xlsx,.csv,.txt" hidden></label><span class="muted" id="cpFileName"></span></div><textarea id="cpT" rows="8" style="width:100%;font-family:inherit" placeholder="Jane Lee | Consultant | Environmental lead | E, Carbon avoidance and credits | jane@example.com | +61 412 345 678"></textarea>' +
       '<div id="cpPrev" style="margin:10px 0"></div><label class="sc-cb"><input type="checkbox" id="cpAll" checked> Add them to <b>every ESG report</b> (and the project of any report run as a project), not only this one</label>' +
       '<div class="actions"><button type="button" class="btn" data-close>Cancel</button> <button class="btn btn-gold" type="submit" id="cpGo">Add them</button></div></form>');
-    var T = document.getElementById('cpT'), P = document.getElementById('cpPrev'), L = [];
+    var T = document.getElementById('cpT'), P = document.getElementById('cpPrev'), L = [], OFF = {};   // OFF: the people unticked (by email or name), kept while the list is edited
+    var kOf = function (x) { return String(x.email || x.name || '').toLowerCase(); };
+    var picked = function () { return L.filter(function (x) { return !OFF[kOf(x)]; }); };
     var prev = function () { L = parseCon(T.value); var bad = 0;
-      P.innerHTML = L.length ? '<div class="table-wrap"><table class="rt rd-tab"><thead><tr><th>Name</th><th>Type</th><th>Role</th><th>Areas</th><th>Email</th><th>Phone</th></tr></thead><tbody>' + L.map(function (x) {
-        var okP = !x.phone || /^\+\d{1,4}[\d\s-]{4,20}$/.test(x.phone), okE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email || ''); if (!x.name || !okP || !okE) bad++;
-        return '<tr><td>' + (x.name ? esc(x.name) : '<span class="rd-late">Name missing</span>') + '</td><td>' + esc(x.kind) + '</td><td>' + esc(x.role) + '</td><td>' + (x.areas.length ? x.areas.map(function (a) { return '<span class="ec-area">' + esc(areaName(a)) + '</span>'; }).join(' ') : '<span class="muted">none found</span>') + '</td>' +
-          '<td' + (okE ? '' : ' class="rd-late"') + '>' + (x.email ? esc(x.email) : 'Email needed') + '</td><td class="nowrap' + (okP ? '' : ' rd-late') + '">' + esc(x.phone) + (okP ? '' : ' (add the country code)') + '</td></tr>'; }).join('') + '</tbody></table></div>' + (bad ? '<p class="rd-late" style="margin:6px 0 0">' + bad + ' line' + (bad > 1 ? 's need' : ' needs') + ' fixing (in red) before they can be added.</p>' : '') : '';
-      document.getElementById('cpGo').disabled = !L.length || bad > 0; return bad; };
+      var on = picked().length;
+      P.innerHTML = L.length ? '<div class="table-wrap"><table class="rt rd-tab"><thead><tr><th><input type="checkbox" id="cpPickAll" aria-label="Include everyone"' + (on === L.length ? ' checked' : '') + '></th><th>Name</th><th>Type</th><th>Role</th><th>Areas</th><th>Email</th><th>Phone</th></tr></thead><tbody>' + L.map(function (x) {
+        var okP = !x.phone || /^\+\d{1,4}[\d\s-]{4,20}$/.test(x.phone), okE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email || ''), inc = !OFF[kOf(x)]; if (inc && (!x.name || !okP || !okE)) bad++;
+        return '<tr' + (inc ? '' : ' style="opacity:.45"') + '><td><input type="checkbox" data-pick="' + esc(kOf(x)) + '"' + (inc ? ' checked' : '') + ' aria-label="Include ' + esc(x.name || 'this person') + '"></td><td>' + (x.name ? esc(x.name) : '<span class="rd-late">Name missing</span>') + '</td><td>' + esc(x.kind) + '</td><td>' + esc(x.role) + '</td><td>' + (x.areas.length ? x.areas.map(function (a) { return '<span class="ec-area">' + esc(areaName(a)) + '</span>'; }).join(' ') : '<span class="muted">none found</span>') + '</td>' +
+          '<td' + (okE ? '' : ' class="rd-late"') + '>' + (x.email ? esc(x.email) : 'Email needed') + '</td><td class="nowrap' + (okP ? '' : ' rd-late') + '">' + esc(x.phone) + (okP ? '' : ' (add the country code)') + '</td></tr>'; }).join('') + '</tbody></table></div>' + '<p class="muted" style="margin:6px 0 0">' + on + ' of ' + L.length + ' ticked to add.</p>' + (bad ? '<p class="rd-late" style="margin:6px 0 0">' + bad + ' ticked line' + (bad > 1 ? 's need' : ' needs') + ' fixing (in red) before they can be added, or untick ' + (bad > 1 ? 'them' : 'it') + '.</p>' : '') : '';
+      var go = document.getElementById('cpGo'); go.disabled = !on || bad > 0; go.textContent = on ? 'Add ' + (on === 1 ? 'this person' : 'these ' + on) : 'Add them'; return bad; };
     T.oninput = prev; prev(); setTimeout(function () { T.focus(); }, 30);
-    document.getElementById('cpF').onsubmit = function (ev) { ev.preventDefault(); if (prev() || !L.length) return; var all = document.getElementById('cpAll').checked, go = document.getElementById('cpGo'); go.disabled = true; go.textContent = 'Adding…';
+    P.onchange = function (ev) { var c = ev.target; if (c.id === 'cpPickAll') { L.forEach(function (x) { if (c.checked) delete OFF[kOf(x)]; else OFF[kOf(x)] = 1; }); prev(); return; }
+      var k = c.getAttribute && c.getAttribute('data-pick'); if (k == null) return; if (c.checked) delete OFF[k]; else OFF[k] = 1; prev(); };
+    // 📥 an Excel (.xlsx) or CSV file: each row becomes a line in the box, its columns matched by their headings (Name, Type, Role, Areas, Email, Phone)
+    document.getElementById('cpFile').onchange = function () {
+      var f = this.files && this.files[0]; if (!f) return; this.value = ''; document.getElementById('cpFileName').textContent = 'Reading ' + f.name + '…';
+      var put = function (rows) {
+        rows = rows.map(function (r) { return r.map(function (v) { return String(v == null ? '' : v).replace(/[|;\t\r\n]+/g, ', ').trim(); }); }).filter(function (r) { return r.some(Boolean); });
+        var h = (rows[0] || []).map(function (v) { return v.toLowerCase(); }), col = {}, W = { name: /name/, kind: /^type|kind|consultant or/, role: /role|title|position/, areas: /area/, email: /e-?mail/, phone: /phone|mobile|contact|tel/ };
+        Object.keys(W).forEach(function (k) { var i = h.findIndex(function (x) { return W[k].test(x); }); if (i >= 0) col[k] = i; });
+        var hasHead = col.name != null && col.email != null; if (!hasHead) col = { name: 0, kind: 1, role: 2, areas: 3, email: 4, phone: 5 };
+        var lines = rows.slice(hasHead ? 1 : 0).map(function (r) { return ['name', 'kind', 'role', 'areas', 'email', 'phone'].map(function (k) { return col[k] != null ? r[col[k]] || '' : ''; }).join(' | '); });
+        T.value = (T.value.trim() ? T.value.trim() + '\n' : '') + lines.join('\n'); prev();
+        document.getElementById('cpFileName').textContent = f.name + ': ' + lines.length + ' row' + (lines.length === 1 ? '' : 's') + ' read';
+      };
+      var oops = function (e) { document.getElementById('cpFileName').textContent = ''; fail(e && e.message ? e : new Error('That file could not be read.')); };
+      if (/\.xlsx$/i.test(f.name)) {
+        var X = window.ExcelJS ? Promise.resolve(window.ExcelJS) : new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'vendor/exceljs.min.js?v=440'; sc.onload = function () { res(window.ExcelJS); }; sc.onerror = function () { rej(new Error('Could not load the Excel library.')); }; document.head.appendChild(sc); });
+        X.then(function (EX) { return f.arrayBuffer().then(function (b) { var wb = new EX.Workbook(); return wb.xlsx.load(b).then(function () { var ws = wb.worksheets[0], rows = []; if (!ws) throw new Error('That workbook has no sheet.');
+          ws.eachRow({ includeEmpty: false }, function (row) { var a = []; for (var i = 1; i <= ws.columnCount; i++) a.push(row.getCell(i).text); rows.push(a); }); put(rows); }); }); }).catch(oops);
+      } else f.text().then(function (t) { put(t.split(/\r?\n/).map(function (l) { return l.split(/\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(function (v) { return v.replace(/^"|"$/g, '').replace(/""/g, '"'); }); })); }).catch(oops);
+    };
+    document.getElementById('cpF').onsubmit = function (ev) { ev.preventDefault(); if (prev() || !picked().length) return; L = picked(); var all = document.getElementById('cpAll').checked, go = document.getElementById('cpGo'); go.disabled = true; go.textContent = 'Adding…';
       api('esgConBulk', { id: rid, all: all, people: L }).then(function (d) {
         CH[rid] = (CH[rid] || 0) + 1; if (d.reg) R[rid] = d.reg; M.closeModal(); if (S.id === rid) draw();
         var n = (d.reports || []).length, A = (d.reports || []).reduce(function (a, x) { return a + x.added; }, 0), U = (d.reports || []).reduce(function (a, x) { return a + x.updated; }, 0);
