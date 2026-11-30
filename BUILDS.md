@@ -435,4 +435,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 424 | 1.0.424| 2026-11-30 14:23| esg-con-grid| `35a9b64` | ESG consultants: on the power and interest grid, email required, in the @ list; Bumi's team (#199) |
 | 425 | 1.0.425| 2026-11-30 14:43| db-quiet| `87517a9` | Database: the sample-data safety check runs once a day, not every 15 minutes (#200) |
 | 426 | 1.0.426| 2026-11-30 14:58| blobs-first| `db204fa` | Storage: Netlify Blobs first, the database second (nightly backup and emergency reads) (#201) |
-| 427 | 1.0.427 | 2026-11-30 15:17 | pc-backup | _this commit_ | _see git log_ |
+| 427 | 1.0.427| 2026-11-30 15:17| pc-backup| `de2808e` | Daily backup to your computer (11 pm), size check; a missing project plan can be set up again (#202) |
+| 428 | 1.0.428 | 2026-11-30 15:38 | data-menu | _this commit_ | _see git log_ |

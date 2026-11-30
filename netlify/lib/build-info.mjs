@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 427,
+  "build": 428,
   "commit": "",
-  "branch": "pc-backup",
+  "branch": "data-menu",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-11-30 15:17",
+  "builtAt": "2026-11-30 15:38",
   "site": ""
 };
