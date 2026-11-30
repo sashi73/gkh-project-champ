@@ -988,6 +988,10 @@ try {
             await pg.click('.bumi-x'); await pg.waitForTimeout(700); const champBack = await pg.evaluate(() => { const c = document.getElementById('cgBtn'); return !c || getComputedStyle(c).visibility !== 'hidden'; });
             await pg.evaluate(() => { location.hash = '#pmo'; }); await pg.waitForTimeout(600); await pg.mouse.click(5, 300); await pg.keyboard.type('bumi'); await pg.waitForTimeout(500); const notHere = await pg.evaluate(() => !document.querySelector('.bumi'));
             await pg.evaluate(() => { try { localStorage.removeItem('champ-bumi-pos'); } catch (e) {} }); await pg.goBack(); await pg.waitForTimeout(800);
+            { const tts = []; const on = (r) => { if (/\/\.netlify\/functions\/tts$/.test(r.url())) tts.push(r.postData() || ''); }; pg.on('request', on);
+              await pg.evaluate(() => { try { localStorage.setItem('champ-bumi-mute', '0'); } catch (e) {} if (window.MBS.bumi) window.MBS.bumi.show(); }); await pg.waitForTimeout(1800);
+              pg.off('request', on); await pg.evaluate(() => { try { localStorage.setItem('champ-bumi-mute', '1'); } catch (e) {} if (window.MBS.bumi) window.MBS.bumi.hide(); }); await pg.waitForTimeout(600);
+              if (!tts.some((b) => /"female":true/.test(b) && /"lang":"en"/.test(b))) errs.push('Bumi did not ask for her (female) voice: ' + JSON.stringify(tts).slice(0, 200)); }
             if (!champHid || !moved || !champBack || !notHere) errs.push('Bumi on ESG only, Champ hidden, drag: ' + JSON.stringify({ champHid, moved, r0, r1, champBack, notHere }));
             if (!bm.on || !bm.img || !/ESG audit lead/.test(bm.text) || JSON.stringify(bm.calls) !== '[true,true,true,false]' || !bGone || !bBack) errs.push('Bumi: ' + JSON.stringify([bm, bGone, bBack])); }
           { const hasB = await pg.evaluate(() => !!document.getElementById('esgProjNew')); if (!hasB) errs.push('no Run as a project button');

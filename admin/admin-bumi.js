@@ -63,7 +63,7 @@
       zh: '你好，我是 Bumi，你的 ESG 审计负责人。我和我的团队正在幕后工作' + (org ? '（' + org + '）' : '') + '：我们会把每一个数字与 Sustainability Vault 里的证据逐一核对。如果某个数字没有证据支持，我会通知负责的顾问。我们先看哪里？',
       es: 'Hola, soy Bumi, tu líder de auditoría ESG. Mi equipo y yo trabajamos entre bastidores' + (org ? ' en ' + org : '') + ': revisamos cada cifra y la comparamos con la evidencia del Sustainability Vault. Si una cifra no tiene respaldo, aviso al consultor responsable. ¿Por dónde empezamos?'
     };
-    return T[lang()] || T.en;
+    hello.ready = !!T[lang()] && lang() !== 'en'; return T[lang()] || T.en;
   }
 
   function css() {
@@ -117,34 +117,66 @@
     document.head.appendChild(st);
   }
 
-  function stopVoice() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
-  // a friendly voice in her language (a female voice where the computer has one)
+  // 🌐 everything she says is in the console language: her words are written in English and translated (the same translator as Champ)
+  function tr(text) {
+    var l = lang(); if (l === 'en' || !(window.ChampI18n && window.ChampI18n.strings)) return Promise.resolve(text);
+    return window.ChampI18n.strings([text], l).then(function (m) { return (m && m[String(text).trim()]) || text; }).catch(function () { return text; });
+  }
+  // 🔊 her voice: Azure's female voice in the console language (the same service as Champ's voice), read in short parts so she starts at once;
+  //  if Azure does not answer, the computer's own voice in that language; Kinyarwanda has no voice yet, so she writes only
+  var VA = { audio: null, n: 0 }, NOVOICE = { rw: 1 };
+  function stopVoice() { VA.n++; if (VA.audio) { try { VA.audio.pause(); } catch (e) {} VA.audio = null; } try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
+  function parts(text) {
+    var out = [], cur = ''; String(text).replace(/\s+/g, ' ').trim().replace(/([^0-9][.!?…。！？])\s*/g, '$1\n').split('\n').forEach(function (sn) {
+      sn = sn.trim(); if (!sn) return;
+      while (sn.length > 380) { var cut = sn.lastIndexOf(', ', 380); cut = cut > 120 ? cut + 1 : 380; if (cur) { out.push(cur); cur = ''; } out.push(sn.slice(0, cut).trim()); sn = sn.slice(cut).trim(); }
+      if ((cur + ' ' + sn).trim().length > 380) { if (cur) out.push(cur); cur = sn; } else cur = (cur + ' ' + sn).trim(); });
+    if (cur) out.push(cur); return out.slice(0, 30);
+  }
   function voiceFor(l) {
     var V = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
     var mine = V.filter(function (v) { return String(v.lang || '').toLowerCase().indexOf(l) === 0; });
-    return mine.filter(function (v) { return /female|woman|samantha|zira|aria|jenny|libby|natasha|siti|kalpana|veena|google uk english female|tingting|xiaoxiao|helena|paulina|sonia|neerja/i.test(v.name); })[0] || mine[0] || null;
+    return mine.filter(function (v) { return /female|woman|samantha|zira|aria|jenny|libby|natasha|siti|kalpana|veena|google uk english female|tingting|xiaoxiao|helena|paulina|sonia|neerja|yasmin|gadis|pallavi/i.test(v.name); })[0] || mine[0] || null;
+  }
+  function talking(on) { if (S.el) { if (on) S.el.classList.add('talking'); else if (!S.typing) S.el.classList.remove('talking'); } }
+  function browserSpeak(text, n) {   // the backup: the computer's own voice, if it has one for this language
+    if (n !== VA.n || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return talking(false);
+    var l = lang(), u = new SpeechSynthesisUtterance(text), v = voiceFor(l);
+    if (!v && l !== 'en') return talking(false);
+    if (v) u.voice = v; u.lang = v ? v.lang : 'en-AU'; u.rate = 1.02; u.pitch = 1.15;
+    u.onstart = function () { talking(true); }; u.onend = u.onerror = function () { talking(false); };
+    try { speechSynthesis.speak(u); } catch (e) { talking(false); }
   }
   function speak(text) {
-    stopVoice(); if (muted() || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
-    var l = lang(), u = new SpeechSynthesisUtterance(text), v = voiceFor(l);
-    if (!v && l !== 'en') return false;   // no voice for that language on this computer: she types only
-    if (v) u.voice = v; u.lang = v ? v.lang : 'en-AU'; u.rate = 1.02; u.pitch = 1.15;
-    u.onstart = function () { if (S.el) S.el.classList.add('talking'); };
-    u.onend = u.onerror = function () { if (S.el && !S.typing) S.el.classList.remove('talking'); };
-    try { speechSynthesis.speak(u); } catch (e) { return false; }
-    return true;
+    stopVoice(); if (muted() || !text || NOVOICE[lang()]) return false;
+    var n = VA.n, l = lang(), list = parts(text), got = [];
+    var get = function (i) { return got[i] || (got[i] = fetch('/.netlify/functions/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: list[i], lang: l, female: true }) })
+      .then(function (r) { if (!r.ok) throw new Error('no voice'); return r.blob(); })); };
+    var play = function (i) {
+      if (n !== VA.n) return; if (i >= list.length) { VA.audio = null; return talking(false); }
+      get(i).then(function (bl) {
+        if (n !== VA.n) return; if (i + 1 < list.length) get(i + 1).catch(function () {});   // the next part, while this one plays
+        var a = new Audio(URL.createObjectURL(bl)); VA.audio = a; talking(true);
+        a.onended = function () { if (n === VA.n) play(i + 1); }; a.onerror = function () { browserSpeak(list.slice(i).join(' '), n); };
+        var pr = a.play(); if (pr && pr.catch) pr.catch(function () { browserSpeak(list.slice(i).join(' '), n); });
+      }, function () { browserSpeak(list.slice(i).join(' '), n); });
+    };
+    play(0); return true;
   }
-  // she types her words out (she sways and the halo glows while she talks)
-  function say(text) {
-    if (!S.el) return; var t = S.el.querySelector('.bumi-t'), i = 0, gen = ++S.typing;
-    S.el.classList.add('talking'); var voiced = speak(text);
-    (function step() {
-      if (!S.el || gen !== S.typing) return;
-      i = Math.min(text.length, i + (text.charCodeAt(i) > 0x2E80 ? 1 : 2));
-      t.innerHTML = esc(text.slice(0, i)) + '<span class="cur"></span>';
-      if (i < text.length) setTimeout(step, 22);
-      else { t.innerHTML = esc(text); S.typing = 0; if (!voiced || !window.speechSynthesis || !speechSynthesis.speaking) S.el.classList.remove('talking'); }
-    })();
+  // she types her words out in the console language (she sways and the halo glows while she talks)
+  function say(text, ready) {   // ready: already in the console language (her hand-written greetings)
+    if (!S.el) return; var gen = S.sayGen = (S.sayGen || 0) + 1; S.el.classList.add('talking');
+    (ready ? Promise.resolve(text) : tr(text)).then(function (txt) {
+      if (!S.el || gen !== S.sayGen) return; var t = S.el.querySelector('.bumi-t'), i = 0, g = ++S.typing;
+      speak(txt);
+      (function step() {
+        if (!S.el || g !== S.typing) return;
+        i = Math.min(txt.length, i + (txt.charCodeAt(i) > 0x2E80 ? 1 : 2));
+        t.innerHTML = esc(txt.slice(0, i)) + '<span class="cur"></span>';
+        if (i < txt.length) setTimeout(step, 22);
+        else { t.innerHTML = esc(txt); S.typing = 0; if (!VA.audio && !(window.speechSynthesis && speechSynthesis.speaking)) talking(false); }
+      })();
+    });
   }
 
   var onEsg = function () { return /^#esg(\/|$)/.test(location.hash); };
@@ -152,7 +184,7 @@
     ctx = ctx || {};
     if (!onEsg()) { if (M.toast) M.toast('🌍 Bumi works in ESG & Sustainability: open it, then call her there.'); return; }
     css();
-    if (S.el) { S.el.classList.remove('bumi-out'); say(hello(ctx)); S.el.querySelector('.bumi-x').focus(); return; }   // already here: she greets again
+    if (S.el) { S.el.classList.remove('bumi-out'); say(hello(ctx), hello.ready); S.el.querySelector('.bumi-x').focus(); return; }   // already here: she greets again
     var who = S.who = pick(lang(), S.last);
     if (!who) { if (M.toast) M.toast('Bumi\'s ' + (LANG[lang()] === 'malay' ? 'Malay' : 'this language\'s') + ' render is not ready yet.'); return; }
     S.last = who.id;
@@ -173,8 +205,8 @@
     setTimeout(function () { if (S.el === el) { el.classList.remove('bumi-in'); el.classList.add('bumi-idle'); } }, 1150);
     el.querySelector('.bumi-x').onclick = hide;
     el.querySelector('.bumi-snd').onclick = function () { var m = !muted(); try { localStorage.setItem('champ-bumi-mute', m ? '1' : '0'); } catch (e) {} this.textContent = m ? '🔇' : '🔊'; this.title = m ? 'Let Bumi speak aloud' : 'Mute Bumi'; this.setAttribute('aria-label', m ? 'Turn Bumi\'s voice on' : 'Mute Bumi'); if (m) { stopVoice(); if (!S.typing) el.classList.remove('talking'); } };
-    el.querySelector('.bumi-av').onclick = function () { if (el._moved) { el._moved = false; return; } say(hello(ctx)); };   // tap her to hear her again (not after a drag)
-    setTimeout(function () { if (S.el === el) say(hello(ctx)); }, 700);
+    el.querySelector('.bumi-av').onclick = function () { if (el._moved) { el._moved = false; return; } say(hello(ctx), hello.ready); };   // tap her to hear her again (not after a drag)
+    setTimeout(function () { if (S.el === el) say(hello(ctx), hello.ready); }, 700);
     setTimeout(function () { var x = el.querySelector('.bumi-x'); if (x) x.focus({ preventScroll: true }); }, 750);
   }
   // with frames: she opens her mouth in turn while talking, and blinks every few seconds
