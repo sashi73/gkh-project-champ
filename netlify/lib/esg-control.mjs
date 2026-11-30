@@ -15,7 +15,7 @@ const key = (id) => 'esgctl:' + id;
 
 export const KINDS = ['stk', 'raid', 'lessons', 'con'];
 // 🧑‍💼 consultants: the people doing the work internally, and the parts of the report each one covers
-export const CON_AREAS = { env: 'Environmental', soc: 'Social', gov: 'Governance', avoid: 'Carbon avoidance and credits', scope3: 'Scope 3', setup: 'Setup', vault: 'Sustainability Vault (evidence)' };
+export const CON_AREAS = { env: 'Environmental', soc: 'Social', gov: 'Governance', avoid: 'Carbon avoidance and credits', scope3: 'Scope 3', setup: 'Setup', vault: 'Sustainability Vault (evidence)', qa: 'QA (quality assurance)' };
 export const GROUPS = ['Investors and shareholders', 'Lenders and insurers', 'Board and executives', 'Employees and unions', 'Customers', 'Suppliers and contractors',
   'Communities', 'Indigenous peoples', 'Regulators and government', 'NGOs and civil society', 'Industry bodies', 'Rating agencies and assurers', 'Media', 'Other'];
 export const METHODS = ['Survey', 'Interview', 'Workshop', 'Meeting', 'AGM or investor call', 'Site visit', 'Grievance channel', 'Newsletter', 'Other'];
@@ -34,9 +34,9 @@ function clean(kind, b, old) {
   }
   if (kind === 'con') {
     const name = str(b.name, 120); if (!name) return { error: 'Type the consultant\'s name first.' };
-    const phone = str(b.phone, 40).replace(/\s+/g, ' '); if (phone && !/^\+\d{1,4}[\d\s-]{4,20}$/.test(phone)) return { error: 'Give the phone number with its country code, e.g. +61 412 345 678.' };
+    const phone = str(b.phone, 40).replace(/^\+\s+/, '+').replace(/\s+/g, ' ');   /* "+ 61 4…" → "+61 4…" */ if (phone && !/^\+\d{1,4}[\d\s-]{4,20}$/.test(phone)) return { error: 'Give the phone number with its country code, e.g. +61 412 345 678.' };
     const email = str(b.email, 160); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'That email address does not look right.' };
-    return { ...base, name, role: str(b.role, 120), areas: [...new Set((Array.isArray(b.areas) ? b.areas : []).filter((a) => CON_AREAS[a]))], email, phone };
+    return { ...base, name, kind: b.kind === 'Contractor' ? 'Contractor' : 'Consultant', role: str(b.role, 120), areas: [...new Set((Array.isArray(b.areas) ? b.areas : []).filter((a) => CON_AREAS[a]))], email, phone };
   }
   if (kind === 'raid') {
     const type = pick(b.type, ['R', 'A', 'I', 'D'], 'R'), title = str(b.title, 200); if (!title) return { error: 'Give the item a short title first.' };
@@ -101,6 +101,23 @@ export async function syncSponsor(id, o, by) {
     x.rev = (x.rev || 0) + 1; done = c; return x;
   }, empty);
   return done;
+}
+
+// 🧑‍💼 many consultants at once, into one report's list or every report's: matched by email (else name), so a person is updated, never doubled
+export async function conMerge(id, people, by) {
+  id = idOf(id); if (!(await entity(id))) return { error: 'This reporting entity was not found', code: 404 };
+  const C = []; for (const p of (Array.isArray(people) ? people : []).slice(0, 60)) { const c = clean('con', p || {}, null); if (c.error) return { error: (p && p.name ? p.name + ': ' : '') + c.error, code: 400 }; C.push(c); }
+  let added = 0, updated = 0;
+  const r = await kv.update(key(id), (x) => {
+    added = 0; updated = 0; x.con = x.con || [];
+    for (const c of C) {
+      const em = c.email.toLowerCase(), i = x.con.findIndex((y) => (em && String(y.email || '').toLowerCase() === em) || String(y.name || '').toLowerCase() === c.name.toLowerCase());
+      if (i >= 0) { x.con[i] = { ...x.con[i], ...c, id: x.con[i].id, by: x.con[i].by, at: x.con[i].at, editedAt: Date.now(), editedBy: str(by, 80) }; updated++; }
+      else if (x.con.length < MAX) { x.con.push({ ...c, by: str(by, 80), at: Date.now() }); added++; }
+    }
+    x.rev = (x.rev || 0) + 1; return x;
+  }, empty);
+  return { added, updated, reg: { ...empty(), ...r } };
 }
 
 export async function remove(id, kind, iid) {

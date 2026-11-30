@@ -74,9 +74,7 @@ function controlFrom(ctl, sponsor, start, by) {
   const stakeholders = stk.map((x, i) => ({ id: 's' + (i + 1), name: x.name, role: x.role || x.group || '', raci: x.raci || 'I', email: x.email || '', phone: x.phone || '' }));
   if (sponsor && !stakeholders.some((x) => x.name.toLowerCase() === sponsor.toLowerCase())) stakeholders.unshift({ id: 's0', name: sponsor, role: 'Sponsor', raci: 'A' });
   // the consultants doing the work: Responsible, with the parts of the report they cover
-  const AREAS = { env: 'Environmental', soc: 'Social', gov: 'Governance', avoid: 'Carbon avoidance and credits', scope3: 'Scope 3', setup: 'Setup', vault: 'Sustainability Vault' };
-  (ctl.con || []).slice(0, 40).forEach((x, i) => { if (stakeholders.some((y) => y.name.toLowerCase() === String(x.name).toLowerCase())) return;
-    stakeholders.push({ id: 'c' + (i + 1), name: x.name, role: str('Consultant' + (x.role ? ': ' + x.role : '') + ((x.areas || []).length ? ' (' + x.areas.map((a) => AREAS[a] || a).join(', ') + ')' : ''), 120), raci: 'R', email: x.email || '', phone: x.phone || '' }); });
+  (ctl.con || []).slice(0, 40).forEach((x, i) => { if (stakeholders.some((y) => y.name.toLowerCase() === String(x.name).toLowerCase())) return; stakeholders.push({ id: 'c' + (i + 1), ...conStk(x) }); });
   const R = (ctl.raid || []).filter((x) => !['Closed', 'Holds', 'Resolved', 'Delivered'].includes(x.status));
   const risks = R.filter((x) => x.type === 'R').map((x, i) => ({ id: 'r' + (i + 1), title: x.title, cause: x.detail || '', p: x.p || 3, i: x.i || 3, response: 'Mitigate', action: x.action || '', owner: x.owner || '', review: x.date || '', status: 'Open', raised: todayish }));
   const issues = R.filter((x) => x.type === 'I').map((x, i) => ({ id: 'i' + (i + 1), title: x.title, detail: x.detail || '', priority: x.priority || 'Medium', owner: x.owner || '', raised: todayish, due: x.date || '', status: x.status === 'In progress' ? 'In progress' : 'Open' }));
@@ -89,6 +87,25 @@ function controlFrom(ctl, sponsor, start, by) {
   if (!extDeps.length) STARTER.deps.forEach((r, i) => extDeps.push({ id: 'd' + (i + 1), title: r[0], kind: r[1], party: '', need: W(10), owner: '', status: 'Waiting', raised: start }));
   const lessons = (ctl.lessons || []).slice(0, 60).map((x, i) => ({ id: 'l' + (i + 1), title: x.title || str(x.what, 120), category: 'ESG', phase: '', impact: x.kind === 'Went well' ? 'positive' : 'negative', what: x.what || '', cause: x.cause || '', rec: x.next || '', status: 'Draft', reuse: true, source: 'manual' }));
   return { stakeholders, risks, issues, assumptions, extDeps, lessons, from };
+}
+
+// a consultant (or contractor) as a project stakeholder: Responsible, with the parts of the report they cover
+const AREAS = { env: 'Environmental', soc: 'Social', gov: 'Governance', avoid: 'Carbon avoidance and credits', scope3: 'Scope 3', setup: 'Setup', vault: 'Sustainability Vault', qa: 'QA' };
+function conStk(x) { return { name: x.name, role: str((x.kind || 'Consultant') + (x.role ? ': ' + x.role : '') + ((x.areas || []).length ? ' (' + x.areas.map((a) => AREAS[a] || a).join(', ') + ')' : ''), 120), raci: 'R', email: x.email || '', phone: x.phone || '' }; }
+// 🔁 the report's consultants into its project's stakeholders (added or updated, matched by email, else name); nothing when there is no project
+export async function syncConsultants(eid, by) {
+  const L = await linkOf(eid); if (!L || !L.core) return null;
+  const Pl = await import('./plan.mjs'), EC = await import('./esg-control.mjs'), plan = await Pl.get(L.core); if (!plan) return null;
+  const con = ((await EC.get(eid).catch(() => ({}))) || {}).con || []; if (!con.length) return { core: L.core, added: 0, updated: 0 };
+  const S0 = plan.stakeholders = plan.stakeholders || []; let added = 0, updated = 0;
+  for (const x of con) {
+    const em = String(x.email || '').toLowerCase(), i = S0.findIndex((y) => (em && String(y.email || '').toLowerCase() === em) || String(y.name || '').toLowerCase() === String(x.name).toLowerCase()), st = conStk(x);
+    if (i >= 0) { const was = JSON.stringify(S0[i]); S0[i] = { ...S0[i], ...st, raci: S0[i].raci || 'R' }; if (JSON.stringify(S0[i]) !== was) updated++; }
+    else { S0.push({ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...st }); added++; }
+  }
+  if (!added && !updated) return { core: L.core, added, updated };
+  const r = await Pl.save(L.core, plan, plan.rev, by);
+  return r && r.conflict ? { core: L.core, error: 'Someone was editing the project: try again.' } : { core: L.core, added, updated };
 }
 
 export async function linkOf(eid) { return (await kv.get('esgproj:' + eid).catch(() => null)) || null; }

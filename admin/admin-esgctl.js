@@ -101,25 +101,57 @@
   }
 
   /* ---------- 🧑‍💼 Consultants: the people doing the work internally, and the parts of the report each covers ---------- */
-  var CON_AREAS = [['env', 'Environmental'], ['soc', 'Social'], ['gov', 'Governance'], ['avoid', 'Carbon avoidance and credits'], ['scope3', 'Scope 3'], ['setup', 'Setup'], ['vault', 'Sustainability Vault (evidence)']];
+  var CON_AREAS = [['env', 'Environmental'], ['soc', 'Social'], ['gov', 'Governance'], ['avoid', 'Carbon avoidance and credits'], ['scope3', 'Scope 3'], ['setup', 'Setup'], ['vault', 'Sustainability Vault (evidence)'], ['qa', 'QA (quality assurance)']];
   var DIAL = [['Australia', '+61'], ['Malaysia', '+60'], ['Singapore', '+65'], ['Indonesia', '+62'], ['New Zealand', '+64'], ['Papua New Guinea', '+675'], ['Thailand', '+66'], ['Philippines', '+63'], ['Vietnam', '+84'], ['Brunei', '+673'],
     ['India', '+91'], ['Sri Lanka', '+94'], ['China', '+86'], ['Hong Kong', '+852'], ['Japan', '+81'], ['United Arab Emirates', '+971'], ['Saudi Arabia', '+966'], ['Qatar', '+974'], ['Oman', '+968'], ['Bahrain', '+973'], ['Kuwait', '+965'], ['Jordan', '+962'], ['Iran', '+98'],
     ['Rwanda', '+250'], ['Kenya', '+254'], ['Uganda', '+256'], ['Tanzania', '+255'], ['Nigeria', '+234'], ['South Africa', '+27'], ['United Kingdom', '+44'], ['Malta', '+356'], ['Germany', '+49'], ['United States or Canada', '+1']];
   var areaName = function (k) { var a = CON_AREAS.filter(function (x) { return x[0] === k; })[0]; return a ? a[1] : k; };
   function conHtml() {
     var L = reg().con;
-    return '<section class="card ec-con"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">🧑‍💼 Consultants</h3><span class="muted" style="font-size:13px">The people assigned to do the work internally, and the parts of the report each one covers.</span><span class="sp"></span><button type="button" class="btn btn-sm btn-gold" data-con-add>＋ Add consultant</button></div>' +
+    return '<section class="card ec-con"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">🧑‍💼 Consultants</h3><span class="muted" style="font-size:13px">The people assigned to do the work internally, and the parts of the report each one covers.</span><span class="sp"></span><button type="button" class="btn btn-sm" data-con-paste title="Paste several people at once, for this report or every report">📋 Paste a list</button><button type="button" class="btn btn-sm btn-gold" data-con-add>＋ Add consultant</button></div>' +
       (L.length ? '<div class="table-wrap"><table class="rt rd-tab"><thead><tr><th>Name</th><th>Role</th><th>Assigned to</th><th>Email</th><th>Phone</th><th></th></tr></thead><tbody>' + L.map(function (x) {
-        return '<tr><td><b class="rd-ti">' + esc(x.name) + '</b></td><td>' + esc(x.role || '') + '</td><td>' + ((x.areas || []).length ? (x.areas || []).map(function (a) { return '<span class="ec-area">' + esc(areaName(a)) + '</span>'; }).join(' ') : '<span class="muted">Not assigned yet</span>') + '</td>' +
+        return '<tr><td><b class="rd-ti">' + esc(x.name) + '</b>' + (x.kind === 'Contractor' ? '<small class="rd-de">Contractor</small>' : '') + '</td><td>' + esc(x.role || '') + '</td><td>' + ((x.areas || []).length ? (x.areas || []).map(function (a) { return '<span class="ec-area">' + esc(areaName(a)) + '</span>'; }).join(' ') : '<span class="muted">Not assigned yet</span>') + '</td>' +
           '<td>' + (x.email ? '<a href="mailto:' + esc(x.email) + '">' + esc(x.email) + '</a>' : '') + '</td><td class="nowrap">' + (x.phone ? '<a href="tel:' + esc(String(x.phone).replace(/[\s-]/g, '')) + '">' + esc(x.phone) + '</a>' : '') + '</td><td class="nowrap"><button type="button" class="btn btn-sm" data-con-ed="' + esc(x.id) + '">Edit</button></td></tr>'; }).join('') + '</tbody></table></div>'
       : '<div class="empty rd-empty">No consultants yet. Add the people doing the work, and tick the parts of the report each one covers.</div>') + '</section>';
+  }
+  // 📋 many people at once: one per line, Name | Type | Role | Areas | Email | Phone (tabs, | or ; between them)
+  function areasOf(t) { t = ' ' + String(t || '').toLowerCase() + ' '; var A = [];
+    [['env', /\benv|\be\b/], ['soc', /\bsoc|\bs\b/], ['gov', /\bgov|\bg\b/], ['avoid', /carbon|avoid|credit/], ['scope3', /scope\s*3/], ['setup', /set\s*up/], ['vault', /vault|evidence/], ['qa', /\bqa\b|quality/]].forEach(function (r) { if (r[1].test(t)) A.push(r[0]); }); return A; }
+  function parseCon(txt) {
+    return String(txt || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
+      var c = l.split(/\t|\s*\|\s*|\s*;\s*/).map(function (x) { return x.trim(); });
+      if (/^name$/i.test(c[0])) return null;   // a header row
+      var kind = /contractor/i.test(c[1] || '') ? 'Contractor' : 'Consultant', ph = String(c[5] || '').replace(/^\+\s+/, '+').trim();
+      return { name: c[0] || '', kind: kind, role: c[2] || '', areas: areasOf(c[3]), email: c[4] || '', phone: ph };
+    }).filter(Boolean);
+  }
+  function conPaste() {
+    var rid = S.id;
+    M.modal('<h2>📋 Paste a list of consultants</h2><p class="muted" style="margin:-4px 0 10px">One person per line: <b>Name | Type | Role | Areas | Email | Phone</b> (tabs or ; work too, so you can paste from a spreadsheet). Type is Consultant or Contractor. Areas: Setup, E, S, G, Carbon avoidance and credits, Scope 3, Vault, QA. Phone with its country code, e.g. +61 412 345 678. Someone already listed (same email or name) is updated, not added twice.</p>' +
+      '<form id="cpF" class="champ-form"><textarea id="cpT" rows="8" style="width:100%;font-family:inherit" placeholder="Jane Lee | Consultant | Environmental lead | E, Carbon avoidance and credits | jane@example.com | +61 412 345 678"></textarea>' +
+      '<div id="cpPrev" style="margin:10px 0"></div><label class="sc-cb"><input type="checkbox" id="cpAll" checked> Add them to <b>every ESG report</b> (and the project of any report run as a project), not only this one</label>' +
+      '<div class="actions"><button type="button" class="btn" data-close>Cancel</button> <button class="btn btn-gold" type="submit" id="cpGo">Add them</button></div></form>');
+    var T = document.getElementById('cpT'), P = document.getElementById('cpPrev'), L = [];
+    var prev = function () { L = parseCon(T.value); var bad = 0;
+      P.innerHTML = L.length ? '<div class="table-wrap"><table class="rt rd-tab"><thead><tr><th>Name</th><th>Type</th><th>Role</th><th>Areas</th><th>Email</th><th>Phone</th></tr></thead><tbody>' + L.map(function (x) {
+        var okP = !x.phone || /^\+\d{1,4}[\d\s-]{4,20}$/.test(x.phone), okE = !x.email || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email); if (!x.name || !okP || !okE) bad++;
+        return '<tr><td>' + (x.name ? esc(x.name) : '<span class="rd-late">Name missing</span>') + '</td><td>' + esc(x.kind) + '</td><td>' + esc(x.role) + '</td><td>' + (x.areas.length ? x.areas.map(function (a) { return '<span class="ec-area">' + esc(areaName(a)) + '</span>'; }).join(' ') : '<span class="muted">none found</span>') + '</td>' +
+          '<td' + (okE ? '' : ' class="rd-late"') + '>' + esc(x.email) + '</td><td class="nowrap' + (okP ? '' : ' rd-late') + '">' + esc(x.phone) + (okP ? '' : ' (add the country code)') + '</td></tr>'; }).join('') + '</tbody></table></div>' + (bad ? '<p class="rd-late" style="margin:6px 0 0">' + bad + ' line' + (bad > 1 ? 's need' : ' needs') + ' fixing (in red) before they can be added.</p>' : '') : '';
+      document.getElementById('cpGo').disabled = !L.length || bad > 0; return bad; };
+    T.oninput = prev; prev(); setTimeout(function () { T.focus(); }, 30);
+    document.getElementById('cpF').onsubmit = function (ev) { ev.preventDefault(); if (prev() || !L.length) return; var all = document.getElementById('cpAll').checked, go = document.getElementById('cpGo'); go.disabled = true; go.textContent = 'Adding…';
+      api('esgConBulk', { id: rid, all: all, people: L }).then(function (d) {
+        CH[rid] = (CH[rid] || 0) + 1; if (d.reg) R[rid] = d.reg; M.closeModal(); if (S.id === rid) draw();
+        var n = (d.reports || []).length, A = (d.reports || []).reduce(function (a, x) { return a + x.added; }, 0), U = (d.reports || []).reduce(function (a, x) { return a + x.updated; }, 0);
+        toast(L.length + ' people: ' + A + ' added and ' + U + ' updated across ' + n + ' report' + (n === 1 ? '' : 's') + (d.projects ? ', and ' + d.projects + ' project' + (d.projects === 1 ? '' : 's') + '\' stakeholders' : ''));
+      }).catch(function (e) { go.disabled = false; go.textContent = 'Add them'; fail(e); }); };
   }
   function conEdit(cid) {
     var rid = S.id, x = cid ? reg().con.filter(function (y) { return y.id === cid; })[0] : null, ph = String((x && x.phone) || ''), m = ph.match(/^(\+\d{1,4})\s*(.*)$/);
     var ctry = ((M.esg && M.esg.state && (M.esg.state().e || {}).org) || {}).country || '', d0 = (DIAL.filter(function (d) { return d[0] === ctry; })[0] || DIAL[0])[1];
     var code = m ? m[1] : d0, num = m ? m[2] : ph, areas = (x && x.areas) || [];
     M.modal('<h2>' + (x ? 'Edit consultant' : 'Add a consultant') + '</h2><form id="conF" class="champ-form">' +
-      '<label>Name<input name="name" maxlength="120" required value="' + esc((x && x.name) || '') + '"></label><label>Role<input name="role" maxlength="120" placeholder="e.g. Lead ESG consultant, Carbon analyst" value="' + esc((x && x.role) || '') + '"></label>' +
+      '<label>Name<input name="name" maxlength="120" required value="' + esc((x && x.name) || '') + '"></label><label>Type<select name="kind"><option>Consultant</option><option' + (x && x.kind === 'Contractor' ? ' selected' : '') + '>Contractor</option></select></label><label>Role<input name="role" maxlength="120" placeholder="e.g. Lead ESG consultant, Carbon analyst" value="' + esc((x && x.role) || '') + '"></label>' +
       '<fieldset class="ec-areas"><legend>Assigned to</legend>' + CON_AREAS.map(function (a) { return '<label class="sc-cb"><input type="checkbox" name="area" value="' + a[0] + '"' + (areas.indexOf(a[0]) >= 0 ? ' checked' : '') + '> ' + esc(a[1]) + '</label>'; }).join('') + '</fieldset>' +
       '<label>Email<input type="email" name="email" maxlength="160" value="' + esc((x && x.email) || '') + '"></label>' +
       '<label for="conNum">Contact number</label><div class="row" style="gap:6px"><select name="code" aria-label="Country code" style="max-width:200px">' + DIAL.map(function (d) { return '<option value="' + d[1] + '"' + (d[1] === code ? ' selected' : '') + '>' + esc(d[0]) + ' (' + d[1] + ')</option>'; }).join('') +
@@ -128,7 +160,7 @@
     var f = document.getElementById('conF'); setTimeout(function () { f.elements.name.focus(); }, 30);
     var done = function (d, msg) { CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; if (document.getElementById('conF') === f) M.closeModal(); toast(msg); if (S.id === rid) draw(); };
     f.onsubmit = function (ev) { ev.preventDefault(); var E0 = f.elements, n0 = E0.num.value.replace(/^0+(?=\d)/, '').trim();   // a leading 0 (trunk prefix) is dropped after the country code
-      var it = { id: x ? x.id : '', name: E0.name.value.trim(), role: E0.role.value.trim(), email: E0.email.value.trim(), phone: n0 ? E0.code.value + ' ' + n0 : '', areas: [].filter.call(f.querySelectorAll('[name=area]'), function (c) { return c.checked; }).map(function (c) { return c.value; }) };
+      var it = { id: x ? x.id : '', name: E0.name.value.trim(), kind: E0.kind.value, role: E0.role.value.trim(), email: E0.email.value.trim(), phone: n0 ? E0.code.value + ' ' + n0 : '', areas: [].filter.call(f.querySelectorAll('[name=area]'), function (c) { return c.checked; }).map(function (c) { return c.value; }) };
       var btn = f.querySelector('[type=submit]'); btn.disabled = true;
       api('esgCtlSave', { id: rid, kind: 'con', item: it }).then(function (d) { done(d, x ? 'Saved' : 'Added'); }).catch(function (e) { btn.disabled = false; fail(e); }); };
     var del = document.getElementById('conDel');
@@ -341,6 +373,7 @@
   }
 
   function wire(b) {
+    b.querySelectorAll('[data-con-paste]').forEach(function (x) { x.onclick = conPaste; });
     b.querySelectorAll('[data-con-add]').forEach(function (x) { x.onclick = function () { conEdit(''); }; });
     b.querySelectorAll('[data-con-ed]').forEach(function (x) { x.onclick = function () { conEdit(x.getAttribute('data-con-ed')); }; });
     b.querySelectorAll('[data-ec-add]').forEach(function (x) { x.onclick = function () { var d = x.closest('details'); if (d) d.open = false; edit('', x.getAttribute('data-ec-add')); }; });

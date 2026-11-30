@@ -396,6 +396,14 @@ async function handle(req, context) {
       case 'esgGet': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
         const [st, rp, pj] = await Promise.all([E.lastDoc(e.id, 'statement'), E.lastDoc(e.id, 'report'), import('../lib/esg-project.mjs').then((m) => m.linkOf(e.id)).catch(() => null)]);
         return out(200, { entity: e, calc: E.compute(e), cover: E.coverage(e).by, docs: { statement: st, report: rp }, project: pj && pj.core ? { core: pj.core, name: pj.name } : null }); }
+      case 'esgConBulk': {   // 🧑‍💼 consultants and contractors for one ESG report, or every one (and their projects' stakeholders)
+        if (ctx.scope || !(ctx.owner || ['CEO', 'CFO', 'PMO Director'].includes(ctx.role))) return bad('Adding consultants to every report is for the super user, the CEO, the CFO and the PMO Director.', 403);
+        const E = await import('../lib/esg.mjs'), EC = await import('../lib/esg-control.mjs'), EP = await import('../lib/esg-project.mjs');
+        const ids = body.all ? (await E.list()).map((x) => x.id) : [clean(body.id, 24)];
+        const out1 = []; for (const id of ids.slice(0, 200)) { const r = await EC.conMerge(id, body.people, by); if (r.error) return bad(r.error, r.code || 400);
+          const pj = await EP.syncConsultants(id, by).catch((e) => ({ error: e.message })); out1.push({ id, added: r.added, updated: r.updated, project: pj }); if (id === clean(body.id, 24)) out1.reg = r.reg; }
+        await A.audit(who, `ESG: ${(body.people || []).length} consultants added or updated in ${ids.length} report${ids.length === 1 ? '' : 's'}`).catch(() => {});
+        return out(200, { reports: out1, reg: out1.reg || null, projects: out1.filter((x) => x.project && x.project.core && !x.project.error).length }); }
       case 'esgProjectSetup': {   // 📋 the ESG report run as a project: program, plan, costs, billing and Control tabs in one step
         if (ctx.scope || ctx.pgm || !(ctx.owner || ctx.role === 'CFO')) return bad('Setting up the ESG project (with its costing and billing) is for the super user and the CFO.', 403);
         const EP = await import('../lib/esg-project.mjs'), r = await EP.setup(clean(body.id, 24), body, by); if (r.error) return bad(r.error, r.code || 400);
