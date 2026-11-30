@@ -65,6 +65,10 @@
       '.tc .panel{padding:14mm 10mm}.tc h2{font-size:52pt;font-weight:900;text-transform:uppercase;letter-spacing:-.04em;margin-bottom:6mm}.tc li{border-top:.4mm solid #000;border-bottom:0}.tc li b{font-weight:900}.op .pic{position:absolute;left:0;right:0;top:0;height:170mm;background-size:cover;background-position:center}.op h2{position:absolute;left:10mm;top:180mm;font-size:44pt;font-weight:900;text-transform:uppercase;letter-spacing:-.04em;line-height:.9;width:185mm}.op .hl{position:absolute;left:10mm;top:166mm;background:#ffd400;font-weight:800;padding:1mm 3mm;font-size:9pt}.op .bl{position:absolute;left:10mm;top:250mm;width:150mm;font-weight:600}' +
       '.ch .tab{padding:14mm 10mm 4mm;border-bottom:1.4mm solid #000;margin:0 10mm;padding-left:0}.ch .tab h2{font-size:30pt;font-weight:900;text-transform:uppercase;letter-spacing:-.03em;line-height:.95}.ch .tab small{display:inline-block;background:#ffd400;font-weight:800;font-size:7.5pt;padding:.5mm 2mm;margin-bottom:2mm}.body{padding-left:10mm;padding-right:10mm}';
     if (dark) c += '.pg{background:#0a1020}';
+    // the contents link to their pages; the report's name in the footer sits left, the page number (paginate) right, bigger and bold
+    c += '.toc li>a{display:flex;align-items:baseline;gap:3mm;flex:1;min-width:0;color:inherit;text-decoration:none}.toc li.pt>a{display:block}.ft{right:auto;left:14mm}' +
+      '.ch .body{-webkit-box-decoration-break:clone;box-decoration-break:clone}.mgpn{position:absolute;right:10mm;z-index:5;font:800 11pt/1 var(--hf);color:#111;background:rgba(255,255,255,.92);border-radius:2mm;padding:1.2mm 2.6mm;box-shadow:0 .3mm 1.2mm rgba(0,0,0,.18)}' +
+      '@media screen{.mgpn{display:none}}.mg-measure .pg{margin:0!important;box-shadow:none!important}';
     return c;
   }
 
@@ -89,7 +93,7 @@
   function build(D, st, P, md, WD) {
     P = P || { ch: {} }; var o = [], fill = function (u) { return u ? 'background-image:url(' + u + ')' : 'background:var(--grad)'; }, ART = D._art || {};
     var cover = P.cover || (ART.cover && ART.cover.url) || '', yr = (String(D.subtitle || '').match(/(FY)?\d{4}/) || [''])[0], name = D.title || '';
-    var foot = function (n) { return '<div class="ft">' + esc(D.footer || '') + (n ? ' · ' + n : '') + '</div>'; };
+    var foot = function () { return D.footer ? '<div class="ft">' + esc(D.footer) + '</div>' : ''; };   // the page number is on every page (paginate)
     if (st === 'national') o.push('<section class="pg cv"><div class="ph" style="' + fill(cover) + '"></div><div class="band"></div><div class="org">' + esc(name) + '</div><h1>' + esc(D.kicker || 'Sustainability Report') + (yr ? '<br>' + esc(yr) : '') + '</h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
     else if (st === 'horizon') o.push('<section class="pg cv"><div class="ph" style="' + fill(cover) + '"></div><div class="diag"></div><div class="org">' + esc(name) + '</div><h1>' + esc(D.kicker || 'ESG Report') + (yr ? '<br>' + esc(yr) : '') + '</h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
     else if (st === 'canopy') o.push('<section class="pg cv"><div class="arch" style="' + fill(cover) + '"></div><div class="org">' + esc(name) + '</div><h1>' + esc(D.kicker || 'ESG Report') + (yr ? ' ' + esc(yr) : '') + '</h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
@@ -100,7 +104,7 @@
     o[0] = o[0].replace(/<\/section>$/, cvExtra + '</section>');   // the cover keeps its notes (draft, narrative version)
     var chs = D.chapters || [];
     if (D.toc !== false) {
-      var tocL = chs.map(function (ch) { return ch.divider ? '<li class="pt">' + esc((ch.part ? ch.part + ': ' : '') + ch.title) + '</li>' : '<li><span>' + esc(ch.title) + '</span><i></i><b>' + esc(String(ch.no || '').padStart(2, '0')) + '</b></li>'; }).join('');
+      var tocL = chs.map(function (ch, i) { return ch.divider ? '<li class="pt"><a href="#mgc-' + i + '">' + esc((ch.part ? ch.part + ': ' : '') + ch.title) + '</a></li>' : '<li><a href="#mgc-' + i + '"><span>' + esc(ch.title) + '</span><i></i><b data-pg="' + i + '">' + esc(String(ch.no || '').padStart(2, '0')) + '</b></a></li>'; }).join('');
       var tp = P.toc || P.cover || '';
       var longToc = chs.length > 18;
       o.push('<section class="pg tc' + (longToc ? ' long' : '') + '">' + (st === 'national' ? '<div class="ph" style="' + fill(tp) + '"></div>' : '') + '<div class="panel"><h2>' + esc(M.studio._.WD('contents')) + '</h2><ul class="toc' + (longToc ? ' long' : '') + '" style="padding:0">' + tocL + '</ul></div></section>');
@@ -111,14 +115,14 @@
       if (ch.divider) { pi++;
         var lst = (ch.list || []).length ? '<div class="bl">' + (ch.list || []).map(function (x) { return esc(Array.isArray(x) ? x.filter(Boolean).join(' ') : x); }).join(' · ') + '</div>' : ch.blurb ? '<div class="bl">' + esc(ch.blurb) + '</div>' : '';
         var bg = st === 'canopy' ? '<div class="arch" style="' + fill(ph) + '"></div>' : st === 'aurora' ? '<div class="circ duo" style="' + fill(ph) + '"></div>' : st === 'signal' ? '<div class="pic mono" style="' + fill(ph) + '"></div>' : '<div class="ph" style="' + fill(ph) + '"></div>' + (st === 'horizon' ? '<div class="diag"></div>' : st === 'atlas' ? '<div class="sh"></div>' : '');
-        o.push('<section class="pg op">' + bg + '<div class="hl">' + esc(ch.part || '') + '</div><h2>' + esc(ch.title) + '</h2>' + lst + '</section>'); return; }
+        o.push('<section class="pg op" id="mgc-' + i + '">' + bg + '<div class="hl">' + esc(ch.part || '') + '</div><h2>' + esc(ch.title) + '</h2>' + lst + '</section>'); return; }
       var tabStyle = st === 'national' ? 'background:' + tabColour[pi % 4] : (st === 'horizon' || st === 'atlas') && ph ? 'background-image:url(' + ph + ')' : '';
       var tab = '<div class="tab' + ((st === 'horizon' || st === 'atlas') && !ph ? ' nophoto' : '') + '" style="' + tabStyle + '"><small>' + esc(ch.kicker || D.short || '') + '</small><h2>' + esc(ch.title) + '</h2></div>';
       var inner = (ch.lead ? '<p class="lead">' + esc(ch.lead) + '</p>' : '') + blocks(D, ch, md, WD);
       var photoIn = ph && (st === 'national') ? '<div class="strip" style="background-image:url(' + ph + ')"></div>' : ph && (st === 'canopy' || st === 'aurora' || st === 'signal') ? '<div class="inph' + (st === 'aurora' ? ' duo' : st === 'signal' ? ' mono' : '') + '" style="background-image:url(' + ph + ')"></div>' : '';
       // a short chapter (little text, no table or figure) lets the next one follow on the same page: no near-empty pages
       var next = chs[i + 1], short = inner.replace(/data:[^"')]+/g, '').length < 1600 && !/<table|class="fig[" ]|class="cards"/.test(inner) && next && !next.divider;
-      o.push('<section class="pg ch' + (short ? ' flow' : '') + (st === 'national' && i % 3 === 1 ? ' alt' : '') + '">' + tab + '<div class="body">' + (st === 'canopy' || st === 'aurora' || st === 'signal' ? photoIn : '') + inner + (st === 'national' ? photoIn : '') + '</div>' + foot(ch.no ? String(ch.no).padStart(2, '0') : '') + '</section>');
+      o.push('<section class="pg ch' + (short ? ' flow' : '') + (st === 'national' && i % 3 === 1 ? ' alt' : '') + '" id="mgc-' + i + '">' + tab + '<div class="body">' + (st === 'canopy' || st === 'aurora' || st === 'signal' ? photoIn : '') + inner + (st === 'national' ? photoIn : '') + '</div>' + foot() + '</section>');
     });
     return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(D.title || 'Report') + '</title><style>' + css(st) + '</style></head><body>' + o.join('') + (M.studio && M.studio._ && M.studio._.closingHtml ? M.studio._.closingHtml(D) : '') + '</body></html>';
   }
@@ -175,6 +179,83 @@
       d.getElementById('cbOpen').onclick = function () { win.open('https://www.canva.com/', '_blank', 'noopener'); };
     };
   }
+  // 📄 paginate: work out where Chrome's print breaks the pages (A4, margins none), then put the real page numbers in the contents
+  //  and a page number at the bottom right of every page but the cover and the back cover. Pages break before a cover, contents
+  //  or part opener and after every page that is not a short "flow" chapter; a figure, card or table row is never split, so it
+  //  moves to the next page when it would cross a page's foot. Returns the number of pages.
+  function paginate(win) {
+    var d = win.document, root = d.documentElement, body = d.body; if (!body) return 0;
+    root.classList.add('mg-measure');   // as printed: the pages one under the other, no gaps
+    [].forEach.call(d.querySelectorAll('.mgpn'), function (x) { x.remove(); });
+    var pr = d.createElement('div'); pr.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:297mm;visibility:hidden'; body.appendChild(pr);
+    var H = pr.getBoundingClientRect().height, MM = H / 297; pr.remove();
+    var secs = [].slice.call(d.querySelectorAll('body > section.pg')), pos = 0, prevAfter = 'page', at = {}, spans = [];
+    secs.forEach(function (s) {
+      var cs = win.getComputedStyle(s);
+      var forced = prevAfter === 'page' || prevAfter === 'always' || cs.breakBefore === 'page' || cs.pageBreakBefore === 'always';
+      if (forced && pos % H > 0.5) pos = Math.ceil(pos / H) * H;
+      var start = pos, top = s.getBoundingClientRect().top, add = 0;
+      // the chapter text keeps its top and bottom space on every page it runs over (box-decoration-break: clone), so the page number has room
+      var bd = s.querySelector(':scope > .body'), bcs = bd && win.getComputedStyle(bd), clone = bcs && /clone/.test(bcs.boxDecorationBreak || bcs.webkitBoxDecorationBreak || '');
+      var pt = clone ? parseFloat(bcs.paddingTop) || 0 : 0, lim = H - (clone ? parseFloat(bcs.paddingBottom) || 0 : 0);
+      var newPage = function (absTop) { add += H - (absTop % H) + pt; };
+      // what cannot be split: figures, cards, call-outs (break-inside: avoid) and table rows; a table that runs on repeats its header row
+      var keep = [].slice.call(s.querySelectorAll('*')).filter(function (e) { var b = win.getComputedStyle(e).breakInside; return b === 'avoid' || b === 'avoid-page'; });
+      [].forEach.call(s.querySelectorAll('tbody > tr'), function (tr) { keep.push(tr); });
+      keep = keep.filter(function (e) { return !keep.some(function (o) { return o !== e && o.contains(e); }); });
+      var groups = keep.map(function (e) { var r = e.getBoundingClientRect(); return { box: e, t: r.top - top, h: r.height }; });
+      // what can be split: the lines of each paragraph, list item and heading (Chrome keeps at least 2 lines either side of a break)
+      var lines = new Map(), tw = d.createTreeWalker(s, 4), node, rg = d.createRange();
+      while ((node = tw.nextNode())) {
+        if (!/\S/.test(node.nodeValue) || keep.some(function (k) { return k.contains(node); })) continue;
+        var blk = node.parentElement; while (blk && blk !== s && /^inline/.test(win.getComputedStyle(blk).display)) blk = blk.parentElement;
+        rg.selectNodeContents(node); var L = lines.get(blk) || []; lines.set(blk, L);
+        [].forEach.call(rg.getClientRects(), function (r) { if (r.height < 1) return; var t = r.top - top, b = r.bottom - top, m = L.filter(function (x) { return Math.abs(x.t - t) < 2; })[0]; if (m) m.b = Math.max(m.b, b); else L.push({ t: t, b: b }); });
+      }
+      lines.forEach(function (L) { if (!L.length) return; L.sort(function (x, y) { return x.t - y.t; }); groups.push({ lines: L, t: L[0].t }); });
+      groups.sort(function (x, y) { return x.t - y.t; });
+      groups.forEach(function (g) {
+        if (g.box) { if (g.h > lim - pt || g.h < 1) return; var at0 = start + g.t + add, pg0 = Math.floor(at0 / H) * H;
+          if (at0 + g.h > pg0 + lim + 0.5) { newPage(at0); var th = g.box.tagName === 'TR' && g.box.closest('table') && g.box.closest('table').querySelector('thead'); if (th) add += th.getBoundingClientRect().height; }
+          return; }
+        var L = g.lines, n = L.length, pf = 0, guard = 0;
+        while (pf < n && guard++ < 400) {
+          var k = -1;
+          for (var j = pf; j < n; j++) { var lt = start + L[j].t + add, pgT = Math.floor((start + L[pf].t + add) / H) * H; if (lt + (L[j].b - L[j].t) > pgT + lim + 0.5) { k = j; break; } }
+          if (k < 0) break;
+          if (k - pf < 2) k = pf;                                   // orphans: fewer than 2 lines would be left behind: they move too
+          else if (n - k < 2 && k - pf >= 3) k = n - 2;             // widows: fewer than 2 lines would go over: take one more
+          if (k === pf && pf > 0 && j === pf) { pf++; continue; }    // a line taller than the page: let it be
+          newPage(start + L[k].t + add); pf = k;
+        }
+      });
+      var minH = parseFloat(cs.minHeight) || 0, h = s.getBoundingClientRect().height, eff = add ? Math.max(minH, h + add) : h;
+      at[s.id || ''] = Math.floor(start / H) + 1;
+      spans.push({ s: s, a: start, b: start + eff });
+      pos = start + eff; prevAfter = cs.breakAfter === 'auto' && cs.pageBreakAfter === 'always' ? 'page' : cs.breakAfter;
+    });
+    root.classList.remove('mg-measure');
+    var pages = Math.max(1, Math.ceil((pos - 0.5) / H));
+    [].forEach.call(d.querySelectorAll('[data-pg]'), function (b) { var n = at['mgc-' + b.getAttribute('data-pg')]; if (n) b.textContent = String(n).padStart(2, '0'); });
+    var back = d.querySelector('section.cl-back'), backPage = back ? at[back.id || ''] || null : null;
+    if (back && !back.id) { var sp = spans.filter(function (x) { return x.s === back; })[0]; if (sp) backPage = Math.floor(sp.a / H) + 1; }
+    // each number goes inside the page's own section, near the foot of that page (a page whose foot is blank: its last section reaches down to it)
+    for (var k = 2; k <= pages; k++) {
+      if (k === backPage) continue;
+      var foot = k * H, spot = foot - 12 * MM, sp = spans.filter(function (x) { return x.a <= spot && x.b >= spot + 6 * MM; })[0];
+      if (!sp) { sp = spans.filter(function (x) { return x.a < foot; }).pop(); if (!sp) continue; sp.s.style.minHeight = Math.ceil(foot - sp.a) + 'px'; }
+      var lab = d.createElement('div'); lab.className = 'mgpn'; lab.textContent = k; lab.style.top = (spot - sp.a).toFixed(2) + 'px'; sp.s.appendChild(lab);
+    }
+    return pages;
+  }
+  // wait for the fonts and pictures, so the pages are measured as they print
+  function whenLaidOut(win) {
+    var d = win.document, imgs = [].slice.call(d.images || []).filter(function (im) { return !im.complete; });
+    var pics = Promise.all(imgs.map(function (im) { return new Promise(function (ok) { im.onload = im.onerror = ok; }); }));
+    var fonts = d.fonts && d.fonts.ready ? d.fonts.ready : Promise.resolve();
+    return Promise.race([Promise.all([fonts, pics]), new Promise(function (ok) { setTimeout(ok, 4000); })]).then(function () { return new Promise(function (ok) { setTimeout(ok, 120); }); });
+  }
+
   // 📰 make it: the same document, prepared as for the PDF (charts drawn), photos found, then printed from a new tab
   function make(D, win, st, say) {
     (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); });   // decided in English, before the text is translated
@@ -182,8 +263,11 @@
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       var h = build(D, st, P, S.md, S.WD); win.document.open(); win.document.write(h); win.document.close();
       try { canvaBar(win, D); } catch (e) { /* the toolbar is a help, never in the way of the magazine */ }
-      setTimeout(function () { try { win.focus(); win.print(); } catch (e) { /* the user prints from the tab */ } }, 1200);
-      return { printed: true, photos: Object.keys(P.ch).length + (P.cover ? 1 : 0), plan: P.plan && P.plan.source, html: h };
+      return whenLaidOut(win).then(function () {
+        var pages = 0; try { pages = paginate(win); } catch (e) { /* the numbers are a help: the magazine prints without them */ }
+        setTimeout(function () { try { win.focus(); win.print(); } catch (e) { /* the user prints from the tab */ } }, 300);
+        return { printed: true, pages: pages, photos: Object.keys(P.ch).length + (P.cover ? 1 : 0), plan: P.plan && P.plan.source, html: h };
+      });
     });
   }
   // 👁 a style's first pages with sample text and drawn artwork (no photos, no AI): for the style picker
@@ -193,5 +277,5 @@
     var h = build(D, STYLES[st] ? st : 'national', { ch: {} }, S.md, S.WD); if (pages === 1) h = h.replace(/<section class="pg ch[\s\S]*<\/section>/, '');
     return h;
   }
-  M.mag = { styles: function () { return Object.keys(STYLES).map(function (k) { return { id: k, name: STYLES[k][0], about: STYLES[k][1] }; }); }, make: make, preview: preview, build: build, canvaBar: canvaBar };
+  M.mag = { paginate: paginate, styles: function () { return Object.keys(STYLES).map(function (k) { return { id: k, name: STYLES[k][0], about: STYLES[k][1] }; }); }, make: make, preview: preview, build: build, canvaBar: canvaBar };
 })();
