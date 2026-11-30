@@ -306,7 +306,8 @@ export function clean(p, core) {
       impact: l.impact === 'positive' ? 'positive' : 'negative', what: str(l.what, 1500), cause: str(l.cause, 800), rec: str(l.rec, 800), status: ['Draft', 'Agreed'].includes(l.status) ? l.status : 'Draft',
       reuse: l.reuse !== false, source: l.source === 'ai' ? 'ai' : l.source === 'library' ? 'library' : 'manual', from: str(l.from, 120), by: str(l.by, 80), at: Number(l.at) || Date.now() } : null)).filter((l) => l && (l.title || l.what)),
     esg: cleanEsg(p.esg),   // 🌿 the project's ESG & Sustainability data (pesg.mjs)
-    esgLink: /^[A-Za-z0-9]{1,24}$/.test(String(p.esgLink || '')) ? String(p.esgLink) : undefined,   // 📋 the ESG & Sustainability report this project delivers (esg-project.mjs)
+    esgLink: /^[A-Za-z0-9]{1,24}$/.test(String(p.esgLink || '')) ? String(p.esgLink) : undefined,
+    currency: /^[A-Z]{3}$/.test(String(p.currency || '')) && p.currency !== 'AUD' ? String(p.currency) : undefined,   // 💱 a project priced in another currency (AUD when not set)   // 📋 the ESG & Sustainability report this project delivers (esg-project.mjs)
     lessonsUsed: (Array.isArray(p.lessonsUsed) ? p.lessonsUsed : []).slice(0, 300).map((x) => str(x, 60)).filter(Boolean),   // library lessons already applied or dismissed here
     dataLang: /^[a-z]{2}$/.test(p.dataLang || '') ? p.dataLang : undefined,
     dataSrcLang: /^[a-z]{2}$/.test(p.dataSrcLang || '') ? p.dataSrcLang : undefined,   // the language the data was first written in

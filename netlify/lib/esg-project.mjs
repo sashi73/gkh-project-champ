@@ -55,6 +55,18 @@ export function buildTasks(W, o) {
     ...(r ? { res: [r.name], qty: Math.round(t.dur * r.hpd * 10) / 10, crew: 1, unit: 'h', rate: r.rate, basis: r.rate ? t.dur + ' d x ' + r.hpd + ' h/d @ ' + r.rate + '/h' : 'Client time (not billed)' } : { res: [] }) }; }), ms: tasks.filter((t) => !t.dur).map((t) => t.id) };
 }
 
+// 🧩 the usual risks, issues, assumptions and dependencies of an ESG reporting engagement: used for any register the report has nothing in
+const STARTER = {
+  risks: [['Activity data arrives late or incomplete', 'Data owners are busy with year-end and the data sits in several systems.', 4, 4, 'Mitigate', 'Issue the data request in week 1 with due dates, and chase weekly.'],
+    ['Scope 3 supplier data is not available', 'Suppliers have no carbon data, or answer slowly.', 4, 3, 'Mitigate', 'Use spend-based estimates first; replace them as supplier figures arrive.'],
+    ['Evidence is not good enough for assurance', 'Figures are entered without invoices, meter readings or certificates behind them.', 3, 4, 'Mitigate', 'File the evidence in the Sustainability Vault as each figure is entered.'],
+    ['Reporting standards or rules change during the cycle', 'Regulators update disclosure rules and emission factors.', 2, 3, 'Accept', 'Check the current versions at the start and before the final draft.'],
+    ['Key people are not available for reviews and sign-off', 'Management and board calendars are full near reporting deadlines.', 3, 3, 'Mitigate', 'Book the review and sign-off meetings at kick-off.']],
+  issues: [['The reporting boundary is not yet confirmed', 'Which entities and sites are in the report must be agreed before data collection.', 'High'],
+    ['No data owner named for some areas', 'Each area of the report needs one person who provides and answers for its data.', 'Medium']],
+  assumptions: [['Data owners answer data requests within five working days', 'High'], ['The emission factor set for the country is accepted by the client and the assurer', 'Medium'], ['The previous year\'s figures are available as the comparison', 'Medium']],
+  deps: [['Finance year-end figures (revenue, spend by supplier)', 'Another team'], ['Utility bills, fuel cards and meter readings', 'Supplier'], ['Board approval of the final report', 'Approval']]
+};
 // ESG registers → the project's Control tabs
 function controlFrom(ctl, sponsor, start, by) {
   const todayish = start;
@@ -70,14 +82,19 @@ function controlFrom(ctl, sponsor, start, by) {
   const issues = R.filter((x) => x.type === 'I').map((x, i) => ({ id: 'i' + (i + 1), title: x.title, detail: x.detail || '', priority: x.priority || 'Medium', owner: x.owner || '', raised: todayish, due: x.date || '', status: x.status === 'In progress' ? 'In progress' : 'Open' }));
   const assumptions = R.filter((x) => x.type === 'A').map((x, i) => ({ id: 'a' + (i + 1), title: x.title, detail: x.detail || '', owner: x.owner || '', check: x.date || '', impact: x.impact || 'Medium', status: 'Unchecked', raised: todayish }));
   const extDeps = R.filter((x) => x.type === 'D').map((x, i) => ({ id: 'd' + (i + 1), title: x.title, kind: 'Client', party: x.owner || '', need: x.date || '', owner: x.owner || '', status: x.status === 'At risk' ? 'At risk' : 'Waiting', note: x.detail || '', raised: todayish }));
+  const W = (n) => addDays(start, n), from = { risks: !!risks.length, issues: !!issues.length, assumptions: !!assumptions.length, extDeps: !!extDeps.length };
+  if (!risks.length) STARTER.risks.forEach((r, i) => risks.push({ id: 'r' + (i + 1), title: r[0], cause: r[1], p: r[2], i: r[3], response: r[4], action: r[5], owner: '', review: W(14), status: 'Open', raised: start }));
+  if (!issues.length) STARTER.issues.forEach((r, i) => issues.push({ id: 'i' + (i + 1), title: r[0], detail: r[1], priority: r[2], owner: '', raised: start, due: W(7), status: 'Open' }));
+  if (!assumptions.length) STARTER.assumptions.forEach((r, i) => assumptions.push({ id: 'a' + (i + 1), title: r[0], detail: '', owner: '', check: W(10), impact: r[1], status: 'Unchecked', raised: start }));
+  if (!extDeps.length) STARTER.deps.forEach((r, i) => extDeps.push({ id: 'd' + (i + 1), title: r[0], kind: r[1], party: '', need: W(10), owner: '', status: 'Waiting', raised: start }));
   const lessons = (ctl.lessons || []).slice(0, 60).map((x, i) => ({ id: 'l' + (i + 1), title: x.title || str(x.what, 120), category: 'ESG', phase: '', impact: x.kind === 'Went well' ? 'positive' : 'negative', what: x.what || '', cause: x.cause || '', rec: x.next || '', status: 'Draft', reuse: true, source: 'manual' }));
-  return { stakeholders, risks, issues, assumptions, extDeps, lessons };
+  return { stakeholders, risks, issues, assumptions, extDeps, lessons, from };
 }
 
 export async function linkOf(eid) { return (await kv.get('esgproj:' + eid).catch(() => null)) || null; }
 
 // 📋 set it up: o = { start, end, days, ctype, rateLead, rateAnalyst, margin, contract, bill: [5 percentages], manager }
-export async function setup(eid, o, by) {
+export async function setup(eid, o, by) {   // o.currency: a code (AUD, USD …); the plan's rates, budget and contract are in it
   const E = await import('./esg.mjs'), Pl = await import('./plan.mjs'), J = await import('./jobs.mjs'), PG = await import('./programs.mjs'), B = await import('./billing.mjs'), EC = await import('./esg-control.mjs');
   const e = await E.get(eid); if (!e) return { error: 'This reporting entity was not found', code: 404 };
   const was = await linkOf(e.id);
@@ -91,6 +108,8 @@ export async function setup(eid, o, by) {
   const P = Pl.CTYPES, ctype = P[o.ctype] ? o.ctype : 'fixed', internal = ctype === 'internal';
   const num = (v, a, b, d) => { const n = Number(v); return isNaN(n) || v === '' || v == null ? d : Math.max(a, Math.min(b, n)); };
   const rateLead = num(o.rateLead, 0, 5000, 250), rateAnalyst = num(o.rateAnalyst, 0, 5000, 150), margin = internal ? 0 : num(o.margin, 0, 90, 20);
+  const CT = await import('./countries.mjs'), want = str(o.currency, 3).toUpperCase(), currency = CT.CURRENCIES.includes(want) ? want : CT.CURRENCIES.includes(String((e.org || {}).currency || '')) ? e.org.currency : 'AUD';   // the project's currency: chosen on the form, else the report's
+  if (o.currency && !CT.CURRENCIES.includes(want)) return { error: 'That currency is not known: use a code such as AUD, USD, GBP, MYR, SAR or SGD.', code: 400 };
   const pcts = BILLING.map((b, i) => num((o.bill || [])[i], 0, 100, b[1]));
   const tot = Math.round(pcts.reduce((a, b) => a + b, 0) * 10) / 10;
   if (!internal && tot !== 100) return { error: 'The billing milestones add up to ' + tot + '%: make them 100%.', code: 400 };
@@ -110,17 +129,22 @@ export async function setup(eid, o, by) {
     const T = buildTasks(W - 1, { rateLead, rateAnalyst, clientName: sponsor || undefined });   // a milestone falls on the working day after its task, so the work fills W - 1 days and the close-out lands on the end date
     const C = controlFrom((await EC.get(e.id).catch(() => ({}))) || {}, sponsor, start, by);
     const std = (e.std || []).join(', ');
-    const plan = Pl.clean({ name: pname, start, weekends: false, esgLink: e.id, phases: T.phases, tasks: T.tasks, ...C,
-      charter: { objective: 'Deliver ' + company + '\'s ' + (org.year || '') + ' Sustainability Statement and ESG Report' + (std ? ' to ' + std : '') + ', on time and on budget, with the evidence ready for assurance.',
-        inScope: T.phases.map((p) => p.name).join(', ') + '. Reporting boundary: ' + (org.boundary || 'to be confirmed') + (org.entities ? ' (' + str(org.entities, 300) + ')' : '') + '.',
-        outScope: 'External assurance itself; work outside the reporting period; implementing the reduction initiatives.',
-        deliverables: 'Data collection templates and evidence list; GHG inventory; materiality assessment; draft and final Sustainability Statement and ESG Report.',
-        acceptance: 'The final report signed off by management' + (sponsor ? ' (' + sponsor + ')' : '') + ' and every figure traced to its evidence.',
-        assumptions: 'Data owners are available for training and respond to data requests within five working days.', customer: company, manager, docVersion: '0.1', docStatus: 'Draft' },
+    const plan = Pl.clean({ name: pname, start, weekends: false, esgLink: e.id, currency, phases: T.phases, tasks: T.tasks, ...C,
+      charter: { objective: 'Deliver ' + company + '\'s ' + (org.year || '') + ' Sustainability Statement and ESG Report' + (std ? ' to ' + std : '') + ', on time and on budget, with every figure backed by evidence and ready for assurance.',
+        background: str(org.about || (company + ' operates in ' + (org.industry || 'its sector') + (org.country ? ' in ' + org.country : '') + '.'), 800) + ' This project runs its ESG & Sustainability reporting cycle' + (org.from && org.to ? ' for the period ' + org.from.split('-').reverse().join('/') + ' to ' + org.to.split('-').reverse().join('/') : '') + '.',
+        inScope: ['- Kick-off, scope, reporting boundary and standards confirmed', '- ESG awareness and data-owner training', '- Data collection: Scope 1 and 2, Scope 3 and suppliers, social and governance',
+          '- Materiality assessment and stakeholder engagement', '- GHG inventory, targets, climate risks and SDG mapping', '- Draft and final Sustainability Statement and ESG Report', '- Assurance readiness: the evidence for each figure',
+          '- Reporting boundary: ' + (org.boundary || 'to be confirmed') + (org.entities ? ' (' + str(org.entities, 300) + ')' : '')].join('\n'),
+        outScope: ['- The external assurance engagement itself', '- Implementing reduction initiatives or capital works', '- Data outside the reporting period or boundary', '- Translation into other languages, unless agreed by change request'].join('\n'),
+        deliverables: ['- Data request templates and evidence list', '- Training session and materials', '- GHG inventory (Scope 1, 2 and 3)', '- Materiality assessment and matrix', '- Draft Sustainability Statement and ESG Report', '- Final Sustainability Statement and ESG Report (PDF and Word)', '- Lessons learned and handover'].join('\n'),
+        acceptance: 'The final report signed off by management' + (sponsor ? ' (' + sponsor + ')' : '') + '; every figure traced to its evidence; the disclosures meet ' + (std || 'the chosen standards') + '.',
+        assumptions: 'Data owners are available for training and answer data requests within five working days. The emission factor set for ' + (org.country || 'the country') + ' is accepted by the client and the assurer.',
+        customer: company, manager, docVersion: '0.1', docStatus: 'Draft' },
       budgetCfg: { cont: 10, res: 5, margin, gst: 10, ctype, gain: 50, pain: 50 } }, core);
-    Pl.schedule(plan); const R0 = Pl.rollup(plan, start);
+    Pl.schedule(plan); const R0 = Pl.rollup(plan, start); plan.charter.budget = R0.BAC;
     plan.baseline = { at: Date.now(), by, finish: plan.tasks.reduce((a, t) => (t.ef && t.ef > a ? t.ef : a), ''), BAC: R0.BAC, why: 'Set up from the ESG & Sustainability report', tasks: Object.fromEntries(plan.tasks.map((t) => [t.id, { es: t.es, ef: t.ef, cost: Pl.taskCost(t) }])) };
     const s = await Pl.save(core, plan, 0, by); if (s && s.conflict) throw new Error('A plan already exists for ' + core);
+    await Pl.setModule(core, 'swms', false); await Pl.setModule(core, 'bom', true);   // consulting work: no safe work method statement; the BOM / BOQ stays for any purchases
     let contract = 0;
     if (!internal) {
       contract = Math.round(Number(o.contract) || 0) || Math.round(R0.BAC * (1 + margin / 100) / 100) * 100;
@@ -128,7 +152,7 @@ export async function setup(eid, o, by) {
       const b = await B.saveBill(core, { contract, ms: msMap }, by); if (b.error) throw new Error(b.error);
     }
     await kv.set('esgproj:' + e.id, { core, at: Date.now(), by, program: prog.name, name: pname });
-    return { core, name: pname, program: prog.name, start, end, days: W, ctype, contract, budget: R0.BAC, tasks: plan.tasks.length, stakeholders: C.stakeholders.length, raid: C.risks.length + C.issues.length + C.assumptions.length + C.extDeps.length };
+    return { core, name: pname, program: prog.name, start, end, days: W, ctype, currency, contract, budget: R0.BAC, tasks: plan.tasks.length, stakeholders: C.stakeholders.length, raid: C.risks.length + C.issues.length + C.assumptions.length + C.extDeps.length, risks: C.risks.length, issues: C.issues.length, fromReport: C.from };
   } catch (err) {
     await kv.update('esgproj:' + e.id, (x) => (x && x.core ? x : null), () => null).catch(() => {});   // free the claim, so it can be tried again
     return { error: 'The project could not be set up: ' + err.message, code: 500 };

@@ -428,4 +428,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 417 | 1.0.417| 2026-11-30 11:19| esg-ll-fix| `5de6c1f` | ESG lessons-learned report: use the project plan's prompt shape |
 | 418 | 1.0.418| 2026-11-30 11:26| esg-ll-fix| `7161bcb` | ESG lessons-learned report: project plan's prompt shape (#194) |
 | 419 | 1.0.419| 2026-11-30 12:00| esg-program| `677c009` | ESG: run a report as a project in one step |
-| 420 | 1.0.420 | 2026-11-30 12:07 | esg-program | _this commit_ | _see git log_ |
+| 420 | 1.0.420| 2026-11-30 12:07| esg-program| `4b87cf7` | ESG: run a report as a project; Consultants (#195) |
+| 421 | 1.0.421 | 2026-11-30 12:32 | esg-proj-cur | _this commit_ | _see git log_ |

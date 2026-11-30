@@ -1920,3 +1920,6 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 /* 🧑‍💼 ESG consultants */
 .ec-con{margin-top:14px}.ec-area{display:inline-block;padding:1px 8px;margin:1px 2px 1px 0;border-radius:999px;background:var(--paper,#F4F1EA);border:1px solid var(--line,#E7E4DC);font-size:12px;white-space:nowrap}
 .ec-areas{border:1px solid var(--line,#E7E4DC);border-radius:10px;padding:8px 12px;margin:6px 0 10px;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.ec-areas legend{font-weight:600;font-size:13px;padding:0 4px}
+.pj-date{position:relative;display:block}.pj-date input[data-pjd]{width:100%;padding-right:44px}
+.pj-cal{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;cursor:pointer;font-size:16px;padding:4px}
+.pj-nat{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}

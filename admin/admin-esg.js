@@ -119,14 +119,22 @@
   function wdays(a, b) { var n = 0, d = new Date(a + 'T00:00:00Z'), e = new Date(b + 'T00:00:00Z'); for (var k = 0; d <= e && k < 900; k++, d.setUTCDate(d.getUTCDate() + 1)) { var w = d.getUTCDay(); if (w && w !== 6) n++; } return n; }
   function wend(a, n) { var d = new Date(a + 'T00:00:00Z'), w0 = d.getUTCDay(), k = w0 && w0 !== 6 ? 1 : 0; while (k < n) { d.setUTCDate(d.getUTCDate() + 1); var w = d.getUTCDay(); if (w && w !== 6) k++; } return d.toISOString().slice(0, 10); }
   function projModal() {
-    var e = V.e, o = e.org || {}, id = V.id, cur = o.currency || '', me = M.me || {};
+    var e = V.e, o = e.org || {}, id = V.id, cur = o.currency || 'AUD', me = M.me || {};
+    var CL = (SC.countries || []), CODES = {}; CL.forEach(function (c) { CODES[c[2]] = CODES[c[2]] || c[0]; });
+    // a country name or a currency code (AUD, USD, GBP, MYR, SAR, SGD …) gives the currency
+    var curOf = function (v) { v = String(v || '').trim(); var up = v.toUpperCase(), m = up.match(/^([A-Z]{3})\b/); if (m && CODES[m[1]]) return m[1]; var c = CL.filter(function (x) { return x[0].toLowerCase() === v.toLowerCase(); })[0]; return c ? c[2] : ''; };
+    var dmy = function (iso) { return /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; };
+    var isoOf = function (t) { var m = String(t || '').trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/); if (!m) return ''; var d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])); return d.getUTCDate() === +m[1] && d.getUTCMonth() === +m[2] - 1 ? d.toISOString().slice(0, 10) : ''; };
+    var dbox = function (nm, iso, lbl) { return '<label>' + lbl + '<span class="esg-in esg-date pj-date"><input type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-pjd="' + nm + '" value="' + dmy(iso) + '"><button type="button" class="pj-cal" data-pjpick="' + nm + '" title="Pick from a calendar" tabindex="-1">📅</button><input type="date" name="' + nm + '" value="' + (iso || '') + '" class="pj-nat" tabindex="-1" aria-hidden="true"></span></label>'; };
     var t0 = new Date(); t0.setUTCDate(t0.getUTCDate() + ((8 - t0.getUTCDay()) % 7 || 7)); var st0 = t0.toISOString().slice(0, 10);   // next Monday
     M.modal('<h2>📋 Run ' + esc(o.name || 'this report') + ' as a project</h2><p class="muted" style="margin:-4px 0 10px">Sets up <b>' + esc((o.name || 'The company') + ' ESG & Sustainability Project') + '</b> in the <b>ESG &amp; Sustainability Program</b>: a consulting plan with the Gantt chart and critical path, costs, billing, and the Control tabs filled from this report (stakeholders, RAID log, lessons). You can then manage it here or in the project view.</p>' +
-      '<form id="pjF" class="form"><label>Start date<input type="date" name="start" value="' + st0 + '" required></label><label>End date<input type="date" name="end"></label>' +
+      '<form id="pjF" class="form">' + dbox('start', st0, 'Start date') + dbox('end', '', 'End date') +
       '<label>Duration (working days)<input type="number" name="days" min="15" max="400" value="45"></label><label>Project manager<input name="manager" maxlength="80" value="' + esc(me.name || '') + '"></label>' +
-      '<label class="full">Contract type<select name="ctype">' + PJ_CT.map(function (c) { return '<option value="' + c[0] + '">' + esc(c[1]) + '</option>'; }).join('') + '</select></label>' +
-      '<label>Lead consultant rate (per hour' + (cur ? ', ' + esc(cur) : '') + ')<input type="number" name="rateLead" min="0" step="5" value="250"></label><label>Analyst rate (per hour' + (cur ? ', ' + esc(cur) : '') + ')<input type="number" name="rateAnalyst" min="0" step="5" value="150"></label>' +
-      '<div class="full pj-bill" id="pjBill"><label>Margin (%)<input type="number" name="margin" min="0" max="90" value="20"></label><label>Contract value' + (cur ? ' (' + esc(cur) + ', before tax)' : ' (before tax)') + '<input type="number" name="contract" min="0" step="100" placeholder="Worked out: costs + margin"></label>' +
+      '<label>Contract type<select name="ctype">' + PJ_CT.map(function (c) { return '<option value="' + c[0] + '">' + esc(c[1]) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Currency<input name="cur" list="pjCurList" autocomplete="off" placeholder="Type a country or a code: AUD, USD, GBP, MYR, SAR, SGD" value="' + esc(cur) + '"><small class="muted" id="pjCurNote"></small></label>' +
+      '<datalist id="pjCurList">' + Object.keys(CODES).sort().map(function (k) { return '<option value="' + k + '">' + esc(k + ' (' + CODES[k] + ')') + '</option>'; }).join('') + CL.map(function (c) { return '<option value="' + esc(c[0]) + '">' + esc(c[2]) + '</option>'; }).join('') + '</datalist>' +
+      '<label>Lead consultant rate (per hour, <span data-pjcur>' + esc(cur) + '</span>)<input type="number" name="rateLead" min="0" step="5" value="250"></label><label>Analyst rate (per hour, <span data-pjcur>' + esc(cur) + '</span>)<input type="number" name="rateAnalyst" min="0" step="5" value="150"></label>' +
+      '<div class="full pj-bill" id="pjBill"><label>Margin (%)<input type="number" name="margin" min="0" max="90" value="20"></label><label>Contract value (<span data-pjcur>' + esc(cur) + '</span>, before tax)<input type="number" name="contract" min="0" step="100" placeholder="Worked out: costs + margin"></label>' +
         '<div class="full"><b style="font-size:13px">Billing milestones</b> <small class="muted">the share of the contract invoiced when each is reached</small>' +
         PJ_BILL.map(function (b, i) { return '<div class="row pj-ms"><span>' + (i + 1) + '. ' + esc(b[0]) + '</span><span class="sp"></span><input type="number" min="0" max="100" step="1" data-pjms="' + i + '" value="' + b[1] + '" aria-label="' + esc(b[0]) + ' (%)"> %</div>'; }).join('') +
         '<div class="row pj-ms"><b>Total</b><span class="sp"></span><b id="pjTot">100%</b></div></div></div>' +
@@ -135,21 +143,31 @@
     var f = $('#pjF'), dates = function (src) {
       var a = f.start.value, b = f.end.value, n = Math.round(Number(f.days.value) || 0);
       if (a && src === 'end' && b > a) f.days.value = n = wdays(a, b); else if (a && n > 0) f.end.value = b = wend(a, n);
-      $('#pjDates').textContent = a && b ? n + ' working days, ' + a.split('-').reverse().join('/') + ' to ' + b.split('-').reverse().join('/') + ' (weekends off)' : '';
+      $('#pjDates').textContent = a && b ? n + ' working days, ' + dmy(a) + ' to ' + dmy(b) + ' (weekends off)' : '';
+      f.querySelectorAll('[data-pjd]').forEach(function (t) { if (document.activeElement !== t) t.value = dmy(f.elements[t.getAttribute('data-pjd')].value); });
     }, tot = function () { var t = [].reduce.call(f.querySelectorAll('[data-pjms]'), function (s0, x) { return s0 + (Number(x.value) || 0); }, 0); $('#pjTot').textContent = Math.round(t * 10) / 10 + '%'; $('#pjTot').style.color = Math.abs(t - 100) < 0.05 ? '' : '#B42318'; return t; };
     f.start.onchange = function () { dates('start'); }; f.days.oninput = function () { dates('days'); }; f.end.onchange = function () { dates('end'); };
+    // the DD/MM/YYYY boxes: typed (8 digits are spaced out), checked, then put in the hidden date field; the 📅 opens the calendar
+    f.querySelectorAll('[data-pjd]').forEach(function (t) { var nm = t.getAttribute('data-pjd'), n = f.elements[nm];
+      t.addEventListener('input', function () { var v = t.value.replace(/[^\d]/g, ''); if (/^\d{8}$/.test(v) && !/\D/.test(t.value)) t.value = v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4); });
+      t.addEventListener('change', function () { if (!t.value.trim()) { n.value = ''; dates(nm); return; } var iso = isoOf(t.value); if (!iso) { toast('Type the date as DD/MM/YYYY, e.g. 07/12/2026', true); t.value = dmy(n.value); return; } n.value = iso; dates(nm); }); });
+    f.querySelectorAll('[data-pjpick]').forEach(function (b0) { b0.onclick = function () { var n = f.elements[b0.getAttribute('data-pjpick')]; try { n.showPicker(); } catch (er) { n.focus(); } }; });
+    var curSet = function () { var c = curOf(f.cur.value); f.querySelectorAll('[data-pjcur]').forEach(function (x) { x.textContent = c || '?'; }); $('#pjCurNote').textContent = c ? (c !== f.cur.value.trim().toUpperCase() ? c + ', ' : '') + 'as used in ' + CODES[c] + (CL.filter(function (x) { return x[2] === c; }).length > 1 ? ' and others' : '') : 'Type a country, or a code such as AUD, USD, GBP, MYR, SAR, SGD'; return c; };
+    f.cur.oninput = curSet; f.cur.onchange = function () { var c = curSet(); if (c) f.cur.value = c; }; curSet();
     f.ctype.onchange = function () { $('#pjBill').hidden = f.ctype.value === 'internal'; };
     f.querySelectorAll('[data-pjms]').forEach(function (x) { x.oninput = tot; }); dates('days'); tot();
     f.onsubmit = function (ev) {
       ev.preventDefault(); var internal = f.ctype.value === 'internal';
       if (!internal && Math.abs(tot() - 100) >= 0.05) return toast('The billing milestones must add up to 100%.', true);
+      var cc = curOf(f.cur.value); if (!cc) { f.cur.focus(); return toast('Choose the currency: type a country, or a code such as AUD, USD, GBP, MYR, SAR, SGD.', true); }
+      if (!f.start.value) return toast('Type the start date as DD/MM/YYYY.', true);
       var go = $('#pjGo'); go.disabled = true; go.textContent = 'Setting up…';
-      api('esgProjectSetup', { id: id, start: f.start.value, end: f.end.value, days: f.days.value, manager: f.manager.value, ctype: f.ctype.value, rateLead: f.rateLead.value, rateAnalyst: f.rateAnalyst.value, margin: f.margin.value, contract: f.contract.value,
+      api('esgProjectSetup', { id: id, start: f.start.value, end: f.end.value, days: f.days.value, manager: f.manager.value, ctype: f.ctype.value, rateLead: f.rateLead.value, rateAnalyst: f.rateAnalyst.value, margin: f.margin.value, contract: f.contract.value, currency: cc,
         bill: [].map.call(f.querySelectorAll('[data-pjms]'), function (x) { return Number(x.value) || 0; }) }).then(function (r) {
         V.project = { core: r.core, name: r.name || ((o.name || '') + ' ESG & Sustainability Project') };
-        var money = function (n) { return (cur ? cur + ' ' : '') + Math.round(n || 0).toLocaleString('en-AU'); };
+        var money = function (n) { return (r.currency || cc) + ' ' + Math.round(n || 0).toLocaleString('en-AU'); };
         M.modal('<h2>✅ ' + esc(V.project.name) + '</h2>' + (r.existed ? '<p>This report already has its project.</p>' :
-          '<p>Set up in the <b>' + esc(r.program) + '</b>: ' + r.tasks + ' tasks over ' + r.days + ' working days (' + esc(r.start.split('-').reverse().join('/')) + ' to ' + esc(r.end.split('-').reverse().join('/')) + '), budget ' + esc(money(r.budget)) + (r.contract ? ', contract ' + esc(money(r.contract)) + ' billed at 5 milestones' : ', internal (no billing)') + ', ' + r.stakeholders + ' stakeholders and ' + r.raid + ' RAID items from this report.</p>') +
+          '<p>Set up in the <b>' + esc(r.program) + '</b>: ' + r.tasks + ' tasks over ' + r.days + ' working days (' + esc(dmy(r.start)) + ' to ' + esc(dmy(r.end)) + '), budget ' + esc(money(r.budget)) + (r.contract ? ', contract ' + esc(money(r.contract)) + ' billed at 5 milestones' : ', internal (no billing)') + '. The scope, ' + r.stakeholders + ' stakeholder' + (r.stakeholders === 1 ? '' : 's') + ', ' + r.risks + ' risks, ' + r.issues + ' issues and the RAID log are ready' + (r.fromReport && !(r.fromReport.risks && r.fromReport.issues) ? ' (from this report where it had them, and the usual ESG reporting ones otherwise)' : ', from this report') + '. SWMS is switched off and BOM / BOQ is on.</p>') +
           '<div class="row" style="gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-close>Stay here</button><a class="btn btn-gold" href="#plan/' + esc(r.core) + '" id="pjOpen">Open the project</a></div>');
         var op = $('#pjOpen'); if (op) op.onclick = function () { M.closeModal(); };
         if (V.id === id) draw();
