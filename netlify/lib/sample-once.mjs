@@ -1,5 +1,5 @@
 // GKH Project Champ: 🧪 the sample programs, projects and ESG companies, loaded into the database once, with no one signed in.
-// Run by Netlify when a deploy succeeds (deploy-succeeded.mjs) and, in case that event is missed, every 15 minutes (sample-once-cron.mjs).
+// Run by Netlify when a deploy succeeds (deploy-succeeded.mjs) and, in case that event is missed, once a day (sample-once-cron.mjs).
 // The flag 'sample-portfolio' is claimed first (compare-and-set), so it runs once only, however many times it is called.
 import * as kv from './kv.mjs';
 export async function runOnce(who) {
