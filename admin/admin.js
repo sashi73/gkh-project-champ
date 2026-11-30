@@ -206,7 +206,7 @@
 
   /* ---------------- router ---------------- */
   var VIEWS = { dashboard: dashboard, jobs: jobs, job: jobView, new: newJob, reminders: reminders, reports: reports, data: dataExplorer, activity: activity, analytics: analytics };
-  var TITLES = { dashboard: 'Dashboard', jobs: 'Projects', job: 'Project', new: 'New project', reminders: 'Reminders', reports: 'Reports', data: 'Data explorer', activity: 'Activity log', analytics: 'Analytics & AI' };
+  var TITLES = { dashboard: 'Dashboard', jobs: 'Projects', job: 'Project', new: 'New project', reminders: 'Reminders', reports: 'Reports', data: 'Data & backups', activity: 'Activity log', analytics: 'Analytics & AI' };
   var NAVKEY = { job: 'jobs' };
   var routeGen = 0;
   function route() {
