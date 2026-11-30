@@ -68,7 +68,10 @@
     // the contents link to their pages; the report's name in the footer sits left, the page number (paginate) right, bigger and bold
     c += '.toc li>a{display:flex;align-items:baseline;gap:3mm;flex:1;min-width:0;color:inherit;text-decoration:none}.toc li.pt>a{display:block}.ft{right:auto;left:14mm}' +
       '.ch .body{-webkit-box-decoration-break:clone;box-decoration-break:clone}.mgpn{position:absolute;right:10mm;z-index:5;font:800 11pt/1 var(--hf);color:#111;background:rgba(255,255,255,.92);border-radius:2mm;padding:1.2mm 2.6mm;box-shadow:0 .3mm 1.2mm rgba(0,0,0,.18)}' +
-      '@media screen{.mgpn{display:none}}.mg-measure .pg{margin:0!important;box-shadow:none!important}';
+      '@media screen{.mgpn{display:none}}.mg-measure .pg{margin:0!important;box-shadow:none!important}' +
+      '.mgsc{position:absolute;left:0;right:0;height:0;z-index:6;pointer-events:none}.mgsc b{position:absolute;right:.8mm;top:-3.6mm;font:800 10.5pt/1 var(--hf);color:#111;background:#fff;border-radius:2mm;padding:1mm 1.8mm;box-shadow:0 .3mm 1.2mm rgba(0,0,0,.25)}' +
+      '.mgsc.br{border-top:.5mm dashed rgba(120,120,120,.55)}.mg-measure .mgsc{display:none}@media print{.mgsc{display:none!important}}' +
+      'html{scroll-behavior:smooth}.toc li>a{cursor:pointer;border-radius:1.5mm;transition:background .15s}.toc li>a:hover,.toc li>a:focus-visible{background:rgba(255,255,255,.35);text-decoration:underline;outline:none}@media print{.toc li>a:hover{background:none;text-decoration:none}}';
     return c;
   }
 
@@ -198,7 +201,7 @@
       // the chapter text keeps its top and bottom space on every page it runs over (box-decoration-break: clone), so the page number has room
       var bd = s.querySelector(':scope > .body'), bcs = bd && win.getComputedStyle(bd), clone = bcs && /clone/.test(bcs.boxDecorationBreak || bcs.webkitBoxDecorationBreak || '');
       var pt = clone ? parseFloat(bcs.paddingTop) || 0 : 0, lim = H - (clone ? parseFloat(bcs.paddingBottom) || 0 : 0);
-      var newPage = function (absTop) { add += H - (absTop % H) + pt; };
+      var evs = [], newPage = function (absTop, rel) { add += H - (absTop % H) + pt; evs.push({ y: rel, page: Math.floor((start + rel + add) / H) + 1, add: add }); };   // evs: where, on screen, the next page begins
       // what cannot be split: figures, cards, call-outs (break-inside: avoid) and table rows; a table that runs on repeats its header row
       var keep = [].slice.call(s.querySelectorAll('*')).filter(function (e) { var b = win.getComputedStyle(e).breakInside; return b === 'avoid' || b === 'avoid-page'; });
       [].forEach.call(s.querySelectorAll('tbody > tr'), function (tr) { keep.push(tr); });
@@ -216,7 +219,7 @@
       groups.sort(function (x, y) { return x.t - y.t; });
       groups.forEach(function (g) {
         if (g.box) { if (g.h > lim - pt || g.h < 1) return; var at0 = start + g.t + add, pg0 = Math.floor(at0 / H) * H;
-          if (at0 + g.h > pg0 + lim + 0.5) { newPage(at0); var th = g.box.tagName === 'TR' && g.box.closest('table') && g.box.closest('table').querySelector('thead'); if (th) add += th.getBoundingClientRect().height; }
+          if (at0 + g.h > pg0 + lim + 0.5) { newPage(at0, g.t); var th = g.box.tagName === 'TR' && g.box.closest('table') && g.box.closest('table').querySelector('thead'); if (th) add += th.getBoundingClientRect().height; }
           return; }
         var L = g.lines, n = L.length, pf = 0, guard = 0;
         while (pf < n && guard++ < 400) {
@@ -226,12 +229,12 @@
           if (k - pf < 2) k = pf;                                   // orphans: fewer than 2 lines would be left behind: they move too
           else if (n - k < 2 && k - pf >= 3) k = n - 2;             // widows: fewer than 2 lines would go over: take one more
           if (k === pf && pf > 0 && j === pf) { pf++; continue; }    // a line taller than the page: let it be
-          newPage(start + L[k].t + add); pf = k;
+          newPage(start + L[k].t + add, L[k].t); pf = k;
         }
       });
       var minH = parseFloat(cs.minHeight) || 0, h = s.getBoundingClientRect().height, eff = add ? Math.max(minH, h + add) : h;
       at[s.id || ''] = Math.floor(start / H) + 1;
-      spans.push({ s: s, a: start, b: start + eff });
+      spans.push({ s: s, a: start, b: start + eff, evs: evs, sh: h });
       pos = start + eff; prevAfter = cs.breakAfter === 'auto' && cs.pageBreakAfter === 'always' ? 'page' : cs.breakAfter;
     });
     root.classList.remove('mg-measure');
@@ -246,6 +249,18 @@
       if (!sp) { sp = spans.filter(function (x) { return x.a < foot; }).pop(); if (!sp) continue; sp.s.style.minHeight = Math.ceil(foot - sp.a) + 'px'; }
       var lab = d.createElement('div'); lab.className = 'mgpn'; lab.textContent = k; lab.style.top = (spot - sp.a).toFixed(2) + 'px'; sp.s.appendChild(lab);
     }
+    // 🖥 the same numbers on the screen, where the pages run on without breaks: a line where each printed page ends, with its number
+    [].forEach.call(d.querySelectorAll('.mgsc'), function (x) { x.remove(); });
+    spans.forEach(function (sp, i) {
+      var p0 = Math.floor(sp.a / H) + 1, p1 = Math.max(p0, Math.ceil((sp.b - 0.5) / H)), nx = spans[i + 1];
+      var mark = function (page, y, line) { if (page < 2 || page === backPage || page > pages) return;
+        var m = d.createElement('div'); m.className = 'mgsc' + (line ? ' br' : ''); m.style.top = y.toFixed(1) + 'px'; m.innerHTML = '<b>' + page + '</b>'; sp.s.appendChild(m); };
+      sp.evs.forEach(function (e) { mark(e.page - 1, e.y, true); });   // inside a long chapter: the page that ends here
+      for (var q = p0; q < p1; q++) if (!sp.evs.some(function (e) { return e.page === q + 1; })) {   // a page end with nothing pushed over it (the page's own height carries on)
+        var before = sp.evs.filter(function (e) { return e.page <= q; }), ad = before.length ? before[before.length - 1].add : 0;
+        mark(q, q * H - sp.a - ad, true); }
+      if (!(nx && Math.floor(nx.a / H) + 1 === p1)) mark(p1, sp.sh - 12 * MM, false);   // the chapter's last page (unless the next chapter carries on on it)
+    });
     return pages;
   }
   // wait for the fonts and pictures, so the pages are measured as they print

@@ -27,12 +27,16 @@ for (const st of (process.argv[2] || 'national,horizon,canopy,atlas,aurora,signa
   const pag = await A.evaluate(() => window.MBS.mag.paginate.toString()); await A.close();
   const B = await br.newPage({ viewport: { width: 1200, height: 900 } }); await B.setContent(html); await B.waitForTimeout(300);
   const pages = await B.evaluate((f) => (0, eval)('(' + f + ')')(window), pag);
+  const marks = await B.evaluate(() => [...document.querySelectorAll('.mgsc b')].map((b) => +b.textContent).sort((x, y) => x - y));
+  if (process.env.SHOT) { await B.evaluate(() => { const m = [...document.querySelectorAll('.mgsc.br')][3]; window.scrollTo({ top: m.getBoundingClientRect().top + scrollY - 450, behavior: 'instant' }); }); await B.waitForTimeout(200); await B.screenshot({ path: '/tmp/screen-' + st + '.png' });
+    await B.evaluate(() => window.scrollTo({ top: document.querySelector('.tc').getBoundingClientRect().top + scrollY - 20, behavior: 'instant' })); await B.waitForTimeout(200); await B.screenshot({ path: '/tmp/screen-toc-' + st + '.png' }); }
   const toc = await B.evaluate(() => [...document.querySelectorAll('.toc li:not(.pt)')].map((li) => [li.querySelector('span').textContent, +li.querySelector('b').textContent]));
   const links = await B.evaluate(() => [...document.querySelectorAll('.toc a')].every((a) => document.querySelector(a.getAttribute('href'))));
   const f = '/tmp/mag-' + st + '.pdf'; await B.pdf({ path: f, preferCSSPageSize: true, printBackground: true }); await B.close();
   const n = +execSync(`pdfinfo ${f} | grep Pages | awk '{print $2}'`).toString().trim();
   const txt = []; for (let p = 1; p <= n; p++) txt.push(execSync(`pdftotext -layout -f ${p} -l ${p} ${f} -`).toString());
   const errs = [];
+  { const want = []; for (let p = 2; p < n; p++) want.push(p); const missing = want.filter((p) => !marks.includes(p)); if (missing.length) errs.push('screen: no marker for pages ' + missing.join(',')); if (marks.length !== new Set(marks).size) errs.push('screen: a page marked twice'); }
   if (n !== pages) errs.push('PDF has ' + n + ' pages, paginate said ' + pages);
   toc.forEach(([t, pg]) => { const real = txt.findIndex((x, i) => i > 1 && x.split('\n').some((l) => { const u = l.trim().toUpperCase(), T = t.toUpperCase(); return u === T || u.startsWith(T + '  '); })) + 1; if (real !== pg) errs.push(`"${t}" listed p${pg}, starts p${real}`); });
   for (let p = 2; p < n; p++) { const lines = txt[p - 1].split('\n').map((l) => l.trim()).filter(Boolean); const last = lines.slice(-3).join(' '); if (!lines.some((l) => new RegExp('(^|\\s)' + p + '$').test(l))) errs.push('page ' + p + ' foot: ' + last.slice(-60)); }
