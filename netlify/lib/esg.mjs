@@ -1021,23 +1021,42 @@ export async function lessonsReport(id, by) {
     total_t: c.em.total, lessons: L.length, to_improve: L.filter((x) => x.kind !== 'Went well').length, went_well: L.filter((x) => x.kind === 'Went well').length, actioned: L.filter((x) => x.status === 'Actioned').length,
     by_cat: L.reduce((o, x) => { const k = x.cat || 'Other'; o[k] = o[k] || [0, 0]; o[k][x.kind === 'Went well' ? 0 : 1]++; return o; }, {}),
     open_raid: (ctl.raid || []).filter((x) => !['Closed', 'Holds', 'Resolved', 'Delivered'].includes(x.status)).length, stakeholders: (ctl.stk || []).length };
-  const ask = (o) => llmJson([{ role: 'system', content: ASK_SYS + 'You write a lessons-learned report for this sustainability reporting cycle, for the team that will do next year\'s report. Return JSON only.' }, { role: 'user', content: JSON.stringify({
-    task: 'Write the lessons-learned report. Keys: "title" (short), "subtitle", "headline" (one sentence), "story" (2 or 3 short paragraphs: how the cycle went, with the figures), ' +
-      '"went_well": [3 to 5 {"title","detail","icon"}], "went_wrong": [3 to 5 {"title","detail","cause","icon"}], "recommendations": [4 to 6 {"title","detail","owner","when","applies_to"}], "reuse": [4 to 6 short checklist items for next year], "quote" (one sentence a team member might say), "video": {"title"}. ' +
-      'icon is one of ' + JSON.stringify(LL_ICONS) + '. Base every point on the lessons, the registers and organisation_data; do not invent figures or names.',
-    lessons: L.slice(0, 60).map((x) => ({ kind: x.kind, category: x.cat, section: x.area, what: x.what, cause: x.cause, next: x.next, owner: x.owner, status: x.status })),
-    registers: ctlBrief(ctl), open_notes: notes.filter((n) => !n.done).slice(0, 20).map((n) => n.text), organisation_data: facts(e) }) }], o).catch((err) => ({ error: err.message }));
-  let r = await ask({ maxTokens: 6000, timeoutMs: 180000, temperature: 0.4 });
-  if (r.error && /could not be read|cut off/.test(r.error)) r = await ask({ maxTokens: 8000, timeoutMs: 180000, temperature: 0.2 });   // a long answer that came back broken: once more, steadier
-  if (r.error) return { error: /could not be read/.test(r.error) ? 'The AI answer came back broken twice. Press the button again in a minute.' : r.error };
-  await usage(1, r.used || 0);
-  const d = r.data || {}, ic = (v) => (LL_ICONS.includes(v) ? v : 'idea'), t = (v, n) => str(v, n);
-  const data = { title: t(d.title, 120) || 'Lessons learned', subtitle: t(d.subtitle, 200), headline: t(d.headline, 300), story: arr(d.story, 3).map((x) => t(x, 900)).filter(Boolean),
-    went_well: arr(d.went_well, 5).map((x) => ({ title: t(x && x.title, 120), detail: t(x && x.detail, 500), icon: ic(x && x.icon) })).filter((x) => x.title),
-    went_wrong: arr(d.went_wrong, 5).map((x) => ({ title: t(x && x.title, 120), detail: t(x && x.detail, 500), cause: t(x && x.cause, 300), icon: ic(x && x.icon) })).filter((x) => x.title),
-    recommendations: arr(d.recommendations, 6).map((x) => ({ title: t(x && x.title, 140), detail: t(x && x.detail, 500), owner: t(x && x.owner, 80), when: t(x && x.when, 80), applies_to: t(x && x.applies_to, 120) })).filter((x) => x.title),
-    reuse: arr(d.reuse, 6).map((x) => t(x, 200)).filter(Boolean), quote: t(d.quote, 300), video: { title: t(d.video && d.video.title, 120) } };
-  if (!data.story.length || !data.went_well.length && !data.went_wrong.length) return { error: 'The AI did not write the report. Try again.' };
+  // the same prompt shape as the project plan's lessons-learned report (netlify/lib/lessons.mjs): the JSON spelt out, so every key comes back in the right form
+  const sys = 'You are a senior ESG and sustainability consultant writing a lessons-learned report on this sustainability reporting cycle, for the executives and the team that will do next year\'s report, in GKH Project Champ: a crisp 4-page illustrated document, written like a top consultancy (clear, evidence-based, no fluff). Australian English, no markdown. ' +
+    'Use the facts (scores, emissions, readiness, counts), the lessons log, the registers and organisation_data. Every claim must come from the evidence; never invent figures or names. The graphics are drawn from the facts by the app; you write the words. ' +
+    'Return JSON: {"title":"short report title","subtitle":"one line","headline":"one sentence verdict on the reporting cycle",' +
+    '"story":["3 short paragraphs: what the cycle set out to do, what happened, where the report stands"],' +
+    '"went_well":[{"title":"under 10 words","detail":"2 sentences with the evidence","icon":"' + LL_ICONS.join('|') + '"}] (3 to 5),' +
+    '"went_wrong":[{"title":"under 10 words","detail":"2 sentences with the evidence","cause":"root cause in one line","icon":"' + LL_ICONS.join('|') + '"}] (3 to 5),' +
+    '"recommendations":[{"title":"imperative, under 10 words","detail":"1-2 sentences","owner":"role, e.g. Sustainability lead, CFO, Board","when":"e.g. Before data collection, At year end","applies_to":"which future reports"}] (4 to 6),' +
+    '"reuse":["4-6 one-line checks for next year\'s report (a reusable checklist)"],' +
+    '"quote":"one memorable sentence that sums up the lesson",' +
+    '"video":{"title":"under 7 words"}}. Write "story" and "reuse" as lists of strings, not one string.';
+  const user = JSON.stringify({ facts: F, lessons_log: L.slice(0, 60).map((x) => ({ kind: x.kind, category: x.cat, section: x.area, title: x.title, what: x.what, cause: x.cause, next: x.next, owner: x.owner, status: x.status })),
+    registers: ctlBrief(ctl), open_notes: notes.filter((n) => !n.done).slice(0, 20).map((n) => n.text), organisation_data: facts(e) });
+  const ask = (o) => llmJson([{ role: 'system', content: sys }, { role: 'user', content: user }], o).catch((err) => ({ error: err.message }));
+  // the AI's answer in the shape the report needs: a wrapper object opened, a story or checklist written as one string split into paragraphs or lines
+  const ic = (v) => (LL_ICONS.includes(v) ? v : 'idea'), t = (v, n) => str(v, n);
+  const list = (v, n, sep) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split(sep) : v && typeof v === 'object' ? Object.values(v) : []).map((x) => (typeof x === 'string' ? x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim() : x)).filter(Boolean).slice(0, n);
+  const shape = (d0) => {
+    let d = d0 || {}; if (!d.headline && !d.story) { const w = Object.values(d).find((v) => v && typeof v === 'object' && !Array.isArray(v) && (v.story || v.headline)); if (w) d = w; }
+    const story = list(d.story || d.narrative || d.summary, 4, /\n\s*\n|\n/).map((x) => t(typeof x === 'string' ? x : x && (x.text || x.paragraph), 900)).filter(Boolean);
+    return { title: t(d.title, 120) || 'Lessons learned', subtitle: t(d.subtitle, 200), headline: t(d.headline, 300) || t(story[0], 300), story,
+      went_well: list(d.went_well, 5).map((x) => (typeof x === 'string' ? { title: t(x, 120), detail: '', icon: 'check' } : { title: t(x && x.title, 120), detail: t(x && x.detail, 500), icon: ic(x && x.icon) })).filter((x) => x.title),
+      went_wrong: list(d.went_wrong, 5).map((x) => (typeof x === 'string' ? { title: t(x, 120), detail: '', cause: '', icon: 'warning' } : { title: t(x && x.title, 120), detail: t(x && x.detail, 500), cause: t(x && x.cause, 300), icon: ic(x && x.icon) })).filter((x) => x.title),
+      recommendations: list(d.recommendations, 6).map((x) => (typeof x === 'string' ? { title: t(x, 140), detail: '', owner: '', when: '', applies_to: '' } : { title: t(x && x.title, 140), detail: t(x && x.detail, 500), owner: t(x && x.owner, 80), when: t(x && x.when, 80), applies_to: t(x && x.applies_to, 120) })).filter((x) => x.title),
+      reuse: list(d.reuse, 6, /\n/).map((x) => t(typeof x === 'string' ? x : x && (x.check || x.title || x.text), 200)).filter(Boolean), quote: t(d.quote, 300), video: { title: t(d.video && d.video.title, 120) || t(d.title, 60) } };
+  };
+  const good = (x) => x.story.length && (x.went_well.length || x.went_wrong.length);
+  let r = await ask({ maxTokens: 6000, timeoutMs: 180000, temperature: 0.35 }), data = r.error ? null : shape(r.data), used = r.used || 0;
+  if (r.error && !/could not be read|cut off/.test(r.error)) return { error: r.error };
+  if (!data || !good(data)) {   // broken or thin: once more, steadier
+    const r2 = await ask({ maxTokens: 8000, timeoutMs: 180000, temperature: 0.2 }); used += r2.used || 0;
+    if (!r2.error) { const d2 = shape(r2.data); if (good(d2) || !data) data = d2; } else if (!data) return { error: /could not be read/.test(r2.error) ? 'The AI answer came back broken twice. Press the button again in a minute.' : r2.error };
+  }
+  await usage(1, used);
+  if (!good(data)) return { error: 'The AI did not write the report. Try again.' };
+  r = { used };
   const rep = { at: Date.now(), by: str(by, 60), data, facts: F, tokens: r.used || 0 };
   await kv.update('esg-lessons-report:' + e.id, (cur) => (cur && cur.at > rep.at ? cur : rep), () => null);   // two people writing it at once: the later one is kept
   return { report: rep, tokens: r.used || 0 };
