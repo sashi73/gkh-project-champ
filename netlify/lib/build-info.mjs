@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 421,
+  "build": 422,
   "commit": "",
-  "branch": "esg-proj-cur",
+  "branch": "bumi-avatars",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-11-30 12:32",
+  "builtAt": "2026-11-30 13:17",
   "site": ""
 };
