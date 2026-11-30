@@ -81,7 +81,9 @@
       '@keyframes bumiLeaf{0%{transform:translate(-140px,-260px) rotate(-150deg) scale(.4);opacity:0}55%{opacity:1}80%{transform:translate(8px,6px) rotate(10deg) scale(1.02)}100%{transform:none;opacity:1}}' +
       '@keyframes bumiDrop{0%{transform:translateY(-160px) scale(.25,.5);opacity:0}50%{transform:translateY(4px) scale(1.06,.92);opacity:1}75%{transform:translateY(-4px) scale(.98,1.03)}100%{transform:none}}' +
       '@keyframes bumiLake{0%{transform:translateY(190px) scaleY(.55);opacity:0;filter:blur(3px)}60%{transform:translateY(-10px) scale(1.03,.98);opacity:1;filter:none}100%{transform:none}}' +
-      '.bumi-av{cursor:grab;touch-action:none}.bumi-av.dragging{cursor:grabbing}' +
+      '.bumi-av{cursor:grab;touch-action:none}.bumi-av.dragging,.bumi.dragging .bumi-hd{cursor:grabbing}.bumi-hd{cursor:grab;touch-action:none;user-select:none}.bumi img{-webkit-user-drag:none;user-select:none}' +
+      // Champ steps aside while Bumi is out
+      'body.bumi-on #cgBtn,body.bumi-on #cgPanel,body.bumi-on #cgLayer{visibility:hidden!important;pointer-events:none!important}' +
       // her friends: small Bumi that pop out around her and merge into her on arrival, and dash across the screen while she works
       '.bumi-pals{position:absolute;left:50%;top:45%;width:0;height:0;z-index:3;pointer-events:none}.bumi-pals i{position:absolute;width:44px;margin:-26px 0 0 -22px;opacity:0;animation:bumiPal 1.9s cubic-bezier(.3,.8,.3,1) both}.bumi-pals img{width:100%;display:block;filter:drop-shadow(0 4px 5px rgba(20,40,90,.25))}' +
       '@keyframes bumiPal{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:translate(var(--x),var(--y)) scale(1.1)}30%,62%{opacity:1;transform:translate(var(--x),var(--y)) scale(1) rotate(-6deg)}46%{transform:translate(var(--x),calc(var(--y) - 8px)) rotate(6deg)}100%{opacity:0;transform:translate(0,0) scale(.15)}}' +
@@ -145,8 +147,11 @@
     })();
   }
 
+  var onEsg = function () { return /^#esg(\/|$)/.test(location.hash); };
   function show(ctx) {
-    ctx = ctx || {}; css();
+    ctx = ctx || {};
+    if (!onEsg()) { if (M.toast) M.toast('🌍 Bumi works in ESG & Sustainability: open it, then call her there.'); return; }
+    css();
     if (S.el) { S.el.classList.remove('bumi-out'); say(hello(ctx)); S.el.querySelector('.bumi-x').focus(); return; }   // already here: she greets again
     var who = S.who = pick(lang(), S.last);
     if (!who) { if (M.toast) M.toast('Bumi\'s ' + (LANG[lang()] === 'malay' ? 'Malay' : 'this language\'s') + ' render is not ready yet.'); return; }
@@ -163,7 +168,7 @@
       '<div class="bumi-team"><span>' + team.map(function (b) { return '<i title="' + esc(b.label) + ' Bumi"><img src="' + srcOf(b) + '" alt=""></i>'; }).join('') + (more > 0 ? '<i class="bumi-more" title="' + more + ' more Bumi">+' + more + '</i>' : '') + '</span>The Bumi team is working with me</div></div>' +
       '<div class="bumi-av" title="Tap to hear Bumi again"><div class="bumi-fx">' + fx + '</div><img class="bumi-f0" src="' + srcOf(who) + '" alt="Bumi, the ' + esc(who.label) + ' Bumi">' +
       (who.talk ? '<img class="bumi-fr bumi-ftalk" src="' + BASE + who.talk + '" alt="">' : '') + (who.blink ? '<img class="bumi-fr bumi-fblink" src="' + BASE + who.blink + '" alt="">' : '') + '</div>';
-    document.body.appendChild(el); frames(el); whoosh(); drag(el); setTimeout(function () { if (S.el === el) friends(el); }, 650);
+    document.body.appendChild(el); document.body.classList.add('bumi-on'); place(el); frames(el); whoosh(); drag(el); setTimeout(function () { if (S.el === el) friends(el); }, 650);
     el.querySelector('.bumi-menu').onclick = function (e) { var b = e.target.closest && e.target.closest('[data-do]'); if (b) menuDo(b.getAttribute('data-do'), ctx, el); };
     setTimeout(function () { if (S.el === el) { el.classList.remove('bumi-in'); el.classList.add('bumi-idle'); } }, 1150);
     el.querySelector('.bumi-x').onclick = hide;
@@ -179,23 +184,36 @@
     var b = function () { if (!el.parentNode || !bl) return; bl.classList.add('on'); setTimeout(function () { bl.classList.remove('on'); }, 130); setTimeout(b, 2600 + Math.random() * 3400); }; setTimeout(b, 2400);
   }
   // drag her anywhere on the screen (by her picture); a tap without moving still makes her talk
+  var POS = 'champ-bumi-pos';
+  function moveTo(el, x, y) {   // keep at least her picture on the screen
+    var w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = Math.round(Math.max(-(w - 130), Math.min(innerWidth - 60, x))) + 'px';
+    el.style.top = Math.round(Math.max(0, Math.min(innerHeight - 80, y))) + 'px';
+    el.style.right = 'auto'; el.style.bottom = 'auto';
+  }
+  function place(el) { try { var p = JSON.parse(localStorage.getItem(POS) || 'null'); if (p && isFinite(p.x) && isFinite(p.y)) moveTo(el, p.x * innerWidth, p.y * innerHeight); } catch (e) {} }
   function drag(el) {
-    var h = el.querySelector('.bumi-av'), on = false, sx = 0, sy = 0, ox = 0, oy = 0;
-    h.addEventListener('pointerdown', function (e) {
-      if (e.button !== 0) return; var r = el.getBoundingClientRect();
-      on = true; el._moved = false; sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; h.setPointerCapture(e.pointerId);
+    [].forEach.call(el.querySelectorAll('img'), function (i) { i.draggable = false; });
+    var on = false, h = null, sx = 0, sy = 0, ox = 0, oy = 0;
+    el.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    el.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      h = e.target.closest && (e.target.closest('.bumi-av') || (!e.target.closest('button') && e.target.closest('.bumi-hd'))); if (!h) return;
+      var r = el.getBoundingClientRect(); on = true; el._moved = false; sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+      try { h.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault();
     });
-    h.addEventListener('pointermove', function (e) {
+    el.addEventListener('pointermove', function (e) {
       if (!on) return; var dx = e.clientX - sx, dy = e.clientY - sy;
       if (!el._moved && Math.abs(dx) + Math.abs(dy) < 5) return;
-      el._moved = true; h.classList.add('dragging');
-      el.style.left = Math.max(0, Math.min(innerWidth - 120, ox + dx)) + 'px';
-      el.style.top = Math.max(0, Math.min(innerHeight - 140, oy + dy)) + 'px';
-      el.style.right = 'auto'; el.style.bottom = 'auto';
+      el._moved = true; el.classList.add('dragging'); h.classList.add('dragging'); moveTo(el, ox + dx, oy + dy);
     });
-    var end = function () { on = false; h.classList.remove('dragging'); };
-    h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+    var end = function () { if (!on) return; on = false; el.classList.remove('dragging'); if (h) h.classList.remove('dragging');
+      if (el._moved) { var r = el.getBoundingClientRect(); try { localStorage.setItem(POS, JSON.stringify({ x: r.left / innerWidth, y: r.top / innerHeight })); } catch (x) {} } };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   }
+  // she leaves when you leave ESG & Sustainability, and stays on screen when the window is resized
+  window.addEventListener('hashchange', function () { if (S.el && !onEsg()) hide(); });
+  window.addEventListener('resize', function () { if (S.el && S.el.style.left) { var r = S.el.getBoundingClientRect(); moveTo(S.el, r.left, r.top); } });
   // the role menu: what she checks, whether she can start, and what she needs from the team first
   function menuDo(what, ctx, el) {
     var say2 = function (msg) { say(msg); };
@@ -281,7 +299,7 @@
     w.document.close();
   }
   function hide() {
-    var el = S.el; if (!el) return; S.el = null; S.typing = 0; stopVoice();
+    var el = S.el; if (!el) return; S.el = null; S.typing = 0; stopVoice(); document.body.classList.remove('bumi-on');
     el.classList.remove('bumi-in', 'bumi-idle', 'talking'); el.classList.add('bumi-out');
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 520);
   }
