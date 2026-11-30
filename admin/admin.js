@@ -508,6 +508,69 @@
     }).catch(function (e) { view.innerHTML = dbHolder() + '<div class="empty">The records could not be read: ' + esc(e.message) + '</div>'; dbPanel(); });   // the storage panel still works (it reads only Blobs)
   }
   /* ---------------- 🗄 where the data lives: Blobs first, the database second (storage.mjs, db-move.mjs), super user only ---------------- */
+  var mb = function (n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
+  // 📦 the daily backup to a computer (champ-backup.mjs): a read-only key, and a Windows script that saves a dated zip on the C drive
+  function pcHtml(d) {
+    var k = d.backupKey, when = function (t) { return t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'never'; };
+    return '<div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line,#E7E4DC)"><b>📦 Daily backup to your computer</b> <small class="muted">a third copy, saved in C:\\GKH-Champ-Backups every night at 11 pm (a dated zip a day, the last 30 kept)</small>' +
+      '<p style="margin:6px 0">' + (k ? 'Backup key made ' + esc(when(k.at)) + '; last used ' + esc(when(k.last)) + '.' : 'No backup key yet.') + '</p>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-sm' + (k ? '' : ' btn-gold') + '" data-pc="new">🔑 ' + (k ? 'Make a new key' : 'Make the backup key') + '</button>' + (k ? '<button class="btn btn-sm" data-pc="revoke">Revoke the key</button>' : '') + '<button class="btn btn-sm" data-pc="script">⬇ The Windows script</button><button class="btn btn-sm" data-pc="how">How to set it up</button></div></div>';
+  }
+  // the Windows script (PowerShell 5.1, built into Windows): kept as one block of text, the site's address put in
+  function pcScript() {
+    return `# GKH Project Champ: the daily backup to this computer (a third copy of the data, after Netlify Blobs and the database).
+# It reads the backup key from backup-key.txt next to it, downloads every record and file, and saves a dated zip. Keeps the last 30.
+$Site = '__SITE__'
+$Root = 'C:\\GKH-Champ-Backups'
+$Keep = 30
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$Log = Join-Path $Root 'backup-log.txt'
+function Say($t) { Add-Content $Log ((Get-Date -Format 'yyyy-MM-dd HH:mm') + '  ' + $t) }
+try {
+  $KeyFile = Join-Path $Root 'backup-key.txt'
+  if (!(Test-Path $KeyFile)) { throw "Put the backup key in $KeyFile" }
+  $H = @{ 'X-Champ-Backup' = (Get-Content $KeyFile -Raw).Trim() }
+  $Dir = Join-Path $Root ('champ-' + (Get-Date -Format 'yyyy-MM-dd_HHmm'))
+  New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $r = Invoke-WebRequest -UseBasicParsing -Uri "$Site/.netlify/functions/champ-backup?what=stores" -Headers $H
+  [IO.File]::WriteAllText((Join-Path $Dir '_stores.json'), $r.Content, $utf8)
+  $stores = @([regex]::Matches($r.Content, '"store":"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+  $n = 0
+  foreach ($s in $stores) {
+    $cursor = 0; $page = 0
+    do {
+      $r = Invoke-WebRequest -UseBasicParsing -Uri "$Site/.netlify/functions/champ-backup?store=$([uri]::EscapeDataString($s))&cursor=$cursor" -Headers $H
+      [IO.File]::WriteAllText((Join-Path $Dir ($s + '.' + $page.ToString('0000') + '.json')), $r.Content, $utf8)
+      $m = [regex]::Match($r.Content, '"next":(\\d+|null)')
+      if ($m.Success -and $m.Groups[1].Value -ne 'null') { $cursor = [int]$m.Groups[1].Value } else { $cursor = $null }
+      $page++; $n++
+    } while ($cursor -ne $null)
+  }
+  Compress-Archive -Path (Join-Path $Dir '*') -DestinationPath ($Dir + '.zip') -Force
+  Remove-Item $Dir -Recurse -Force
+  Get-ChildItem $Root -Filter 'champ-*.zip' | Sort-Object Name -Descending | Select-Object -Skip $Keep | Remove-Item -Force
+  Say ('OK  ' + $stores.Count + ' stores, ' + $n + ' parts -> ' + $Dir + '.zip')
+} catch { Say ('FAILED  ' + $_.Exception.Message); throw }
+`.replace('__SITE__', location.origin).replace(/\n/g, '\r\n');
+  }
+  function pcWire(box, d) {
+    var dl = function (name, text) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
+    var how = function (key) {
+      modal('<h2>📦 Daily backup to your computer</h2>' + (key ? '<p><b>Your backup key</b> (shown only now: copy it into the file in step 2):</p><pre class="json" style="user-select:all;white-space:pre-wrap;word-break:break-all">' + esc(key) + '</pre>' : '') +
+        '<ol style="line-height:1.6"><li>Make the folder <code>C:\\GKH-Champ-Backups</code> and save <b>the Windows script</b> there (<code>champ-backup.ps1</code>).</li>' +
+        '<li>In that folder make a text file <code>backup-key.txt</code> and paste the backup key into it. The key can only read a backup: it cannot sign in or change anything. Keep the file on this computer only.</li>' +
+        '<li>Open <b>Windows PowerShell</b> and run this once, so Windows runs it every day at 11 pm (or as soon as the computer is on, if it was off then):<pre class="json" style="white-space:pre-wrap;user-select:all">$a = New-ScheduledTaskAction -Execute \'powershell.exe\' -Argument \'-NoProfile -ExecutionPolicy Bypass -File "C:\\GKH-Champ-Backups\\champ-backup.ps1"\'\n$t = New-ScheduledTaskTrigger -Daily -At 11pm\n$s = New-ScheduledTaskSettingsSet -StartWhenAvailable\nRegister-ScheduledTask -TaskName \'GKH Champ daily backup\' -Action $a -Trigger $t -Settings $s</pre></li>' +
+        '<li>Try it now: in Task Scheduler, right-click <b>GKH Champ daily backup</b> &rarr; Run. A zip appears in the folder, and <code>backup-log.txt</code> says OK.</li></ol>' +
+        '<p class="muted">Each zip holds every record (as JSON) and every file (photos, receipts, PDFs). Lost the key, or the computer? <b>Make a new key</b>: the old one stops working.</p><div class="actions"><button class="btn" data-close>Close</button></div>');
+    };
+    box.querySelectorAll('[data-pc]').forEach(function (b) { b.onclick = function () { var w = b.getAttribute('data-pc');
+      if (w === 'script') return dl('champ-backup.ps1', pcScript());
+      if (w === 'how') return how('');
+      if (w === 'revoke') return confirmBox('Revoke the backup key?', 'The daily backup on your computer stops until you make a new key and put it in backup-key.txt.', 'Revoke', true).then(function (ok) { if (ok) api('backupKeyRevoke', {}).then(function () { toast('Backup key revoked'); dbPanel(); }).catch(fail); });
+      (d.backupKey ? confirmBox('Make a new backup key?', 'The key in backup-key.txt on your computer stops working: replace it with the new one.', 'Make it') : Promise.resolve(true)).then(function (ok) { if (ok) api('backupKeyNew', {}).then(function (r) { dbPanel(); how(r.key); }).catch(fail); }); }; });
+  }
   function dbHolder() { return window.MBS.me && window.MBS.me.owner && !window.MBS.me.uid ? '<div id="dbPanel" style="margin-bottom:16px"></div>' : ''; }
   var dbPoll = 0;
   function dbPanel() {
@@ -526,8 +589,11 @@
             (sn ? btn('merge', '🔀 Bring the database\'s newer data across', true, 'Never overwrites anything saved in Blobs since the switch') : btn('snapshot', '📸 Take the fingerprint of Blobs now', true, 'Marks what is in Blobs now; then bring the database\'s data across')) : '') +
           (d.second && st.reconciled ? btn('backup', '💾 Back up to the database now', false, 'What changed in Blobs since the last backup (it also runs every night at 2 am)') : '');
       box.innerHTML = '<div class="card"><div class="card-h"><h3 style="margin:0">🗄 Where the data lives</h3></div>' + steps +
-        '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">' + (d.database ? btn('compare', 'Compare Blobs with the database', false, 'Lists records missing or different (reads both)') : '') + '</div>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">' + btn('check', '📏 Check the size', false, 'How much is in Blobs: stores, records, files and the biggest ones (reads Blobs only)') + (d.database ? btn('compare', 'Compare Blobs with the database', false, 'Lists records missing or different (reads both)') : '') + '</div>' +
+        (R.mode === 'check' && R.ok !== false && R.status !== 'working' && R.records != null ? '<p style="margin:10px 0 0"><b>Size:</b> ' + R.records + ' records (' + mb(R.recordBytes) + ') and ' + R.files + ' files (' + mb(R.fileBytes) + ') in ' + (R.stores || []).length + ' stores: <b>' + mb(R.recordBytes + R.fileBytes) + '</b> in all.' + ((R.biggest || []).length ? ' Biggest: ' + R.biggest.slice(0, 3).map(function (x) { return esc(x.key) + ' (' + mb(x.bytes) + ')'; }).join(', ') + '.' : '') + '</p>' : '') +
+        pcHtml(d) +
         '<ul style="margin:10px 0 0;padding-left:18px;font-size:13px">' + line(R, { back: 'Copy into Blobs', merge: 'Bring across', snapshot: 'Fingerprint', compare: 'Compare', copy: 'Copy to the database', 'only-missing': 'Copy new to the database', check: 'Check' }[R.mode] || 'Last move') + line(B, 'Last backup') + '</ul></div>';
+      pcWire(box, d);
       box.querySelectorAll('[data-dbm]').forEach(function (b) { b.onclick = function () { var m = b.getAttribute('data-dbm');
         var go = function () { b.disabled = true; fetch('/.netlify/functions/db-move-background', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-MBS-Admin': '1' }, body: JSON.stringify({ mode: m }) }).then(function () { toast('Started: it can take a few minutes'); setTimeout(dbPanel, 1500); }).catch(fail); };
         if (m === 'back' || m === 'merge') confirmBox(m === 'back' ? 'Copy everything into Blobs?' : 'Bring the database\'s newer data across?', m === 'back' ? 'Every record in the database is copied into Blobs (the newest data). Nothing is deleted. Then switch CHAMP_DB to blobs in Netlify and redeploy.' : 'Records nobody has changed in Blobs since the switch take the database\'s version; records missing in Blobs are added; anything changed in both is kept as it is in Blobs and listed.', 'Go').then(function (ok) { if (ok) go(); }); else go(); }; });

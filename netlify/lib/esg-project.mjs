@@ -132,7 +132,8 @@ export async function setup(eid, o, by) {   // o.currency: a code (AUD, USD …)
   if (!internal && tot !== 100) return { error: 'The billing milestones add up to ' + tot + '%: make them 100%.', code: 400 };
   // claim the link first, so two clicks never make two projects
   let mine = false;
-  await kv.update('esgproj:' + e.id, (x) => { mine = false; if (x && (x.core || (x.pending && Date.now() - x.pending < 120000))) return x; mine = true; return { pending: Date.now(), by }; }, () => null);
+  const again = !!o.again && was && was.core && !(await Pl.get(was.core));   // its plan is not here (e.g. still in the database after a switch to Blobs): set it up again
+  await kv.update('esgproj:' + e.id, (x) => { mine = false; if (x && ((x.core && !again) || (x.pending && Date.now() - x.pending < 120000))) return x; mine = true; return { pending: Date.now(), by, was: again ? was.core : undefined }; }, () => null);
   if (!mine) { const x = await linkOf(e.id); return x && x.core ? { core: x.core, existed: true } : { error: 'The project is being set up already: wait a moment and open it again.', code: 409 }; }
   try {
     const org = e.org || {}, company = str(org.name || e.name, 100), pname = company + ' ESG & Sustainability Project', manager = str(o.manager, 80) || str(by, 80), sponsor = str(org.contact, 80);

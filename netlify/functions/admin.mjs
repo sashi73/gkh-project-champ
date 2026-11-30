@@ -395,7 +395,7 @@ async function handle(req, context) {
       case 'esgList': { const E = await import('../lib/esg.mjs'); return out(200, { ents: await E.list() }); }
       case 'esgGet': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
         const [st, rp, pj] = await Promise.all([E.lastDoc(e.id, 'statement'), E.lastDoc(e.id, 'report'), import('../lib/esg-project.mjs').then((m) => m.linkOf(e.id)).catch(() => null)]);
-        return out(200, { entity: e, calc: E.compute(e), cover: E.coverage(e).by, docs: { statement: st, report: rp }, project: pj && pj.core ? { core: pj.core, name: pj.name } : null }); }
+        return out(200, { entity: e, calc: E.compute(e), cover: E.coverage(e).by, docs: { statement: st, report: rp }, project: pj && pj.core ? { core: pj.core, name: pj.name, missing: !(await import('../lib/plan.mjs').then((m) => m.get(pj.core)).catch(() => null)) } : null }); }
       case 'esgConBulk': {   // 🧑‍💼 consultants and contractors for one ESG report, or every one (and their projects' stakeholders)
         if (ctx.scope || !(ctx.owner || ['CEO', 'CFO', 'PMO Director'].includes(ctx.role))) return bad('Adding consultants to every report is for the super user, the CEO, the CFO and the PMO Director.', 403);
         const E = await import('../lib/esg.mjs'), EC = await import('../lib/esg-control.mjs'), EP = await import('../lib/esg-project.mjs');
@@ -830,8 +830,17 @@ async function handle(req, context) {
       case 'dbMoveStatus': {
         if (!ctx.owner) return bad('Only the super user can move the data.', 403);
         const { blobStore, usingPostgres, dbSecond } = await import('../lib/storage.mjs'), adm = await blobStore(A.ADMIN), rd = (k) => adm.get(k, { type: 'json' }).catch(() => null);
-        const [r, bk, st, sn] = await Promise.all([rd('db-move'), rd('db-backup'), rd('db-state'), rd('db-snap')]);   // all in Blobs: this works while the database is out of reach
-        return out(200, { using: usingPostgres() ? 'postgres' : 'blobs', database: !!env('CHAMP_DATABASE_URL'), second: dbSecond(), report: r, backup: bk, state: st, snapshot: sn ? { at: sn.at, records: Object.values(sn.stores || {}).reduce((a, x) => a + Object.keys(x).length, 0) } : null });
+        const [r, bk, st, sn, key] = await Promise.all([rd('db-move'), rd('db-backup'), rd('db-state'), rd('db-snap'), rd('backup-key')]);   // all in Blobs: this works while the database is out of reach
+        return out(200, { using: usingPostgres() ? 'postgres' : 'blobs', database: !!env('CHAMP_DATABASE_URL'), second: dbSecond(), report: r, backup: bk, state: st, snapshot: sn ? { at: sn.at, records: Object.values(sn.stores || {}).reduce((a, x) => a + Object.keys(x).length, 0) } : null, backupKey: key ? { at: key.at, by: key.by, last: key.last || 0 } : null });
+      }
+      case 'backupKeyNew': case 'backupKeyRevoke': {   // 📦 the key for the daily backup to a computer (champ-backup.mjs): read-only, shown once, kept as a hash
+        if (!ctx.owner || ctx.uid) return bad('Only the super user manages the backup key.', 403);
+        const { blobStore } = await import('../lib/storage.mjs'), adm = await blobStore(A.ADMIN), crypto = await import('node:crypto');
+        if (action === 'backupKeyRevoke') { await adm.delete('backup-key'); await A.audit(who, 'Backup key revoked'); return out(200, { ok: true }); }
+        const k = 'cbk_' + crypto.randomBytes(32).toString('hex');
+        await adm.setJSON('backup-key', { hash: crypto.createHash('sha256').update(k).digest('hex'), at: Date.now(), by });
+        await A.audit(who, 'Backup key made (any earlier key no longer works)');
+        return out(200, { key: k });
       }
 
       // ---------- data explorer ----------
