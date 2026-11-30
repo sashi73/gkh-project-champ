@@ -35,8 +35,8 @@ function clean(kind, b, old) {
   if (kind === 'con') {
     const name = str(b.name, 120); if (!name) return { error: 'Type the consultant\'s name first.' };
     const phone = str(b.phone, 40).replace(/^\+\s+/, '+').replace(/\s+/g, ' ');   /* "+ 61 4…" → "+61 4…" */ if (phone && !/^\+\d{1,4}[\d\s-]{4,20}$/.test(phone)) return { error: 'Give the phone number with its country code, e.g. +61 412 345 678.' };
-    const email = str(b.email, 160); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'That email address does not look right.' };
-    return { ...base, name, kind: b.kind === 'Contractor' ? 'Contractor' : 'Consultant', role: str(b.role, 120), areas: [...new Set((Array.isArray(b.areas) ? b.areas : []).filter((a) => CON_AREAS[a]))], email, phone };
+    const email = str(b.email, 160); if (!email) return { error: 'Add ' + name + '\'s email: it is how they sign in and receive Bumi\'s sticky notes.' }; if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'That email address does not look right.' };
+    return { ...base, name, interest: pick(b.interest, HML, 'High'), influence: pick(b.influence, HML, 'High'), kind: b.kind === 'Contractor' ? 'Contractor' : 'Consultant', role: str(b.role, 120), areas: [...new Set((Array.isArray(b.areas) ? b.areas : []).filter((a) => CON_AREAS[a]))], email, phone };
   }
   if (kind === 'raid') {
     const type = pick(b.type, ['R', 'A', 'I', 'D'], 'R'), title = str(b.title, 200); if (!title) return { error: 'Give the item a short title first.' };

@@ -73,6 +73,7 @@
     // asked again each time the panel opens: the Stakeholder register may have changed
     { var pid = cur.id; Promise.all([api('esgNotePeople', {}).catch(function () { return { people: [] }; }), api('esgCtlGet', { id: pid }).catch(function () { return { stk: [] }; })]).then(function (rs) {
       var seen = {}, L = []; (rs[0].people || []).forEach(function (p) { var k = p.name.toLowerCase(); if (!seen[k]) { seen[k] = 1; L.push(p); } });
+      (rs[1].con || []).forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !seen[k]) { seen[k] = 1; L.push({ name: x.name, role: ['Consultant', x.role].filter(Boolean).join(' · '), stk: true }); } });   // the consultants doing the work
       (rs[1].stk || []).forEach(function (x) { var k = String(x.name || '').toLowerCase(); if (k && !seen[k]) { seen[k] = 1; L.push({ name: x.name, role: [x.group, x.role].filter(Boolean).join(' · '), stk: true }); } else if (seen[k]) L.forEach(function (p) { if (p.name.toLowerCase() === k) p.inReg = true; }); });
       L._for = pid; if (cur.id === pid) PEOPLE = L; }); }
     var pop = document.createElement('div'); pop._anchor = anchor; pop.id = 'esnPop'; pop.className = 'stkpop esn-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Notes'); document.body.appendChild(pop);
