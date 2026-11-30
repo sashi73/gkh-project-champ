@@ -42,7 +42,7 @@ export default async (req, context) => {
   const ip = (context && context.ip) || req.headers.get('x-nf-client-connection-ip') || 'local';
   if (limited(ip)) return json(429, { error: 'Lots of voice requests. Please wait a few minutes.' });
   let body; try { body = await req.json(); } catch { return json(400, { error: 'Invalid JSON' }); }
-  const lang = String(body?.lang || 'en'), v = VOICES[lang];
+  const lang = String(body?.lang || 'en'), v = body?.female ? FEMALE[lang] || VOICES[lang] : VOICES[lang];   // female: Bumi's voice, a woman's in every language
   const clear = !!body?.clear || lang === 'en';   // English is always the slower, louder, clearer voice
   const text = speakable(clean(body?.text, 1600));
   if (!v) return json(400, { error: 'No voice for this language yet.' });
