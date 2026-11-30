@@ -433,4 +433,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 422 | 1.0.422| 2026-11-30 13:17| bumi-avatars| `5ad1a2f` | Bumi: the ESG audit lead appears, talks and leaves (#197) |
 | 423 | 1.0.423| 2026-11-30 14:02| esg-con-bulk| `21e55e8` | ESG consultants: paste a list into every report, Consultant or Contractor, QA area (#198) |
 | 424 | 1.0.424| 2026-11-30 14:23| esg-con-grid| `35a9b64` | ESG consultants: on the power and interest grid, email required, in the @ list; Bumi's team (#199) |
-| 425 | 1.0.425 | 2026-11-30 14:43 | db-quiet | _this commit_ | _see git log_ |
+| 425 | 1.0.425| 2026-11-30 14:43| db-quiet| `87517a9` | Database: the sample-data safety check runs once a day, not every 15 minutes (#200) |
+| 426 | 1.0.426 | 2026-11-30 14:58 | blobs-first | _this commit_ | _see git log_ |

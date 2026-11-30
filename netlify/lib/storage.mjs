@@ -8,6 +8,10 @@
 // Which database: CHAMP_DATABASE_URL (any Postgres: Neon, Supabase, a server of your own). Netlify's own database is not
 // used: its package makes every Netlify build try to create one, which needs a credit-based Netlify plan.
 // Going back: remove CHAMP_DB (or set it to "blobs") and redeploy. Blobs is never changed by the move (see tools/pg-move.mjs).
+// Blobs first, the database second: with CHAMP_DB not "postgres" and CHAMP_DATABASE_URL set, Blobs is where everything is read
+// and saved; the database is (1) the nightly backup (db-move "backup", from db-backup.mjs: what changed in Blobs that day) and
+// (2) the emergency copy: when a read from Blobs fails, it is read from the database instead. Saves never go to the database
+// during the day, so it is woken once a night (it is on a monthly compute allowance). CHAMP_DB_BACKUP=off turns both off.
 //
 // getStore({ name }) gives an object with the same methods the code already calls on a Blobs store
 // (get, getWithMetadata, setJSON, set, delete, list), so the rest of Champ does not change. Extras that make pages load faster:
@@ -16,6 +20,8 @@
 import { env } from './shared.mjs';
 
 export const usingPostgres = () => env('CHAMP_DB').trim().toLowerCase() === 'postgres';
+// the database as Blobs' second choice: the nightly backup, and reads when Blobs fails
+export const dbSecond = () => !usingPostgres() && !!env('CHAMP_DATABASE_URL').trim() && env('CHAMP_DB_BACKUP').trim().toLowerCase() !== 'off';
 const ownDatabase = () => env('CHAMP_DATABASE_URL').trim();
 // where file bytes go in Postgres mode: Blobs wherever Blobs is there (Netlify), the database elsewhere
 // (CHAMP_FILES = blobs | postgres decides it outright)
@@ -30,7 +36,21 @@ export async function blobStore(name) {
 }
 
 export async function getStore({ name }) {
-  return usingPostgres() ? pgStore(name) : blobStore(name);
+  if (usingPostgres()) return pgStore(name);
+  const b = await blobStore(name);
+  return dbSecond() ? withFallback(b, name) : b;
+}
+// 🛟 Blobs, with the database as the emergency copy for reads: a read that fails in Blobs (not one that finds nothing) is read
+// from the database instead (the last nightly backup). Saves and deletes always go to Blobs, so the two never drift apart.
+export function withFallback(b, name) {
+  const fallback = (m) => async (...a) => {
+    try { return await b[m](...a); } catch (e) {
+      console.error('Blobs ' + m + ' failed (' + name + '): ' + (e && e.message) + '; reading the database copy instead');
+      return pgStore(name)[m](...a);
+    }
+  };
+  const own = { get: fallback('get'), getWithMetadata: fallback('getWithMetadata'), list: fallback('list') };
+  return new Proxy(b, { get(t, p) { if (Object.prototype.hasOwnProperty.call(own, p)) return own[p]; const v = t[p]; return typeof v === 'function' ? v.bind(t) : v; } });
 }
 
 // ---------- the Postgres connection: made once per warm function and reused (the main speed win over a fresh connect) ----------

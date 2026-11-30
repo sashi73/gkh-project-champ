@@ -829,9 +829,9 @@ async function handle(req, context) {
       // ---------- where the data lives: Blobs or Postgres (README-POSTGRES.txt), super user only ----------
       case 'dbMoveStatus': {
         if (!ctx.owner) return bad('Only the super user can move the data.', 403);
-        const { blobStore, usingPostgres } = await import('../lib/storage.mjs');
-        const r = await (await blobStore(A.ADMIN)).get('db-move', { type: 'json' }).catch(() => null);
-        return out(200, { using: usingPostgres() ? 'postgres' : 'blobs', database: !!env('CHAMP_DATABASE_URL'), report: r });
+        const { blobStore, usingPostgres, dbSecond } = await import('../lib/storage.mjs'), adm = await blobStore(A.ADMIN), rd = (k) => adm.get(k, { type: 'json' }).catch(() => null);
+        const [r, bk, st, sn] = await Promise.all([rd('db-move'), rd('db-backup'), rd('db-state'), rd('db-snap')]);   // all in Blobs: this works while the database is out of reach
+        return out(200, { using: usingPostgres() ? 'postgres' : 'blobs', database: !!env('CHAMP_DATABASE_URL'), second: dbSecond(), report: r, backup: bk, state: st, snapshot: sn ? { at: sn.at, records: Object.values(sn.stores || {}).reduce((a, x) => a + Object.keys(x).length, 0) } : null });
       }
 
       // ---------- data explorer ----------

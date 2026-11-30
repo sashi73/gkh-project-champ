@@ -961,6 +961,9 @@ try {
             else { await pg.click('#eaPopGo'); await pg.waitForTimeout(1500); const rg = (await api('esgCtlGet', { id: eid })).j, sk = (rg.stk || []).find((x) => x.name === 'EU importer of record'), rr = (rg.raid || []).find((x) => x.title === 'CBAM declarant not appointed');
               if (!sk || !rr || (await pg.evaluate(() => !document.getElementById('modal').hidden))) errs.push('the ticked suggestions were not added to the registers');
               if (sk) await api('esgCtlDel', { id: eid, kind: 'stk', iid: sk.id }); if (rr) await api('esgCtlDel', { id: eid, kind: 'raid', iid: rr.id }); await api('esgAskClear', { id: eid, keep: 0 }); } }
+          { await pg.goto(BASE + '/admin/#data'); await pg.waitForTimeout(1500); const dp = await pg.evaluate(() => { const b = document.getElementById('dbPanel'); return b ? b.textContent : ''; });
+            if (!/Where the data lives/.test(dp) || !/Netlify Blobs/.test(dp)) errs.push('the data storage panel: ' + dp.slice(0, 160));
+            await pg.goto(BASE + '/admin/#esg/' + eid + '/overview'); await pg.waitForTimeout(1500); }
           { await pg.evaluate(() => { try { localStorage.setItem('champ-bumi-mute', '1'); } catch (e) {} }); await pg.click('#esgBumi'); await pg.waitForTimeout(1600);
             const bm = await pg.evaluate(() => { const b = document.querySelector('.bumi'), im = b && b.querySelector('.bumi-av img'); return { on: !!b, img: !!(im && im.complete && im.naturalWidth > 100), text: ((b && b.querySelector('.bumi-t')) || {}).textContent || '', calls: ['Bumi', 'summon bumi', 'Call Bhoomi', 'bumi report'].map((x) => window.MBS.bumi.isCall(x)) }; });
             await pg.keyboard.press('Escape'); await pg.waitForTimeout(700); const bGone = await pg.evaluate(() => !document.querySelector('.bumi'));
