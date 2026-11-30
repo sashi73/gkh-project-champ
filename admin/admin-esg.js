@@ -112,7 +112,51 @@
 
   /* ---------- the reporting entity ---------- */
   var DOCS = {};   // report id → its last narratives
-  function load(id) { return api('esgGet', { id: id }).then(function (d) { V.id = d.entity.id; V.e = d.entity; V.calc = d.calc; V.cover = d.cover; V.docs = DOCS[d.entity.id] = d.docs || {}; }); }
+  // 📋 the report run as a project: the CEO (super user) and the CFO set it up, because it carries the costing and billing
+  function canProj() { var me = M.me || {}; return !me.scope && !!(me.owner || me.role === 'CFO'); }
+  var PJ_BILL = [['Initiation complete', 20], ['Training and data collection complete', 30], ['Draft delivered', 20], ['Final delivery', 20], ['Close-out and handover', 10]];
+  var PJ_CT = [['fixed', 'Fixed price (lump sum)'], ['cost', 'Time and materials (cost-plus)'], ['target', 'Target cost (shared savings and overruns)'], ['gmp', 'Guaranteed maximum price (GMP)'], ['internal', 'Internal (no billing)']];
+  function wdays(a, b) { var n = 0, d = new Date(a + 'T00:00:00Z'), e = new Date(b + 'T00:00:00Z'); for (var k = 0; d <= e && k < 900; k++, d.setUTCDate(d.getUTCDate() + 1)) { var w = d.getUTCDay(); if (w && w !== 6) n++; } return n; }
+  function wend(a, n) { var d = new Date(a + 'T00:00:00Z'), w0 = d.getUTCDay(), k = w0 && w0 !== 6 ? 1 : 0; while (k < n) { d.setUTCDate(d.getUTCDate() + 1); var w = d.getUTCDay(); if (w && w !== 6) k++; } return d.toISOString().slice(0, 10); }
+  function projModal() {
+    var e = V.e, o = e.org || {}, id = V.id, cur = o.currency || '', me = M.me || {};
+    var t0 = new Date(); t0.setUTCDate(t0.getUTCDate() + ((8 - t0.getUTCDay()) % 7 || 7)); var st0 = t0.toISOString().slice(0, 10);   // next Monday
+    M.modal('<h2>📋 Run ' + esc(o.name || 'this report') + ' as a project</h2><p class="muted" style="margin:-4px 0 10px">Sets up <b>' + esc((o.name || 'The company') + ' ESG & Sustainability Project') + '</b> in the <b>ESG &amp; Sustainability Program</b>: a consulting plan with the Gantt chart and critical path, costs, billing, and the Control tabs filled from this report (stakeholders, RAID log, lessons). You can then manage it here or in the project view.</p>' +
+      '<form id="pjF" class="form"><label>Start date<input type="date" name="start" value="' + st0 + '" required></label><label>End date<input type="date" name="end"></label>' +
+      '<label>Duration (working days)<input type="number" name="days" min="15" max="400" value="45"></label><label>Project manager<input name="manager" maxlength="80" value="' + esc(me.name || '') + '"></label>' +
+      '<label class="full">Contract type<select name="ctype">' + PJ_CT.map(function (c) { return '<option value="' + c[0] + '">' + esc(c[1]) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Lead consultant rate (per hour' + (cur ? ', ' + esc(cur) : '') + ')<input type="number" name="rateLead" min="0" step="5" value="250"></label><label>Analyst rate (per hour' + (cur ? ', ' + esc(cur) : '') + ')<input type="number" name="rateAnalyst" min="0" step="5" value="150"></label>' +
+      '<div class="full pj-bill" id="pjBill"><label>Margin (%)<input type="number" name="margin" min="0" max="90" value="20"></label><label>Contract value' + (cur ? ' (' + esc(cur) + ', before tax)' : ' (before tax)') + '<input type="number" name="contract" min="0" step="100" placeholder="Worked out: costs + margin"></label>' +
+        '<div class="full"><b style="font-size:13px">Billing milestones</b> <small class="muted">the share of the contract invoiced when each is reached</small>' +
+        PJ_BILL.map(function (b, i) { return '<div class="row pj-ms"><span>' + (i + 1) + '. ' + esc(b[0]) + '</span><span class="sp"></span><input type="number" min="0" max="100" step="1" data-pjms="' + i + '" value="' + b[1] + '" aria-label="' + esc(b[0]) + ' (%)"> %</div>'; }).join('') +
+        '<div class="row pj-ms"><b>Total</b><span class="sp"></span><b id="pjTot">100%</b></div></div></div>' +
+      '<p class="muted full" id="pjDates" style="margin:4px 0 0"></p>' +
+      '<div class="row full" style="gap:8px;justify-content:flex-end;margin-top:10px"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn btn-gold" id="pjGo">Set up the project</button></div></form>');
+    var f = $('#pjF'), dates = function (src) {
+      var a = f.start.value, b = f.end.value, n = Math.round(Number(f.days.value) || 0);
+      if (a && src === 'end' && b > a) f.days.value = n = wdays(a, b); else if (a && n > 0) f.end.value = b = wend(a, n);
+      $('#pjDates').textContent = a && b ? n + ' working days, ' + a.split('-').reverse().join('/') + ' to ' + b.split('-').reverse().join('/') + ' (weekends off)' : '';
+    }, tot = function () { var t = [].reduce.call(f.querySelectorAll('[data-pjms]'), function (s0, x) { return s0 + (Number(x.value) || 0); }, 0); $('#pjTot').textContent = Math.round(t * 10) / 10 + '%'; $('#pjTot').style.color = Math.abs(t - 100) < 0.05 ? '' : '#B42318'; return t; };
+    f.start.onchange = function () { dates('start'); }; f.days.oninput = function () { dates('days'); }; f.end.onchange = function () { dates('end'); };
+    f.ctype.onchange = function () { $('#pjBill').hidden = f.ctype.value === 'internal'; };
+    f.querySelectorAll('[data-pjms]').forEach(function (x) { x.oninput = tot; }); dates('days'); tot();
+    f.onsubmit = function (ev) {
+      ev.preventDefault(); var internal = f.ctype.value === 'internal';
+      if (!internal && Math.abs(tot() - 100) >= 0.05) return toast('The billing milestones must add up to 100%.', true);
+      var go = $('#pjGo'); go.disabled = true; go.textContent = 'Setting up…';
+      api('esgProjectSetup', { id: id, start: f.start.value, end: f.end.value, days: f.days.value, manager: f.manager.value, ctype: f.ctype.value, rateLead: f.rateLead.value, rateAnalyst: f.rateAnalyst.value, margin: f.margin.value, contract: f.contract.value,
+        bill: [].map.call(f.querySelectorAll('[data-pjms]'), function (x) { return Number(x.value) || 0; }) }).then(function (r) {
+        V.project = { core: r.core, name: r.name || ((o.name || '') + ' ESG & Sustainability Project') };
+        var money = function (n) { return (cur ? cur + ' ' : '') + Math.round(n || 0).toLocaleString('en-AU'); };
+        M.modal('<h2>✅ ' + esc(V.project.name) + '</h2>' + (r.existed ? '<p>This report already has its project.</p>' :
+          '<p>Set up in the <b>' + esc(r.program) + '</b>: ' + r.tasks + ' tasks over ' + r.days + ' working days (' + esc(r.start.split('-').reverse().join('/')) + ' to ' + esc(r.end.split('-').reverse().join('/')) + '), budget ' + esc(money(r.budget)) + (r.contract ? ', contract ' + esc(money(r.contract)) + ' billed at 5 milestones' : ', internal (no billing)') + ', ' + r.stakeholders + ' stakeholders and ' + r.raid + ' RAID items from this report.</p>') +
+          '<div class="row" style="gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-close>Stay here</button><a class="btn btn-gold" href="#plan/' + esc(r.core) + '" id="pjOpen">Open the project</a></div>');
+        var op = $('#pjOpen'); if (op) op.onclick = function () { M.closeModal(); };
+        if (V.id === id) draw();
+      }).catch(function (er) { go.disabled = false; go.textContent = 'Set up the project'; fail(er); });
+    };
+  }
+  function load(id) { return api('esgGet', { id: id }).then(function (d) { V.id = d.entity.id; V.e = d.entity; V.calc = d.calc; V.cover = d.cover; V.docs = DOCS[d.entity.id] = d.docs || {}; V.project = d.project || null; }); }
   // after an AI job: copy the server's document history, log and insights onto the report object the form uses (never replace it)
   function mergeMeta(ent) { return api('esgGet', { id: ent.id }).then(function (d) { ent.docs = d.entity.docs; ent.log = d.entity.log; ent.insights = d.entity.insights; DOCS[ent.id] = Object.assign(DOCS[ent.id] || {}, d.docs || {}); }); }
   function entityPage(id, tab) {
@@ -128,9 +172,10 @@
     var e = V.e, o = e.org || {};
     document.title = (o.name || 'ESG report') + ' · ESG · GKH Project Champ';
     view().innerHTML = '<div class="row plan-head" style="margin-bottom:12px"><a class="btn btn-sm" href="#esg">← ESG reports</a><h2 style="font-size:21px">' + esc(o.name || 'Untitled') + '</h2><span class="muted">' + esc([o.year, o.industry, o.country].filter(Boolean).join(' · ')) + '</span><span class="sp"></span>' +
-      '<span class="esg-saved muted" id="esgSaved" aria-live="polite"></span>' + (o.name ? '<a class="btn btn-sm" id="esgVault" href="#svault/' + esc(String(o.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)) + '/performance" title="This company\'s Sustainability vault: data by month, evidence, suppliers, progress">🗄 Vault</a>' : '') + '<button class="btn btn-sm btn-ai" id="esgAsk" type="button" title="Ask about this report or ESG in general">✨ Ask AI</button><button class="btn btn-sm" id="esgImp" type="button">📥 Import</button><button class="btn btn-sm" id="esgDel" type="button" title="Delete this ESG report">🗑</button></div>' +
+      '<span class="esg-saved muted" id="esgSaved" aria-live="polite"></span>' + (o.name ? '<a class="btn btn-sm" id="esgVault" href="#svault/' + esc(String(o.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)) + '/performance" title="This company\'s Sustainability vault: data by month, evidence, suppliers, progress">🗄 Vault</a>' : '') + (V.project ? '<a class="btn btn-sm" id="esgProj" href="#plan/' + esc(V.project.core) + '" title="' + esc(V.project.name) + ': the Gantt chart, critical path, costs, billing and Control tabs">📋 Project plan</a>' : canProj() ? '<button class="btn btn-sm" id="esgProjNew" type="button" title="Set this report up as a project: program, plan, costing, billing and Control tabs">📋 Run as a project</button>' : '') + '<button class="btn btn-sm btn-ai" id="esgAsk" type="button" title="Ask about this report or ESG in general">✨ Ask AI</button><button class="btn btn-sm" id="esgImp" type="button">📥 Import</button><button class="btn btn-sm" id="esgDel" type="button" title="Delete this ESG report">🗑</button></div>' +
       '<div id="esgJur">' + jurHtml() + '</div><div class="grid pkpis" id="esgTiles">' + tilesHtml() + '</div>' + tabsHtml() + '<div id="esgBody"></div>';
     $('#esgImp').onclick = function () { flush().catch(function () {}); importModal(); };
+    var pn = $('#esgProjNew'); if (pn) pn.onclick = function () { flush().catch(function () {}); projModal(); };
     $('#esgAsk').onclick = function () { if (!M.esgAi) return toast('Reload the page to use Ask AI.', true); var aid = V.id; flush().then(function () { if (V.id !== aid) return; location.hash = '#esg/' + encodeURIComponent(V.id) + '/ask'; }, function (e) { toast('Your latest changes are not saved yet, so the AI would read older figures: ' + ((e && e.message) || 'try again'), true); }); };
     $('#esgDel').onclick = function () { M.confirmBox('Delete this ESG report?', 'This deletes <b>' + esc(o.name || 'this report') + '</b>, its data, its AI narratives and its history. It cannot be undone.', 'Delete', true).then(function (ok) { if (!ok) return; api('esgDelete', { id: V.id }).then(function () { V.e = null; toast('Deleted'); location.hash = '#esg'; }).catch(fail); }); };
     var on = view().querySelector('#planTabs .tab.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (x) {}
