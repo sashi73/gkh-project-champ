@@ -726,10 +726,32 @@
     }).catch(function () { CLOSE[id] = { disclaimer: dis, back: null }; });
   }
   // the conclusion when the narrative was written before it had one: put together from the figures
+  // 🏁 the Conclusion and its Looking Ahead, when the AI narrative has none (or was written before they existed): drawn from the report's own figures, in a forward-looking voice
   function conclusionOf(X, S) {
-    var c = X.c, o = X.o, nm = o.name || 'The organisation';
-    return { conclusion: S.conclusion || (nm + '\'s sustainability performance this year is summarised by an ESG score of ' + c.esg + ' out of 100: environment ' + c.env.score + ', social ' + c.soc.score + ' and governance ' + c.gov.score + '. Total measured emissions were ' + nf(X.em.total) + ' tCO2e, and the report is ' + c.readiness + '% ready against the chosen standards. ' + ((c.env.why || []).concat(c.soc.why || [], c.gov.why || []).length ? 'The main areas still to strengthen are: ' + (c.env.why || []).concat(c.soc.why || [], c.gov.why || []).slice(0, 3).join(' ') : '')),
-      ahead: S.looking_ahead || (nm + ' will keep integrating sustainability into its strategy, measuring what matters, closing the data gaps above, and reporting transparently on progress against its targets each year.') };
+    var c = X.c, o = X.o, e = X.e || {}, em = X.em || {}, nm = o.name || 'The organisation', yr = o.year ? ' in ' + o.year : ' this year';
+    var P = [['environment', c.env.score], ['social', c.soc.score], ['governance', c.gov.score]].sort(function (a, z) { return z[1] - a[1]; });
+    var A = (e.achieve || []).filter(function (x) { return x && x.what; }), done = A.filter(function (x) { return /done|achieved|complete/i.test(x.status || ''); });
+    var tops = (X.mat || []).slice(0, 3).map(function (m) { return m.tp[1]; }).filter(Boolean);
+    var gaps = (c.env.why || []).concat(c.soc.why || [], c.gov.why || []).filter(Boolean);
+    var lc = function (t) { t = String(t || '').trim().replace(/\.$/, ''); return t ? t.charAt(0).toLowerCase() + t.slice(1) : ''; };
+    var intensity = o.revenue && em.total ? nf(em.total / o.revenue, 1) + ' tCO2e per million of revenue' : '';
+    var conc = [
+      nm + '\'s sustainability performance' + yr + ' is summarised by an ESG score of ' + c.esg + ' out of 100: environment ' + c.env.score + ', social ' + c.soc.score + ' and governance ' + c.gov.score + '. Its strongest pillar is ' + P[0][0] + ', and the report is ' + c.readiness + '% ready against ' + ((X.std || []).length ? 'the standards it reports to (' + X.std.slice(0, 4).join(', ') + ')' : 'the chosen standards') + '.',
+      em.total ? 'Total measured emissions were ' + nf(em.total) + ' tCO2e' + (em.s1t != null ? ': Scope 1 ' + nf(em.s1t) + ', Scope 2 ' + nf(em.s2loc) + (em.s3t ? ' and Scope 3 ' + nf(em.s3t) : '') : '') + (intensity ? ', an intensity of ' + intensity : '') + '. Measuring this footprint carefully, source by source, gives a clear baseline to set targets against and to track every year.' : '',
+      A.length ? 'This year brought ' + A.length + ' achievement' + (A.length > 1 ? 's' : '') + (done.length ? ', ' + done.length + ' already delivered' : '') + ', including ' + A.slice(0, 3).map(function (x) { return lc(x.what); }).join(', ').replace(/, ([^,]*)$/, ' and $1') + '. Each one shows sustainability moving from commitment into everyday operations.' : '',
+      tops.length ? 'The topics that matter most to ' + nm + ' and its stakeholders are ' + tops.map(lc).join(', ').replace(/, ([^,]*)$/, ' and $1') + '. They shape where effort and investment go next, and this report shows how each is being managed.' : '',
+      'Taken together, the results show an organisation that measures what matters, is open about where it stands, and is building the systems and evidence that credible sustainability reporting depends on.'
+    ].filter(Boolean).join('\n\n');
+    var pri = gaps.slice(0, 3).map(function (g) { return '- ' + String(g).trim().replace(/\.$/, ''); });
+    if (tops.length) pri.push('- Keep ' + lc(tops[0]) + (tops[1] ? ' and ' + lc(tops[1]) : '') + ' at the centre of strategy, with clear owners and targets');
+    pri.push(/limited|reasonable/i.test(o.assurance || '') ? '- Build on ' + lc(o.assurance) + ' and strengthen the evidence behind every figure' : '- Prepare the evidence trail for external assurance of the key figures');
+    pri.push('- Engage stakeholders through the year, not only at reporting time');
+    var ahead = [
+      'Looking ahead, ' + nm + ' will keep integrating sustainability into its strategy and decisions, building on this year\'s progress and carrying the same discipline into the next reporting cycle.',
+      'Our priorities for the year ahead:\n' + pri.join('\n'),
+      'We will report on our progress against these priorities openly and each year, so that investors, employees, customers and communities can see where we are heading and hold us to it.'
+    ].join('\n\n');
+    return { conclusion: S.conclusion || conc, ahead: S.looking_ahead || ahead };
   }
   // 🖼 each achievement's photos side by side with their captions, drawn once before a document is made (an image block for the studio)
   var ACHCOL = {};
@@ -1160,8 +1182,8 @@
   function loadSdg() { if (SDGI) return loadWheel().then(function () { return SDGI; });   /* the wheel is tried again if it failed before */ return Promise.all(Array.from({ length: 17 }, function (x, i) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-' + ('0' + (i + 1)).slice(-2) + '.png?v=3'; }); }).concat([loadWheel()]))
     .then(function (L) { L = L.slice(0, 17); if (L.every(Boolean)) SDGI = L; return SDGI; }); }
   // 🎡 the 17 goals as one wheel, the picture that opens the SDG chapter of the report (assets/sdg/sdg-wheel.jpg)
-  var SDGW = null;
-  function loadWheel() { if (SDGW) return Promise.resolve(SDGW); return new Promise(function (res) { var im = new Image(); im.onload = function () { var cv = document.createElement('canvas'); cv.width = cv.height = 1400; cv.getContext('2d').drawImage(im, 0, 0, 1400, 1400); SDGW = { t: 'image', title: 'The 17 UN Sustainable Development Goals', url: cv.toDataURL('image/png'), iw: 1400, ih: 1400, maxH: 110, bare: true }; res(SDGW); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-wheel.png?v=2'; }); }   /* transparent PNG and no frame: it sits on the page colour of any style */
+  var SDGW = null, SDGWI = null;   // SDGWI: the wheel picture itself, also drawn in the free 18th cell of the SDG map
+  function loadWheel() { if (SDGW) return Promise.resolve(SDGW); return new Promise(function (res) { var im = new Image(); im.onload = function () { SDGWI = im; var cv = document.createElement('canvas'); cv.width = cv.height = 1400; cv.getContext('2d').drawImage(im, 0, 0, 1400, 1400); SDGW = { t: 'image', title: 'The 17 UN Sustainable Development Goals', url: cv.toDataURL('image/png'), iw: 1400, ih: 1400, maxH: 110, bare: true }; res(SDGW); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-wheel.png?v=2'; }); }   /* transparent PNG and no frame: it sits on the page colour of any style */
   // the icons of the goals a chapter contributes to, in a row
   function sdgStrip(goals, title) {
     if (!SDGI || !goals || !goals.length) return null; var n = goals.length, s0 = 256, gap = 22, W = n * s0 + (n - 1) * gap, H = s0, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
@@ -1171,12 +1193,11 @@
   // the official icons, shaded by relevance (a goal not material or not assessed is shown pale)
   function sdgMapIcons(rows, small) {
     var cols = 6, s0 = 256, band = small ? 46 : 56, gap = 20, W = cols * s0 + (cols - 1) * gap, H = 3 * (s0 + band) + 2 * gap, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-    var lvl = function (r) { return /high/i.test(r.rel) ? 3 : /med/i.test(r.rel) ? 2 : /low/i.test(r.rel) ? 1 : /not/i.test(r.rel) ? 0 : r.metric ? 2 : -1; }, LB = { 3: 'High', 2: 'Medium', 1: 'Low', 0: 'Not material', '-1': 'Not assessed yet' };
+    var lvl = function (r) { return /high/i.test(r.rel) ? 3 : /med/i.test(r.rel) ? 2 : /low/i.test(r.rel) ? 1 : /not/i.test(r.rel) ? 0 : r.metric ? 2 : -1; }, LB = { 3: 'High', 2: 'Medium', 1: 'Low', 0: 'Not applicable in this report', '-1': 'Not applicable in this report' };
     rows.forEach(function (r, i) { var x = (i % cols) * (s0 + gap), y = Math.floor(i / cols) * (s0 + band + gap), L = lvl(r), on = L >= 2 || (L === -1 && false);
       g.drawImage(SDGI[r.n - 1], x, y, s0, s0); if (L < 2) { g.fillStyle = 'rgba(255,255,255,' + (L === 1 ? 0.45 : 0.72) + ')'; g.fillRect(x, y, s0, s0); }
-      g.fillStyle = L >= 2 ? '#0F172A' : '#94A3B8'; g.font = '600 ' + (small ? 24 : 28) + 'px Poppins, Arial, sans-serif'; g.textAlign = 'center'; g.fillText(L === 2 && !r.rel ? 'Measured' : LB[L], x + s0 / 2, y + s0 + band - 16); });
-    var lx = 5 * (s0 + gap), ly = 2 * (s0 + band + gap); g.textAlign = 'left'; g.fillStyle = '#334155'; g.font = '600 24px Poppins, Arial, sans-serif'; g.fillText('How to read it', lx, ly + 40);
-    g.font = '20px Poppins, Arial, sans-serif'; ['Full colour: High or', 'Medium relevance, or', 'measured in our data', 'Pale: Low, not', 'material or not', 'assessed yet'].forEach(function (t2, j) { g.fillText(t2, lx, ly + 76 + j * 29); });
+      g.fillStyle = L >= 2 ? '#0F172A' : '#64748B'; g.textAlign = 'center'; var lb = L === 2 && !r.rel ? 'Measured' : LB[L], fz = small ? 24 : 28; g.font = '600 ' + fz + 'px Poppins, Arial, sans-serif'; while (fz > 14 && g.measureText(lb).width > s0 - 6) { fz--; g.font = '600 ' + fz + 'px Poppins, Arial, sans-serif'; } g.fillText(lb, x + s0 / 2, y + s0 + band - 16); });   // shrunk to fit the tile
+    if (SDGWI) g.drawImage(SDGWI, 5 * (s0 + gap), 2 * (s0 + band + gap) + band / 2, s0, s0);   // the 18th cell: the SDG wheel
     return { t: 'image', title: 'The 17 Sustainable Development Goals: how they relate to us', url: cv.toDataURL('image/jpeg', 0.92), iw: W, ih: H };
   }
   function sdgMap(rows, theme, small) {
@@ -1184,12 +1205,12 @@
     var T0 = ((M.studio && M.studio.themes && M.studio.themes()) || []).filter(function (t) { return t.id === theme; })[0] || { ink: '#0C3A2C', accent: '#4CA860', light: '#A8DC7C', paper: '#F0F7F1' };
     var cols = 6, tw = 300, th = small ? 150 : 200, gap = 14, W = cols * tw + (cols - 1) * gap, H = 3 * th + 2 * gap, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
-    var lvl = function (r) { return /high/i.test(r.rel) ? 3 : /med/i.test(r.rel) ? 2 : /low/i.test(r.rel) ? 1 : /not/i.test(r.rel) ? 0 : r.metric ? 2 : -1; };   // -1: not assessed yet
+    var lvl = function (r) { return /high/i.test(r.rel) ? 3 : /med/i.test(r.rel) ? 2 : /low/i.test(r.rel) ? 1 : /not/i.test(r.rel) ? 0 : r.metric ? 2 : -1; };   // -1: not applicable in this report
     var bgc = [T0.paper, T0.light, T0.accent, T0.ink], fgc = [T0.ink, T0.ink, '#ffffff', '#ffffff'];
     var rr = function (x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
     rows.concat([{ legend: true }]).forEach(function (r, i) {
       var x = (i % cols) * (tw + gap), y = Math.floor(i / cols) * (th + gap);
-      if (r.legend) { g.fillStyle = T0.ink; g.font = '600 26px Poppins, Arial, sans-serif'; g.fillText('How relevant', x + 16, y + 40); [['High', 3], ['Medium, or measured', 2], ['Low', 1], ['Not material', 0], ['Not assessed yet', -1]].forEach(function (k, j) { rr(x + 16, y + 52 + j * (small ? 19 : 28), 20, 20, 5); g.fillStyle = k[1] < 0 ? '#ffffff' : bgc[k[1]]; g.fill(); g.strokeStyle = T0.ink; g.lineWidth = 1; if (k[1] < 0) g.setLineDash([4, 3]); g.stroke(); g.setLineDash([]); g.fillStyle = T0.ink; g.font = '20px Poppins, Arial, sans-serif'; g.fillText(k[0], x + 46, y + 69 + j * (small ? 19 : 28)); }); return; }
+      if (r.legend) { g.fillStyle = T0.ink; g.font = '600 26px Poppins, Arial, sans-serif'; g.fillText('How relevant', x + 16, y + 40); [['High', 3], ['Medium, or measured', 2], ['Low', 1], ['Not applicable in this report', -1]].forEach(function (k, j) { rr(x + 16, y + 52 + j * (small ? 19 : 28), 20, 20, 5); g.fillStyle = k[1] < 0 ? '#ffffff' : bgc[k[1]]; g.fill(); g.strokeStyle = T0.ink; g.lineWidth = 1; if (k[1] < 0) g.setLineDash([4, 3]); g.stroke(); g.setLineDash([]); g.fillStyle = T0.ink; g.font = '20px Poppins, Arial, sans-serif'; g.fillText(k[0], x + 46, y + 69 + j * (small ? 19 : 28)); }); return; }
       var L = lvl(r), un = L < 0; if (un) L = 0; rr(x, y, tw, th, 14); g.fillStyle = un ? '#ffffff' : bgc[L]; g.fill(); if (L === 0) { g.strokeStyle = T0.light; g.lineWidth = 2; if (un) g.setLineDash([10, 7]); g.stroke(); g.setLineDash([]); }
       g.fillStyle = fgc[L]; g.font = '700 54px Poppins, Arial, sans-serif'; g.fillText(String(r.n), x + 16, y + 60);
       g.save(); g.translate(x + tw - 16 - (small ? 64 : 84), y + 14); g.scale(small ? 64 / 24 : 84 / 24, small ? 64 / 24 : 84 / 24); g.strokeStyle = fgc[L]; g.lineWidth = 1.6; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(SDG_ICON[r.n - 1])); g.restore();
@@ -1224,7 +1245,7 @@
       ch('Avoided emissions', 'Beyond our footprint', [T(S.avoided, X.av.total ? null : 'No avoided emissions recorded for this year.'), X.av.total ? { t: 'stats', items: [{ v: nf(X.av.total), l: 'tCO2e avoided' }, { v: nf(X.av.delivered), l: 'from delivered projects' }, { v: nf(X.av.credits), l: 'tCO2e of credits retired' }] } : null,
         { t: 'callout', title: 'Reported separately', text: 'Avoided emissions are reported beside the Scope 1, 2 and 3 inventory and are not subtracted from it, in line with the WBCSD Guidance on Avoided Emissions and the GHG Protocol.' }]),
       ch('Targets and outlook', 'Next', [(S.targets || []).length ? { t: 'table', head: ['Target', 'Baseline', 'Status'], rows: S.targets.map(function (x) { return [{ t: x.target, b: true }, x.baseline, { t: x.status, center: true, rag: /track|achieved/i.test(x.status) ? 'G' : /watch/i.test(x.status) ? 'A' : undefined }]; }), widths: [3, 2, 1], noTr: nl } : null, T(S.outlook)]),
-      (function () { var K = conclusionOf(X, S); return ch('Conclusion', 'Conclusion', [T(S.conclusion, K.conclusion), { t: 'callout', title: 'Looking ahead', text: K.ahead, big: true, noTr: !!S.looking_ahead && nl }]); })(),
+      (function () { var K = conclusionOf(X, S); return ch('Conclusion', 'Conclusion', [T(S.conclusion, K.conclusion), { t: 'callout', title: 'Looking Ahead', text: K.ahead, big: true, noTr: !!S.looking_ahead && nl }]); })(),
       ch('Content index', 'Standards', [lim < 2 && X.idx.length ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7 } : { t: 'table', head: ['Standard', 'Coverage'], rows: (X.e.std || []).map(function (s) { return [(SC.std[s] || {}).name || s, { t: (X.c.coverage[s] || 0) + '%', right: true }]; }), widths: [4, 1] }])
     ];
     return { lang: lang, flow: true, cover: 'band', kicker: 'Sustainability statement', title: X.o.name || 'Sustainability statement', subtitle: [X.o.year, X.o.industry].filter(Boolean).join(' · '), short: 'Sustainability statement',
@@ -1309,7 +1330,7 @@
         var eff = v != null ? v : defOf(sec, k), same = d && Number(d.value) === Number(eff), setL = sec === 'carbon' && k !== 'refGwp' ? 'Factor set: ' + ((SC.factorSets[(X.e.carbon || {}).fset] || SC.factorSets.IPCC).label) : 'GKH indicative default';
         if (eff == null || eff === '') return null; return [{ t: f.label.replace(/^Factor: /, ''), b: true }, { t: String(eff), right: true }, f.unit, same ? d.label : v != null ? 'Entered by the organisation' : setL]; }).filter(Boolean);
       return rows.length ? { t: 'table', title: 'Emission factors used', head: ['Factor', 'Value', 'Unit', 'Source'], rows: rows, widths: [1.4, 0.8, 1, 3], size: 7.4 } : null; })()], 'Data sources, controls and assurance'));
-    (function () { var K = conclusionOf(X, S); C.push(ch('Conclusion', 'Conclusion', [T(S.conclusion, K.conclusion), { t: 'callout', title: 'Looking ahead', text: K.ahead, big: true, noTr: !!S.looking_ahead && nl }], 'What this report shows, and where we go next')); })();
+    (function () { var K = conclusionOf(X, S); C.push(ch('Conclusion', 'Conclusion', [T(S.conclusion, K.conclusion), { t: 'callout', title: 'Looking Ahead', text: K.ahead, big: true, noTr: !!S.looking_ahead && nl }], 'What this report shows, and where we go next')); })();
     C.push(ch('Appendix: content index', 'Appendix', [X.idx.length ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7.2 } : T('Choose the standards in the Standards tab to build the content index.')], 'Where each disclosure is answered'));
     C.push(ch('Appendix: glossary and forward-looking statements', 'Appendix', [tbl('glossary', ['Term', 'Meaning'], ['term', 'meaning'], [1.3, 4]), T(S.forward_looking),
       { t: 'sign', title: 'Approval', intro: 'This ESG report was approved by the board on the date below.', rows: [{ role: 'Chair of the board', name: '' }, { role: 'Chief executive officer', name: '' }] }], 'Terms used, and approval'));
