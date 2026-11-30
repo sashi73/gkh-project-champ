@@ -741,6 +741,8 @@ try {
       await api('esgSave', { id: eid, patch: { org: { name: 'Projtest Airways', year: 'FY2026', industry: 'Airlines', country: 'Australia', currency: 'AUD', contact: 'Ana Ruiz', contactRole: 'CFO' } } });
       await api('esgCtlSave', { id: eid, kind: 'raid', item: { type: 'R', title: 'Fuel data late', p: 4, i: 4 } }); await api('esgCtlSave', { id: eid, kind: 'raid', item: { type: 'I', title: 'Meter missing at hangar 2' } });
       await api('esgCtlSave', { id: eid, kind: 'lessons', item: { kind: 'To improve', what: 'Ask suppliers in Q1' } });
+      const cBad = await api('esgCtlSave', { id: eid, kind: 'con', item: { name: 'Lee Wong', phone: '0412 345 678' } }), cOk = await api('esgCtlSave', { id: eid, kind: 'con', item: { name: 'Lee Wong', role: 'Carbon analyst', areas: ['env', 'scope3', 'bogus'], email: 'lee@example.com', phone: '+61 412 345 678' } });
+      const cItem = cOk.j.item || {}, conOk = cBad.status === 400 && /country code/.test(cBad.j.error || '') && cOk.status === 200 && JSON.stringify(cItem.areas) === '["env","scope3"]' && cItem.phone === '+61 412 345 678';
       const bad90 = await api('esgProjectSetup', { id: eid, start: '2026-12-07', days: 45, bill: [20, 30, 20, 20, 0] }), short = await api('esgProjectSetup', { id: eid, start: '2026-12-07', days: 5 });
       const su = await api('esgProjectSetup', { id: eid, start: '2026-12-07', days: 45, ctype: 'fixed', rateLead: 250, rateAnalyst: 150, margin: 20, bill: [20, 30, 20, 20, 10] }), again = await api('esgProjectSetup', { id: eid, start: '2026-12-07', days: 45 });
       const core = su.j.core, pl = ((await api('planGet', { core })).j.plan) || {}, bl = (await api('acctBillGet', { core })).j.bill || {}, eg = (await api('esgGet', { id: eid })).j, pg = JSON.stringify((await api('planProgramList', {})).j);
@@ -749,8 +751,8 @@ try {
         bad90.status === 400 && /100%/.test(bad90.j.error || '') && short.status === 400 && su.status === 200 && again.j.existed && again.j.core === core && su.j.name === 'Projtest Airways ESG & Sustainability Project' && su.j.program === 'ESG & Sustainability Program' &&
         pl.name === su.j.name && pl.esgLink === eid && pl.tasks.length === 23 && MS.length === 5 && fin === '2027-02-05' && su.j.end === '2027-02-05' && su.j.days === 45 && (pl.budgetCfg || {}).ctype === 'fixed' && (pl.budgetCfg || {}).margin === 20 &&
         su.j.budget > 0 && su.j.contract > su.j.budget && JSON.stringify(pcs) === '[20,30,20,20,10]' && (pl.stakeholders || [])[0].name === 'Ana Ruiz' && (pl.stakeholders || [])[0].raci === 'A' && (pl.risks || []).length === 1 && (pl.issues || []).length === 1 && (pl.lessons || []).length === 1 &&
-        eg.project && eg.project.core === core && pg.includes('ESG & Sustainability Program'),
-        JSON.stringify([bad90.j, short.j, su.j, again.j, fin, MS.length, pcs, (pl.stakeholders || [])[0], (pl.risks || []).length, pl.esgLink, eg.project]));
+        eg.project && eg.project.core === core && pg.includes('ESG & Sustainability Program') && conOk && (pl.stakeholders || []).some((x) => x.name === 'Lee Wong' && x.raci === 'R' && /Consultant: Carbon analyst \(Environmental, Scope 3\)/.test(x.role) && x.phone === '+61 412 345 678'),
+        JSON.stringify([bad90.j, short.j, su.j, again.j, fin, MS.length, pcs, (pl.stakeholders || [])[0], (pl.risks || []).length, pl.esgLink, eg.project, cBad.j, cItem, (pl.stakeholders || []).find((x) => x.name === 'Lee Wong')]));
       // internal: no billing
       const eid2 = ((await api('esgCreate', { name: 'Projtest Internal', year: 'FY2026', industry: 'Airlines', country: 'Australia' })).j.entity || {}).id, si = await api('esgProjectSetup', { id: eid2, start: '2026-12-07', end: '2027-01-29', ctype: 'internal', bill: [0, 0, 0, 0, 0] });
       ok('EsgProjectInternal', '📋 an internal ESG project has no contract or billing, and an end date gives the duration', si.status === 200 && si.j.contract === 0 && si.j.ctype === 'internal' && si.j.days === wd('2026-12-07', '2027-01-29'), JSON.stringify(si.j));
@@ -955,6 +957,13 @@ try {
               await pg.fill('[data-pjms="4"]', '0'); await pg.waitForTimeout(100); const f2 = await pg.evaluate(() => document.getElementById('pjTot').textContent === '90%');
               await pg.selectOption('#pjF [name=ctype]', 'internal'); await pg.waitForTimeout(100); const f3 = await pg.evaluate(() => document.getElementById('pjBill').hidden);
               if (!f1 || !f2 || !f3) errs.push('the project setup form: ' + JSON.stringify([f1, f2, f3])); await pg.keyboard.press('Escape'); await pg.waitForTimeout(200); } }
+          { await pg.goto(BASE + '/admin/#esg/' + eid + '/stake'); await pg.waitForTimeout(1500); const cc = await pg.evaluate(() => !!document.querySelector('.ec-con [data-con-add]')); if (!cc) errs.push('no Consultants section on the Stakeholders tab');
+            else { await pg.click('[data-con-add]'); await pg.waitForTimeout(300); await pg.fill('#conF [name=name]', 'Quick Tester'); await pg.fill('#conF [name=role]', 'ESG analyst'); await pg.check('#conF [name=area][value=gov]'); await pg.check('#conF [name=area][value=vault]');
+              await pg.fill('#conF [name=num]', '0412 000 111'); await pg.click('#conF [type=submit]'); await pg.waitForTimeout(1200);
+              const row = await pg.evaluate(() => { const r = [...document.querySelectorAll('.ec-con tbody tr')].find((t) => /Quick Tester/.test(t.textContent)); return r ? r.textContent : ''; });
+              if (!/Governance/.test(row) || !/Sustainability Vault/.test(row) || !/\+\d{1,4} 412 000 111/.test(row)) errs.push('the consultant was not added as typed: ' + row);
+              const rg = (await api('esgCtlGet', { id: eid })).j, ci = (rg.con || []).find((x) => x.name === 'Quick Tester'); if (ci) await api('esgCtlDel', { id: eid, kind: 'con', iid: ci.id }); } }
+          await pg.goto(BASE + '/admin/#esg/' + eid + '/workforce'); await pg.waitForTimeout(1200);
           const vl = await pg.evaluate(() => (document.getElementById('esgVault') || {}).href || ''); if (!/#svault\/[a-z0-9-]+\/performance$/.test(vl)) errs.push('no vault link: ' + vl);
           await pg.goto(vl); await pg.waitForTimeout(1800); const back = await pg.evaluate(() => [...document.querySelectorAll('.plan-head a[href^="#esg/"]')].map((a) => a.getAttribute('href'))); if (!back.some((h) => h.indexOf(eid) >= 0)) errs.push('no ESG link in the vault: ' + JSON.stringify(back));
           if (await pg.evaluate(() => /by null|NaN|undefined/.test(document.getElementById('view') ? document.getElementById('view').innerText : document.body.innerText))) errs.push('null, NaN or undefined shown in the vault');

@@ -417,7 +417,7 @@ async function handle(req, context) {
         const EC = await import('../lib/esg-control.mjs');
         const r = action === 'esgCtlGet' ? await EC.get(body.id) : action === 'esgCtlSave' ? await EC.save(body.id, body.kind, body.item, by) : await EC.remove(body.id, body.kind, String(body.iid || '').slice(0, 24));
         if (r.error) return bad(r.error, r.code || 400);
-        const lbl = { stk: 'stakeholder', raid: 'RAID item', lessons: 'lesson' }[body.kind];
+        const lbl = { stk: 'stakeholder', raid: 'RAID item', lessons: 'lesson', con: 'consultant' }[body.kind];
         if (action !== 'esgCtlGet') { const it = r.item || {}; await A.audit(who, `ESG: ${lbl} ${action === 'esgCtlDel' ? 'deleted' : body.item && body.item.id ? 'changed' : 'added'}: ${String(it.name || it.title || it.what || '').slice(0, 80)}`).catch(() => {}); }
         return out(200, r);
       }

@@ -61,6 +61,10 @@ function controlFrom(ctl, sponsor, start, by) {
   const stk = (ctl.stk || []).slice(0, 60);
   const stakeholders = stk.map((x, i) => ({ id: 's' + (i + 1), name: x.name, role: x.role || x.group || '', raci: x.raci || 'I', email: x.email || '', phone: x.phone || '' }));
   if (sponsor && !stakeholders.some((x) => x.name.toLowerCase() === sponsor.toLowerCase())) stakeholders.unshift({ id: 's0', name: sponsor, role: 'Sponsor', raci: 'A' });
+  // the consultants doing the work: Responsible, with the parts of the report they cover
+  const AREAS = { env: 'Environmental', soc: 'Social', gov: 'Governance', avoid: 'Carbon avoidance and credits', scope3: 'Scope 3', setup: 'Setup', vault: 'Sustainability Vault' };
+  (ctl.con || []).slice(0, 40).forEach((x, i) => { if (stakeholders.some((y) => y.name.toLowerCase() === String(x.name).toLowerCase())) return;
+    stakeholders.push({ id: 'c' + (i + 1), name: x.name, role: str('Consultant' + (x.role ? ': ' + x.role : '') + ((x.areas || []).length ? ' (' + x.areas.map((a) => AREAS[a] || a).join(', ') + ')' : ''), 120), raci: 'R', email: x.email || '', phone: x.phone || '' }); });
   const R = (ctl.raid || []).filter((x) => !['Closed', 'Holds', 'Resolved', 'Delivered'].includes(x.status));
   const risks = R.filter((x) => x.type === 'R').map((x, i) => ({ id: 'r' + (i + 1), title: x.title, cause: x.detail || '', p: x.p || 3, i: x.i || 3, response: 'Mitigate', action: x.action || '', owner: x.owner || '', review: x.date || '', status: 'Open', raised: todayish }));
   const issues = R.filter((x) => x.type === 'I').map((x, i) => ({ id: 'i' + (i + 1), title: x.title, detail: x.detail || '', priority: x.priority || 'Medium', owner: x.owner || '', raised: todayish, due: x.date || '', status: x.status === 'In progress' ? 'In progress' : 'Open' }));

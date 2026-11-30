@@ -427,4 +427,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 416 | 1.0.416| 2026-11-30 10:40| esg-ask-fix| `df4ac24` | ESG Ask AI: fix DeepSeek 400 (prompt must mention JSON); suggestions in a pop-up (#193) |
 | 417 | 1.0.417| 2026-11-30 11:19| esg-ll-fix| `5de6c1f` | ESG lessons-learned report: use the project plan's prompt shape |
 | 418 | 1.0.418| 2026-11-30 11:26| esg-ll-fix| `7161bcb` | ESG lessons-learned report: project plan's prompt shape (#194) |
-| 419 | 1.0.419 | 2026-11-30 12:00 | esg-program | _this commit_ | _see git log_ |
+| 419 | 1.0.419| 2026-11-30 12:00| esg-program| `677c009` | ESG: run a report as a project in one step |
+| 420 | 1.0.420 | 2026-11-30 12:07 | esg-program | _this commit_ | _see git log_ |
