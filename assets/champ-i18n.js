@@ -23,8 +23,15 @@
   var SKIP_TEXT = /^[\s\d.,:;%$€£¥+\-–—/()#@*×x=<>|·•→←↻✓✕⇄✨📊▦📅＋🔐🕘🎨🌐☀☾]*$/;
   var orig = new WeakMap(), origAttr = new WeakMap();
   var mem = {};   // lang -> { english: translation }
+  // 🏷 Champ's name in each language (as netlify/lib/names.mjs): in Malay Champ is "Juara", Project Champ "Projek Juara"
+  var NAMES = { ms: { champ: 'Juara', project: 'Projek Juara' } };
+  function fixNames(l, s) {
+    var n = NAMES[l]; if (!n || typeof s !== 'string') return s;
+    return s.replace(/\b(?:Project|Projek|Proyek)\s+Champ(?:i)?\b/g, n.project).replace(/\bChamp(?:i)?(nya|lah)?\b/g, function (m, suf) { return n.champ + (suf || ''); });
+  }
   function cacheOf(l) {
-    if (!mem[l]) { try { mem[l] = JSON.parse(ls('champI18n:' + l) || '{}'); } catch (e) { mem[l] = {}; } }
+    if (!mem[l]) { try { mem[l] = JSON.parse(ls('champI18n:' + l) || '{}'); } catch (e) { mem[l] = {}; }
+      if (NAMES[l]) Object.keys(mem[l]).forEach(function (k) { mem[l][k] = fixNames(l, mem[l][k]); }); }   // what was saved before the name was set
     return mem[l];
   }
   function saveCache(l) {
@@ -70,7 +77,7 @@
     inflight++; busy++; root.classList.add('i18n-busy');
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'i18n', lang: l, strings: batch }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || 'Translation unavailable'); e.retry = r.status === 429 || r.status >= 500; throw e; } return j; }); })
-      .then(function (j) { Object.keys(j.map || {}).forEach(function (k) { cache[k] = j.map[k]; }); saveCache(l); })
+      .then(function (j) { Object.keys(j.map || {}).forEach(function (k) { cache[k] = fixNames(l, j.map[k]); }); saveCache(l); })
       .catch(function (e) { if (Date.now() - failNote > 60000) { failNote = Date.now(); note(e.message); } if (e.retry) setTimeout(function () { batch.forEach(function (t) { if (queue.indexOf(t) < 0) queue.push(t); }); schedule(8000); }, 0); })
       .then(function () { inflight--; busy--; if (!busy) root.classList.remove('i18n-busy'); settle(); if (queue.length) schedule(60); });
     if (queue.length) flush();   // up to three requests at a time
@@ -147,7 +154,7 @@
       .then(function () { saveCache(l); return out; });
     function run1(k) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'i18n', lang: l, strings: batches[k] }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Translation unavailable'); return j; }); })
-      .then(function (j) { Object.keys(j.map || {}).forEach(function (x) { cache[x] = j.map[x]; out[x] = j.map[x]; }); }); }
+      .then(function (j) { Object.keys(j.map || {}).forEach(function (x) { cache[x] = out[x] = fixNames(l, j.map[x]); }); }); }
   }
-  window.ChampI18n = { set: setLang, get: function () { return lang; }, langs: LANGS, strings: strings, cached: function (t, l) { l = l || lang; if (l === 'en') return t; var c = cacheOf(l)[String(t || '').trim()]; return c == null ? null : c; }, name: function (l) { return (BY[l || lang] || BY.en)[1]; } };
+  window.ChampI18n = { fixNames: fixNames, set: setLang, get: function () { return lang; }, langs: LANGS, strings: strings, cached: function (t, l) { l = l || lang; if (l === 'en') return t; var c = cacheOf(l)[String(t || '').trim()]; return c == null ? null : c; }, name: function (l) { return (BY[l || lang] || BY.en)[1]; } };
 })();

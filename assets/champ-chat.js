@@ -14,7 +14,7 @@
   var HELLO = {
     auto: 'Hi, I\'m Champ 👋 Ask me about Project Champ, or anything on project, program and portfolio management. I answer in your language.',
     en: 'Hi, I\'m Champ 👋 Ask me about Project Champ, or anything on project, program and portfolio management.',
-    ms: 'Hai, saya Champ 👋 Tanya saya tentang Project Champ, atau apa sahaja mengenai pengurusan projek, program dan portfolio.',
+    ms: 'Hai, saya Juara 👋 Tanya saya tentang Projek Juara, atau apa sahaja mengenai pengurusan projek, program dan portfolio.',
     id: 'Hai, saya Champ 👋 Tanyakan tentang Project Champ, atau apa saja soal manajemen proyek, program, dan portofolio.',
     ta: 'வணக்கம், நான் Champ 👋 Project Champ பற்றியோ, திட்ட, நிகழ்ச்சித் திட்ட மற்றும் போர்ட்ஃபோலியோ மேலாண்மை பற்றியோ கேளுங்கள்.',
     zh: '你好，我是 Champ 👋 欢迎咨询 Project Champ，或项目、项目集和项目组合管理的任何问题。',

@@ -1,3 +1,4 @@
+import { nameRule, fixNames } from '../lib/names.mjs';
 // POST /.netlify/functions/chat  (GKH Project Champ assistant "Champ")
 // Body: { messages: [{ role: 'user'|'assistant', content }], lang: 'auto'|'en'|'ms'|…, where: 'site'|'console' }
 // Returns: { reply }
@@ -102,6 +103,7 @@ export default async (req, context) => {
   let said = LANGS[body?.lang] && body.lang !== 'auto' ? body.lang : 'en';
   const tag = /\[\[\s*lang\s*[:=]\s*([a-z]{2,3})\s*\]\]\s*$/i.exec(reply);
   if (tag) { reply = reply.slice(0, tag.index).trim(); if (LANGS[tag[1].toLowerCase()]) said = tag[1].toLowerCase(); }
+  reply = fixNames(said, reply);
   return json(200, { reply: reply || `Sorry, I didn't get that. Could you ask again? You can also email ${CONTACT}.`, lang: said });
 };
 
@@ -195,7 +197,7 @@ async function i18n(body, ip) {
   let st = null, cache = {};
   try { st = await store('champ-i18n'); cache = (await st.get(code, { type: 'json' })) || {}; } catch (e) { console.log('i18n cache unavailable: ' + e.message); }
   const map = {}, need = [];
-  for (const t of strings) { const h = hash(t); if (cache[h] != null) map[t] = cache[h]; else need.push(t); }
+  for (const t of strings) { const h = hash(t); if (cache[h] != null) map[t] = fixNames(code, cache[h]); else need.push(t); }   // fixNames: Champ's local name, also on what was cached before
   if (need.length) {
     const apiKey = env('LLM_API_KEY');
     if (!apiKey) return json(503, { error: 'Translation is not switched on yet (no AI key).', map });
@@ -209,7 +211,7 @@ Return JSON only: {"t": [ ... ]} with exactly one translation per input string, 
 - Keep placeholders in curly braces, such as {name} and {email}, exactly as they are.
 - Keep people's names, company names, project and document codes (such as P-261114-000001, PG-002, CR-001, Q-1043) and file names as they are.
 - Translate units and short labels the way local software shows them (e.g. 'each', 'set', 'pack', 'day').
-- Never add notes, quotes or explanations.`;
+- Never add notes, quotes or explanations.${nameRule(code) ? '\n- ' + nameRule(code) : ''}`;
     try {
       const r = await fetch(`${base}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({ model, temperature: 0.1, max_tokens: 8000, stream: false, response_format: { type: 'json_object' },
@@ -218,7 +220,7 @@ Return JSON only: {"t": [ ... ]} with exactly one translation per input string, 
       const data = await r.json();
       const out = JSON.parse(stripThinking(data?.choices?.[0]?.message?.content || '{}').replace(/^```(json)?|```$/g, '').trim());
       const arr = Array.isArray(out.t) ? out.t : [];
-      if (arr.length === need.length) need.forEach((t, i) => { const v = clean(String(arr[i] ?? ''), 900); if (v) { map[t] = v; cache[hash(t)] = v; } });
+      if (arr.length === need.length) need.forEach((t, i) => { const v = fixNames(code, clean(String(arr[i] ?? ''), 900)); if (v) { map[t] = v; cache[hash(t)] = v; } });
       if (st) { const now = (await st.get(code, { type: 'json' }).catch(() => null)) || {}; await st.setJSON(code, { ...now, ...cache }); }
     } catch (e) {
       console.log('i18n failed: ' + e.message);
