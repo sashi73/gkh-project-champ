@@ -2,10 +2,11 @@
 //  of the same organisation and year (the months gathered, and the bills, invoices or certificates behind them).
 //  A figure with nothing behind it, a figure that does not match the vault, a year with missing months, or vault figures with no document:
 //  each becomes a 🗒 sticky note on the report's section, written by "Bumi", @mentioning the responsible consultant for that area
-//  (E, S, G, Scope 3, Setup, Vault), tagged #proof #bumi and due on the matching task of the project plan (or in 7 days).
-//  On the project plan, each consultant gets one sticky note on their task summing up their gaps (kept up to date, never doubled).
+//  (E → the Environmental Lead, S → the Social Lead, G → the Governance Lead; anything else shared between the project lead and the QA auditor), tagged #proof #bumi and due on the matching task of the project plan (or in 7 days).
+//  Her notes stay on the ESG report. Each gap is also an issue in the report's RAID log and, when the report runs as a project, in the plan's Issues
+//  (one per gap, updated, resolved when the gap is gone); and she sets the plan's resources by her best guess, keeping any choice of yours.
 //  Running the audit again does not repeat a note: an open note on the same figure stays, and a note whose gap is gone is ticked done by Bumi.
-//  Bumi also makes an educated guess at the lead consultant, and names them on the plan's lead tasks if the plan still says "Lead ESG consultant".
+//  Bumi also makes an educated guess at the lead consultant (an area lead, never the project manager) and names them on the plan's lead tasks.
 //  The last audit (the checklist) is kept as esgbumi:<id>, for the Excel and PDF download.
 import * as kv from './kv.mjs';
 import * as EN from './esg-notes.mjs';
@@ -24,8 +25,9 @@ const plusDays = (s, n) => ymd(new Date(Date.parse(s + 'T00:00:00Z') + n * 86400
 const fyOf = (period, start) => { const [y, m] = String(period).split('-').map(Number); return start <= 1 ? y : m >= start ? y + 1 : y; };
 const yearOf = (e) => { const o = e.org || {}, m = String(o.year || '').match(/(\d{4})(?:\s*[-/]\s*(\d{2,4}))?/); if (m) return m[2] ? Number(m[2].length === 2 ? m[1].slice(0, 2) + m[2] : m[2]) : Number(m[1]); return o.to ? Number(String(o.to).slice(0, 4)) : null; };
 
-// which consultant area answers for each part of the report (the first area with someone in it wins)
-const AREA_OF = { carbon: ['env'], resources: ['env'], scope3: ['scope3', 'env'], workforce: ['soc'], community: ['soc'], org: ['gov', 'setup'] };
+// which area each part of the report belongs to: E (carbon, energy, water, waste, Scope 3), S (people, community), G (the organisation's own figures)
+const AREA_OF = { carbon: 'env', resources: 'env', scope3: 'env', workforce: 'soc', community: 'soc', org: 'gov' };
+const ROLE_OF = { env: /environment/i, soc: /social/i, gov: /governance/i };
 // the vault folder where the evidence for a measure is filed
 const FOLDER_OF = (f) => (/^carbon\.(elec|green)|^resources\.energy/.test(f) ? 'energy' : /^carbon\./.test(f) ? 'fuel' : /^resources\.(water|waste)|^scope3\.(landfill|recycled)/.test(f) ? 'water'
   : /^scope3\./.test(f) ? 'travel' : /^(workforce|community)\./.test(f) ? 'people' : 'reports');
@@ -34,19 +36,51 @@ const TASK_OF = { env: /ghg|inventory|emission|data collection/i, scope3: /scope
   setup: /kick|setup|set up|data request|evidence list/i, vault: /evidence|data collection/i, qa: /review|qa|quality|assurance/i };
 const AREA_NAME = { env: 'Environmental', soc: 'Social', gov: 'Governance', avoid: 'Carbon avoidance', scope3: 'Scope 3', setup: 'Setup', vault: 'Sustainability Vault', qa: 'QA' };
 
-// 🧑‍💼 Bumi's educated guess at the lead consultant: a lead / principal / director / manager title first, then Governance and Setup, then the widest cover
-export function guessLead(con) {
-  const C = (con || []).filter((x) => x.email); if (!C.length) return null;
-  const score = (x) => (/lead|principal|director|head|manager|partner/i.test(x.role || '') ? 10 : 0) + ((x.areas || []).includes('setup') ? 3 : 0) + ((x.areas || []).includes('gov') ? 2 : 0)
-    + (x.areas || []).length * 0.5 + (x.kind === 'Contractor' ? 0 : 1) + (x.influence === 'High' ? 0.5 : 0);
+// 🧭 the project manager: the plan's manager, or the consultant titled project manager / project lead
+const isPm = (x, pmName) => /project (manager|lead|director)/i.test(x.role || '') || (pmName && nameLike(x.name, pmName));
+const nameLike = (a, b) => { const w = (s) => String(s || '').toLowerCase().replace(/^dr\.?\s+/, '').split(/\s+/).filter(Boolean); const A = w(a), B = w(b); return !!A.length && !!B.length && A[0] === B[0] && A[A.length - 1] === B[B.length - 1]; };
+export function findPm(people, pmName) { return people.find((x) => /project (manager|lead|director)/i.test(x.role || '')) || people.find((x) => pmName && nameLike(x.name, pmName)) || null; }
+// 🧑‍💼 Bumi's educated guess at the lead consultant: never the project manager; one of the area leads (E, S or G),
+//  the one whose area has the most gaps (gaps: { env: n, soc: n, gov: n }), then the widest cover
+export function guessLead(con, gaps, pmName) {
+  const C = (con || []).filter((x) => x.email && !isPm(x, pmName)); if (!C.length) return null;
+  gaps = gaps || {};
+  const leadOf = (x) => Object.keys(ROLE_OF).filter((a) => /lead/i.test(x.role || '') && ROLE_OF[a].test(x.role || ''));
+  const score = (x) => (/lead|principal|head/i.test(x.role || '') ? 100 : 0) + leadOf(x).reduce((t, a) => t + 10 + (gaps[a] || 0), 0) + (x.areas || []).length * 0.5 + (x.kind === 'Contractor' ? 0 : 1);
   return C.slice().sort((a, b) => score(b) - score(a))[0];
 }
 
-// who answers for an area: the consultants with that area; else the Vault person; else the lead
-function ownerOf(areas, byArea, lead) {
-  for (const a of areas) if ((byArea[a] || []).length) return { who: byArea[a][0], area: a };
-  if ((byArea.vault || []).length) return { who: byArea.vault[0], area: 'vault' };
-  return { who: lead, area: areas[0] };
+// 🎯 who answers: E gaps go to the Environmental Lead, S to the Social Lead, G to the Governance Lead
+//  (the lead by title, else a lead with that area, else anyone with that area); everything else is shared in turn
+//  between the project lead and the QA auditor.
+export function areaLead(area, people) {
+  const re = ROLE_OF[area], lead = (x) => /lead/i.test(x.role || ''), has = (x) => (x.areas || []).includes(area);
+  return (re && people.find((x) => lead(x) && re.test(x.role || ''))) || people.find((x) => lead(x) && has(x)) || people.find(has) || null;
+}
+// 🗂 the plan's resources, Bumi's best guess by what each task is about
+const TASK_WHO = [
+  [/kick-?off|confirm the scope|charter|close-?out|sign-?off|handover|lessons|approv/i, 'pm'],
+  [/validat|quality|\bqa\b|assurance|review|check/i, 'qa'],
+  [/scope 3|supplier/i, 'env2'],
+  [/social and governance/i, 'socgov'],
+  [/scope 1|scope 2|ghg|emission|inventory|climate|carbon|energy|tcfd|target|transition|environment/i, 'env'],
+  [/materiality|stakeholder|social|workforce|community|human rights/i, 'soc'],
+  [/governance|board|ethics|polic/i, 'gov'],
+  [/training|data request|template|evidence list|data collection|data-owner/i, 'setup'],
+  [/draft|write|report|statement|recommend|sdg|disclos|design|publication/i, 'lead']];
+export function taskPeople(name, people, pm, lead) {
+  const rule = TASK_WHO.find((r) => r[0].test(name || '')); if (!rule) return null;
+  const qa = people.find((x) => /\bqa\b|audit/i.test(x.role || '')) || people.find((x) => (x.areas || []).includes('qa'));
+  const env = areaLead('env', people), soc = areaLead('soc', people), gov = areaLead('gov', people);
+  const env2 = people.find((x) => x !== env && /lead/i.test(x.role || '') && ROLE_OF.env.test(x.role || '')) || env;
+  const setup = people.filter((x) => x !== pm && x !== qa && (x.areas || []).includes('setup')).sort((a, b) => (/assist/i.test(b.role || '') ? 1 : 0) - (/assist/i.test(a.role || '') ? 1 : 0))[0] || lead;
+  const W = { pm: [pm || lead], qa: [qa || lead], env: [env || lead], env2: [env2 || lead], socgov: [soc || lead, gov || lead], soc: [soc || lead], gov: [gov || lead], setup: [setup], lead: [lead] }[rule[1]];
+  const names = [...new Set((W || []).filter(Boolean).map((x) => x.name))]; return names.length ? names : null;
+}
+// what no area lead covers is shared between the project manager (the project lead) and the QA auditor
+export function sharePool(people, pm, lead) {
+  const qa = people.find((x) => /\bqa\b|audit/i.test(x.role || '')) || people.find((x) => (x.areas || []).includes('qa'));
+  return [pm || lead, qa].filter((x, i, a) => x && a.findIndex((y) => y && y.email === x.email) === i);
 }
 
 // 🔎 the findings: what an auditor would question
@@ -81,54 +115,81 @@ export async function audit(id, by, today) {
   today = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? today : ymd(new Date());
   const ctl = await EC.get(id); const con = (ctl && ctl.con) || [], people = con.filter((x) => x.email);
   if (!people.length) return { error: 'Set up the responsible consultants first (Stakeholders › Consultants, each with an email and an area): they are who Bumi\'s sticky notes go to.', code: 400 };
-  const byArea = {}; people.forEach((x) => (x.areas || []).forEach((a) => (byArea[a] = byArea[a] || []).push(x)));
-  const lead = guessLead(con), org = (e.org || {}).name || '';
+  const org = (e.org || {}).name || '';
   const vault = org ? await V.get(V.keyOf(org)).catch(() => null) : null;
   // the project plan, for the due dates and the plan's sticky notes
   const link = await EP.linkOf(id).catch(() => null), core = link && link.core, plan = core ? await Pl.get(core).catch(() => null) : null;
   const taskFor = (area) => { if (!plan) return null; const T = (plan.tasks || []).filter((t) => t.dur > 0); return T.find((t) => (TASK_OF[area] || TASK_OF.vault).test(t.name) && (t.pct || 0) < 100) || T.find((t) => (TASK_OF[area] || TASK_OF.vault).test(t.name)) || null; };
   const dueFor = (area) => { const t = taskFor(area); return t && t.ef && t.ef >= today ? t.ef : plusDays(today, 7); };
 
-  const F = findings(e, vault).map((x) => { const o = ownerOf(AREA_OF[x.sec] || ['env'], byArea, lead); return { ...x, owner: o.who ? o.who.name : '', email: o.who ? o.who.email : '', area: o.area, areaName: AREA_NAME[o.area] || o.area, due: dueFor(o.area) }; });
-  if (!vault) F.unshift({ metric: 'vault', label: 'Sustainability Vault', sec: 'org', c: 'R', kind: 'No vault', report: null, vault: null, months: 0, owner: ((byArea.vault || [])[0] || lead || {}).name || '', area: 'vault', areaName: AREA_NAME.vault, due: dueFor('vault'),
-    msg: 'There is no Sustainability Vault for ' + (org || 'this organisation') + ' yet, so none of the figures can be traced to evidence. Please open the vault and file the year\'s bills, invoices and records.' });
+  const pm = findPm(people, plan && plan.charter && plan.charter.manager);
+  const F0 = findings(e, vault), gaps = {}; F0.forEach((x) => { const a = AREA_OF[x.sec]; if (a) gaps[a] = (gaps[a] || 0) + 1; });
+  const lead = guessLead(con, gaps, plan && plan.charter && plan.charter.manager), prev = await last(id);
+  const pool = sharePool(people, pm, lead); let turn = 0;
+  const assign = (x, area) => { let who = area ? areaLead(area, people) : null, a = area;
+    if (!who) { who = pool.length ? pool[turn++ % pool.length] : null; a = who && /\bqa\b|audit/i.test(who.role || '') ? 'qa' : 'setup'; }
+    return { ...x, owner: who ? who.name : '', email: who ? who.email : '', area: a, areaName: AREA_NAME[a] || a, due: dueFor(a) }; };
+  const F = [];
+  if (!vault) F.push(assign({ metric: 'vault', label: 'Sustainability Vault', sec: 'org', c: 'R', kind: 'No vault', report: null, vault: null, months: 0,
+    msg: 'There is no Sustainability Vault for ' + (org || 'this organisation') + ' yet, so none of the figures can be traced to evidence. Please open the vault and file the year\'s bills, invoices and records.' }, null));
+  F0.forEach((x) => F.push(assign(x, AREA_OF[x.sec] || null)));
 
   // 🗒 the report's sticky notes: one per finding, not repeated; Bumi ticks off her own notes whose gap has gone
   const SEC = (s) => (EN.SECS.includes(s) ? s : 'records');
   const have = ((await EN.list(id)).notes || []).filter((n) => n.by === BY);
-  const openBy = new Map(have.filter((n) => !n.done).map((n) => [n.fld, n]));
+  const fk = (f) => String(f || '').replace(/^(carbon|resources|scope3|workforce|community|org)[._]/, '');   // carbon.elec (or an earlier carbon_elec) → elec, the form field's key
+  const openBy = new Map(have.filter((n) => !n.done).map((n) => [n.sec + ':' + fk(n.fld), n]));
   let added = 0, closed = 0;
   for (const x of F) {
-    const fld = x.metric.replace(/[^\w]/g, '_'); if (openBy.has(fld)) { x.note = openBy.get(fld).id; continue; }
-    const r = await EN.add(id, { sec: SEC(x.sec), c: x.c, due: x.due, fld, fldName: x.label, text: (x.owner ? '@' + x.owner + ' ' : '') + x.msg + ' #proof #bumi' }, BY, '');
+    const fld = fk(x.metric), text = (x.owner ? '@' + x.owner + ' ' : '') + x.msg + ' #proof #bumi', ok = SEC(x.sec) + ':' + fld;
+    if (openBy.has(ok)) { const o = openBy.get(ok); x.note = o.id; if (o.text !== text || o.fld !== fld) await EN.set(id, o.id, { text, c: x.c, due: x.due, fld }, null, BY); continue; }   // the same gap: brought up to date (a new owner, figure or date)
+    const r = await EN.add(id, { sec: SEC(x.sec), c: x.c, due: x.due, fld, fldName: x.label, text }, BY, '');
     if (r.note) { x.note = r.note.id; added++; }
   }
-  const want = new Set(F.map((x) => x.metric.replace(/[^\w]/g, '_')));
-  for (const n of have) if (!n.done && n.fld && !want.has(n.fld)) { const r = await EN.set(id, n.id, { done: true }, null, BY); if (r.note) closed++; }
+  const want = new Set(F.map((x) => SEC(x.sec) + ':' + fk(x.metric)));
+  for (const n of have) if (!n.done && n.fld && !want.has(n.sec + ':' + fk(n.fld))) { const r = await EN.set(id, n.id, { done: true }, null, BY); if (r.note) closed++; }
 
-  // 📌 the project plan: one note per consultant on their task (updated, never doubled); the lead named on the lead tasks
-  let planNotes = 0, leadSet = false;
+  // 🧩 the ESG report's RAID log: one issue per gap (linked to its sticky note), resolved when the gap is gone
+  let raidIssues = 0;
+  { const R = ((await EC.get(id)) || {}).raid || [], A = { carbon: 'carbon', scope3: 'scope3', resources: 'resources', workforce: 'workforce', community: 'community', org: 'org' }, TAG = '🌍 Bumi: ', seen = new Set();
+    for (const x of F) {
+      seen.add(x.label); const o = R.find((q) => q.type === 'I' && String(q.title || '').indexOf(TAG + x.label + ':') === 0 && q.status !== 'Resolved');
+      const it = { type: 'I', title: (TAG + x.label + ': ' + x.kind).slice(0, 200), detail: x.msg, area: A[x.sec] || 'other', owner: x.owner, priority: x.c === 'R' ? 'High' : 'Medium', status: o ? o.status : 'Open', date: '', action: 'File the evidence in the Sustainability Vault and correct the figure if needed' + (x.due ? ', by ' + x.due.slice(8, 10) + '/' + x.due.slice(5, 7) + '/' + x.due.slice(0, 4) : '') + '. (Bumi\'s sticky note carries the due date to ' + (x.owner || 'the owner') + '\'s Today.)', note: x.note || '' };
+      const r = await EC.save(id, 'raid', o ? { ...o, ...it, id: o.id } : it, BY); if (!r.error) raidIssues++;
+    }
+    for (const q of R) if (q.type === 'I' && String(q.title || '').indexOf(TAG) === 0 && q.status !== 'Resolved' && !seen.has(String(q.title).slice(TAG.length).split(':')[0])) await EC.save(id, 'raid', { ...q, status: 'Resolved', action: 'Closed by Bumi on ' + today + ': the evidence is now in the Sustainability Vault.' }, BY);
+  }
+  // 📌 the project plan: Bumi's best guess at each task's resources, and every gap as an issue (no sticky notes there)
+  let planIssues = 0, leadSet = false, resSet = (prev && prev.resSet) || {}, resN = 0;
   if (plan && core) {
     for (let tries = 0; tries < 3; tries++) {
       const P = await Pl.get(core); if (!P) break;
-      planNotes = 0; leadSet = false;
-      if (lead) (P.tasks || []).forEach((t) => { if (Array.isArray(t.res) && t.res.includes('Lead ESG consultant')) { t.res = t.res.map((n) => (n === 'Lead ESG consultant' ? lead.name : n)); leadSet = true; } });
-      const per = {}; F.forEach((x) => { if (x.owner) (per[x.owner] = per[x.owner] || []).push(x); });
-      Object.keys(per).forEach((name) => {
-        const L = per[name], area = L[0].area, T = (P.tasks || []).find((t) => t.id === (taskFor(area) || {}).id) || (P.tasks || []).find((t) => t.dur > 0); if (!T) return;
-        const lk = ('bumi:' + id + ':' + name).replace(/[^\w: -]/g, '').slice(0, 80);
-        (P.tasks || []).forEach((t) => { (t.stickies || []).forEach((n) => { if (n.linked === lk && !n.done) { n.done = true; n.doneBy = BY; } }); });   // the previous summary is replaced by this one
-        const red = L.filter((x) => x.c === 'R').length;
-        T.stickies = T.stickies || [];
-        T.stickies.push({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), c: red ? 'R' : 'A', by: BY, at: Date.now(), due: L.map((x) => x.due).sort()[0] || '', linked: lk,
-          text: '@' + name + ' Bumi found ' + L.length + ' evidence gap' + (L.length === 1 ? '' : 's') + ' in the ESG report' + (org ? ' for ' + org : '') + ': ' + L.slice(0, 4).map((x) => x.label).join(', ') + (L.length > 4 ? ' and ' + (L.length - 4) + ' more' : '') + '. The details are on the report\'s sticky notes. #proof #bumi' });
-        planNotes++;
+      // 🗂 resources: a task still on a placeholder ("Lead ESG consultant", "ESG analyst") or on what Bumi put there before gets her best guess; a choice of yours is kept
+      const before = (prev && prev.resSet) || {}, generic = ['Lead ESG consultant', 'ESG analyst'].concat(prev && prev.leadSet && prev.lead ? [prev.lead.name] : []);
+      resSet = {}; resN = 0;
+      (P.tasks || []).forEach((t) => {
+        if (!(t.dur > 0) || !Array.isArray(t.res) || !t.res.length) return;
+        const mine = (before[t.id] || []).concat(generic); if (!t.res.every((n) => mine.includes(n))) return;
+        const want = taskPeople(t.name, people, pm, lead); if (!want) return;
+        if (want.join('|') !== t.res.join('|')) { t.res = want; resN++; } resSet[t.id] = want;
       });
+      leadSet = resN > 0 || Object.keys(resSet).length > 0;
+      // 🧩 every gap is an issue on the plan, so the work to close it is tracked; one issue per gap, closed when the gap is gone
+      const TAG = '🌍 Bumi: ', iss = (P.issues = P.issues || []), seen = new Set(); planIssues = 0;
+      F.forEach((x) => {
+        const title = (TAG + x.label + ': ' + x.kind).slice(0, 200), o = iss.find((q) => q.title.indexOf(TAG + x.label + ':') === 0 && q.status !== 'Resolved');
+        const it = { title, detail: x.msg.slice(0, 800), priority: x.c === 'R' ? 'High' : 'Medium', owner: x.owner, due: x.due, status: o ? o.status : 'Open' };
+        seen.add(x.label);
+        if (o) { Object.assign(o, it); planIssues++; } else if (iss.length < 100) { iss.push({ id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), raised: today, resolution: '', ...it }); planIssues++; }
+      });
+      iss.forEach((q) => { if (q.title.indexOf(TAG) === 0 && q.status !== 'Resolved') { const lbl = q.title.slice(TAG.length).split(':')[0]; if (!seen.has(lbl)) { q.status = 'Resolved'; q.resolution = 'Closed by Bumi on ' + today + ': the evidence is now in the Sustainability Vault.'; } } });
+      const pre = ('bumi:' + id + ':').replace(/[^\w: -]/g, '');
+      (P.tasks || []).forEach((t) => (t.stickies || []).forEach((n) => { if (String(n.linked || '').indexOf(pre) === 0 && !n.done) { n.done = true; n.doneBy = BY; } }));   // Bumi's notes live on the ESG report only: any summary she left on the plan earlier is ticked off
       const s = await Pl.save(core, P, P.rev, BY); if (!s.conflict) break;
     }
   }
-  const res = { at: Date.now(), by: String(by || '').slice(0, 80), org, year: yearOf(e), lead: lead ? { name: lead.name, role: lead.role || '', email: lead.email } : null, leadSet, project: core ? (link.name || core) : '', planNotes,
-    added, closed, findings: F, people: people.map((x) => ({ name: x.name, areas: x.areas || [] })), noEmail: con.filter((x) => !x.email).map((x) => x.name) };
+  const res = { at: Date.now(), by: String(by || '').slice(0, 80), org, year: yearOf(e), lead: lead ? { name: lead.name, role: lead.role || '', email: lead.email } : null, leadSet, project: core ? (link.name || core) : '', planIssues, resN, resSet, raidIssues,
+    pm: pm ? pm.name : '', shared: pool.map((x) => x.name), added, closed, findings: F, people: people.map((x) => ({ name: x.name, areas: x.areas || [] })), noEmail: con.filter((x) => !x.email).map((x) => x.name) };
   await kv.set(key(id), res);
   return res;
 }

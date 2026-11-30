@@ -217,7 +217,7 @@
   // the role menu: what she checks, whether she can start, and what she needs from the team first
   function menuDo(what, ctx, el) {
     var say2 = function (msg) { say(msg); };
-    if (what === 'role') return say2('I comb through every ESG and sustainability figure in the report with a fine comb. I check each one against the evidence in the Sustainability Vault, and I question you on any gap: a number you have entered that is not backed by evidence. I send each gap as a sticky note to the responsible consultant for that area (E, S, G or carbon), tagged with a hashtag and a due date from the project plan.');
+    if (what === 'role') return say2('I comb through every ESG and sustainability figure in the report with a fine comb. I check each one against the evidence in the Sustainability Vault, and I question you on any gap: a number you have entered that is not backed by evidence. I stick each gap as a note on the ESG report for the area lead (E to the Environmental Lead, S to the Social Lead, G to the Governance Lead; the rest shared between the project manager and the QA auditor), tagged #proof with a due date from the project plan.');
     if (what === 'setup') return say2('Before I can start, the Stakeholders need to be set up, especially the responsible consultants: each one needs an email and at least one area (E, S, G or carbon). Those are the people my sticky notes go to.');
     if (what === 'start') {
       if (!ctx || !ctx.id) return say2('Open an ESG report first, and I will audit that one.');
@@ -241,13 +241,16 @@
     var msg = !F.length ? 'Done. Every figure I could check is backed by the Sustainability Vault, with its months and documents. Nothing to chase.'
       : 'Done. I found ' + F.length + ' gap' + (F.length === 1 ? '' : 's') + ' in the evidence' + (red ? ', ' + red + ' of them serious' : '') + '. ' +
         (a.added ? 'I stuck ' + a.added + ' new sticky note' + (a.added === 1 ? '' : 's') + ' on the report' : 'The sticky notes were already on the report') + (names.length ? ', for ' + names.join(', ') : '') + ', each tagged #proof with a due date' + (a.project ? ' from the project plan' : '') + '. They will see them in Today.' +
-        (a.planNotes ? ' I also put a summary on their tasks in the project plan.' : '') + (a.closed ? ' ' + a.closed + ' earlier note' + (a.closed === 1 ? ' is' : 's are') + ' now fixed, so I ticked ' + (a.closed === 1 ? 'it' : 'them') + ' off.' : '');
-    if (a.lead) msg += ' My guess for the lead consultant is ' + a.lead.name + (a.leadSet ? ', and I have named them on the project plan.' : '.');
+(a.closed ? ' ' + a.closed + ' earlier note' + (a.closed === 1 ? ' is' : 's are') + ' now fixed, so I ticked ' + (a.closed === 1 ? 'it' : 'them') + ' off.' : '');
+    if (F.length) msg += ' Each gap is also an issue in the RAID log' + (a.project ? ' and in the project plan\'s Issues' : '') + ', so you can track it to closed.';
+    if (a.lead) msg += ' My guess for the lead consultant is ' + a.lead.name + '.';
+    if (a.resN) msg += ' I set the resources on ' + a.resN + ' task' + (a.resN === 1 ? '' : 's') + ' of the project plan by my best guess (yours I left alone).';
+    if (a.shared && a.shared.length) msg += ' What no area lead covers is shared between ' + a.shared.join(' and ') + '.';
     if (a.noEmail && a.noEmail.length) msg += ' ' + a.noEmail.join(', ') + ' ha' + (a.noEmail.length === 1 ? 's' : 've') + ' no email, so I cannot send them notes.';
     say(msg);
     var m = el.querySelector('.bumi-menu');
     if (m && !m.querySelector('[data-do="xls"]')) m.insertAdjacentHTML('beforeend', '<button type="button" class="bumi-btn" data-do="xls">⬇ Checklist (Excel)</button><button type="button" class="bumi-btn" data-do="pdf">🖨 Checklist (PDF)</button>');
-    try { if (M.esg && M.esg.reloadNotes) M.esg.reloadNotes(); window.dispatchEvent(new CustomEvent('esg-notes-changed', { detail: { id: ctx.id } })); } catch (e) {}
+    try { if (M.esgNotes && M.esgNotes.reload) M.esgNotes.reload(ctx.id).then(function () { if (M.esgNotes.fields) M.esgNotes.fields(); }); } catch (e) {}   // her notes show at once, on their sections and next to their figures
   }
   // 🏃 while she works: her friends (small) dash across the screen with clipboards, briefly
   function working(el, on) {
