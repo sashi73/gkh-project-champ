@@ -197,20 +197,23 @@
       var cs = win.getComputedStyle(s);
       var forced = prevAfter === 'page' || prevAfter === 'always' || cs.breakBefore === 'page' || cs.pageBreakBefore === 'always';
       if (forced && pos % H > 0.5) pos = Math.ceil(pos / H) * H;
+      // a chapter that starts part-way down a page (after a short one): its background fills to that page's foot, not a whole page more (no empty page)
+      if (pos % H > 0.5 && (parseFloat(cs.minHeight) || 0) > 0) s.style.minHeight = Math.max(0, Math.ceil(pos / H) * H - pos).toFixed(1) + 'px';
       var start = pos, top = s.getBoundingClientRect().top, add = 0;
       // the chapter text keeps its top and bottom space on every page it runs over (box-decoration-break: clone), so the page number has room
       var bd = s.querySelector(':scope > .body'), bcs = bd && win.getComputedStyle(bd), clone = bcs && /clone/.test(bcs.boxDecorationBreak || bcs.webkitBoxDecorationBreak || '');
       var pt = clone ? parseFloat(bcs.paddingTop) || 0 : 0, lim = H - (clone ? parseFloat(bcs.paddingBottom) || 0 : 0);
       var evs = [], newPage = function (absTop, rel) { add += H - (absTop % H) + pt; evs.push({ y: rel, page: Math.floor((start + rel + add) / H) + 1, add: add }); };   // evs: where, on screen, the next page begins
       // what cannot be split: figures, cards, call-outs (break-inside: avoid) and table rows; a table that runs on repeats its header row
-      var keep = [].slice.call(s.querySelectorAll('*')).filter(function (e) { var b = win.getComputedStyle(e).breakInside; return b === 'avoid' || b === 'avoid-page'; });
+      var pinned = function (e) { while (e && e !== s) { var ps = win.getComputedStyle(e).position; if (ps === 'absolute' || ps === 'fixed') return true; e = e.parentElement; } return false; };   // the footer, the photo panels: pinned to the page, they never move
+      var keep = [].slice.call(s.querySelectorAll('*')).filter(function (e) { var b = win.getComputedStyle(e).breakInside; return (b === 'avoid' || b === 'avoid-page') && !pinned(e); });
       [].forEach.call(s.querySelectorAll('tbody > tr'), function (tr) { keep.push(tr); });
       keep = keep.filter(function (e) { return !keep.some(function (o) { return o !== e && o.contains(e); }); });
       var groups = keep.map(function (e) { var r = e.getBoundingClientRect(); return { box: e, t: r.top - top, h: r.height }; });
       // what can be split: the lines of each paragraph, list item and heading (Chrome keeps at least 2 lines either side of a break)
       var lines = new Map(), tw = d.createTreeWalker(s, 4), node, rg = d.createRange();
       while ((node = tw.nextNode())) {
-        if (!/\S/.test(node.nodeValue) || keep.some(function (k) { return k.contains(node); })) continue;
+        if (!/\S/.test(node.nodeValue) || keep.some(function (k) { return k.contains(node); }) || pinned(node.parentElement)) continue;
         var blk = node.parentElement; while (blk && blk !== s && /^inline/.test(win.getComputedStyle(blk).display)) blk = blk.parentElement;
         rg.selectNodeContents(node); var L = lines.get(blk) || []; lines.set(blk, L);
         [].forEach.call(rg.getClientRects(), function (r) { if (r.height < 1) return; var t = r.top - top, b = r.bottom - top, m = L.filter(function (x) { return Math.abs(x.t - t) < 2; })[0]; if (m) m.b = Math.max(m.b, b); else L.push({ t: t, b: b }); });

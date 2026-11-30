@@ -36,6 +36,7 @@ for (const st of (process.argv[2] || 'national,horizon,canopy,atlas,aurora,signa
   const n = +execSync(`pdfinfo ${f} | grep Pages | awk '{print $2}'`).toString().trim();
   const txt = []; for (let p = 1; p <= n; p++) txt.push(execSync(`pdftotext -layout -f ${p} -l ${p} ${f} -`).toString());
   const errs = [];
+  { const blank = []; for (let p = 2; p < n; p++) { const L = txt[p - 1].split('\n').map((l) => l.trim()).filter(Boolean).filter((l) => !/^ESG report · Harbourline Test\s*\d*$/.test(l) && !/^\d+$/.test(l)); if (!L.length) blank.push(p); } if (blank.length) errs.push('blank pages: ' + blank.join(',')); }
   { const want = []; for (let p = 2; p < n; p++) want.push(p); const missing = want.filter((p) => !marks.includes(p)); if (missing.length) errs.push('screen: no marker for pages ' + missing.join(',')); if (marks.length !== new Set(marks).size) errs.push('screen: a page marked twice'); }
   if (n !== pages) errs.push('PDF has ' + n + ' pages, paginate said ' + pages);
   toc.forEach(([t, pg]) => { const real = txt.findIndex((x, i) => i > 1 && x.split('\n').some((l) => { const u = l.trim().toUpperCase(), T = t.toUpperCase(); return u === T || u.startsWith(T + '  '); })) + 1; if (real !== pg) errs.push(`"${t}" listed p${pg}, starts p${real}`); });
