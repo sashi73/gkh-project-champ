@@ -3,7 +3,9 @@
 (function () {
   'use strict';
   var M = window.MBS; if (!M) return;
-  var api = M.api, esc = M.esc, money = M.money, toast = M.toast, fail = M.fail, $ = M.$;
+  var api = M.api, esc = M.esc, toast = M.toast, fail = M.fail, $ = M.$;
+  // 💱 money in the open project's currency (AUD shows as $; a project priced in SAR, MYR … shows its code)
+  var money = function (n) { var t = M.money(n), c = typeof S !== 'undefined' && S && S.plan && S.plan.currency; return c && c !== 'AUD' ? t.replace(/^(−|-)?\$/, function (m0, neg) { return (neg || '') + c + ' '; }) : t; };
   var V = function () { return M.view(); };
   var r2 = function (n) { return Math.round((Number(n) || 0) * 100) / 100; };
 
