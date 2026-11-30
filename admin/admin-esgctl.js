@@ -60,7 +60,7 @@
     api('esgCtlGet', { id: id }).then(function (d) { if ((CH[id] || 0) !== ch) return; R[id] = d; if (S.id === id && S.box && document.body.contains(S.box)) draw(); }).catch(function (x) { if (!R[id]) box.innerHTML = '<div class="empty">Could not open this register: ' + esc(x.message || 'try again') + '</div>'; });
     if (!PEOPLE) api('esgNotePeople', {}).then(function (d) { PEOPLE = (d.people || []).map(function (p) { return p.name; }); }).catch(function () { PEOPLE = []; });
   }
-  function reg() { return R[S.id] || { stk: [], raid: [], lessons: [] }; }
+  function reg() { var r = R[S.id] || { stk: [], raid: [], lessons: [] }; r.con = r.con || []; return r; }
   function owners() { var seen = {}, out = []; reg().stk.map(function (x) { return x.name; }).concat(PEOPLE || []).forEach(function (n) { var k = String(n || '').toLowerCase(); if (n && !seen[k]) { seen[k] = 1; out.push(n); } }); return out; }
   function draw() { var b = S.box; if (!b || !document.body.contains(b)) return; var y = window.scrollY; b.innerHTML = S.kind === 'stk' ? stkHtml() : S.kind === 'raid' ? raidHtml() : lessonsHtml(); wire(b); window.scrollTo(0, y); }
   function head(icon, title, text, btns) {
@@ -97,7 +97,42 @@
       (L.length && nA !== 1 ? '<p class="ch-skmsg">⚠ ' + (nA ? nA + ' stakeholders are Accountable: usually one person or body (often the board) signs off the report.' : 'Nobody is Accountable yet: name who signs off the report, usually the board or its sustainability committee.') + '</p>' : '') +
       '<div class="rd-main"><section class="card rd-reg">' + bar([['', 'All']].concat(GROUPS.filter(function (g) { return have[g]; }).map(function (g) { return [g, g]; })), S.type, 'Search stakeholders…') + table + '</section>' +
       '<aside class="rd-side"><section class="card"><h3>Power and interest</h3>' + grid + '<p class="muted rd-note">Press a box to list only those stakeholders.</p></section>' +
-      '<section class="card"><h3>Engagement due in the next 14 days</h3>' + (due.length ? '<ul class="rd-soon">' + due.map(function (x) { return '<li><span><b>' + esc(x.name) + '</b> ' + esc(x.how || 'engagement') + '</span><span class="' + (x.next < td ? 'rd-late' : 'muted') + '">' + esc(day(x.next)) + '</span></li>'; }).join('') + '</ul>' : '<p class="muted">Nothing due.</p>') + '</section></aside></div></div>';
+      '<section class="card"><h3>Engagement due in the next 14 days</h3>' + (due.length ? '<ul class="rd-soon">' + due.map(function (x) { return '<li><span><b>' + esc(x.name) + '</b> ' + esc(x.how || 'engagement') + '</span><span class="' + (x.next < td ? 'rd-late' : 'muted') + '">' + esc(day(x.next)) + '</span></li>'; }).join('') + '</ul>' : '<p class="muted">Nothing due.</p>') + '</section></aside></div>' + conHtml() + '</div>';
+  }
+
+  /* ---------- 🧑‍💼 Consultants: the people doing the work internally, and the parts of the report each covers ---------- */
+  var CON_AREAS = [['env', 'Environmental'], ['soc', 'Social'], ['gov', 'Governance'], ['avoid', 'Carbon avoidance and credits'], ['scope3', 'Scope 3'], ['setup', 'Setup'], ['vault', 'Sustainability Vault (evidence)']];
+  var DIAL = [['Australia', '+61'], ['Malaysia', '+60'], ['Singapore', '+65'], ['Indonesia', '+62'], ['New Zealand', '+64'], ['Papua New Guinea', '+675'], ['Thailand', '+66'], ['Philippines', '+63'], ['Vietnam', '+84'], ['Brunei', '+673'],
+    ['India', '+91'], ['Sri Lanka', '+94'], ['China', '+86'], ['Hong Kong', '+852'], ['Japan', '+81'], ['United Arab Emirates', '+971'], ['Saudi Arabia', '+966'], ['Qatar', '+974'], ['Oman', '+968'], ['Bahrain', '+973'], ['Kuwait', '+965'], ['Jordan', '+962'], ['Iran', '+98'],
+    ['Rwanda', '+250'], ['Kenya', '+254'], ['Uganda', '+256'], ['Tanzania', '+255'], ['Nigeria', '+234'], ['South Africa', '+27'], ['United Kingdom', '+44'], ['Malta', '+356'], ['Germany', '+49'], ['United States or Canada', '+1']];
+  var areaName = function (k) { var a = CON_AREAS.filter(function (x) { return x[0] === k; })[0]; return a ? a[1] : k; };
+  function conHtml() {
+    var L = reg().con;
+    return '<section class="card ec-con"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">🧑‍💼 Consultants</h3><span class="muted" style="font-size:13px">The people assigned to do the work internally, and the parts of the report each one covers.</span><span class="sp"></span><button type="button" class="btn btn-sm btn-gold" data-con-add>＋ Add consultant</button></div>' +
+      (L.length ? '<div class="table-wrap"><table class="rt rd-tab"><thead><tr><th>Name</th><th>Role</th><th>Assigned to</th><th>Email</th><th>Phone</th><th></th></tr></thead><tbody>' + L.map(function (x) {
+        return '<tr><td><b class="rd-ti">' + esc(x.name) + '</b></td><td>' + esc(x.role || '') + '</td><td>' + ((x.areas || []).length ? (x.areas || []).map(function (a) { return '<span class="ec-area">' + esc(areaName(a)) + '</span>'; }).join(' ') : '<span class="muted">Not assigned yet</span>') + '</td>' +
+          '<td>' + (x.email ? '<a href="mailto:' + esc(x.email) + '">' + esc(x.email) + '</a>' : '') + '</td><td class="nowrap">' + (x.phone ? '<a href="tel:' + esc(String(x.phone).replace(/[\s-]/g, '')) + '">' + esc(x.phone) + '</a>' : '') + '</td><td class="nowrap"><button type="button" class="btn btn-sm" data-con-ed="' + esc(x.id) + '">Edit</button></td></tr>'; }).join('') + '</tbody></table></div>'
+      : '<div class="empty rd-empty">No consultants yet. Add the people doing the work, and tick the parts of the report each one covers.</div>') + '</section>';
+  }
+  function conEdit(cid) {
+    var rid = S.id, x = cid ? reg().con.filter(function (y) { return y.id === cid; })[0] : null, ph = String((x && x.phone) || ''), m = ph.match(/^(\+\d{1,4})\s*(.*)$/);
+    var ctry = ((M.esg && M.esg.state && (M.esg.state().e || {}).org) || {}).country || '', d0 = (DIAL.filter(function (d) { return d[0] === ctry; })[0] || DIAL[0])[1];
+    var code = m ? m[1] : d0, num = m ? m[2] : ph, areas = (x && x.areas) || [];
+    M.modal('<h2>' + (x ? 'Edit consultant' : 'Add a consultant') + '</h2><form id="conF" class="champ-form">' +
+      '<label>Name<input name="name" maxlength="120" required value="' + esc((x && x.name) || '') + '"></label><label>Role<input name="role" maxlength="120" placeholder="e.g. Lead ESG consultant, Carbon analyst" value="' + esc((x && x.role) || '') + '"></label>' +
+      '<fieldset class="ec-areas"><legend>Assigned to</legend>' + CON_AREAS.map(function (a) { return '<label class="sc-cb"><input type="checkbox" name="area" value="' + a[0] + '"' + (areas.indexOf(a[0]) >= 0 ? ' checked' : '') + '> ' + esc(a[1]) + '</label>'; }).join('') + '</fieldset>' +
+      '<label>Email<input type="email" name="email" maxlength="160" value="' + esc((x && x.email) || '') + '"></label>' +
+      '<label for="conNum">Contact number</label><div class="row" style="gap:6px"><select name="code" aria-label="Country code" style="max-width:200px">' + DIAL.map(function (d) { return '<option value="' + d[1] + '"' + (d[1] === code ? ' selected' : '') + '>' + esc(d[0]) + ' (' + d[1] + ')</option>'; }).join('') +
+        (DIAL.some(function (d) { return d[1] === code; }) ? '' : '<option value="' + esc(code) + '" selected>' + esc(code) + '</option>') + '</select><input id="conNum" name="num" inputmode="tel" maxlength="24" placeholder="412 345 678" value="' + esc(num) + '" style="flex:1"></div>' +
+      '<div class="actions" style="justify-content:space-between"><span>' + (x ? '<button type="button" class="btn btn-danger" id="conDel">Delete</button>' : '') + '</span><span><button type="button" class="btn" data-close>Cancel</button> <button class="btn btn-gold" type="submit">' + (x ? 'Save' : 'Add') + '</button></span></div></form>');
+    var f = document.getElementById('conF'); setTimeout(function () { f.elements.name.focus(); }, 30);
+    var done = function (d, msg) { CH[rid] = (CH[rid] || 0) + 1; R[rid] = d.reg; if (document.getElementById('conF') === f) M.closeModal(); toast(msg); if (S.id === rid) draw(); };
+    f.onsubmit = function (ev) { ev.preventDefault(); var E0 = f.elements, n0 = E0.num.value.replace(/^0+(?=\d)/, '').trim();   // a leading 0 (trunk prefix) is dropped after the country code
+      var it = { id: x ? x.id : '', name: E0.name.value.trim(), role: E0.role.value.trim(), email: E0.email.value.trim(), phone: n0 ? E0.code.value + ' ' + n0 : '', areas: [].filter.call(f.querySelectorAll('[name=area]'), function (c) { return c.checked; }).map(function (c) { return c.value; }) };
+      var btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      api('esgCtlSave', { id: rid, kind: 'con', item: it }).then(function (d) { done(d, x ? 'Saved' : 'Added'); }).catch(function (e) { btn.disabled = false; fail(e); }); };
+    var del = document.getElementById('conDel');
+    if (del) del.onclick = function () { M.confirmBox('Delete this consultant?', '“' + esc(x.name) + '” is removed from the consultants. This cannot be undone.', 'Delete', true).then(function (ok) { if (!ok) return; api('esgCtlDel', { id: rid, kind: 'con', iid: x.id }).then(function (d) { done(d, 'Deleted'); }).catch(fail); }); };
   }
 
   /* ---------- 🧩 RAID log ---------- */
@@ -306,6 +341,8 @@
   }
 
   function wire(b) {
+    b.querySelectorAll('[data-con-add]').forEach(function (x) { x.onclick = function () { conEdit(''); }; });
+    b.querySelectorAll('[data-con-ed]').forEach(function (x) { x.onclick = function () { conEdit(x.getAttribute('data-con-ed')); }; });
     b.querySelectorAll('[data-ec-add]').forEach(function (x) { x.onclick = function () { var d = x.closest('details'); if (d) d.open = false; edit('', x.getAttribute('data-ec-add')); }; });
     b.querySelectorAll('[data-ec-ed]').forEach(function (x) { x.onclick = function () { edit(x.getAttribute('data-ec-ed')); }; });
     b.querySelectorAll('[data-ec-f]').forEach(function (x) { x.onclick = function () { var v = x.getAttribute('data-ec-f'); S.type = S.type === v && v ? '' : v; draw(); }; });

@@ -13,7 +13,9 @@ const pick = (v, L, d) => (L.includes(v) ? v : d);
 const int15 = (v, d) => { const n = Math.round(Number(v)); return n >= 1 && n <= 5 ? n : d; };
 const key = (id) => 'esgctl:' + id;
 
-export const KINDS = ['stk', 'raid', 'lessons'];
+export const KINDS = ['stk', 'raid', 'lessons', 'con'];
+// 🧑‍💼 consultants: the people doing the work internally, and the parts of the report each one covers
+export const CON_AREAS = { env: 'Environmental', soc: 'Social', gov: 'Governance', avoid: 'Carbon avoidance and credits', scope3: 'Scope 3', setup: 'Setup', vault: 'Sustainability Vault (evidence)' };
 export const GROUPS = ['Investors and shareholders', 'Lenders and insurers', 'Board and executives', 'Employees and unions', 'Customers', 'Suppliers and contractors',
   'Communities', 'Indigenous peoples', 'Regulators and government', 'NGOs and civil society', 'Industry bodies', 'Rating agencies and assurers', 'Media', 'Other'];
 export const METHODS = ['Survey', 'Interview', 'Workshop', 'Meeting', 'AGM or investor call', 'Site visit', 'Grievance channel', 'Newsletter', 'Other'];
@@ -29,6 +31,12 @@ function clean(kind, b, old) {
     const name = str(b.name, 120); if (!name) return { error: 'Type the stakeholder\'s name or group first.' };
     return { ...base, name, group: pick(b.group, GROUPS, 'Other'), role: str(b.role, 120), raci: pick(b.raci, ['R', 'A', 'C', 'I'], 'I'), interest: pick(b.interest, HML, 'Medium'), influence: pick(b.influence, HML, 'Medium'),
       how: pick(b.how, METHODS, ''), topics: str(b.topics, 400), last: ymd(b.last), next: ymd(b.next), email: str(b.email, 120), phone: str(b.phone, 40), note: str(b.note, 800), src: pick(b.src || (old && old.src), ['', 'org'], '') };   // src 'org': the Sponsor kept in step with the Organisation tab
+  }
+  if (kind === 'con') {
+    const name = str(b.name, 120); if (!name) return { error: 'Type the consultant\'s name first.' };
+    const phone = str(b.phone, 40).replace(/\s+/g, ' '); if (phone && !/^\+\d{1,4}[\d\s-]{4,20}$/.test(phone)) return { error: 'Give the phone number with its country code, e.g. +61 412 345 678.' };
+    const email = str(b.email, 160); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'That email address does not look right.' };
+    return { ...base, name, role: str(b.role, 120), areas: [...new Set((Array.isArray(b.areas) ? b.areas : []).filter((a) => CON_AREAS[a]))], email, phone };
   }
   if (kind === 'raid') {
     const type = pick(b.type, ['R', 'A', 'I', 'D'], 'R'), title = str(b.title, 200); if (!title) return { error: 'Give the item a short title first.' };
@@ -50,7 +58,7 @@ export function rag(x, td) {
 }
 export const isOpen = (x) => !['Closed', 'Holds', 'Resolved', 'Delivered'].includes(x.status);
 
-const empty = () => ({ stk: [], raid: [], lessons: [], rev: 0 });
+const empty = () => ({ stk: [], raid: [], lessons: [], con: [], rev: 0 });
 async function entity(id) { return id ? kv.get('esg:' + id) : null; }
 
 export async function get(id) {

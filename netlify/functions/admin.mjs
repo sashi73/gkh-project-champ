@@ -394,8 +394,13 @@ async function handle(req, context) {
       case 'esgFactors': { const F = await import('../lib/esg-factors.mjs'); return out(200, { factors: F.EF_LIBRARY }); }
       case 'esgList': { const E = await import('../lib/esg.mjs'); return out(200, { ents: await E.list() }); }
       case 'esgGet': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
-        const [st, rp] = await Promise.all([E.lastDoc(e.id, 'statement'), E.lastDoc(e.id, 'report')]);
-        return out(200, { entity: e, calc: E.compute(e), cover: E.coverage(e).by, docs: { statement: st, report: rp } }); }
+        const [st, rp, pj] = await Promise.all([E.lastDoc(e.id, 'statement'), E.lastDoc(e.id, 'report'), import('../lib/esg-project.mjs').then((m) => m.linkOf(e.id)).catch(() => null)]);
+        return out(200, { entity: e, calc: E.compute(e), cover: E.coverage(e).by, docs: { statement: st, report: rp }, project: pj && pj.core ? { core: pj.core, name: pj.name } : null }); }
+      case 'esgProjectSetup': {   // 📋 the ESG report run as a project: program, plan, costs, billing and Control tabs in one step
+        if (ctx.scope || ctx.pgm || !(ctx.owner || ctx.role === 'CFO')) return bad('Setting up the ESG project (with its costing and billing) is for the super user and the CFO.', 403);
+        const EP = await import('../lib/esg-project.mjs'), r = await EP.setup(clean(body.id, 24), body, by); if (r.error) return bad(r.error, r.code || 400);
+        if (!r.existed) await A.audit(who, `ESG: ${r.name} set up as a project (${r.core}) in the ${r.program}`).catch(() => {});
+        return out(200, r); }
       case 'esgCreate': case 'esgSample': { const E = await import('../lib/esg.mjs'), r = action === 'esgSample' ? await E.sample(by) : await E.create(body, by); if (r.error) return bad(r.error, r.code || 400);
         await A.audit(who, `ESG: reporting entity ${action === 'esgSample' ? 'sample ' : ''}created: ${(r.entity.org || {}).name}`); return out(200, r); }
       case 'esgAskGet': case 'esgAskClear': case 'esgAskDocAdd': case 'esgAskDocDel': {   // 🧠 the Ask AI tile of an ESG report (netlify/lib/esg-ask.mjs)
@@ -412,7 +417,7 @@ async function handle(req, context) {
         const EC = await import('../lib/esg-control.mjs');
         const r = action === 'esgCtlGet' ? await EC.get(body.id) : action === 'esgCtlSave' ? await EC.save(body.id, body.kind, body.item, by) : await EC.remove(body.id, body.kind, String(body.iid || '').slice(0, 24));
         if (r.error) return bad(r.error, r.code || 400);
-        const lbl = { stk: 'stakeholder', raid: 'RAID item', lessons: 'lesson' }[body.kind];
+        const lbl = { stk: 'stakeholder', raid: 'RAID item', lessons: 'lesson', con: 'consultant' }[body.kind];
         if (action !== 'esgCtlGet') { const it = r.item || {}; await A.audit(who, `ESG: ${lbl} ${action === 'esgCtlDel' ? 'deleted' : body.item && body.item.id ? 'changed' : 'added'}: ${String(it.name || it.title || it.what || '').slice(0, 80)}`).catch(() => {}); }
         return out(200, r);
       }

@@ -1914,3 +1914,9 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 /* 🏢 logo and back cover picture (admin-esg.js) */
 .br-logo{margin-top:10px;padding:14px;border-radius:12px;background:repeating-conic-gradient(#f1f1f1 0 25%,#fff 0 50%) 0 0/16px 16px;display:inline-block}.br-logo img{display:block;max-width:320px;max-height:120px}
 .esg-phpick{padding:0;border:2px solid transparent;border-radius:6px;background:none;cursor:pointer;line-height:0}.esg-phpick img{width:52px;height:40px;object-fit:cover;border-radius:4px}.esg-phpick.on{border-color:var(--gold,#C9A227)}
+/* 📋 ESG report run as a project: the setup form */
+.pj-bill{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pj-bill[hidden]{display:none}.pj-bill .full{grid-column:1/-1}
+.pj-ms{gap:8px;padding:4px 0;border-bottom:1px dashed var(--line,#E7E4DC);font-size:13px;align-items:center}.pj-ms input{width:76px;text-align:right}
+/* 🧑‍💼 ESG consultants */
+.ec-con{margin-top:14px}.ec-area{display:inline-block;padding:1px 8px;margin:1px 2px 1px 0;border-radius:999px;background:var(--paper,#F4F1EA);border:1px solid var(--line,#E7E4DC);font-size:12px;white-space:nowrap}
+.ec-areas{border:1px solid var(--line,#E7E4DC);border-radius:10px;padding:8px 12px;margin:6px 0 10px;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.ec-areas legend{font-weight:600;font-size:13px;padding:0 4px}
