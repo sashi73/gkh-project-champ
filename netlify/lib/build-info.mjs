@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 424,
+  "build": 425,
   "commit": "",
-  "branch": "esg-con-grid",
+  "branch": "db-quiet",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-11-30 14:23",
+  "builtAt": "2026-11-30 14:43",
   "site": ""
 };

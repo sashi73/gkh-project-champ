@@ -432,4 +432,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 421 | 1.0.421| 2026-11-30 12:32| esg-proj-cur| `fa40825` | ESG project setup: currency, DD/MM/YYYY dates, full scope and registers, SWMS off (#196) |
 | 422 | 1.0.422| 2026-11-30 13:17| bumi-avatars| `5ad1a2f` | Bumi: the ESG audit lead appears, talks and leaves (#197) |
 | 423 | 1.0.423| 2026-11-30 14:02| esg-con-bulk| `21e55e8` | ESG consultants: paste a list into every report, Consultant or Contractor, QA area (#198) |
-| 424 | 1.0.424 | 2026-11-30 14:23 | esg-con-grid | _this commit_ | _see git log_ |
+| 424 | 1.0.424| 2026-11-30 14:23| esg-con-grid| `35a9b64` | ESG consultants: on the power and interest grid, email required, in the @ list; Bumi's team (#199) |
+| 425 | 1.0.425 | 2026-11-30 14:43 | db-quiet | _this commit_ | _see git log_ |
