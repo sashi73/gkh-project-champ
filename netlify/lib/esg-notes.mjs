@@ -46,6 +46,7 @@ export async function set(id, nid, body, ctx, by) {
     if (t != null && t !== n.text) { n.text = t; n.editedAt = Date.now(); n.editedBy = str(by, 80); }
     if (['R', 'A', 'G'].includes(body.c) && body.c !== n.c) { n.c = body.c; n.editedAt = Date.now(); n.editedBy = str(by, 80); }
     if ('due' in body) n.due = ymd(body.due);
+    if (body.fld != null) { const f = str(body.fld, 40).replace(/[^\w]/g, ''); if (f) n.fld = f; }
     found = n; return x;
   }, () => ({ notes: [] }));
   return err || { note: found, notes: r.notes };
