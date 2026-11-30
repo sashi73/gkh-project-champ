@@ -242,7 +242,9 @@
       : 'Done. I found ' + F.length + ' gap' + (F.length === 1 ? '' : 's') + ' in the evidence' + (red ? ', ' + red + ' of them serious' : '') + '. ' +
         (a.added ? 'I stuck ' + a.added + ' new sticky note' + (a.added === 1 ? '' : 's') + ' on the report' : 'The sticky notes were already on the report') + (names.length ? ', for ' + names.join(', ') : '') + ', each tagged #proof with a due date' + (a.project ? ' from the project plan' : '') + '. They will see them in Today.' +
 (a.closed ? ' ' + a.closed + ' earlier note' + (a.closed === 1 ? ' is' : 's are') + ' now fixed, so I ticked ' + (a.closed === 1 ? 'it' : 'them') + ' off.' : '');
-    if (a.lead) msg += ' My guess for the lead consultant is ' + a.lead.name + (a.leadSet ? ', and I have named them on the project plan.' : '.');
+    if (F.length) msg += ' Each gap is also an issue in the RAID log' + (a.project ? ' and in the project plan\'s Issues' : '') + ', so you can track it to closed.';
+    if (a.lead) msg += ' My guess for the lead consultant is ' + a.lead.name + '.';
+    if (a.resN) msg += ' I set the resources on ' + a.resN + ' task' + (a.resN === 1 ? '' : 's') + ' of the project plan by my best guess (yours I left alone).';
     if (a.shared && a.shared.length) msg += ' What no area lead covers is shared between ' + a.shared.join(' and ') + '.';
     if (a.noEmail && a.noEmail.length) msg += ' ' + a.noEmail.join(', ') + ' ha' + (a.noEmail.length === 1 ? 's' : 've') + ' no email, so I cannot send them notes.';
     say(msg);
