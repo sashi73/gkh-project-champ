@@ -56,8 +56,8 @@
   function hello(ctx) {
     var org = ctx && ctx.org;
     var T = {
-      en: 'Hi, I\'m Bumi, your ESG audit lead. My team and I are working behind the scenes' + (org ? ' on ' + org : '') + ': we comb through every figure and check it against the evidence in the Sustainability Vault. Where a number has nothing behind it, I\'ll let the responsible consultant know. What shall we look at first?',
-      ms: 'Hai, saya Bumi, ketua audit ESG anda. Saya dan pasukan saya sedang bekerja di belakang tabir' + (org ? ' untuk ' + org : '') + ': kami semak setiap angka dengan bukti dalam Sustainability Vault. Jika sesuatu angka tiada bukti, saya akan maklumkan perunding yang bertanggungjawab. Apa yang patut kita semak dahulu?',
+      en: 'Hi, I\'m Bumi, your ESG audit lead, and these are my friends. My team and I are working behind the scenes' + (org ? ' on ' + org : '') + ': we comb through every figure and check it against the evidence in the Sustainability Vault. Where a number has nothing behind it, I\'ll let the responsible consultant know. What shall we look at first?',
+      ms: 'Hai, saya Bumi, ketua audit ESG anda, dan ini kawan-kawan saya. Saya dan pasukan saya sedang bekerja di belakang tabir' + (org ? ' untuk ' + org : '') + ': kami semak setiap angka dengan bukti dalam Sustainability Vault. Jika sesuatu angka tiada bukti, saya akan maklumkan perunding yang bertanggungjawab. Apa yang patut kita semak dahulu?',
       id: 'Halo, saya Bumi, pemimpin audit ESG Anda. Saya dan tim saya bekerja di balik layar' + (org ? ' untuk ' + org : '') + ': kami memeriksa setiap angka dengan bukti di Sustainability Vault. Jika sebuah angka tidak ada buktinya, saya akan memberi tahu konsultan yang bertanggung jawab. Apa yang perlu kita periksa dulu?',
       ta: 'வணக்கம், நான் பூமி, உங்கள் ESG தணிக்கைத் தலைவர். நானும் என் குழுவும் பின்னணியில் வேலை செய்கிறோம்' + (org ? ' (' + org + ')' : '') + ': ஒவ்வொரு எண்ணையும் Sustainability Vault-இல் உள்ள சான்றுகளுடன் சரிபார்க்கிறோம். சான்று இல்லாத எண் இருந்தால், பொறுப்பான ஆலோசகருக்குத் தெரிவிப்பேன். முதலில் எதைப் பார்க்கலாம்?',
       zh: '你好，我是 Bumi，你的 ESG 审计负责人。我和我的团队正在幕后工作' + (org ? '（' + org + '）' : '') + '：我们会把每一个数字与 Sustainability Vault 里的证据逐一核对。如果某个数字没有证据支持，我会通知负责的顾问。我们先看哪里？',
@@ -82,6 +82,12 @@
       '@keyframes bumiDrop{0%{transform:translateY(-160px) scale(.25,.5);opacity:0}50%{transform:translateY(4px) scale(1.06,.92);opacity:1}75%{transform:translateY(-4px) scale(.98,1.03)}100%{transform:none}}' +
       '@keyframes bumiLake{0%{transform:translateY(190px) scaleY(.55);opacity:0;filter:blur(3px)}60%{transform:translateY(-10px) scale(1.03,.98);opacity:1;filter:none}100%{transform:none}}' +
       '.bumi-av{cursor:grab;touch-action:none}.bumi-av.dragging{cursor:grabbing}' +
+      // her friends: small Bumi that pop out around her and merge into her on arrival, and dash across the screen while she works
+      '.bumi-pals{position:absolute;left:50%;top:45%;width:0;height:0;z-index:3;pointer-events:none}.bumi-pals i{position:absolute;width:44px;margin:-26px 0 0 -22px;opacity:0;animation:bumiPal 1.9s cubic-bezier(.3,.8,.3,1) both}.bumi-pals img{width:100%;display:block;filter:drop-shadow(0 4px 5px rgba(20,40,90,.25))}' +
+      '@keyframes bumiPal{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:translate(var(--x),var(--y)) scale(1.1)}30%,62%{opacity:1;transform:translate(var(--x),var(--y)) scale(1) rotate(-6deg)}46%{transform:translate(var(--x),calc(var(--y) - 8px)) rotate(6deg)}100%{opacity:0;transform:translate(0,0) scale(.15)}}' +
+      '.bumi-run{position:fixed;left:0;z-index:8999;width:54px;pointer-events:none;animation:bumiRun 2.2s linear both}.bumi-run img{width:100%;display:block;animation:bumiHop .28s ease-in-out infinite alternate;filter:drop-shadow(0 5px 5px rgba(20,40,90,.25))}.bumi-run i{position:absolute;right:-6px;top:40%;font-style:normal;font-size:18px}' +
+      '@keyframes bumiRun{0%{transform:translateX(-80px)}100%{transform:translateX(calc(100vw + 80px))}}@keyframes bumiHop{from{transform:translateY(0) rotate(-5deg)}to{transform:translateY(-10px) rotate(5deg)}}' +
+      '.bumi.working .bumi-av img{animation:bumiChat .5s ease-in-out infinite}.bumi.working .bumi-menu{opacity:.5;pointer-events:none}' +
       // the role menu, in the bubble
       '.bumi-menu{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.bumi-btn{border:1px solid #C9DBEF;background:#F5F9FD;color:#1D4F85;border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer;font-family:inherit}.bumi-btn:hover{background:#E4EEF9}.bumi-btn:focus-visible{outline:2px solid #1D4F85;outline-offset:2px}' +
       '.bumi-idle .bumi-av img{animation:bumiBreathe 3.6s ease-in-out infinite}.bumi-idle.talking .bumi-av img{animation:bumiChat .9s ease-in-out infinite}' +
@@ -105,7 +111,7 @@
       '.bumi-t{font-size:14px;line-height:1.5;margin:0;min-height:3em;max-height:46vh;overflow:auto;white-space:pre-wrap}.bumi-t .cur{display:inline-block;width:2px;height:1em;background:#1D4F85;vertical-align:-2px;margin-left:1px;animation:bumiCur .8s steps(1) infinite}@keyframes bumiCur{50%{opacity:0}}' +
       '.bumi-team{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px dashed #D7E3F0;font-size:12px;color:#6B7A8C}.bumi-team span{display:flex;padding-left:6px}.bumi-team span i{width:24px;height:24px;border-radius:50%;margin-left:-6px;border:2px solid #fff;overflow:hidden;background:#EAF2FC;display:block}.bumi-team span i img{width:44px;margin:-1px 0 0 -10px}.bumi-team span i.bumi-more{display:grid;place-items:center;font-size:10px;font-weight:700;color:#1D4F85;background:#DCE9F7}' +
       '@media (max-width:640px){.bumi{right:8px;bottom:84px;flex-direction:column;align-items:flex-end}.bumi-say{margin:0 0 4px;width:calc(100vw - 24px)}.bumi-say:before,.bumi-say:after{display:none}.bumi-av{width:96px}}' +
-      '@media (prefers-reduced-motion:reduce){.bumi *,.bumi *:before,.bumi *:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}';
+      '@media (prefers-reduced-motion:reduce){.bumi-run,.bumi-pals{display:none}.bumi *,.bumi *:before,.bumi *:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}';
     document.head.appendChild(st);
   }
 
@@ -157,7 +163,7 @@
       '<div class="bumi-team"><span>' + team.map(function (b) { return '<i title="' + esc(b.label) + ' Bumi"><img src="' + srcOf(b) + '" alt=""></i>'; }).join('') + (more > 0 ? '<i class="bumi-more" title="' + more + ' more Bumi">+' + more + '</i>' : '') + '</span>The Bumi team is working with me</div></div>' +
       '<div class="bumi-av" title="Tap to hear Bumi again"><div class="bumi-fx">' + fx + '</div><img class="bumi-f0" src="' + srcOf(who) + '" alt="Bumi, the ' + esc(who.label) + ' Bumi">' +
       (who.talk ? '<img class="bumi-fr bumi-ftalk" src="' + BASE + who.talk + '" alt="">' : '') + (who.blink ? '<img class="bumi-fr bumi-fblink" src="' + BASE + who.blink + '" alt="">' : '') + '</div>';
-    document.body.appendChild(el); frames(el); whoosh(); drag(el);
+    document.body.appendChild(el); frames(el); whoosh(); drag(el); setTimeout(function () { if (S.el === el) friends(el); }, 650);
     el.querySelector('.bumi-menu').onclick = function (e) { var b = e.target.closest && e.target.closest('[data-do]'); if (b) menuDo(b.getAttribute('data-do'), ctx, el); };
     setTimeout(function () { if (S.el === el) { el.classList.remove('bumi-in'); el.classList.add('bumi-idle'); } }, 1150);
     el.querySelector('.bumi-x').onclick = hide;
@@ -197,11 +203,82 @@
     if (what === 'setup') return say2('Before I can start, the Stakeholders need to be set up, especially the responsible consultants: each one needs an email and at least one area (E, S, G or carbon). Those are the people my sticky notes go to.');
     if (what === 'start') {
       if (!ctx || !ctx.id) return say2('Open an ESG report first, and I will audit that one.');
+      if (el.classList.contains('working')) return;
       return team(ctx.id).then(function (r) {
-        if (!r.people.length) return say2('I have no one to send sticky notes to yet. Add the responsible consultants with an email and an area first, then ask me again.');
-        return say2('I have ' + r.people.length + ' consultant' + (r.people.length === 1 ? '' : 's') + ' ready: ' + r.people.map(function (x) { return x.name; }).join(', ') + '. Sending the sticky notes is the next step I am being built for, so the audit itself is not running yet.');
+        if (!r.people.length) return say2('I have no one to send sticky notes to yet. Add the responsible consultants under Stakeholders, each with an email and an area (E, S, G, Scope 3, Setup or Vault), then ask me again.');
+        working(el, true); say2('My team and I are combing through every figure and checking it against the Sustainability Vault…');
+        var d = new Date(), today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10), t0 = Date.now();
+        return M.api('esgBumiAudit', { id: ctx.id, today: today }).then(function (res) {
+          setTimeout(function () { working(el, false); done(el, res.audit, ctx); }, Math.max(0, 2600 - (Date.now() - t0)));   // long enough to see the team at work
+        }, function (e) { working(el, false); say2((e && e.message) || 'The audit could not run just now. Please try again.'); });
       }, function () { say2('I could not reach the consultant list just now. Please try again.'); });
     }
+    if (what === 'xls' || what === 'pdf') return M.api('esgBumiLast', { id: ctx.id }).then(function (r) { if (!r.audit) return say2('Run the audit first, then I can give you the checklist.'); (what === 'xls' ? excel : pdf)(r.audit); }, function (e) { say2((e && e.message) || 'I could not fetch the checklist.'); });
+  }
+  // what she says when the audit is done, and the checklist buttons
+  function done(el, a, ctx) {
+    var F = a.findings || [], red = F.filter(function (x) { return x.c === 'R'; }).length, who = {};
+    F.forEach(function (x) { if (x.owner) who[x.owner] = (who[x.owner] || 0) + 1; });
+    var names = Object.keys(who).map(function (n) { return n + ' (' + who[n] + ')'; });
+    var msg = !F.length ? 'Done. Every figure I could check is backed by the Sustainability Vault, with its months and documents. Nothing to chase.'
+      : 'Done. I found ' + F.length + ' gap' + (F.length === 1 ? '' : 's') + ' in the evidence' + (red ? ', ' + red + ' of them serious' : '') + '. ' +
+        (a.added ? 'I stuck ' + a.added + ' new sticky note' + (a.added === 1 ? '' : 's') + ' on the report' : 'The sticky notes were already on the report') + (names.length ? ', for ' + names.join(', ') : '') + ', each tagged #proof with a due date' + (a.project ? ' from the project plan' : '') + '. They will see them in Today.' +
+        (a.planNotes ? ' I also put a summary on their tasks in the project plan.' : '') + (a.closed ? ' ' + a.closed + ' earlier note' + (a.closed === 1 ? ' is' : 's are') + ' now fixed, so I ticked ' + (a.closed === 1 ? 'it' : 'them') + ' off.' : '');
+    if (a.lead) msg += ' My guess for the lead consultant is ' + a.lead.name + (a.leadSet ? ', and I have named them on the project plan.' : '.');
+    if (a.noEmail && a.noEmail.length) msg += ' ' + a.noEmail.join(', ') + ' ha' + (a.noEmail.length === 1 ? 's' : 've') + ' no email, so I cannot send them notes.';
+    say(msg);
+    var m = el.querySelector('.bumi-menu');
+    if (m && !m.querySelector('[data-do="xls"]')) m.insertAdjacentHTML('beforeend', '<button type="button" class="bumi-btn" data-do="xls">⬇ Checklist (Excel)</button><button type="button" class="bumi-btn" data-do="pdf">🖨 Checklist (PDF)</button>');
+    try { if (M.esg && M.esg.reloadNotes) M.esg.reloadNotes(); window.dispatchEvent(new CustomEvent('esg-notes-changed', { detail: { id: ctx.id } })); } catch (e) {}
+  }
+  // 🏃 while she works: her friends (small) dash across the screen with clipboards, briefly
+  function working(el, on) {
+    el.classList.toggle('working', on);
+    if (!on) return;
+    var F = ready().filter(function (b) { return !S.who || b.id !== S.who.id; });
+    F.forEach(function (b, i) {
+      var m = document.createElement('div'); m.className = 'bumi-run'; m.setAttribute('aria-hidden', 'true');
+      m.style.top = (18 + ((i * 23) % 60)) + 'vh'; m.style.animationDelay = (i * 0.35) + 's'; m.style.animationDirection = i % 2 ? 'reverse' : 'normal';
+      m.innerHTML = '<img src="' + srcOf(b) + '" alt=""><i>📋</i>';
+      document.body.appendChild(m); setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 2600 + i * 350);
+    });
+  }
+  // 👭 on arrival: "these are my friends", a quick hello from the small Bumi, then they merge into her
+  function friends(el) {
+    var F = ready().filter(function (b) { return !S.who || b.id !== S.who.id; }); if (!F.length) return;
+    var av = el.querySelector('.bumi-av'), box = document.createElement('div'); box.className = 'bumi-pals'; box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = F.map(function (b, i) { var a = (i + 0.5) / F.length * Math.PI - Math.PI; return '<i style="--x:' + Math.round(Math.cos(a) * 92) + 'px;--y:' + Math.round(Math.sin(a) * 70) + 'px;animation-delay:' + (i * 0.08) + 's"><img src="' + srcOf(b) + '" alt=""></i>'; }).join('');
+    av.appendChild(box); setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 2300);
+  }
+  // ⬇ the checklist as Excel (the same library as the RAID log) and 🖨 as PDF (a print page the browser saves as PDF)
+  var COL = { R: ['Serious', 'FFF8D7D5'], A: ['To fix', 'FFFDEFC8'], G: ['Check', 'FFDDF2E3'] };
+  var dmy = function (s) { return s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : ''; };
+  var fname = function (a, ext) { return ('Bumi audit checklist - ' + (a.org || 'ESG report') + (a.year ? ' ' + a.year : '')).replace(/[\\/:*?"<>|]/g, '').slice(0, 80) + '.' + ext; };
+  var xlsP = null;
+  function loadXls() { if (window.ExcelJS) return Promise.resolve(window.ExcelJS); if (!xlsP) xlsP = new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'vendor/exceljs.min.js?v=440'; sc.onload = function () { res(window.ExcelJS); }; sc.onerror = function () { xlsP = null; rej(new Error('Could not load the Excel library.')); }; document.head.appendChild(sc); }); return xlsP; }
+  function sorted(a) { var o = { R: 0, A: 1, G: 2 }; return (a.findings || []).slice().sort(function (x, y) { return (o[x.c] - o[y.c]) || String(x.due).localeCompare(String(y.due)); }); }
+  function excel(a) {
+    loadXls().then(function (X) {
+      var wb = new X.Workbook(), ws = wb.addWorksheet('Checklist');
+      ws.columns = [['Done', 7], ['Priority', 11], ['Figure', 28], ['Finding', 16], ['In the report', 15], ['In the vault', 15], ['Months', 9], ['What to do', 70], ['Area', 18], ['Responsible', 22], ['Due', 12]].map(function (c) { return { header: c[0], width: c[1] }; });
+      ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4F85' } }; ws.views = [{ state: 'frozen', ySplit: 1 }];
+      sorted(a).forEach(function (x) {
+        var r = ws.addRow(['☐', COL[x.c][0], x.label, x.kind, x.report == null ? '' : x.report, x.vault == null ? '' : x.vault, x.months || '', x.msg, x.areaName || '', x.owner || 'Not assigned', x.due ? new Date(x.due + 'T00:00:00Z') : '']);
+        r.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COL[x.c][1] } }; r.getCell(11).numFmt = 'dd/mm/yyyy'; r.alignment = { vertical: 'top', wrapText: true };
+      });
+      var s = wb.addWorksheet('About'); s.columns = [{ width: 26 }, { width: 70 }];
+      [['Organisation', a.org || ''], ['Year', a.year || ''], ['Audited', new Date(a.at).toLocaleString('en-AU')], ['Asked by', a.by || ''], ['Lead consultant (Bumi\'s guess)', a.lead ? a.lead.name + (a.lead.role ? ', ' + a.lead.role : '') : 'None yet'], ['Project', a.project || 'Not run as a project'], ['Findings', (a.findings || []).length]].forEach(function (r) { s.addRow(r).getCell(1).font = { bold: true }; });
+      return wb.xlsx.writeBuffer();
+    }).then(function (buf) { var x = document.createElement('a'); x.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); x.download = fname(a, 'xlsx'); document.body.appendChild(x); x.click(); setTimeout(function () { URL.revokeObjectURL(x.href); x.remove(); }, 1000); if (M.toast) M.toast('⬇ Bumi\'s checklist saved as Excel'); }, function (e) { say((e && e.message) || 'The Excel file could not be made.'); });
+  }
+  function pdf(a) {
+    var w = window.open('', '_blank'); if (!w) { say('Please allow pop-ups for this site, and I will open the checklist to save as PDF.'); return; }
+    var L = sorted(a), rows = L.map(function (x) { return '<tr class="' + x.c + '"><td>☐</td><td><b>' + COL[x.c][0] + '</b></td><td><b>' + esc(x.label) + '</b><br><small>' + esc(x.kind) + '</small></td><td>' + esc(x.msg) + '</td><td>' + esc(x.owner || 'Not assigned') + '<br><small>' + esc(x.areaName || '') + '</small></td><td>' + dmy(x.due) + '</td></tr>'; }).join('');
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(fname(a, 'pdf').replace(/\.pdf$/, '')) + '</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px/1.45 system-ui,sans-serif;color:#1B2A3A}h1{font-size:20px;margin:0 0 2px}p.m{color:#5B6B7E;margin:0 0 12px}table{width:100%;border-collapse:collapse}th{text-align:left;background:#1D4F85;color:#fff;padding:6px}td{border-bottom:1px solid #D7E3F0;padding:6px;vertical-align:top}tr.R td:nth-child(2){background:#F8D7D5}tr.A td:nth-child(2){background:#FDEFC8}tr.G td:nth-child(2){background:#DDF2E3}small{color:#5B6B7E}</style></head><body>' +
+      '<h1>🌍 Bumi\'s audit checklist: ' + esc(a.org || 'ESG report') + (a.year ? ' ' + esc(a.year) : '') + '</h1><p class="m">Every figure checked against the Sustainability Vault · ' + esc(new Date(a.at).toLocaleDateString('en-AU')) + ' · ' + L.length + ' to fix' + (a.lead ? ' · Lead consultant: ' + esc(a.lead.name) : '') + ' · GKH Project Champ</p>' +
+      (L.length ? '<table><thead><tr><th></th><th>Priority</th><th>Figure</th><th>What to do</th><th>Responsible</th><th>Due</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>Nothing to fix: every figure is backed by evidence.</p>') +
+      '<script>setTimeout(function(){print()},300)<\/script></body></html>');
+    w.document.close();
   }
   function hide() {
     var el = S.el; if (!el) return; S.el = null; S.typing = 0; stopVoice();

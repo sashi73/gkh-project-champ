@@ -421,6 +421,14 @@ async function handle(req, context) {
         return r.error ? bad(r.error, r.code || 400) : out(200, r); }
       case 'esgLessonsLibrary': { if (ctx.scope) return bad('The lessons library is for staff logins.', 403); const EC = await import('../lib/esg-control.mjs'); return out(200, await EC.library(body.id, String(body.q || '').slice(0, 120), Number(body.limit) || 60)); }   // 📚 lessons from the other ESG reports
       case 'esgLessonsReportGet': { const E = await import('../lib/esg.mjs'); return out(200, { report: await E.lessonsReportGet(body.id) }); }
+      case 'esgBumiAudit': case 'esgBumiLast': {   // 🌍 Bumi's audit: figures checked against the Sustainability Vault, sticky notes to the consultants (netlify/lib/esg-bumi.mjs)
+        if (ctx.scope) return bad('Bumi\'s audit is for staff logins.', 403);
+        const EB = await import('../lib/esg-bumi.mjs');
+        if (action === 'esgBumiLast') return out(200, { audit: await EB.last(body.id) });
+        const r = await EB.audit(body.id, by, clean(body.today, 10)); if (r.error) return bad(r.error, r.code || 400);
+        await A.audit(who, `ESG: Bumi audited ${r.org || 'a report'}: ${r.findings.length} finding${r.findings.length === 1 ? '' : 's'}, ${r.added} new sticky note${r.added === 1 ? '' : 's'}`).catch(() => {});
+        return out(200, { audit: r });
+      }
       case 'esgCtlGet': case 'esgCtlSave': case 'esgCtlDel': {   // 🧭 the Control registers of an ESG report: stakeholders, RAID log, lessons learned (netlify/lib/esg-control.mjs)
         const EC = await import('../lib/esg-control.mjs');
         const r = action === 'esgCtlGet' ? await EC.get(body.id) : action === 'esgCtlSave' ? await EC.save(body.id, body.kind, body.item, by) : await EC.remove(body.id, body.kind, String(body.iid || '').slice(0, 24));

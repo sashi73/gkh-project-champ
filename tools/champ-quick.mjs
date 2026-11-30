@@ -998,6 +998,10 @@ try {
               await pg.fill('#conF [name=email]', 'quick.tester@example.com'); await pg.fill('#conF [name=num]', '0412 000 111'); await pg.click('#conF [type=submit]'); await pg.waitForTimeout(1200);
               const onGrid = await pg.evaluate(() => /🧑‍💼 Quick Tester/.test((document.querySelector('.ec-grid .ec-close') || {}).textContent || '')); if (!onGrid) errs.push('the consultant is not on the power and interest grid');
               const team = await pg.evaluate(async (id) => { const t = await window.MBS.bumi.team(id); return t.people.some((x) => x.name === 'Quick Tester') && (t.byArea.gov || []).some((x) => x.name === 'Quick Tester'); }, eid); if (!team) errs.push('Bumi\'s team list');
+              { const a1 = (await api('esgBumiAudit', { id: eid })).j.audit || {}, a2 = (await api('esgBumiAudit', { id: eid })).j.audit || {}, l = (await api('esgBumiLast', { id: eid })).j.audit || {};
+                const bn = ((await api('esgNotes', { id: eid })).j.notes || []).filter((n) => n.by === 'Bumi' && !n.done);
+                const ok = (a1.findings || []).length > 0 && a1.added > 0 && a2.added === 0 && bn.length === (a2.findings || []).length && bn.every((n) => /@Quick Tester .*#proof #bumi$/.test(n.text) && /^\d{4}-\d{2}-\d{2}$/.test(n.due)) && (a1.lead || {}).name === 'Quick Tester' && l.at === a2.at;
+                if (!ok) errs.push('Bumi\'s audit: ' + JSON.stringify({ f: (a1.findings || []).length, added: [a1.added, a2.added], notes: bn.length, lead: a1.lead, err: a1.error, sample: bn[0] && bn[0].text }).slice(0, 600)); }
               const row = await pg.evaluate(() => { const r = [...document.querySelectorAll('.ec-con tbody tr')].find((t) => /Quick Tester/.test(t.textContent)); return r ? r.textContent : ''; });
               if (!/Governance/.test(row) || !/Sustainability Vault/.test(row) || !/\+\d{1,4} 412 000 111/.test(row)) errs.push('the consultant was not added as typed: ' + row);
               const rg = (await api('esgCtlGet', { id: eid })).j, ci = (rg.con || []).find((x) => x.name === 'Quick Tester'); if (ci) await api('esgCtlDel', { id: eid, kind: 'con', iid: ci.id });
