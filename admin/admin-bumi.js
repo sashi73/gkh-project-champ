@@ -122,8 +122,9 @@
     var l = lang(); if (l === 'en' || !(window.ChampI18n && window.ChampI18n.strings)) return Promise.resolve(text);
     return window.ChampI18n.strings([text], l).then(function (m) { return (m && m[String(text).trim()]) || text; }).catch(function () { return text; });
   }
-  // 🔊 her voice: Azure's female voice in the console language (the same service as Champ's voice), read in short parts so she starts at once;
-  //  if Azure does not answer, the computer's own voice in that language; Kinyarwanda has no voice yet, so she writes only
+  // 🔊 her voice: the computer's own voice when it has one for the console language (free, instant);
+  //  for a language it has no voice for (Malay, Tamil …), or if that voice fails, Azure's female voice (the same service as Champ's voice),
+  //  read in short parts so she starts at once. Kinyarwanda has no voice anywhere yet, so she writes only.
   var VA = { audio: null, n: 0 }, NOVOICE = { rw: 1 };
   function stopVoice() { VA.n++; if (VA.audio) { try { VA.audio.pause(); } catch (e) {} VA.audio = null; } try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
   function parts(text) {
@@ -139,17 +140,28 @@
     return mine.filter(function (v) { return /female|woman|samantha|zira|aria|jenny|libby|natasha|siti|kalpana|veena|google uk english female|tingting|xiaoxiao|helena|paulina|sonia|neerja|yasmin|gadis|pallavi/i.test(v.name); })[0] || mine[0] || null;
   }
   function talking(on) { if (S.el) { if (on) S.el.classList.add('talking'); else if (!S.typing) S.el.classList.remove('talking'); } }
-  function browserSpeak(text, n) {   // the backup: the computer's own voice, if it has one for this language
-    if (n !== VA.n || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return talking(false);
-    var l = lang(), u = new SpeechSynthesisUtterance(text), v = voiceFor(l);
-    if (!v && l !== 'en') return talking(false);
-    if (v) u.voice = v; u.lang = v ? v.lang : 'en-AU'; u.rate = 1.02; u.pitch = 1.15;
-    u.onstart = function () { talking(true); }; u.onend = u.onerror = function () { talking(false); };
-    try { speechSynthesis.speak(u); } catch (e) { talking(false); }
+  function browserSpeak(text, n, v, onFail) {   // the computer's own voice v
+    if (n !== VA.n) return;
+    var u = new SpeechSynthesisUtterance(text), ok = false; u.voice = v; u.lang = v.lang; u.rate = 1.02; u.pitch = 1.15;
+    u.onstart = function () { ok = true; talking(true); }; u.onend = function () { talking(false); };
+    u.onerror = function (e) { if (!ok && onFail && !(e && /interrupted|canceled/.test(e.error))) onFail(); else talking(false); };
+    try { speechSynthesis.speak(u); } catch (e) { if (onFail) onFail(); }
+  }
+  // the computer's voices load a moment after the page: wait briefly for them the first time
+  function voicesReady() {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return Promise.resolve(false);
+    if (speechSynthesis.getVoices().length) return Promise.resolve(true);
+    return new Promise(function (res) { var t = setTimeout(function () { res(false); }, 700); speechSynthesis.addEventListener('voiceschanged', function () { clearTimeout(t); res(true); }, { once: true }); });
   }
   function speak(text) {
     stopVoice(); if (muted() || !text || NOVOICE[lang()]) return false;
-    var n = VA.n, l = lang(), list = parts(text), got = [];
+    var n = VA.n, l = lang();
+    voicesReady().then(function () { if (n !== VA.n) return; var v = voiceFor(l);
+      if (v) browserSpeak(text, n, v, function () { azure(text, n, l); }); else azure(text, n, l); });
+    return true;
+  }
+  function azure(text, n, l) {
+    if (n !== VA.n) return; var list = parts(text), got = [];
     var get = function (i) { return got[i] || (got[i] = fetch('/.netlify/functions/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: list[i], lang: l, female: true }) })
       .then(function (r) { if (!r.ok) throw new Error('no voice'); return r.blob(); })); };
     var play = function (i) {
@@ -157,11 +169,11 @@
       get(i).then(function (bl) {
         if (n !== VA.n) return; if (i + 1 < list.length) get(i + 1).catch(function () {});   // the next part, while this one plays
         var a = new Audio(URL.createObjectURL(bl)); VA.audio = a; talking(true);
-        a.onended = function () { if (n === VA.n) play(i + 1); }; a.onerror = function () { browserSpeak(list.slice(i).join(' '), n); };
-        var pr = a.play(); if (pr && pr.catch) pr.catch(function () { browserSpeak(list.slice(i).join(' '), n); });
-      }, function () { browserSpeak(list.slice(i).join(' '), n); });
+        a.onended = function () { if (n === VA.n) play(i + 1); }; a.onerror = function () { VA.audio = null; talking(false); };
+        var pr = a.play(); if (pr && pr.catch) pr.catch(function () { VA.audio = null; talking(false); });   // the browser blocked the sound (no tap yet): she still types
+      }, function () { VA.audio = null; talking(false); });
     };
-    play(0); return true;
+    play(0);
   }
   // she types her words out in the console language (she sways and the halo glows while she talks)
   function say(text, ready) {   // ready: already in the console language (her hand-written greetings)
