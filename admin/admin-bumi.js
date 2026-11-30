@@ -9,7 +9,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   // the eight Bumi; img: the render's file name (empty until it is made); talk / blink: the extra frames, when there are some. Malay / Indonesian is the lead.
   var BUMI = [
-    { id: 'malay', label: 'Malay / Indonesian', lead: true, img: '' },
+    { id: 'malay', label: 'Malay / Indonesian', lead: true, img: 'bumi-malay.webp' },
     { id: 'indian', label: 'Indian', img: ['bumi-indian.webp', 'bumi-indian2.webp'] },
     { id: 'european', label: 'European', img: 'bumi-european.webp' },
     { id: 'eastasian', label: 'Chinese / East Asian', img: '' },
@@ -22,12 +22,30 @@
   var BASE = '../assets/bumi/';
   var ready = function () { return BUMI.filter(function (b) { return b.img && b.img.length; }); };
   var srcOf = function (b) { var f = Array.isArray(b.img) ? b.img[Math.floor(Math.random() * b.img.length)] : b.img; return BASE + f; };
-  // the console language → her Bumi; English (and others) → any Bumi with a render, not the same one twice running
+  // the console language → her Bumi; English → any Bumi with a render, not the same one twice running.
+  // A language with its own Bumi never shows a different one: if that render is not ready, it returns null.
   function pick(l, last) {
     var R = ready(), b = LANG[l] && BUMI.filter(function (x) { return x.id === LANG[l]; })[0];
-    if (b && b.img) return b;
+    if (b) return b.img ? b : null;
     var pool = R.filter(function (x) { return x.id !== last; }); return (pool.length ? pool : R)[Math.floor(Math.random() * (pool.length || R.length))];
   }
+  // a soft whoosh, synthesised (no file needed): filtered noise that sweeps up and fades
+  function whoosh() {
+    if (muted()) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var c = whoosh.c = whoosh.c || new AC(); if (c.state === 'suspended') c.resume();
+      var n = Math.floor(c.sampleRate * 0.55), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+      for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
+      var src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+      src.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.4;
+      f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.45);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      src.connect(f); f.connect(g); g.connect(c.destination); src.start(t);
+    } catch (e) {}
+  }
+  // how she arrives, chosen at random: rising from the lake, a leaf drifting in, or a raindrop landing
+  var ENTRIES = ['rise', 'leaf', 'drop', 'lake'];
   var S = { el: null, who: null, last: '', typing: 0 };
   var CALL = /^\s*(?:(?:hey|hi|hello|ok|okay)\s*,?\s*)?(?:(?:summon|open|call|bring|show|get)\s+(?:up\s+)?)?(?:bumi|bhoomi|bhumi|boomi)\s*[.!?]*\s*$/i;
   function isCall(q) { return CALL.test(String(q || '')); }
@@ -38,8 +56,8 @@
   function hello(ctx) {
     var org = ctx && ctx.org;
     var T = {
-      en: 'Hi, I\'m Bumi, your ESG audit lead. My team and I are working behind the scenes' + (org ? ' on ' + org : '') + ': we comb through every figure and check it against the evidence in the Sustainability Vault. Where a number has nothing behind it, I\'ll let the responsible consultant know. What shall we look at first?',
-      ms: 'Hai, saya Bumi, ketua audit ESG anda. Saya dan pasukan saya sedang bekerja di belakang tabir' + (org ? ' untuk ' + org : '') + ': kami semak setiap angka dengan bukti dalam Sustainability Vault. Jika sesuatu angka tiada bukti, saya akan maklumkan perunding yang bertanggungjawab. Apa yang patut kita semak dahulu?',
+      en: 'Hi, I\'m Bumi, your ESG audit lead, and these are my friends. My team and I are working behind the scenes' + (org ? ' on ' + org : '') + ': we comb through every figure and check it against the evidence in the Sustainability Vault. Where a number has nothing behind it, I\'ll let the responsible consultant know. What shall we look at first?',
+      ms: 'Hai, saya Bumi, ketua audit ESG anda, dan ini kawan-kawan saya. Saya dan pasukan saya sedang bekerja di belakang tabir' + (org ? ' untuk ' + org : '') + ': kami semak setiap angka dengan bukti dalam Sustainability Vault. Jika sesuatu angka tiada bukti, saya akan maklumkan perunding yang bertanggungjawab. Apa yang patut kita semak dahulu?',
       id: 'Halo, saya Bumi, pemimpin audit ESG Anda. Saya dan tim saya bekerja di balik layar' + (org ? ' untuk ' + org : '') + ': kami memeriksa setiap angka dengan bukti di Sustainability Vault. Jika sebuah angka tidak ada buktinya, saya akan memberi tahu konsultan yang bertanggung jawab. Apa yang perlu kita periksa dulu?',
       ta: 'வணக்கம், நான் பூமி, உங்கள் ESG தணிக்கைத் தலைவர். நானும் என் குழுவும் பின்னணியில் வேலை செய்கிறோம்' + (org ? ' (' + org + ')' : '') + ': ஒவ்வொரு எண்ணையும் Sustainability Vault-இல் உள்ள சான்றுகளுடன் சரிபார்க்கிறோம். சான்று இல்லாத எண் இருந்தால், பொறுப்பான ஆலோசகருக்குத் தெரிவிப்பேன். முதலில் எதைப் பார்க்கலாம்?',
       zh: '你好，我是 Bumi，你的 ESG 审计负责人。我和我的团队正在幕后工作' + (org ? '（' + org + '）' : '') + '：我们会把每一个数字与 Sustainability Vault 里的证据逐一核对。如果某个数字没有证据支持，我会通知负责的顾问。我们先看哪里？',
@@ -58,7 +76,20 @@
       // a soft halo that breathes while she talks
       '.bumi-av:after{content:"";position:absolute;left:50%;top:38%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%) scale(.6);border-radius:50%;background:radial-gradient(closest-side,rgba(124,193,82,.35),rgba(111,168,255,.18) 55%,transparent);opacity:0;transition:opacity .4s;z-index:0}' +
       '.bumi.talking .bumi-av:after{opacity:1;animation:bumiHalo 1.4s ease-in-out infinite}@keyframes bumiHalo{0%,100%{transform:translate(-50%,-50%) scale(.62)}50%{transform:translate(-50%,-50%) scale(.72)}}' +
-      '.bumi-in .bumi-av img{animation:bumiRise 1s cubic-bezier(.2,.9,.25,1.15) both}.bumi-in .bumi-say{animation:bumiFade .5s .6s both}' +
+      '.bumi-in .bumi-av img{animation:bumiRise .6s cubic-bezier(.2,.9,.25,1.15) both}.bumi-in .bumi-say{animation:bumiFade .4s .35s both}' +
+      '.bumi-in-leaf .bumi-av img{animation:bumiLeaf .65s cubic-bezier(.2,.8,.3,1) both}.bumi-in-drop .bumi-av img{animation:bumiDrop .55s cubic-bezier(.3,.7,.3,1.2) both}.bumi-in-lake .bumi-av img{animation:bumiLake .6s cubic-bezier(.2,.9,.3,1) both}' +
+      '@keyframes bumiLeaf{0%{transform:translate(-140px,-260px) rotate(-150deg) scale(.4);opacity:0}55%{opacity:1}80%{transform:translate(8px,6px) rotate(10deg) scale(1.02)}100%{transform:none;opacity:1}}' +
+      '@keyframes bumiDrop{0%{transform:translateY(-160px) scale(.25,.5);opacity:0}50%{transform:translateY(4px) scale(1.06,.92);opacity:1}75%{transform:translateY(-4px) scale(.98,1.03)}100%{transform:none}}' +
+      '@keyframes bumiLake{0%{transform:translateY(190px) scaleY(.55);opacity:0;filter:blur(3px)}60%{transform:translateY(-10px) scale(1.03,.98);opacity:1;filter:none}100%{transform:none}}' +
+      '.bumi-av{cursor:grab;touch-action:none}.bumi-av.dragging{cursor:grabbing}' +
+      // her friends: small Bumi that pop out around her and merge into her on arrival, and dash across the screen while she works
+      '.bumi-pals{position:absolute;left:50%;top:45%;width:0;height:0;z-index:3;pointer-events:none}.bumi-pals i{position:absolute;width:44px;margin:-26px 0 0 -22px;opacity:0;animation:bumiPal 1.9s cubic-bezier(.3,.8,.3,1) both}.bumi-pals img{width:100%;display:block;filter:drop-shadow(0 4px 5px rgba(20,40,90,.25))}' +
+      '@keyframes bumiPal{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:translate(var(--x),var(--y)) scale(1.1)}30%,62%{opacity:1;transform:translate(var(--x),var(--y)) scale(1) rotate(-6deg)}46%{transform:translate(var(--x),calc(var(--y) - 8px)) rotate(6deg)}100%{opacity:0;transform:translate(0,0) scale(.15)}}' +
+      '.bumi-run{position:fixed;left:0;z-index:8999;width:54px;pointer-events:none;animation:bumiRun 2.2s linear both}.bumi-run img{width:100%;display:block;animation:bumiHop .28s ease-in-out infinite alternate;filter:drop-shadow(0 5px 5px rgba(20,40,90,.25))}.bumi-run i{position:absolute;right:-6px;top:40%;font-style:normal;font-size:18px}' +
+      '@keyframes bumiRun{0%{transform:translateX(-80px)}100%{transform:translateX(calc(100vw + 80px))}}@keyframes bumiHop{from{transform:translateY(0) rotate(-5deg)}to{transform:translateY(-10px) rotate(5deg)}}' +
+      '.bumi.working .bumi-av img{animation:bumiChat .5s ease-in-out infinite}.bumi.working .bumi-menu{opacity:.5;pointer-events:none}' +
+      // the role menu, in the bubble
+      '.bumi-menu{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.bumi-btn{border:1px solid #C9DBEF;background:#F5F9FD;color:#1D4F85;border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer;font-family:inherit}.bumi-btn:hover{background:#E4EEF9}.bumi-btn:focus-visible{outline:2px solid #1D4F85;outline-offset:2px}' +
       '.bumi-idle .bumi-av img{animation:bumiBreathe 3.6s ease-in-out infinite}.bumi-idle.talking .bumi-av img{animation:bumiChat .9s ease-in-out infinite}' +
       '.bumi-out .bumi-av img{animation:bumiSink .5s ease-in both}.bumi-out .bumi-say{animation:bumiFadeOut .3s both}' +
       '@keyframes bumiRise{0%{transform:translateY(180px) scale(.3,.3);opacity:0}45%{transform:translateY(-22px) scale(.94,1.08);opacity:1}62%{transform:translateY(4px) scale(1.07,.92)}78%{transform:translateY(-6px) scale(.98,1.03)}100%{transform:none}}' +
@@ -80,7 +111,7 @@
       '.bumi-t{font-size:14px;line-height:1.5;margin:0;min-height:3em;max-height:46vh;overflow:auto;white-space:pre-wrap}.bumi-t .cur{display:inline-block;width:2px;height:1em;background:#1D4F85;vertical-align:-2px;margin-left:1px;animation:bumiCur .8s steps(1) infinite}@keyframes bumiCur{50%{opacity:0}}' +
       '.bumi-team{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px dashed #D7E3F0;font-size:12px;color:#6B7A8C}.bumi-team span{display:flex;padding-left:6px}.bumi-team span i{width:24px;height:24px;border-radius:50%;margin-left:-6px;border:2px solid #fff;overflow:hidden;background:#EAF2FC;display:block}.bumi-team span i img{width:44px;margin:-1px 0 0 -10px}.bumi-team span i.bumi-more{display:grid;place-items:center;font-size:10px;font-weight:700;color:#1D4F85;background:#DCE9F7}' +
       '@media (max-width:640px){.bumi{right:8px;bottom:84px;flex-direction:column;align-items:flex-end}.bumi-say{margin:0 0 4px;width:calc(100vw - 24px)}.bumi-say:before,.bumi-say:after{display:none}.bumi-av{width:96px}}' +
-      '@media (prefers-reduced-motion:reduce){.bumi *,.bumi *:before,.bumi *:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}';
+      '@media (prefers-reduced-motion:reduce){.bumi-run,.bumi-pals{display:none}.bumi *,.bumi *:before,.bumi *:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}';
     document.head.appendChild(st);
   }
 
@@ -117,22 +148,27 @@
   function show(ctx) {
     ctx = ctx || {}; css();
     if (S.el) { S.el.classList.remove('bumi-out'); say(hello(ctx)); S.el.querySelector('.bumi-x').focus(); return; }   // already here: she greets again
-    var who = S.who = pick(lang(), S.last); if (!who) return; S.last = who.id;
+    var who = S.who = pick(lang(), S.last);
+    if (!who) { if (M.toast) M.toast('Bumi\'s ' + (LANG[lang()] === 'malay' ? 'Malay' : 'this language\'s') + ' render is not ready yet.'); return; }
+    S.last = who.id;
+    var entry = ENTRIES[Math.floor(Math.random() * ENTRIES.length)];
     var team = ready().filter(function (b) { return b.id !== who.id; }).slice(0, 4), more = BUMI.length - 1 - team.length;
     var fx = ''; for (var k = 0; k < 16; k++) { var a = k / 16 * Math.PI * 2, r = 62 + (k % 3) * 16; fx += '<i style="--x:' + Math.round(Math.cos(a) * r) + 'px;--y:' + Math.round(Math.sin(a) * r - 30) + 'px;background:' + ['#7CC152', '#FFD23F', '#6FA8FF', '#FFFFFF', '#FF9EC4'][k % 5] + (k % 2 ? ';border-radius:50%;width:9px;height:9px' : '') + '"></i>'; }
-    var el = S.el = document.createElement('div'); el.className = 'bumi bumi-in'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Bumi, your ESG audit lead');
+    var el = S.el = document.createElement('div'); el.className = 'bumi bumi-in bumi-in-' + entry; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Bumi, your ESG audit lead');
     el.innerHTML = '<div class="bumi-say"><div class="bumi-hd"><b>Bumi</b><small>ESG audit lead</small><span class="bumi-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sp"></span>' +
       '<button type="button" class="bumi-snd" title="' + (muted() ? 'Let Bumi speak aloud' : 'Mute Bumi') + '" aria-label="' + (muted() ? 'Turn Bumi\'s voice on' : 'Mute Bumi') + '">' + (muted() ? '🔇' : '🔊') + '</button>' +
       '<button type="button" class="bumi-x" title="Send Bumi away (Esc)" aria-label="Close Bumi">✕</button></div>' +
       '<p class="bumi-t" aria-live="polite"></p>' +
+      '<div class="bumi-menu" role="group" aria-label="What Bumi can do"><button type="button" class="bumi-btn" data-do="role">What do you check?</button><button type="button" class="bumi-btn" data-do="start">Start the audit</button><button type="button" class="bumi-btn" data-do="setup">What do you need from me?</button></div>' +
       '<div class="bumi-team"><span>' + team.map(function (b) { return '<i title="' + esc(b.label) + ' Bumi"><img src="' + srcOf(b) + '" alt=""></i>'; }).join('') + (more > 0 ? '<i class="bumi-more" title="' + more + ' more Bumi">+' + more + '</i>' : '') + '</span>The Bumi team is working with me</div></div>' +
       '<div class="bumi-av" title="Tap to hear Bumi again"><div class="bumi-fx">' + fx + '</div><img class="bumi-f0" src="' + srcOf(who) + '" alt="Bumi, the ' + esc(who.label) + ' Bumi">' +
       (who.talk ? '<img class="bumi-fr bumi-ftalk" src="' + BASE + who.talk + '" alt="">' : '') + (who.blink ? '<img class="bumi-fr bumi-fblink" src="' + BASE + who.blink + '" alt="">' : '') + '</div>';
-    document.body.appendChild(el); frames(el);
+    document.body.appendChild(el); frames(el); whoosh(); drag(el); setTimeout(function () { if (S.el === el) friends(el); }, 650);
+    el.querySelector('.bumi-menu').onclick = function (e) { var b = e.target.closest && e.target.closest('[data-do]'); if (b) menuDo(b.getAttribute('data-do'), ctx, el); };
     setTimeout(function () { if (S.el === el) { el.classList.remove('bumi-in'); el.classList.add('bumi-idle'); } }, 1150);
     el.querySelector('.bumi-x').onclick = hide;
     el.querySelector('.bumi-snd').onclick = function () { var m = !muted(); try { localStorage.setItem('champ-bumi-mute', m ? '1' : '0'); } catch (e) {} this.textContent = m ? '🔇' : '🔊'; this.title = m ? 'Let Bumi speak aloud' : 'Mute Bumi'; this.setAttribute('aria-label', m ? 'Turn Bumi\'s voice on' : 'Mute Bumi'); if (m) { stopVoice(); if (!S.typing) el.classList.remove('talking'); } };
-    el.querySelector('.bumi-av').onclick = function () { say(hello(ctx)); };   // tap her to hear her again
+    el.querySelector('.bumi-av').onclick = function () { if (el._moved) { el._moved = false; return; } say(hello(ctx)); };   // tap her to hear her again (not after a drag)
     setTimeout(function () { if (S.el === el) say(hello(ctx)); }, 700);
     setTimeout(function () { var x = el.querySelector('.bumi-x'); if (x) x.focus({ preventScroll: true }); }, 750);
   }
@@ -141,6 +177,108 @@
     var tk = el.querySelector('.bumi-ftalk'), bl = el.querySelector('.bumi-fblink'); if (!tk && !bl) return;
     var t = setInterval(function () { if (!el.parentNode) return clearInterval(t); if (tk) tk.classList.toggle('on', el.classList.contains('talking') && Math.random() > 0.35); }, 140);
     var b = function () { if (!el.parentNode || !bl) return; bl.classList.add('on'); setTimeout(function () { bl.classList.remove('on'); }, 130); setTimeout(b, 2600 + Math.random() * 3400); }; setTimeout(b, 2400);
+  }
+  // drag her anywhere on the screen (by her picture); a tap without moving still makes her talk
+  function drag(el) {
+    var h = el.querySelector('.bumi-av'), on = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    h.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return; var r = el.getBoundingClientRect();
+      on = true; el._moved = false; sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; h.setPointerCapture(e.pointerId);
+    });
+    h.addEventListener('pointermove', function (e) {
+      if (!on) return; var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (!el._moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+      el._moved = true; h.classList.add('dragging');
+      el.style.left = Math.max(0, Math.min(innerWidth - 120, ox + dx)) + 'px';
+      el.style.top = Math.max(0, Math.min(innerHeight - 140, oy + dy)) + 'px';
+      el.style.right = 'auto'; el.style.bottom = 'auto';
+    });
+    var end = function () { on = false; h.classList.remove('dragging'); };
+    h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  }
+  // the role menu: what she checks, whether she can start, and what she needs from the team first
+  function menuDo(what, ctx, el) {
+    var say2 = function (msg) { say(msg); };
+    if (what === 'role') return say2('I comb through every ESG and sustainability figure in the report with a fine comb. I check each one against the evidence in the Sustainability Vault, and I question you on any gap: a number you have entered that is not backed by evidence. I send each gap as a sticky note to the responsible consultant for that area (E, S, G or carbon), tagged with a hashtag and a due date from the project plan.');
+    if (what === 'setup') return say2('Before I can start, the Stakeholders need to be set up, especially the responsible consultants: each one needs an email and at least one area (E, S, G or carbon). Those are the people my sticky notes go to.');
+    if (what === 'start') {
+      if (!ctx || !ctx.id) return say2('Open an ESG report first, and I will audit that one.');
+      if (el.classList.contains('working')) return;
+      return team(ctx.id).then(function (r) {
+        if (!r.people.length) return say2('I have no one to send sticky notes to yet. Add the responsible consultants under Stakeholders, each with an email and an area (E, S, G, Scope 3, Setup or Vault), then ask me again.');
+        working(el, true); say2('My team and I are combing through every figure and checking it against the Sustainability Vault…');
+        var d = new Date(), today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10), t0 = Date.now();
+        return M.api('esgBumiAudit', { id: ctx.id, today: today }).then(function (res) {
+          setTimeout(function () { working(el, false); done(el, res.audit, ctx); }, Math.max(0, 2600 - (Date.now() - t0)));   // long enough to see the team at work
+        }, function (e) { working(el, false); say2((e && e.message) || 'The audit could not run just now. Please try again.'); });
+      }, function () { say2('I could not reach the consultant list just now. Please try again.'); });
+    }
+    if (what === 'xls' || what === 'pdf') return M.api('esgBumiLast', { id: ctx.id }).then(function (r) { if (!r.audit) return say2('Run the audit first, then I can give you the checklist.'); (what === 'xls' ? excel : pdf)(r.audit); }, function (e) { say2((e && e.message) || 'I could not fetch the checklist.'); });
+  }
+  // what she says when the audit is done, and the checklist buttons
+  function done(el, a, ctx) {
+    var F = a.findings || [], red = F.filter(function (x) { return x.c === 'R'; }).length, who = {};
+    F.forEach(function (x) { if (x.owner) who[x.owner] = (who[x.owner] || 0) + 1; });
+    var names = Object.keys(who).map(function (n) { return n + ' (' + who[n] + ')'; });
+    var msg = !F.length ? 'Done. Every figure I could check is backed by the Sustainability Vault, with its months and documents. Nothing to chase.'
+      : 'Done. I found ' + F.length + ' gap' + (F.length === 1 ? '' : 's') + ' in the evidence' + (red ? ', ' + red + ' of them serious' : '') + '. ' +
+        (a.added ? 'I stuck ' + a.added + ' new sticky note' + (a.added === 1 ? '' : 's') + ' on the report' : 'The sticky notes were already on the report') + (names.length ? ', for ' + names.join(', ') : '') + ', each tagged #proof with a due date' + (a.project ? ' from the project plan' : '') + '. They will see them in Today.' +
+        (a.planNotes ? ' I also put a summary on their tasks in the project plan.' : '') + (a.closed ? ' ' + a.closed + ' earlier note' + (a.closed === 1 ? ' is' : 's are') + ' now fixed, so I ticked ' + (a.closed === 1 ? 'it' : 'them') + ' off.' : '');
+    if (a.lead) msg += ' My guess for the lead consultant is ' + a.lead.name + (a.leadSet ? ', and I have named them on the project plan.' : '.');
+    if (a.noEmail && a.noEmail.length) msg += ' ' + a.noEmail.join(', ') + ' ha' + (a.noEmail.length === 1 ? 's' : 've') + ' no email, so I cannot send them notes.';
+    say(msg);
+    var m = el.querySelector('.bumi-menu');
+    if (m && !m.querySelector('[data-do="xls"]')) m.insertAdjacentHTML('beforeend', '<button type="button" class="bumi-btn" data-do="xls">⬇ Checklist (Excel)</button><button type="button" class="bumi-btn" data-do="pdf">🖨 Checklist (PDF)</button>');
+    try { if (M.esg && M.esg.reloadNotes) M.esg.reloadNotes(); window.dispatchEvent(new CustomEvent('esg-notes-changed', { detail: { id: ctx.id } })); } catch (e) {}
+  }
+  // 🏃 while she works: her friends (small) dash across the screen with clipboards, briefly
+  function working(el, on) {
+    el.classList.toggle('working', on);
+    if (!on) return;
+    var F = ready().filter(function (b) { return !S.who || b.id !== S.who.id; });
+    F.forEach(function (b, i) {
+      var m = document.createElement('div'); m.className = 'bumi-run'; m.setAttribute('aria-hidden', 'true');
+      m.style.top = (18 + ((i * 23) % 60)) + 'vh'; m.style.animationDelay = (i * 0.35) + 's'; m.style.animationDirection = i % 2 ? 'reverse' : 'normal';
+      m.innerHTML = '<img src="' + srcOf(b) + '" alt=""><i>📋</i>';
+      document.body.appendChild(m); setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 2600 + i * 350);
+    });
+  }
+  // 👭 on arrival: "these are my friends", a quick hello from the small Bumi, then they merge into her
+  function friends(el) {
+    var F = ready().filter(function (b) { return !S.who || b.id !== S.who.id; }); if (!F.length) return;
+    var av = el.querySelector('.bumi-av'), box = document.createElement('div'); box.className = 'bumi-pals'; box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = F.map(function (b, i) { var a = (i + 0.5) / F.length * Math.PI - Math.PI; return '<i style="--x:' + Math.round(Math.cos(a) * 92) + 'px;--y:' + Math.round(Math.sin(a) * 70) + 'px;animation-delay:' + (i * 0.08) + 's"><img src="' + srcOf(b) + '" alt=""></i>'; }).join('');
+    av.appendChild(box); setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 2300);
+  }
+  // ⬇ the checklist as Excel (the same library as the RAID log) and 🖨 as PDF (a print page the browser saves as PDF)
+  var COL = { R: ['Serious', 'FFF8D7D5'], A: ['To fix', 'FFFDEFC8'], G: ['Check', 'FFDDF2E3'] };
+  var dmy = function (s) { return s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : ''; };
+  var fname = function (a, ext) { return ('Bumi audit checklist - ' + (a.org || 'ESG report') + (a.year ? ' ' + a.year : '')).replace(/[\\/:*?"<>|]/g, '').slice(0, 80) + '.' + ext; };
+  var xlsP = null;
+  function loadXls() { if (window.ExcelJS) return Promise.resolve(window.ExcelJS); if (!xlsP) xlsP = new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'vendor/exceljs.min.js?v=440'; sc.onload = function () { res(window.ExcelJS); }; sc.onerror = function () { xlsP = null; rej(new Error('Could not load the Excel library.')); }; document.head.appendChild(sc); }); return xlsP; }
+  function sorted(a) { var o = { R: 0, A: 1, G: 2 }; return (a.findings || []).slice().sort(function (x, y) { return (o[x.c] - o[y.c]) || String(x.due).localeCompare(String(y.due)); }); }
+  function excel(a) {
+    loadXls().then(function (X) {
+      var wb = new X.Workbook(), ws = wb.addWorksheet('Checklist');
+      ws.columns = [['Done', 7], ['Priority', 11], ['Figure', 28], ['Finding', 16], ['In the report', 15], ['In the vault', 15], ['Months', 9], ['What to do', 70], ['Area', 18], ['Responsible', 22], ['Due', 12]].map(function (c) { return { header: c[0], width: c[1] }; });
+      ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4F85' } }; ws.views = [{ state: 'frozen', ySplit: 1 }];
+      sorted(a).forEach(function (x) {
+        var r = ws.addRow(['☐', COL[x.c][0], x.label, x.kind, x.report == null ? '' : x.report, x.vault == null ? '' : x.vault, x.months || '', x.msg, x.areaName || '', x.owner || 'Not assigned', x.due ? new Date(x.due + 'T00:00:00Z') : '']);
+        r.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COL[x.c][1] } }; r.getCell(11).numFmt = 'dd/mm/yyyy'; r.alignment = { vertical: 'top', wrapText: true };
+      });
+      var s = wb.addWorksheet('About'); s.columns = [{ width: 26 }, { width: 70 }];
+      [['Organisation', a.org || ''], ['Year', a.year || ''], ['Audited', new Date(a.at).toLocaleString('en-AU')], ['Asked by', a.by || ''], ['Lead consultant (Bumi\'s guess)', a.lead ? a.lead.name + (a.lead.role ? ', ' + a.lead.role : '') : 'None yet'], ['Project', a.project || 'Not run as a project'], ['Findings', (a.findings || []).length]].forEach(function (r) { s.addRow(r).getCell(1).font = { bold: true }; });
+      return wb.xlsx.writeBuffer();
+    }).then(function (buf) { var x = document.createElement('a'); x.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); x.download = fname(a, 'xlsx'); document.body.appendChild(x); x.click(); setTimeout(function () { URL.revokeObjectURL(x.href); x.remove(); }, 1000); if (M.toast) M.toast('⬇ Bumi\'s checklist saved as Excel'); }, function (e) { say((e && e.message) || 'The Excel file could not be made.'); });
+  }
+  function pdf(a) {
+    var w = window.open('', '_blank'); if (!w) { say('Please allow pop-ups for this site, and I will open the checklist to save as PDF.'); return; }
+    var L = sorted(a), rows = L.map(function (x) { return '<tr class="' + x.c + '"><td>☐</td><td><b>' + COL[x.c][0] + '</b></td><td><b>' + esc(x.label) + '</b><br><small>' + esc(x.kind) + '</small></td><td>' + esc(x.msg) + '</td><td>' + esc(x.owner || 'Not assigned') + '<br><small>' + esc(x.areaName || '') + '</small></td><td>' + dmy(x.due) + '</td></tr>'; }).join('');
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(fname(a, 'pdf').replace(/\.pdf$/, '')) + '</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px/1.45 system-ui,sans-serif;color:#1B2A3A}h1{font-size:20px;margin:0 0 2px}p.m{color:#5B6B7E;margin:0 0 12px}table{width:100%;border-collapse:collapse}th{text-align:left;background:#1D4F85;color:#fff;padding:6px}td{border-bottom:1px solid #D7E3F0;padding:6px;vertical-align:top}tr.R td:nth-child(2){background:#F8D7D5}tr.A td:nth-child(2){background:#FDEFC8}tr.G td:nth-child(2){background:#DDF2E3}small{color:#5B6B7E}</style></head><body>' +
+      '<h1>🌍 Bumi\'s audit checklist: ' + esc(a.org || 'ESG report') + (a.year ? ' ' + esc(a.year) : '') + '</h1><p class="m">Every figure checked against the Sustainability Vault · ' + esc(new Date(a.at).toLocaleDateString('en-AU')) + ' · ' + L.length + ' to fix' + (a.lead ? ' · Lead consultant: ' + esc(a.lead.name) : '') + ' · GKH Project Champ</p>' +
+      (L.length ? '<table><thead><tr><th></th><th>Priority</th><th>Figure</th><th>What to do</th><th>Responsible</th><th>Due</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>Nothing to fix: every figure is backed by evidence.</p>') +
+      '<script>setTimeout(function(){print()},300)<\/script></body></html>');
+    w.document.close();
   }
   function hide() {
     var el = S.el; if (!el) return; S.el = null; S.typing = 0; stopVoice();
