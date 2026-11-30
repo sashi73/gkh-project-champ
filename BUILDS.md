@@ -424,4 +424,6 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 413 | 1.0.413| 2026-11-30 09:36| esg-tags-ach| `2887688` | ESG: note tags with #proof and RAID hand-off, achievement photos and AI help, the Ask AI tile; review fixes |
 | 414 | 1.0.414| 2026-11-30 10:01| esg-close| `f1fb210` | ESG: Conclusion and Looking ahead, Disclaimer page, back cover; review fixes |
 | 415 | 1.0.415| 2026-11-30 10:20| esg-close| `dbe3045` | ESG: SDG artwork, magazine to Canva, topic library, note tags with #proof, achievement photos and AI, the Ask AI tile (#192) |
-| 416 | 1.0.416 | 2026-11-30 10:40 | esg-ask-fix | _this commit_ | _see git log_ |
+| 416 | 1.0.416| 2026-11-30 10:40| esg-ask-fix| `df4ac24` | ESG Ask AI: fix DeepSeek 400 (prompt must mention JSON); suggestions in a pop-up (#193) |
+| 417 | 1.0.417| 2026-11-30 11:19| esg-ll-fix| `5de6c1f` | ESG lessons-learned report: use the project plan's prompt shape |
+| 418 | 1.0.418 | 2026-11-30 11:26 | esg-ll-fix | _this commit_ | _see git log_ |
