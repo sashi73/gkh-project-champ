@@ -765,6 +765,9 @@ try {
       const eid2 = ((await api('esgCreate', { name: 'Projtest Internal', year: 'FY2026', industry: 'Airlines', country: 'Australia' })).j.entity || {}).id, si = await api('esgProjectSetup', { id: eid2, start: '2026-12-07', end: '2027-01-29', ctype: 'internal', bill: [0, 0, 0, 0, 0] });
       const mods = await (async () => { const g = (await api('planGet', { core: si.j.core })).j; return g.champ || null; })();
       ok('EsgProjectInternal', '📋 an internal ESG project has no contract or billing, and an end date gives the duration; with no currency chosen it takes the report\'s (AUD, so none is stored)', si.status === 200 && si.j.contract === 0 && si.j.ctype === 'internal' && si.j.risks === 5 && si.j.issues === 2 && mods && mods.swms === false && mods.bom === true && si.j.days === wd('2026-12-07', '2027-01-29') && si.j.currency === 'AUD', JSON.stringify([si.j, mods]));
+      // the plan gone from this store (e.g. still in the database after a switch to Blobs): shown as waiting, and set up again on request
+      const del = await api('planDelete', { core: su.j.core }), egM = (await api('esgGet', { id: eid })).j.project || {}, noAgain = await api('esgProjectSetup', { id: eid, start: '2026-12-07', days: 45 }), re = await api('esgProjectSetup', { id: eid, start: '2026-12-07', days: 45, again: true }), egN = (await api('esgGet', { id: eid })).j.project || {};
+      ok('EsgProjectAgain', '📋 a report whose project plan is not here shows it as waiting, and can set the project up again (only when asked)', del.status === 200 && egM.missing === true && noAgain.j.existed && re.status === 200 && re.j.core && re.j.core !== su.j.core && egN.core === re.j.core && !egN.missing, JSON.stringify([del.status, egM, noAgain.j, re.j && re.j.core, egN]));
       await api('esgDelete', { id: eid }); await api('esgDelete', { id: eid2 }); }
     // 📘 ESG lessons learned: ✨ suggested from the report, 📚 a library across the ESG reports, 📄 the 4-page report (and the video's script)
     { const mk = async (name, ind) => ((await api('esgCreate', { name, year: 'FY2026', industry: ind, country: 'Malaysia' })).j.entity || {}).id;
@@ -963,6 +966,16 @@ try {
               if (sk) await api('esgCtlDel', { id: eid, kind: 'stk', iid: sk.id }); if (rr) await api('esgCtlDel', { id: eid, kind: 'raid', iid: rr.id }); await api('esgAskClear', { id: eid, keep: 0 }); } }
           { await pg.goto(BASE + '/admin/#data'); await pg.waitForTimeout(1500); const dp = await pg.evaluate(() => { const b = document.getElementById('dbPanel'); return b ? b.textContent : ''; });
             if (!/Where the data lives/.test(dp) || !/Netlify Blobs/.test(dp)) errs.push('the data storage panel: ' + dp.slice(0, 160));
+            // 📦 the backup to a computer: a key that only reads, every store page by page, refused once revoked
+            { const bf = (q, k) => fetch(BASE + '/.netlify/functions/champ-backup?' + q, { headers: k ? { 'X-Champ-Backup': k } : {} }).then(async (r) => ({ s: r.status, j: await r.json().catch(() => ({})) }));
+              const k1 = (await api('backupKeyNew', {})).j.key, none = await bf('what=stores', ''), wrong = await bf('what=stores', 'cbk_' + 'x'.repeat(64)), list = await bf('what=stores', k1);
+              let pages = 0, items = 0, cur = 0, jobs = null; do { const p0 = await bf('store=mbs-jobs&cursor=' + cur, k1); pages++; items += (p0.j.items || []).length; cur = p0.j.next; jobs = p0.j; } while (cur != null && pages < 50);
+              const st2 = (await api('dbMoveStatus', {})).j, k2 = (await api('backupKeyNew', {})).j.key, old = await bf('what=stores', k1);
+              await api('backupKeyRevoke', {}); const gone = await bf('what=stores', k2);
+              if (!/^cbk_[0-9a-f]{64}$/.test(k1 || '') || none.s !== 403 || wrong.s !== 403 || list.s !== 200 || !(list.j.stores || []).some((x) => x.store === 'mbs-jobs' && x.count > 0) || !items || items !== jobs.total || !st2.backupKey || !st2.backupKey.last || old.s !== 403 || gone.s !== 403)
+                errs.push('the backup to a computer: ' + JSON.stringify([!!k1, none.s, wrong.s, list.s, (list.j.stores || []).length, items, jobs && jobs.total, st2.backupKey, old.s, gone.s])); }
+            await pg.reload(); await pg.waitForTimeout(1200); const pcs = await pg.evaluate(() => /Daily backup to your computer/.test((document.getElementById('dbPanel') || {}).textContent || '') && !!document.querySelector('[data-pc=script]') && !!document.querySelector('[data-dbm=check]'));
+            if (!pcs) errs.push('the backup section in the panel');
             await pg.goto(BASE + '/admin/#esg/' + eid + '/overview'); await pg.waitForTimeout(1500); }
           { await pg.evaluate(() => { try { localStorage.setItem('champ-bumi-mute', '1'); } catch (e) {} }); await pg.click('#esgBumi'); await pg.waitForTimeout(1600);
             const bm = await pg.evaluate(() => { const b = document.querySelector('.bumi'), im = b && b.querySelector('.bumi-av img'); return { on: !!b, img: !!(im && im.complete && im.naturalWidth > 100), text: ((b && b.querySelector('.bumi-t')) || {}).textContent || '', calls: ['Bumi', 'summon bumi', 'Call Bhoomi', 'bumi report'].map((x) => window.MBS.bumi.isCall(x)) }; });
