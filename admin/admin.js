@@ -461,7 +461,7 @@
       if (kinds.indexOf(dataState.kind) < 0) dataState.kind = 'all';
       var shown = rows.filter(function (r) { return dataState.kind === 'all' || r.kind === dataState.kind; });
       var other = st === 'mbs-jobs' ? 'mbs-jobs-test' : st === 'mbs-jobs-test' ? 'mbs-jobs' : '';
-      view.innerHTML =
+      view.innerHTML = dbHolder() +
         '<div class="tabs">' + stores.map(function (s) { return '<a class="tab' + (s.store === st ? ' on' : '') + '" href="#data/' + s.store + '" style="text-decoration:none">' + esc(STORES[s.store]) + '<b>' + s.count + '</b></a>'; }).join('') + '</div>' +
         '<div class="note" style="margin-bottom:14px">Tick the records you want, then <b>delete</b> them or <b>move</b> them to the ' + (st === 'mbs-jobs-test' ? 'live' : 'test') + ' database. A job always takes its photos (and reminders) with it. Download a backup first if unsure.</div>' +
         '<div class="card"><div class="card-h"><div class="tabs" style="margin:0">' + kinds.map(function (k) { return '<button class="tab' + (k === dataState.kind ? ' on' : '') + '" data-kind="' + esc(k) + '">' + esc(k === 'all' ? 'Everything' : k) + '</button>'; }).join('') + '</div>' +
@@ -504,7 +504,35 @@
           .then(function (ok) { if (ok) return api('dataMove', { from: st, to: other, keys: keys }).then(function (r) { toast('Moved ' + r.moved.length + ' item(s)'); dataExplorer([]); }); }).catch(fail);
       };
       if ($('#reindex')) $('#reindex').onclick = function () { api('rebuildIndex', { store: st }).then(function (r) { toast('Job list rebuilt: ' + r.jobs + ' jobs'); dataExplorer([]); }).catch(fail); };
-    });
+      dbPanel();
+    }).catch(function (e) { view.innerHTML = dbHolder() + '<div class="empty">The records could not be read: ' + esc(e.message) + '</div>'; dbPanel(); });   // the storage panel still works (it reads only Blobs)
+  }
+  /* ---------------- 🗄 where the data lives: Blobs first, the database second (storage.mjs, db-move.mjs), super user only ---------------- */
+  function dbHolder() { return window.MBS.me && window.MBS.me.owner && !window.MBS.me.uid ? '<div id="dbPanel" style="margin-bottom:16px"></div>' : ''; }
+  var dbPoll = 0;
+  function dbPanel() {
+    var box = $('#dbPanel'); if (!box) return;
+    api('dbMoveStatus', {}).then(function (d) {
+      var R = d.report || {}, B = d.backup || {}, st = d.state || {}, sn = d.snapshot, working = R.status === 'working' || B.status === 'working';
+      var when = function (t) { return t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''; };
+      var line = function (x, what) { if (!x || !x.mode) return ''; return '<li><b>' + esc(what) + ':</b> ' + (x.status === 'working' ? 'running…' : x.ok ? 'done ' + esc(when(x.finished)) : '<span style="color:#B42318">' + esc(x.error || (x.problems || []).length + ' differences') + '</span>') +
+        (x.ok && x.mode === 'merge' ? ' · ' + x.added + ' added, ' + x.updated + ' brought up to date, ' + x.kept + ' kept as they are in Blobs' + (x.conflicts && x.conflicts.length ? ' <details style="display:inline"><summary>list</summary><pre class="json">' + esc(x.conflicts.join('\n')) + '</pre></details>' : '') : '') +
+        (x.ok && x.mode === 'backup' ? ' · ' + x.changed + ' changed, ' + x.deleted + ' deleted, ' + x.records + ' records in all' : '') + (x.ok && x.mode === 'back' ? ' · ' + x.records + ' records copied' : '') + '</li>'; };
+      var btn = function (mode, label, gold, title) { return '<button class="btn btn-sm' + (gold ? ' btn-gold' : '') + '" data-dbm="' + mode + '"' + (working ? ' disabled' : '') + ' title="' + esc(title) + '">' + esc(label) + '</button>'; };
+      var steps = d.using === 'postgres'
+        ? '<p>Champ runs on <b>the database (Postgres)</b>. To make Blobs first: <b>1.</b> ' + (st.reconciled ? '✓ the data is in Blobs.' : 'copy everything into Blobs (needs the database reachable), ') + ' <b>2.</b> in Netlify set <code>CHAMP_DB</code> to <code>blobs</code> and redeploy.</p>' + btn('back', '⬇ Copy everything from the database into Blobs', true, 'The newest data from the database into Blobs; then switch')
+        : '<p>Champ runs on <b>Netlify Blobs</b>' + (d.second ? ', with the database as the second choice (nightly backup, and reads when Blobs fails).' : d.database ? '. The database second choice is off (CHAMP_DB_BACKUP=off).' : '. No database is set (CHAMP_DATABASE_URL), so there is no nightly backup.') + '</p>' +
+          (d.second && !st.reconciled ? '<p class="note">⚠ The database may still hold data saved before the switch. When it is reachable, press <b>Bring the database\'s newer data across</b>: records nobody has changed in Blobs since the switch' + (sn ? ' (fingerprint ' + esc(when(sn.at)) + ', ' + sn.records + ' records)' : '') + ' take the database\'s version; anything changed in both is kept and listed. The nightly backup starts after that.</p>' +
+            (sn ? btn('merge', '🔀 Bring the database\'s newer data across', true, 'Never overwrites anything saved in Blobs since the switch') : btn('snapshot', '📸 Take the fingerprint of Blobs now', true, 'Marks what is in Blobs now; then bring the database\'s data across')) : '') +
+          (d.second && st.reconciled ? btn('backup', '💾 Back up to the database now', false, 'What changed in Blobs since the last backup (it also runs every night at 2 am)') : '');
+      box.innerHTML = '<div class="card"><div class="card-h"><h3 style="margin:0">🗄 Where the data lives</h3></div>' + steps +
+        '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">' + (d.database ? btn('compare', 'Compare Blobs with the database', false, 'Lists records missing or different (reads both)') : '') + '</div>' +
+        '<ul style="margin:10px 0 0;padding-left:18px;font-size:13px">' + line(R, { back: 'Copy into Blobs', merge: 'Bring across', snapshot: 'Fingerprint', compare: 'Compare', copy: 'Copy to the database', 'only-missing': 'Copy new to the database', check: 'Check' }[R.mode] || 'Last move') + line(B, 'Last backup') + '</ul></div>';
+      box.querySelectorAll('[data-dbm]').forEach(function (b) { b.onclick = function () { var m = b.getAttribute('data-dbm');
+        var go = function () { b.disabled = true; fetch('/.netlify/functions/db-move-background', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-MBS-Admin': '1' }, body: JSON.stringify({ mode: m }) }).then(function () { toast('Started: it can take a few minutes'); setTimeout(dbPanel, 1500); }).catch(fail); };
+        if (m === 'back' || m === 'merge') confirmBox(m === 'back' ? 'Copy everything into Blobs?' : 'Bring the database\'s newer data across?', m === 'back' ? 'Every record in the database is copied into Blobs (the newest data). Nothing is deleted. Then switch CHAMP_DB to blobs in Netlify and redeploy.' : 'Records nobody has changed in Blobs since the switch take the database\'s version; records missing in Blobs are added; anything changed in both is kept as it is in Blobs and listed.', 'Go').then(function (ok) { if (ok) go(); }); else go(); }; });
+      clearTimeout(dbPoll); if (working) dbPoll = setTimeout(function () { if ($('#dbPanel')) dbPanel(); }, 4000);
+    }).catch(function (e) { box.innerHTML = '<div class="card"><b>🗄 Where the data lives</b><p class="muted">' + esc(e.message) + '</p></div>'; });
   }
 
   /* ---------------- activity + analytics ---------------- */

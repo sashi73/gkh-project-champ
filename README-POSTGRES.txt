@@ -81,3 +81,16 @@ tools/storage-test.mjs runs the same steps on Blobs and on Postgres and compares
 40 saves to one record at the same moment lose nothing, and tests the move and the way back.
 It runs on every pull request (GitHub starts a throwaway Postgres for it). On your computer:
    CHAMP_TEST_DATABASE_URL=postgres://user@localhost:5432/scratch node tools/storage-test.mjs
+
+BLOBS FIRST, THE DATABASE SECOND (from build 425)
+With CHAMP_DB not "postgres" (unset or "blobs") and CHAMP_DATABASE_URL set, Netlify Blobs is where everything is read and
+saved, and the database is the second choice: a nightly backup (2 am Sydney, db-backup.mjs: only what changed that day)
+and the copy read when a read from Blobs fails. Saves never go to the database during the day, so it is woken once a night.
+CHAMP_DB_BACKUP=off turns the second choice off. Everything is run from Admin > Data explorer > "Where the data lives".
+Switching from the database to Blobs:
+  Database reachable:   "Copy everything from the database into Blobs", then set CHAMP_DB=blobs and redeploy.
+  Database out of reach (e.g. its monthly quota used up): set CHAMP_DB=blobs and redeploy. The deploy takes a fingerprint
+  of Blobs. When the database is reachable again, "Bring the database's newer data across": records nobody changed in Blobs
+  since the switch take the database's version, new ones are added, anything changed in both stays as it is in Blobs and is
+  listed. The nightly backup starts only after that, so it can never overwrite the database's newer data.
+Tested by tools/blobs-first-test.mjs (CHAMP_TEST_DATABASE_URL=postgres://... node tools/blobs-first-test.mjs).
