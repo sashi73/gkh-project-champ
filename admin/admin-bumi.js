@@ -12,10 +12,10 @@
     { id: 'malay', label: 'Malay / Indonesian', lead: true, img: 'bumi-malay.webp' },
     { id: 'indian', label: 'Indian', img: ['bumi-indian.webp', 'bumi-indian2.webp'] },
     { id: 'european', label: 'European', img: 'bumi-european.webp' },
-    { id: 'eastasian', label: 'Chinese / East Asian', img: '' },
-    { id: 'african', label: 'African', img: '' },
-    { id: 'persian', label: 'Persian', img: '' },
-    { id: 'latin', label: 'South American', img: '' },
+    { id: 'eastasian', label: 'Chinese / East Asian', img: 'bumi-eastasian.webp' },
+    { id: 'african', label: 'African', img: 'bumi-african.webp' },
+    { id: 'persian', label: 'Persian', img: 'bumi-persian.webp' },
+    { id: 'latin', label: 'South American', img: 'bumi-latin.webp' },
     { id: 'inuit', label: 'Inuit', img: '' }
   ];
   var LANG = { ms: 'malay', id: 'malay', th: 'malay', vi: 'malay', tl: 'malay', ta: 'indian', hi: 'indian', zh: 'eastasian', ja: 'eastasian', ko: 'eastasian', fa: 'persian', ar: 'persian', es: 'latin', pt: 'latin', sw: 'african', fr: 'european', de: 'european' };
