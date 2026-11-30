@@ -159,5 +159,13 @@
   // on an ESG report, she knows which organisation she is auditing
   function pageCtx() { var st = M.esg && M.esg.state && M.esg.state(), e = st && st.e; return /^#esg\//.test(location.hash) && e ? { org: (e.org || {}).name || '', id: e.id } : {}; }
 
-  M.bumi = { show: function (ctx) { show(ctx || pageCtx()); }, hide: hide, isCall: isCall, open: function () { return !!S.el; }, list: BUMI, pick: function (l) { return pick(l || lang(), ''); } };
+  // 🧑‍💼 who Bumi can send sticky notes to on a report: its consultants with an email (their sign-in), by area; other stakeholders stay general
+  function team(id) {
+    return M.api('esgCtlGet', { id: id }).then(function (r) {
+      var C = (r.con || []).filter(function (x) { return x.email; }), by = {};
+      C.forEach(function (x) { (x.areas || []).forEach(function (a) { (by[a] = by[a] || []).push(x); }); });
+      return { people: C, byArea: by, noEmail: (r.con || []).filter(function (x) { return !x.email; }).map(function (x) { return x.name; }) };
+    });
+  }
+  M.bumi = { team: team, show: function (ctx) { show(ctx || pageCtx()); }, hide: hide, isCall: isCall, open: function () { return !!S.el; }, list: BUMI, pick: function (l) { return pick(l || lang(), ''); } };
 })();
