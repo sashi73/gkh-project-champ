@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>ESG data · GKH Project Champ</title>
+<link rel="icon" href="/assets/favicon-32.png">
+<style>
+  :root { --ink: #16302a; --muted: #5d6f69; --line: #dfe7e3; --paper: #f6f8f7; --acc: #0f7a5c; --acc2: #e8f4ef; --warn: #fff6e0; --bad: #b42318; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--paper); }
+  header { background: var(--ink); color: #fff; padding: 22px 20px 26px; }
+  header .in, main, .bar .in { max-width: 1040px; margin: 0 auto; }
+  header small { color: #a9cfc1; font-weight: 600; }
+  header h1 { margin: 6px 0 4px; font-size: 26px; line-height: 1.2; }
+  header p { margin: 0; color: #d4e6df; }
+  main { padding: 18px 16px 110px; display: grid; grid-template-columns: 250px 1fr; gap: 18px; align-items: start; }
+  main.one { display: block; max-width: 760px; }
+  #pane { min-width: 0; }
+  nav { position: sticky; top: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+  nav button { display: flex; width: 100%; text-align: left; justify-content: space-between; gap: 8px; border: 0; border-radius: 8px; padding: 8px 10px; background: none; color: var(--ink); font-weight: 600; font-size: 14px; }
+  nav button[aria-current=true] { background: var(--acc2); color: var(--acc); }
+  nav button span { color: var(--muted); font-weight: 500; font-size: 12.5px; white-space: nowrap; }
+  nav button span.ok { color: var(--acc); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+  .card h2 { font-size: 19px; margin: 0 0 4px; }
+  .lead { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .meta { font-size: 12.5px; color: var(--muted); margin: -2px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px 18px; }
+  .fld label.t { display: flex; gap: 6px; align-items: center; font-weight: 600; font-size: 14px; margin-bottom: 5px; }
+  .fld.wide { grid-column: 1 / -1; }
+  .fld .who { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .fld .hint { font-size: 12.5px; color: var(--muted); background: var(--paper); border-radius: 8px; padding: 6px 9px; margin: 0 0 6px; }
+  .q { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--acc); font-weight: 700; font-size: 12px; line-height: 1; cursor: pointer; }
+  input, select, textarea { font: inherit; padding: 9px 11px; border: 1px solid #c9d6d1; border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }
+  textarea { min-height: 84px; resize: vertical; }
+  .unitw { display: flex; } .unitw input { border-radius: 8px 0 0 8px; } .unitw span { border: 1px solid #c9d6d1; border-left: 0; border-radius: 0 8px 8px 0; padding: 9px 10px; background: var(--paper); color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .chg { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc2); }
+  .tw { overflow-x: auto; }
+  table.m { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  table.m th, table.m td { padding: 5px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.m th.r, table.m td.r { text-align: right; }
+  table.m input { padding: 6px 6px; text-align: right; min-width: 72px; font-size: 13.5px; }
+  table.m th[scope=row] { min-width: 170px; }
+  table.m small { display: block; color: var(--muted); font-weight: 400; }
+  .cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .cats button { padding: 6px 12px; font-size: 13.5px; }
+  .cats button[aria-pressed=true] { background: var(--acc); color: #fff; }
+  .ach { display: grid; grid-template-columns: 150px 1fr 1fr 36px; gap: 8px; margin-bottom: 8px; align-items: start; }
+  .done-t { display: flex; gap: 8px; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-weight: 600; }
+  .done-t input { width: auto; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 12px 16px; box-shadow: 0 -6px 18px rgba(0,0,0,.05); }
+  .bar .in { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .prog { flex: 1; min-width: 180px; font-size: 13px; color: var(--muted); }
+  button { font: inherit; font-weight: 600; border-radius: 8px; padding: 10px 16px; border: 1px solid var(--acc); background: #fff; color: var(--acc); cursor: pointer; }
+  button.go { background: var(--acc); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #8cd3b8; outline-offset: 1px; }
+  .note { background: var(--warn); border: 1px solid #f1d58a; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+  .ok { background: var(--acc2); border: 1px solid #b6dccb; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+  .err { color: var(--bad); font-weight: 600; }
+  .files li { margin: 4px 0; }
+  footer { text-align: center; color: var(--muted); font-size: 12.5px; padding: 18px 18px 90px; }
+  .hp { position: absolute; left: -9999px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } nav { position: static; } .ach { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><div class="in"><small id="hK">ESG and sustainability data</small><h1 id="hT">Loading your form…</h1><p id="hS"></p></div></header>
+<main id="main" class="one" aria-live="polite"><div class="card"><p>Loading…</p></div></main>
+<div class="bar" id="bar" hidden><div class="in"><div class="prog" id="prog"></div><span id="msg" role="status"></span><button type="button" class="go" id="submit">Review and submit</button></div></div>
+<footer>Made with GKH Project Champ. What you enter goes only to your sustainability consultant, GKH Global Knowledge House.</footer>
+<input class="hp" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<script>
+(function () {
+  'use strict';
+  var t = (location.hash.match(/t=([A-Za-z0-9_-]+)/) || [])[1] || '', F = null, $ = function (s) { return document.querySelector(s); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], mon = function (p) { return MON[Number(p.slice(5)) - 1] + ' ' + p.slice(2, 4); };
+  var ago = function (at) { var m = Math.round((Date.now() - at) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  var WK = 'champ-cf-who:' + t.slice(0, 12), who = {}; try { who = JSON.parse(localStorage.getItem(WK) || '{}'); } catch (e) { who = {}; }
+  var mode = 'form', tab = null, cat = null, pend = { answers: {}, monthly: {} }, was = {}, timer = null, busy = false;
+  function call(body) { body.t = t; body.website = $('#website').value; return fetch('/.netlify/functions/client-form', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong (' + r.status + ')'); return j; }); }); }
+  function fail(m) { $('#hT').textContent = 'This form could not open'; $('#hS').textContent = ''; $('#main').className = 'one'; $('#main').innerHTML = '<div class="card"><p class="err">' + esc(m) + '</p><p>Ask your consultant at GKH for a new link.</p></div>'; }
+  if (!t) return fail('The link is missing its code. Open it from the message your consultant sent.');
+  call({ action: 'get' }).then(function (d) { F = d; start(); }, function (e) { fail(e.message); });
+  // someone else may have answered in the meantime: coming back to the page shows the latest answers (unless this person is mid-change)
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && F && mode === 'form' && !busy && !Object.keys(pend.answers).length && !Object.keys(pend.monthly).length) call({ action: 'get' }).then(function (d) { F = d; draw(); }).catch(function () {}); });
+
+  var parts = function () { var L = (F.sections || []).map(function (s) { return { id: s.id, title: s.title }; }); if (F.vault) L.push({ id: 'vault', title: 'Monthly figures' }); if (F.parts.indexOf('achieve') >= 0) L.push({ id: 'achieve', title: 'Achievements' }); if (F.parts.indexOf('docs') >= 0) L.push({ id: 'docs', title: 'Evidence files' }); return L; };
+  var val = function (id) { return Object.prototype.hasOwnProperty.call(pend.answers, id) ? pend.answers[id] : F.answers[id] != null ? F.answers[id] : F.current[id]; };
+  var mval = function (k) { return Object.prototype.hasOwnProperty.call(pend.monthly, k) ? pend.monthly[k] : F.monthly[k] != null ? F.monthly[k] : F.vault.current[k]; };
+  function start() {
+    $('#hK').textContent = 'ESG and sustainability data for ' + (F.fy ? 'FY' + F.fy : 'the year');
+    $('#hT').textContent = F.org || 'Your organisation'; $('#hS').textContent = 'Requested by GKH Global Knowledge House for ' + F.label + '. Your answers save as you type and go straight into your consultant\'s system when submitted.';
+    if (F.status === 'submitted') return submitted();
+    if (!who.name) return askWho();
+    draw();
+  }
+  function askWho() {
+    $('#main').className = 'one'; $('#bar').hidden = true;
+    $('#main').innerHTML = (F.note ? '<div class="note">' + esc(F.note) + '</div>' : '') + '<div class="card"><h2>Who is filling this in?</h2><p class="lead">Several people in your organisation can use this link, each for their own part. Your name shows beside the answers you give, so your colleagues and your consultant know who to ask.</p>' +
+      '<form id="wf" class="grid"><div class="fld"><label class="t" for="wn">Your name</label><input id="wn" required maxlength="60" autocomplete="name"></div><div class="fld"><label class="t" for="wd">Department</label><input id="wd" maxlength="60" placeholder="e.g. HR, Facilities, Finance"></div><div class="fld wide"><button class="go" type="submit">Start</button></div></form></div>';
+    $('#wf').onsubmit = function (e) { e.preventDefault(); who = { name: $('#wn').value.trim(), dept: $('#wd').value.trim() }; if (!who.name) return; try { localStorage.setItem(WK, JSON.stringify(who)); } catch (x) {} draw(); };
+    $('#wn').focus();
+  }
+  function count(id) {
+    if (id === 'vault') { var n = Object.keys(F.monthly).length; return n + (n === 1 ? ' figure' : ' figures'); }
+    if (id === 'achieve') return (F.achieve || []).length + '';
+    if (id === 'docs') { var k = (F.docs || []).length; return k + (k === 1 ? ' file' : ' files'); }
+    var s = F.sections.filter(function (x) { return x.id === id; })[0]; if (!s) return '';
+    var got = s.fields.filter(function (f) { var v = val(f.id); return v != null && v !== ''; }).length; return got + '/' + s.fields.length;
+  }
+  function draw() {
+    if (F.status === 'submitted') return submitted();
+    mode = 'form';
+    var P = parts(); if (!tab || !P.some(function (p) { return p.id === tab; })) tab = P[0] && P[0].id;
+    $('#main').className = ''; $('#bar').hidden = false;
+    $('#main').innerHTML = '<nav aria-label="Parts of the form">' + P.map(function (p) { var d = F.done[p.id]; return '<button type="button" data-tab="' + p.id + '" aria-current="' + (p.id === tab) + '">' + esc(p.title) + '<span class="' + (d ? 'ok' : '') + '">' + (d ? '✓ done' : count(p.id)) + '</span></button>'; }).join('') + '</nav><div id="pane">' +
+      (F.status === 'returned' && F.returnMsg ? '<div class="note"><b>Your consultant reopened this form:</b> ' + esc(F.returnMsg) + '</div>' : '') + '<div id="overw"></div>' + pane() + '</div>';
+    document.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); flush().then(function () { return call({ action: 'get' }); }).then(function (d) { F = d; }, function () {}).then(function () { draw(); window.scrollTo(0, 0); }); }; });
+    bind(); prog();
+  }
+  var byLine = function (k) { var w = F.whoBy[k]; return w && w.n ? 'Last changed by ' + esc(w.n) + (w.d ? ' (' + esc(w.d) + ')' : '') + ', ' + ago(w.at) : ''; };
+  function input(f, v) {
+    var a = ' id="f_' + f.id + '" data-f="' + f.id + '"';
+    if (f.type === 's' || f.type === 'y') return '<select' + a + '><option value="">–</option>' + f.options.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+    if (f.type === 'l') return '<textarea' + a + '>' + esc(v || '') + '</textarea>';
+    if (f.type === 'd') return '<input type="date"' + a + ' value="' + esc(v || '') + '">';
+    if (f.type === 'n' || f.type === 'p') { var u = f.unit === 'M' ? 'millions' + (F.vault && F.vault.currency ? ' ' + F.vault.currency : '') : f.unit; var x = '<input inputmode="decimal"' + a + ' value="' + esc(v == null ? '' : v) + '">'; return u ? '<div class="unitw">' + x + '<span>' + esc(u) + '</span></div>' : x; }
+    return '<input' + a + ' value="' + esc(v || '') + '">';
+  }
+  function doneTick(id) { var d = F.done[id]; return '<label class="done-t"><input type="checkbox" data-done="' + id + '"' + (d ? ' checked' : '') + '> This part is done' + (d && d.n ? ' <span class="meta" style="margin:0;font-weight:400">(marked by ' + esc(d.n) + ', ' + ago(d.at) + ')</span>' : '') + '</label>'; }
+  function pane() {
+    if (tab === 'vault') return vaultPane(); if (tab === 'achieve') return achPane(); if (tab === 'docs') return docsPane();
+    var s = F.sections.filter(function (x) { return x.id === tab; })[0];
+    return '<div class="card"><h2>' + esc(s.title) + '</h2><p class="lead">Answer what you know; leave the rest blank. Press <b>?</b> for what a question means. Figures already held by your consultant are filled in: correct them if they are wrong.</p><div class="grid">' +
+      s.fields.map(function (f) { var v = val(f.id); was[f.id] = F.answers[f.id] != null ? F.answers[f.id] : null;
+        return '<div class="fld' + (f.type === 'l' ? ' wide' : '') + '"><label class="t" for="f_' + f.id + '">' + esc(f.label) + (f.hint ? ' <button type="button" class="q" data-hint="' + f.id + '" aria-expanded="false" aria-label="What this means">?</button>' : '') + '</label>' +
+          (f.hint ? '<p class="hint" id="h_' + f.id + '" hidden>' + esc(f.hint) + '</p>' : '') + input(f, v) + '<div class="who" id="w_' + f.id + '">' + byLine(f.id) + '</div></div>'; }).join('') + '</div>' + doneTick(s.id) + '</div>';
+  }
+  function vaultPane() {
+    var V = F.vault, cats = []; V.metrics.forEach(function (m) { if (cats.indexOf(m.cat) < 0) cats.push(m.cat); }); if (!cat || cats.indexOf(cat) < 0) cat = cats[0];
+    var unit = function (u) { return u === 'M' ? 'millions ' + (V.currency || '') : u === 'k$' ? 'thousands ' + (V.currency || '') : u === '$' ? (V.currency || '') : u; };
+    return '<div class="card"><h2>Monthly figures</h2><p class="lead">Type each month\'s figure from your bills, meters and records. A blank month means no data yet. Press <b>?</b> beside a measure for what it means and its unit.</p><div class="cats">' +
+      cats.map(function (c) { return '<button type="button" data-cat="' + esc(c) + '" aria-pressed="' + (c === cat) + '">' + esc(c) + '</button>'; }).join('') + '</div><div class="tw"><table class="m"><thead><tr><th>Measure</th>' + V.months.map(function (p) { return '<th class="r">' + mon(p) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      V.metrics.filter(function (m) { return m.cat === cat; }).map(function (m) { return '<tr><th scope="row">' + esc(m.label) + (m.help ? ' <button type="button" class="q" data-mhelp="' + m.id + '" aria-label="What this means">?</button>' : '') + '<small>' + esc(unit(m.unit)) + '</small></th>' +
+        V.months.map(function (p) { var k = m.id + '|' + p, v = mval(k); was[k] = F.monthly[k] != null ? F.monthly[k] : null; return '<td><input inputmode="decimal" data-m="' + k + '" aria-label="' + esc(m.label + ', ' + mon(p)) + '" value="' + esc(v == null ? '' : v) + '" title="' + byLine(k).replace(/"/g, '') + '"></td>'; }).join('') + '</tr>' +
+        (m.help ? '<tr id="mh_' + m.id.replace('.', '_') + '" hidden><td colspan="13" class="meta" style="white-space:normal">' + esc(m.help) + '</td></tr>' : ''); }).join('') + '</tbody></table></div>' + doneTick('vault') + '</div>';
+  }
+  function achPane() {
+    var L = (F.achieve || []).slice(); if (!L.length) L.push({ pillar: 'C', what: '', result: '' });
+    return '<div class="card"><h2>Achievements this year</h2><p class="lead">What your organisation did or achieved this year on climate, environment, people or governance, and the result. For example: "Installed rooftop solar at the roastery", "1.2 MWp, 14% of our electricity".</p><div id="achL">' +
+      L.map(function (x, i) { return '<div class="ach"><select data-ach="pillar" data-i="' + i + '" aria-label="Area">' + F.pillars.map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === x.pillar ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select><input data-ach="what" data-i="' + i + '" placeholder="What you did" value="' + esc(x.what) + '" aria-label="What you did"><input data-ach="result" data-i="' + i + '" placeholder="The result" value="' + esc(x.result) + '" aria-label="The result"><button type="button" data-achdel="' + i + '" aria-label="Remove">✕</button></div>'; }).join('') +
+      '</div><button type="button" id="achAdd">+ Add an achievement</button><div class="who">' + byLine('achieve') + '</div>' + doneTick('achieve') + '</div>';
+  }
+  function docsPane() {
+    var ms = F.vault ? F.vault.months : [];
+    return '<div class="card"><h2>Evidence files</h2><p class="lead">Bills, meter reports, policies, certificates and registers that back up your figures. Each file goes straight to your consultant\'s evidence vault. Files up to 3.5 MB.</p>' +
+      '<div class="grid"><div class="fld"><label class="t" for="dF">Kind of document</label><select id="dF">' + F.folders.filter(function (f) { return f[0] !== 'reports'; }).map(function (f) { return '<option value="' + f[0] + '">' + esc(f[1]) + '</option>'; }).join('') + '</select></div>' +
+      (ms.length ? '<div class="fld"><label class="t" for="dM">Month it covers</label><select id="dM">' + ms.map(function (p) { return '<option value="' + p + '">' + mon(p) + '</option>'; }).join('') + '</select></div>' : '') +
+      '<div class="fld wide"><input type="file" id="dIn" multiple aria-label="Choose files"></div></div><p id="dMsg" role="status"></p><ul class="files">' + (F.docs || []).map(function (d) { return '<li>📎 ' + esc(d.name) + (d.by ? ' <span class="meta">uploaded by ' + esc(d.by) + '</span>' : '') + '</li>'; }).join('') + '</ul>' + doneTick('docs') + '</div>';
+  }
+  function bind() {
+    document.querySelectorAll('[data-hint]').forEach(function (b) { b.onclick = function () { var h = document.getElementById('h_' + b.getAttribute('data-hint')); h.hidden = !h.hidden; b.setAttribute('aria-expanded', String(!h.hidden)); }; });
+    document.querySelectorAll('[data-mhelp]').forEach(function (b) { b.onclick = function () { var h = document.getElementById('mh_' + b.getAttribute('data-mhelp').replace('.', '_')); h.hidden = !h.hidden; }; });
+    document.querySelectorAll('[data-f]').forEach(function (x) { x.oninput = x.onchange = function () { pend.answers[x.getAttribute('data-f')] = x.value.trim(); x.classList.add('chg'); later(); }; });
+    document.querySelectorAll('[data-m]').forEach(function (x) { x.oninput = function () { pend.monthly[x.getAttribute('data-m')] = x.value.trim(); x.classList.add('chg'); later(); }; });
+    document.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = function () { flush().then(function () { cat = b.getAttribute('data-cat'); draw(); }); }; });
+    document.querySelectorAll('[data-done]').forEach(function (c) { c.onchange = function () { var o = {}; o[c.getAttribute('data-done')] = c.checked; save({ done: o }).then(draw); }; });
+    var achRead = function () { var L = []; document.querySelectorAll('#achL .ach').forEach(function (r) { L.push({ pillar: r.querySelector('[data-ach=pillar]').value, what: r.querySelector('[data-ach=what]').value.trim(), result: r.querySelector('[data-ach=result]').value.trim() }); }); return L; };
+    document.querySelectorAll('[data-ach]').forEach(function (x) { x.oninput = x.onchange = function () { pend.achieve = achRead(); later(); }; });
+    document.querySelectorAll('[data-achdel]').forEach(function (b) { b.onclick = function () { var L = achRead(); L.splice(+b.getAttribute('data-achdel'), 1); pend.achieve = L; flush().then(draw); }; });
+    if ($('#achAdd')) $('#achAdd').onclick = function () { F.achieve = achRead().concat([{ pillar: 'C', what: '', result: '' }]); draw(); };
+    if ($('#dIn')) $('#dIn').onchange = function () { upload([].slice.call(this.files)); };
+    $('#submit').onclick = function () { flush().then(review); };
+  }
+  function later() { clearTimeout(timer); $('#msg').textContent = 'Not saved yet…'; timer = setTimeout(flush, 1200); }
+  function flush() {
+    clearTimeout(timer); var ch = { answers: pend.answers, monthly: pend.monthly }; if (pend.achieve) ch.achieve = pend.achieve.filter(function (x) { return x.what; });
+    if (!Object.keys(ch.answers).length && !Object.keys(ch.monthly).length && !ch.achieve) return Promise.resolve();
+    pend = { answers: {}, monthly: {} }; return save(ch);
+  }
+  function save(ch) {
+    busy = true; $('#msg').textContent = 'Saving…'; var w = {}; Object.keys(ch.answers || {}).concat(Object.keys(ch.monthly || {})).forEach(function (k) { w[k] = was[k] == null ? null : was[k]; });
+    return call({ action: 'save', changes: ch, was: w, who: who }).then(function (d) { busy = false; F = d; $('#msg').textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      document.querySelectorAll('.chg').forEach(function (x) { x.classList.remove('chg'); });
+      Object.keys(ch.answers || {}).forEach(function (k) { was[k] = F.answers[k] != null ? F.answers[k] : null; var el = document.getElementById('w_' + k); if (el) el.innerHTML = byLine(k); });
+      Object.keys(ch.monthly || {}).forEach(function (k) { was[k] = F.monthly[k] != null ? F.monthly[k] : null; });
+      if ((d.overwrote || []).length && $('#overw')) $('#overw').innerHTML = '<div class="note">' + d.overwrote.map(function (o) { return esc(o.by) + ' had changed <b>' + esc(label(o.id)) + '</b> to “' + esc(o.theirs) + '” after you opened the form. Your answer is the one kept now: check with them if that is not right.'; }).join('<br>') + '</div>';
+      prog(); document.querySelectorAll('[data-tab]').forEach(function (b) { var p = b.getAttribute('data-tab'), d2 = F.done[p], sp = b.querySelector('span'); sp.className = d2 ? 'ok' : ''; sp.textContent = d2 ? '✓ done' : count(p); });
+    }, function (e) { busy = false; $('#msg').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; if (/submitted|withdrawn|not valid/.test(e.message)) call({ action: 'get' }).then(function (d) { F = d; if (mode === 'form') draw(); }).catch(function () {}); });
+  }
+  function label(id) { var L = ''; (F.sections || []).forEach(function (s) { s.fields.forEach(function (f) { if (f.id === id) L = f.label; }); }); if (!L && F.vault) F.vault.metrics.forEach(function (m) { if (id.indexOf(m.id + '|') === 0) L = m.label + ', ' + mon(id.split('|')[1]); }); return L || id; }
+  function prog() { var P = parts(), d = P.filter(function (p) { return F.done[p.id]; }).length, n = Object.keys(F.answers).length; $('#prog').innerHTML = '<b>' + d + ' of ' + P.length + '</b> parts marked done · ' + n + ' answers · ' + Object.keys(F.monthly).length + ' monthly figures' + (Object.keys(F.people || {}).length > 1 ? ' · filled in by ' + esc(Object.keys(F.people).join(', ')) : ''); }
+  function upload(files) {
+    var m = $('#dMsg'), sb = $('#submit'), fo = $('#dF').value, pe = $('#dM') ? $('#dM').value : ''; sb.disabled = true;
+    var one = function (i) { if (i >= files.length) { sb.disabled = false; m.textContent = 'Done.'; return call({ action: 'get' }).then(function (d) { F.docs = d.docs; if (mode === 'form' && tab === 'docs') draw(); }); } var f = files[i]; m.textContent = 'Uploading ' + f.name + '…';
+      var send = function (extra) { return call(Object.assign({ action: 'upload', name: f.name, type: f.type, size: f.size, folder: fo, period: pe, who: who }, extra)); };
+      var p = f.size <= 3.5 * 1024 * 1024 ? new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).replace(/^data:[^,]*,/, '')); }; r.onerror = rej; r.readAsDataURL(f); }).then(function (b) { return send({ file: b }); })
+        : call({ action: 'upload', urlOnly: true, name: f.name }).then(function (u) { if (!u || !u.r2) throw new Error(f.name + ' is over 3.5 MB: send a smaller copy, or email it to your consultant.'); return fetch(u.url, { method: 'PUT', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f }).then(function (x) { if (!x.ok) throw new Error('Upload failed (' + x.status + ')'); return send({ r2Key: u.key }); }); });
+      return p.then(function () { return one(i + 1); }, function (e) { sb.disabled = false; m.innerHTML = '<span class="err">' + esc(e.message) + '</span>'; }); };
+    one(0);
+  }
+  function review() {
+    mode = 'review'; var P = parts(), open = P.filter(function (p) { return !F.done[p.id]; }), c = F.contact || {};
+    $('#bar').hidden = true; $('#main').className = 'one';
+    $('#main').innerHTML = '<div class="card"><h2>Submit to GKH</h2><p class="lead">Submitting sends everything your organisation has entered on this link, from everyone, straight into your consultant\'s system. The form then locks; your consultant can reopen it if something needs changing.</p>' +
+      (open.length ? '<div class="note"><b>Not yet marked done:</b> ' + open.map(function (p) { return esc(p.title); }).join(', ') + '. You can still submit; what is blank is simply not sent.</div>' : '<div class="ok">Every part is marked done.</div>') +
+      '<form id="sf" class="grid"><div class="fld"><label class="t" for="cN">Your name</label><input id="cN" required maxlength="80" value="' + esc(c.name || who.name || '') + '"></div><div class="fld"><label class="t" for="cR">Job title</label><input id="cR" maxlength="80" value="' + esc(c.role || '') + '"></div>' +
+      '<div class="fld"><label class="t" for="cE">Email</label><input id="cE" type="email" required maxlength="120" value="' + esc(c.email || '') + '"></div><div class="fld"><label class="t" for="cP">Phone</label><input id="cP" maxlength="40" value="' + esc(c.phone || '') + '"></div>' +
+      '<label class="fld wide" style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="cOk" style="width:auto;margin-top:4px"> I confirm the information is correct to the best of our knowledge, and I may submit it for ' + esc(F.org) + '.</label>' +
+      '<p id="sMsg" class="err fld wide" role="alert"></p><div class="fld wide" style="display:flex;gap:10px"><button type="button" id="back">Back to the form</button><button class="go" type="submit">Submit</button></div></form></div>';
+    $('#back').onclick = function () { draw(); };
+    $('#sf').onsubmit = function (e) { e.preventDefault(); var b = this.querySelector('.go'); b.disabled = true; $('#sMsg').textContent = '';
+      call({ action: 'save', submit: true, confirm: $('#cOk').checked, who: who, changes: {}, contact: { name: $('#cN').value, role: $('#cR').value, email: $('#cE').value, phone: $('#cP').value } }).then(function (d) { F = d; submitted(); }, function (er) { b.disabled = false; $('#sMsg').textContent = er.message; }); };
+  }
+  function submitted() {
+    mode = 'done'; $('#bar').hidden = true; $('#main').className = 'one'; var a = F.applied || {};
+    $('#main').innerHTML = '<div class="ok"><h2 style="margin:0 0 6px">Thank you: submitted</h2>' + (F.submitted ? 'Sent on ' + new Date(F.submitted).toLocaleString() + '. ' : '') + 'Everything is now in GKH\'s system' + (a.at ? ': ' + (a.fields || 0) + ' answers, ' + (a.months || 0) + ' monthly figures, ' + (a.achievements || 0) + ' achievements and ' + (a.files || 0) + ' files.' : '.') + '</div><div class="card"><p>The form is locked now. If something needs changing, ask your consultant at GKH to reopen it.</p></div>';
+  }
+})();
+</script>
+</body>
+</html>
