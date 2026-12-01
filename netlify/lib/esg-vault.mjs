@@ -23,6 +23,25 @@ export const METRICS = [
   ['scope3.freight', 'Freight', 'tonne-km', 'sum', 'Value chain'], ['scope3.air', 'Flights', 'passenger-km', 'sum', 'Value chain'], ['scope3.car', 'Business car travel', 'km', 'sum', 'Value chain'], ['scope3.hotel', 'Hotel nights', 'nights', 'sum', 'Value chain'], ['scope3.purch', 'Purchased goods and services', 'k$', 'sum', 'Value chain'], ['scope3.supplierT', 'Supplier emissions (your share)', 'tCO2e', 'sum', 'Value chain'],
   ['workforce.fte', 'Workforce', 'FTE', 'avg', 'People and safety'], ['workforce.hours', 'Hours worked', 'hours', 'sum', 'People and safety'], ['workforce.injuries', 'Recordable injuries', '', 'sum', 'People and safety'], ['workforce.deaths', 'Fatalities', '', 'sum', 'People and safety'],
   ['workforce.hires', 'New hires', '', 'sum', 'People and safety'], ['workforce.leavers', 'Leavers', '', 'sum', 'People and safety'], ['community.invest', 'Community investment', '$', 'sum', 'People and safety'], ['org.revenue', 'Revenue', 'M', 'sum', 'Business']];
+// ❓ what each measure is, its unit, how the year adds up and what it feeds (shown beside the measure, and given to Champ when it explains a tab)
+export const METRIC_HELP = {
+  'carbon.elec': 'All grid electricity bought in the month, in MWh (1 MWh = 1,000 kWh), from the bills or the meter readings. It gives Scope 2 emissions (location-based and market-based) and energy use.',
+  'carbon.green': 'The part of the electricity bought that is covered by renewable contracts or certificates (green tariff, PPA, RECs) in MWh. It lowers market-based Scope 2 only.',
+  'resources.energyMWh': 'All energy used, from fuels and electricity, in MWh. Leave it blank and it is worked out from the fuels and electricity. It gives energy intensity.',
+  'carbon.diesel': 'Diesel burnt in vehicles, generators and equipment you own or control, in litres. Scope 1.', 'carbon.petrol': 'Petrol burnt in vehicles and equipment you own or control, in litres. Scope 1.',
+  'carbon.jet': 'Jet fuel (Jet A-1) burnt in aircraft you operate, in litres. Scope 1.', 'carbon.lpg': 'LPG used in forklifts, kitchens or heating, in litres. Scope 1.', 'carbon.gas': 'Natural gas used, in GJ, as on the gas bill. Scope 1.',
+  'carbon.refrig': 'Refrigerant gas topped up in air conditioning and refrigeration, in kg (what was added is what leaked). Scope 1, at the gas\'s global warming potential.',
+  'resources.waterWd': 'Water taken from the mains, bores, rivers or rainwater in the month, in cubic metres (m3). It gives water use and water intensity.',
+  'resources.wasteT': 'All waste produced, in tonnes, from the waste contractor\'s reports.', 'scope3.landfill': 'Waste sent to landfill, in tonnes. Scope 3 category 5.', 'scope3.recycled': 'Waste recycled or composted, in tonnes. Scope 3 category 5, and the share diverted from landfill.',
+  'scope3.freight': 'Goods moved for you by others, in tonne-km (tonnes carried times km travelled). Scope 3 category 4.', 'scope3.air': 'Business flights, in passenger-km, from the travel agent. Scope 3 category 6.',
+  'scope3.car': 'Business travel in cars you do not own (hire cars, taxis, own cars claimed), in km. Scope 3 category 6.', 'scope3.hotel': 'Hotel nights on business. Scope 3 category 6.',
+  'scope3.purch': 'Money spent on goods and services in the month, in thousands (k) of the report currency. Scope 3 category 1, estimated from spend.', 'scope3.supplierT': 'Emissions your suppliers report for what they made for you (your share), in tCO2e. Replaces the spend estimate where you have it.',
+  'workforce.fte': 'Full-time equivalent employees at the month end (two half-time staff count as one). The year shows the average of the months, not the sum.',
+  'workforce.hours': 'Total hours worked by employees (and contractors you count) in the month. It gives the LTIFR: lost-time injuries per million hours worked.',
+  'workforce.injuries': 'Recordable injuries in the month (needing more than first aid). Added up for the year.', 'workforce.deaths': 'Work-related fatalities in the month. Leave blank if none were recorded; type 0 to show none occurred.',
+  'workforce.hires': 'Employees who joined in the month.', 'workforce.leavers': 'Employees who left in the month (any reason). With the workforce it gives the turnover rate.',
+  'community.invest': 'Money given to community programmes, donations and sponsorships in the month, in the report currency.',
+  'org.revenue': 'Revenue (turnover) booked in the month, in millions of the report currency: 26.05 means 26.05 million. The year column adds the months (the total should match the revenue in the financial statements). It is used only to work out intensities, such as tCO2e, MWh and m3 of water per million of revenue, so the figures stay comparable as the business grows.' };
 const MK = new Map(METRICS.map((m) => [m[0], m]));
 export const FOLDERS = [['reports', '📘 Published reports'], ['energy', '⚡ Energy bills'], ['fuel', '⛽ Fuel'], ['water', '💧 Water and waste'], ['travel', '✈ Travel and freight'], ['people', '👥 People and safety'], ['governance', '⚖ Governance'], ['certs', '🏅 Certificates'], ['other', '🗂 Other']];
 const FK = new Set(FOLDERS.map((f) => f[0]));
@@ -209,7 +228,7 @@ export async function analyse(key) {
   const need = lastFull && tgtT != null && T.tgtYear > lastFull.fy && lastFull.actual > 0 ? r2((1 - Math.pow(tgtT / lastFull.actual, 1 / (T.tgtYear - lastFull.fy))) * 100, 1) : null;
   const done = lastFull && baseT && tgtT != null && baseT !== tgtT ? r2(((baseT - lastFull.actual) / (baseT - tgtT)) * 100, 0) : null;
   const sofar = lastFull && baseT && lastFull.fy > baseYear ? r2((1 - Math.pow(lastFull.actual / baseT, 1 / (lastFull.fy - baseYear))) * 100, 1) : null;
-  return { key, name: (v && v.name) || (latest && latest.org.name) || key, fyStart, method: INDEX_METHOD, metrics: METRICS, folders: FOLDERS, vault: v, reports: reps.map((e) => ({ id: e.id, year: e.org.year, fy: yearOfReport(e) })),
+  return { key, name: (v && v.name) || (latest && latest.org.name) || key, fyStart, method: INDEX_METHOD, metrics: METRICS, help: METRIC_HELP, currency: (latest && latest.org && latest.org.currency) || "", folders: FOLDERS, vault: v, reports: reps.map((e) => ({ id: e.id, year: e.org.year, fy: yearOfReport(e) })),
     rows: rows.map((r) => ({ ...r, m: Object.fromEntries(Object.entries(r.m).map(([k, x]) => [k, typeof x === 'number' ? r2(x, 3) : x])) })), base: base ? base.fy : null, index: idx,
     target: { ...T, scope: sc, baseYear, baseT: r2(baseT, 1), tgtT: r2(tgtT, 1), track, needPct: need, achievedPct: done, ratePct: sofar, latest: lastFull ? lastFull.fy : null } };
 }

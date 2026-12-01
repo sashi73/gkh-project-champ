@@ -109,6 +109,21 @@
       '<div class="esg-leg" style="justify-content:flex-start"><span class="sv-l on">On track</span><span class="sv-l cl">Close</span><span class="sv-l off">Off track</span><span class="sv-l pa">Target path</span>' + (L.some(function (t) { return t.annualised; }) ? '<span class="muted" style="font-weight:500">Pale bar: a year still being gathered, at its rate so far</span>' : '') + '</div>';
   }
 
+  // units in words: "M" is millions of the report currency, "k$" thousands, "$" the currency itself
+  var unitOf = function (u) { var c = (V.A && V.A.currency) || ''; return u === 'M' ? 'millions' + (c ? ' of ' + c : '') : u === 'k$' ? 'thousands' + (c ? ' of ' + c : '') : u === '$' ? (c || '$') : u; };
+  // ✨ Champ explains the tab: what each measure means, and what stands out in the figures typed so far
+  function askTab() {
+    var A = V.A, R = (A.vault && A.vault.records) || [], months = fyMonths(V.fy, A.fyStart), byKey = {}; R.forEach(function (r) { byKey[r.metric + '|' + r.period] = r; });
+    var rows = A.metrics.filter(function (m) { return m[4] === V.cat; }).map(function (m) { var vals = months.map(function (mo) { var r = byKey[m[0] + '|' + mo.p]; return r ? r.value : null; }), got = vals.filter(function (v) { return v != null; });
+      return { label: m[1], unit: unitOf(m[2]), how: m[3], help: (A.help || {})[m[0]] || '', months: vals, year: got.length ? (m[3] === 'avg' ? got.reduce(function (a, v) { return a + v; }, 0) / got.length : got.reduce(function (a, v) { return a + v; }, 0)) : null }; });
+    M.modal('<h2>✨ Ask Champ: ' + esc(V.cat) + '</h2><p class="muted" style="margin:4px 0 10px">Champ explains each measure on this tab and checks the ' + esc(fyLabel(V.fy)) + ' figures. Ask something specific, or just press Ask.</p>' +
+      '<form id="svAskF" class="row" style="gap:8px"><input id="svAskQ" style="flex:1" maxlength="500" placeholder="e.g. What revenue should I put here, and why is it needed?"><button class="btn btn-gold" type="submit">Ask</button></form><div id="svAskA" style="margin-top:12px;max-height:56vh;overflow:auto"></div><div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Close</button></div>');
+    $('#svAskF').onsubmit = function (ev) { ev.preventDefault(); if (!M.esgBg) return toast('Reload the page to ask Champ.', true); var out = $('#svAskA'), b = this.querySelector('button'); b.disabled = true; out.innerHTML = '<p class="ask-think">✨ Champ is reading the ' + esc(V.cat) + ' figures…</p>';
+      M.esgBg({ mode: 'svaultExplain', q: $('#svAskQ').value.trim(), tab: { org: A.name, currency: A.currency, year: fyLabel(V.fy), cat: V.cat, rows: rows } }, function (r) { b.disabled = false; var o = $('#svAskA'); if (o) o.innerHTML = '<div class="eai-a">' + (M.esgAi && M.esgAi._ ? M.esgAi._.fmt(r.answer) : esc(r.answer)) + '</div>'; },
+        function (e) { b.disabled = false; var o = $('#svAskA'); if (o) o.innerHTML = '<div class="esg-gaps">' + esc(e.message) + '</div>'; }); };
+    $('#svAskQ').focus();
+  }
+
   /* ---------- 📅 data by month ---------- */
   function dataTab() {
     var A = V.A, R = (A.vault && A.vault.records) || [], fy = V.fy, months = fyMonths(fy, A.fyStart), cats = [], byKey = {};
@@ -118,11 +133,13 @@
     var rows = A.metrics.filter(function (m) { return m[4] === V.cat; });
     return '<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><label class="sv-fy">Year <select id="svFy">' + Object.keys(years).sort().reverse().map(function (y) { return '<option value="' + y + '"' + (Number(y) === fy ? ' selected' : '') + '>' + esc(fyLabel(y)) + '</option>'; }).join('') + '</select></label>' +
       '<div class="esg-sub" style="margin:0" role="tablist">' + cats.map(function (c) { return '<button type="button" data-cat="' + esc(c) + '" class="' + (c === V.cat ? 'on' : '') + '">' + esc(c) + '</button>'; }).join('') + '</div><span class="sp"></span>' +
-      '<button class="btn btn-sm" type="button" id="svBills" title="Spread the electricity bills from the ESG reports over the months they cover">⚡ Months from the bills</button><button class="btn btn-sm" type="button" id="svImp">📥 Import (CSV, Excel, Diligent, API)</button></div>' +
-      '<p class="muted" style="font-size:12.5px;margin:8px 0 10px">Type a value in a month as it comes in (it saves by itself). A blank month means no data yet: the dot shows what has been gathered. The year column adds the months up (workforce is averaged).</p>' +
+      '<button class="btn btn-sm" type="button" id="svBills" title="Spread the electricity bills from the ESG reports over the months they cover">⚡ Months from the bills</button><button class="btn btn-sm" type="button" id="svImp">📥 Import (CSV, Excel, Diligent, API)</button><button class="btn btn-sm btn-gold" type="button" id="svAsk" title="Champ explains what each measure on this tab means and checks the figures">✨ Ask Champ about this tab</button></div>' +
+      '<p class="muted" style="font-size:12.5px;margin:8px 0 10px">Type a value in a month as it comes in (it saves by itself). A blank month means no data yet: the dot shows what has been gathered. The year column adds the months up (workforce is averaged). Press <b>?</b> beside a measure for what it means.</p>' +
       '<div class="tbl-wrap"><table class="tbl sv-grid"><thead><tr><th>Measure</th>' + months.map(function (m) { return '<th class="r">' + esc(m.l) + '</th>'; }).join('') + '<th class="r">' + esc(fyLabel(fy)) + '</th></tr></thead><tbody>' +
       rows.map(function (m) { var tot = 0, n = 0; var cells = months.map(function (mo) { var r = byKey[m[0] + '|' + mo.p]; if (r) { tot += r.value; n++; } return '<td><input class="sv-c' + (r ? ' has src-' + r.source.toLowerCase() : '') + '" inputmode="decimal" data-m="' + m[0] + '" data-p="' + mo.p + '" value="' + (r ? esc(String(r.value)) : '') + '" title="' + esc(r ? r.source + ' · ' + r.by + ' · ' + when(r.at) + (r.note ? ' · ' + r.note : '') : 'No data for ' + mo.l) + '" aria-label="' + esc(m[1] + ', ' + mo.l) + '"></td>'; }).join('');
-        return '<tr><th scope="row"><b>' + esc(m[1]) + '</b><small class="muted">' + esc(m[2]) + ' · ' + n + '/12</small></th>' + cells + '<td class="r"><b>' + (n ? nf(m[3] === 'avg' ? tot / n : tot, 1) : '–') + '</b></td></tr>'; }).join('') + '</tbody></table></div>' +
+        var hp = (A.help || {})[m[0]];
+        return '<tr><th scope="row"><b>' + esc(m[1]) + '</b>' + (hp ? ' <button type="button" class="sv-q" data-svhelp="' + esc(m[0]) + '" aria-expanded="false" title="What is this?">?</button>' : '') + '<small class="muted">' + esc(unitOf(m[2])) + ' · ' + n + '/12</small></th>' + cells + '<td class="r"><b>' + (n ? nf(m[3] === 'avg' ? tot / n : tot, 1) : '–') + '</b></td></tr>' +
+          (hp ? '<tr class="sv-help" data-help-for="' + esc(m[0]) + '" hidden><td colspan="' + (months.length + 2) + '">' + esc(hp) + '</td></tr>' : ''); }).join('') + '</tbody></table></div>' +
       '<div class="esg-leg" style="justify-content:flex-start;margin-top:8px"><span class="sv-src manual">Typed in</span><span class="sv-src bill">From a bill</span><span class="sv-src import">Imported</span></div></div>';
   }
   // edits wait a moment, then save: each edit carries its own vault, so nothing typed in one organisation can be saved into another
@@ -309,6 +326,8 @@
     b.querySelectorAll('.sv-c').forEach(function (el) { el.addEventListener('input', function () { var v = el.value.replace(/,/g, '').trim(); if (v !== '' && !isFinite(Number(v))) { el.classList.add('bad'); return; } el.classList.remove('bad'); queue(el.getAttribute('data-m'), el.getAttribute('data-p'), v); }); });
     var fy = $('#svFy'); if (fy) fy.onchange = function () { flush(); V.fy = Number(this.value); body(); };
     b.querySelectorAll('[data-cat]').forEach(function (x) { x.onclick = function () { V.cat = x.getAttribute('data-cat'); body(); }; });
+    var sa = $('#svAsk'); if (sa) sa.onclick = askTab;
+    document.querySelectorAll('[data-svhelp]').forEach(function (x) { x.onclick = function () { var r = document.querySelector('[data-help-for="' + x.getAttribute('data-svhelp') + '"]'); if (!r) return; r.hidden = !r.hidden; x.setAttribute('aria-expanded', String(!r.hidden)); }; });
     var bl = $('#svBills'); if (bl) bl.onclick = function () { bl.disabled = true; api('esgVaultBills', { key: V.key }).then(function (r) { toast(r.bills + ' bill' + (r.bills === 1 ? '' : 's') + ' spread over ' + r.months + ' months'); V.cat = 'Energy'; return load(); }).then(draw).catch(function (e) { bl.disabled = false; fail(e); }); };
     var im = $('#svImp'); if (im) im.onclick = importSheet;
     var q = $('#svQ'); if (q) q.oninput = function () { V.q = q.value; var p0 = q.selectionStart; body(); var q2 = $('#svQ'); q2.focus(); try { q2.setSelectionRange(p0, p0); } catch (x) {} };
