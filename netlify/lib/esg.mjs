@@ -670,7 +670,7 @@ const summary = (e, c) => ({ id: e.id, rev: e.rev || 0, name: (e.org || {}).name
 export async function list() { const i = (await kv.get('esg-index')) || { ents: {} }; return Object.values(i.ents || {}).sort((a, b) => (b.updated || 0) - (a.updated || 0)); }
 export async function get(id) { id = String(id || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24); return id ? kv.get('esg:' + id) : null; }
 async function put(e) { await kv.set('esg:' + e.id, e); const c = compute(e); await kv.update('esg-index', (x) => { x.ents = x.ents || {}; x.ents[e.id] = summary(e, c); return x; }, () => ({ ents: {} })); return c; }
-const logIt = (e, by, what) => { e.log = [{ at: Date.now(), by: str(by, 60), what: str(what, 300) }].concat(e.log || []).slice(0, 200); };
+const logIt = (e, by, what) => { e.log = [{ at: Date.now(), by: str(by, 60), what: str(what, 600) }].concat(e.log || []).slice(0, 200); };
 // the factor set for a country: its preset, else the first library set for it, else the IPCC defaults
 export function fsetFor(country) { const pre = { Australia: 'NGA_AU', Malaysia: 'MY_EC', Singapore: 'SG_EMA', Thailand: 'TH_TGO', 'United Kingdom': 'UK_DESNZ', 'New Zealand': 'NZ_MFE', 'United States': 'US_EPA' }[country];
   if (pre && FACTOR_SETS[pre]) return pre; const lib = Object.keys(FACTOR_SETS).find((k) => FACTOR_SETS[k].group === country); return lib || 'IPCC'; }
@@ -706,10 +706,11 @@ export async function save(id, body, by) {
     if (JSON.stringify(x.pricing || {}) !== JSON.stringify(nx.pricing)) changed.push('Carbon pricing and CBAM'); x.pricing = nx.pricing;
     if (JSON.stringify(x.bills || []) !== JSON.stringify(nx.bills)) changed.push('Electricity bills: ' + nx.bills.length); x.bills = nx.bills;
     if (JSON.stringify(x.efsrc || {}) !== JSON.stringify(nx.efsrc)) changed.push('Emission factor sources: ' + Object.keys(nx.efsrc).filter((k) => JSON.stringify((x.efsrc || {})[k]) !== JSON.stringify(nx.efsrc[k])).map((k) => (nx.efsrc[k] || {}).label || k + ' cleared').join('; ')); x.efsrc = nx.efsrc;
-    if (body.source) changed.push('(imported from ' + str(body.source, 80) + ')');
+    if (body.source) changed.push('(imported from ' + str(body.source, 320) + ')');
     if (!changed.length) { res = { same: true }; return cur; }
     x.rev = (x.rev || 0) + 1; x.updated = Date.now();
-    logIt(x, by, changed.length > 4 ? changed.slice(0, 4).join('; ') + ' and ' + (changed.length - 4) + ' more' : changed.join('; '));
+    const srcL = body.source ? changed.pop() : '', main = changed.length > 4 ? changed.slice(0, 4).join('; ') + ' and ' + (changed.length - 4) + ' more' : changed.join('; ');   // where it came from (and who signed) is always kept
+    logIt(x, by, main + (srcL ? ' ' + srcL : ''));
     res = null; return x;
   }, () => null);
   if (res && res.error) return res;
@@ -1021,6 +1022,41 @@ export async function readBill(text, file, by) {
   await usage(1, r.used || 0);
   return { bills, warnings, tokens: r.used || 0 };
 }
+/* ---------------- 📄 an annual or sustainability report read in ----------------
+   Company facts and the year's achievements can be taken freely; every other indicator is year-specific and comes in only after the person has
+   seen which year the document covers and agreed (signed) to use it. The AI quotes the line each figure comes from, and never guesses. */
+const COMPANY_FIELDS = ['name', 'reg', 'industry', 'country', 'currency', 'listing', 'boundary', 'entities', 'about', 'tagline', 'website', 'phone', 'address', 'contact', 'contactRole', 'contactEmail'];
+const ANNUAL_SYS = 'You read a company\'s annual report, sustainability report or integrated report for ESG reporting. Return JSON only. Never invent anything: take only what the document states, and quote the line it comes from. ' +
+  'Work out which financial year the document reports on (for example FY2024, or the year ending 30 June 2024), from its title, the period and the financial statements, not from the date it was published.';
+export async function readAnnual(text, file, by) {
+  if (!llmSetup()) return { error: 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.' };
+  try { await checkLimit(); } catch (err) { return { error: err.message }; }
+  text = String(text || ''); const pages = text.length;
+  if (text.replace(/\s/g, '').length < 200) return { error: '“' + str(file, 120) + '” has no readable text. A scanned report needs a text PDF or a Word file.' };
+  // a long report: the start (profile, chair's letter), the sustainability and people sections, and anything with figures, up to about 60,000 characters
+  if (text.length > 60000) { const paras = text.split(/\n{2,}|(?<=\.)\s{2,}/), keep = [], want = /sustainab|emission|scope [123]|tco2|energy|electric|water|waste|employee|workforce|women|safety|injur|ltifr|board|director|independent|anti-?corruption|whistle|achiev|highlight|milestone|award|certif|revenue|turnover|headcount/i;
+    let n = 0; keep.push(text.slice(0, 15000)); n = 15000; for (const p0 of paras) { if (n > 60000) break; if (want.test(p0) && /\d/.test(p0)) { keep.push(p0.slice(0, 1500)); n += Math.min(1500, p0.length); } } text = keep.join('\n\n'); }
+  const fields = fieldList().filter((f) => f.id.split('.')[0] !== 'org' || !COMPANY_FIELDS.includes(f.id.split('.')[1])).filter((f) => !/^(carbon|scope3)\.f[A-Z]/.test(f.id))
+    .map((f) => f.id + ' | ' + f.label + (f.unit ? ' (' + f.unit + ')' : '') + (f.options ? ' [' + f.options.join(' / ') + ']' : ''));
+  const task = 'Keys: "report_year": the financial year the document reports on, as "FY2024" (or "" if unclear), "period_end": "YYYY-MM-DD" or "", "year_evidence": the words that show the year (under 25 words), "kind": "Annual report|Sustainability report|Integrated report|Other", ' +
+    '"company": {' + COMPANY_FIELDS.map((k) => '"' + k + '":""').join(',') + '} (industry one of: ' + INDUSTRIES.join(' | ') + '; country in English; currency as a 3-letter code; about: two or three sentences on what it does; entities: the subsidiaries and sites, one per line; leave anything not stated empty), ' +
+    '"achievements": up to 20 things the company did or achieved in that year, with a measured result where the document gives one: [{"pillar":"C|E|S|G" (C climate and emissions, E environment, S social, G governance),"what":"short, past tense","result":"the measured outcome as stated","metric":"","unit":"","prev":number or null,"now":number or null,"quote":"the line it comes from"}], ' +
+    '"indicators": the ESG figures the document states for that year, mapped onto these fields only (id | label (unit)): [{"field":"carbon.elec","value": number in the field\'s unit (convert, e.g. kWh to MWh, GJ, tonnes) or one of the listed options,"as_stated":"the figure and unit as printed","quote":"the line it comes from"}]; leave a field out when the document does not state it for that year. ' +
+    '"warnings": ["anything unclear, such as figures for several years or for only part of the group"]';
+  const r = await llmJson([{ role: 'system', content: ANNUAL_SYS }, { role: 'user', content: JSON.stringify({ task, fields, file: str(file, 120), document: text }) }], { maxTokens: 6000, timeoutMs: 600000, temperature: 0 }).catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  const d = r.data || {}, byId = Object.fromEntries(fieldList().map((f) => [f.id, f])), co = {};
+  COMPANY_FIELDS.forEach((k) => { const v = str((d.company || {})[k], k === 'about' || k === 'entities' || k === 'address' ? 1500 : 200).trim(); if (v) co[k] = v; });
+  if (co.industry && !INDUSTRIES.includes(co.industry)) delete co.industry;
+  const ach = arr(d.achievements, 20).filter((x) => x && x.what).map((x) => ({ pillar: ['C', 'E', 'S', 'G'].includes(x.pillar) ? x.pillar : 'C', what: str(x.what, 160), result: str(x.result, 400), metric: str(x.metric, 100), unit: str(x.unit, 40), prev: num(x.prev), now: num(x.now), quote: str(x.quote, 300) }));
+  const ind = arr(d.indicators, 120).filter((x) => x && byId[x.field] && !(x.field.startsWith('org.') && COMPANY_FIELDS.includes(x.field.slice(4)))).map((x) => { const f = byId[x.field], v = f.options ? (f.options.includes(x.value) ? x.value : null) : num(x.value);
+    return v == null ? null : { field: x.field, label: f.label, section: f.section, unit: f.unit, value: v, as_stated: str(x.as_stated, 120), quote: str(x.quote, 300) }; }).filter(Boolean);
+  await usage(1, r.used || 0);
+  return { file: str(file, 120), chars: pages, year: str(d.report_year, 20).replace(/\s+/g, ''), periodEnd: /^\d{4}-\d{2}-\d{2}$/.test(d.period_end || '') ? d.period_end : '', evidence: str(d.year_evidence, 200), kind: str(d.kind, 40),
+    company: co, achievements: ach, indicators: ind, warnings: arr(d.warnings, 8).map((x) => str(x, 200)).filter(Boolean), tokens: r.used || 0 };
+}
+// the year in "FY2024", "2023/24", "year ended 30 June 2024": the four-digit year it ends in
+export function yearOf(s) { s = String(s || ''); const sl = s.match(/\b((?:19|20)\d{2})\s*[\/–-]\s*(\d{2})\b(?!\d)/); if (sl) return Number(sl[1].slice(0, 2) + sl[2]); const m = s.match(/(?:19|20)\d{2}(?!.*(?:19|20)\d{2})/); return m ? Number(m[0]) : null; }
 // every field a spreadsheet can fill: "section.key" with its label and unit (also the import template)
 export function fieldList() { return SECTIONS.flatMap((sec) => sec.fields.map(([k, label, t, opts, hint]) => ({ id: sec.id + '.' + k, section: sec.title, label, type: t, unit: typeof opts === 'string' ? opts : t === 'p' ? '%' : '', options: Array.isArray(opts) ? opts : null }))); }
 export async function mapColumns(head, rows, by) {
