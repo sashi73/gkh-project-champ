@@ -346,6 +346,18 @@ async function handle(req, context) {
         if (action === 'esgVaultSave' && (body.set || []).length) await A.audit(who, `Sustainability vault: ${(body.set || []).length} monthly value(s) saved (${key})`);
         return out(200, r);
       }
+      // 🔗 client form: a private link through which a client fills in its own ESG data; Submit pulls it straight into the report and the vault (netlify/lib/esg-clientform.mjs)
+      case 'esgCfList': case 'esgCfCreate': case 'esgCfRelink': case 'esgCfDelete': case 'esgCfReopen': case 'esgCfRestore': {
+        if (action !== 'esgCfList' && !ctx.owner && (ctx.mods || {}).projects !== 'edit') return bad('Creating or changing client links needs edit access to Projects.', 403);
+        const CF = await import('../lib/esg-clientform.mjs'), eid = String(body.esg || '').slice(0, 24), id = String(body.id || '').slice(0, 30);
+        const r = action === 'esgCfList' ? await CF.list(eid) : action === 'esgCfCreate' ? await CF.create(eid, body, by) : action === 'esgCfRelink' ? await CF.relink(eid, id)
+          : action === 'esgCfDelete' ? await CF.remove(eid, id) : action === 'esgCfReopen' ? await CF.reopen(eid, id, body.msg, by) : await CF.restore(eid, id, body.idx, by);
+        if (r.error) return out(r.code || 400, { error: r.error });
+        if (action === 'esgCfCreate') await A.audit(who, `Client form: a link for ${r.request.label} (${eid})`);
+        if (action === 'esgCfDelete') await A.audit(who, `Client form: a link deleted (${eid})`);
+        if (action === 'esgCfRestore') await A.audit(who, `Client form: a replaced value put back (${eid})`);
+        return out(200, r);
+      }
       // 🤝 supplier ESG data (Scope 3): private links to a form based on Malaysia's SEDG, mapped to every framework (netlify/lib/suppliers.mjs)
       case 'esgSupList': case 'esgSupCreate': case 'esgSupRelink': case 'esgSupDelete': case 'esgSupAccept': case 'esgSupReturn': {
         if (action !== 'esgSupList' && !ctx.owner && (ctx.mods || {}).projects !== 'edit') return bad('Sending, accepting or deleting supplier requests needs edit access to Projects.', 403);   // reading the list is open to staff, as the rest of ESG
