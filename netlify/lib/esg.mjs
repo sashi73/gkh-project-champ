@@ -1034,8 +1034,8 @@ export async function readAnnual(text, file, by) {
   text = String(text || ''); const pages = text.length;
   if (text.replace(/\s/g, '').length < 200) return { error: '“' + str(file, 120) + '” has no readable text. A scanned report needs a text PDF or a Word file.' };
   // a long report: the start (profile, chair's letter), the sustainability and people sections, and anything with figures, up to about 60,000 characters
-  if (text.length > 60000) { const paras = text.split(/\n{2,}|(?<=\.)\s{2,}/), keep = [], want = /sustainab|emission|scope [123]|tco2|energy|electric|water|waste|employee|workforce|women|safety|injur|ltifr|board|director|independent|anti-?corruption|whistle|achiev|highlight|milestone|award|certif|revenue|turnover|headcount/i;
-    let n = 0; keep.push(text.slice(0, 15000)); n = 15000; for (const p0 of paras) { if (n > 60000) break; if (want.test(p0) && /\d/.test(p0)) { keep.push(p0.slice(0, 1500)); n += Math.min(1500, p0.length); } } text = keep.join('\n\n'); }
+  if (text.length > 90000) { const paras = text.split(/\n{2,}|(?<=\.)\s{2,}/), keep = [], want = /sustainab|emission|scope [123]|tco2|energy|electric|water|waste|employee|workforce|women|safety|injur|ltifr|board|director|independent|anti-?corruption|whistle|achiev|highlight|milestone|award|certif|revenue|turnover|headcount/i;
+    let n = 0; keep.push(text.slice(0, 15000)); n = 15000; for (const p0 of paras) { if (n > 90000) break; if (want.test(p0) && /\d/.test(p0)) { keep.push(p0.slice(0, 1500)); n += Math.min(1500, p0.length); } } text = keep.join('\n\n'); }
   const fields = fieldList().filter((f) => f.id.split('.')[0] !== 'org' || !COMPANY_FIELDS.includes(f.id.split('.')[1])).filter((f) => !/^(carbon|scope3)\.f[A-Z]/.test(f.id))
     .map((f) => f.id + ' | ' + f.label + (f.unit ? ' (' + f.unit + ')' : '') + (f.options ? ' [' + f.options.join(' / ') + ']' : ''));
   const task = 'Keys: "report_year": the financial year the document reports on, as "FY2024" (or "" if unclear), "period_end": "YYYY-MM-DD" or "", "year_evidence": the words that show the year (under 25 words), "kind": "Annual report|Sustainability report|Integrated report|Other", ' +
