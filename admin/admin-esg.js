@@ -405,7 +405,7 @@
     V.ai[key] = true; body();
     var one = function (f) {
       if (!/\.pdf$/i.test(f.name)) { warn.push(f.name + ': only PDF bills can be read'); return Promise.resolve(); }
-      return M.readDoc(f).then(function (x) { return new Promise(function (res) { bg({ mode: 'esgBill', text: x.text, file: f.name }, function (r) {
+      return M.readDoc(f).then(function (x) { return new Promise(function (res) { bg({ mode: 'esgBill', text: String(x.text || '').slice(0, 120000), file: f.name }, function (r) {
         ent.bills = ent.bills || []; r.bills.forEach(function (b) { b.id = 'N' + rid().slice(0, 10).toUpperCase(); ent.bills.push(b); added++; }); if (r.bills.length) { var S0 = q(id); S0.ent = ent; S0.parts.bills = 1; } (r.warnings || []).forEach(function (w) { warn.push(f.name + ': ' + w); }); res(); },
         function (e) { warn.push(f.name + ': ' + e.message); res(); }); }); }, function (e) { warn.push(f.name + ': ' + e.message); });
     };
@@ -569,7 +569,7 @@
     $('#anFile').onchange = function () { file = this.files[0]; if (!file) return; $('#anName').textContent = file.name; B().innerHTML = '<p class="ask-think" style="margin:12px 0">Reading the document…</p>';
       M.readDoc(file, function (k, n) { var b = B(); if (b && n > 3) b.innerHTML = '<p class="ask-think" style="margin:12px 0">Reading page ' + k + ' of ' + n + '…</p>'; }).then(function (x) {
         if (B()) B().innerHTML = '<p class="ask-think" style="margin:12px 0">✨ Champ is reading ' + esc(file.name) + ': the year it covers, the company, its achievements and its figures… (a long report takes a minute or two)</p>';
-        bg({ mode: 'esgAnnual', text: String(x.text || '').slice(0, 1500000), file: file.name }, function (r) { R = r; show(); }, function (e) { if (B()) B().innerHTML = '<div class="esg-gaps" style="margin:12px 0">' + esc(e.message) + '</div>'; });
+        bg({ mode: 'esgAnnual', text: annualPick(String(x.text || '')), file: file.name }, function (r) { R = r; show(); }, function (e) { if (B()) B().innerHTML = '<div class="esg-gaps" style="margin:12px 0">' + esc(e.message) + '</div>'; });
       }).catch(function (e) { B().innerHTML = '<div class="esg-gaps" style="margin:12px 0">' + esc(e.message) + '</div>'; }); };
     var target = function () { var t = $('#anYear'); return t ? t.value.trim() : (o0.year || ''); }, mismatch = function () { var a = yearNo(R.year), b = yearNo(target()); return !!(a && b && a !== b) || !a; };
     function show() {
@@ -620,6 +620,16 @@
         return annualToVault(file, R, V.e).then(function () { toast('🗄 ' + file.name + ' is in the Sustainability vault as evidence'); }, function (e) { toast('Not filed in the vault: ' + e.message, true); });
       }).catch(function (e) { go.disabled = false; if (!e.shown) fail(e); });
     }
+  }
+  // a long report cut down here, in the browser: the AI job accepts at most about 250 KB, so only the opening pages (profile, year, chair's letter)
+  //  and the paragraphs with ESG figures are sent, about 90,000 characters in all, and never more than 200 KB
+  function annualPick(t) {
+    var cap = 90000; if (t.length <= cap) return t;
+    var want = /sustainab|emission|scope [123]|tco2|greenhouse|energy|electric|fuel|renewable|water|waste|employee|workforce|headcount|women|gender|safety|injur|ltifr|fatalit|training|board|director|independent|corruption|whistle|achiev|highlight|milestone|award|certif|revenue|turnover|financial year|year ended/i;
+    var out = [t.slice(0, 20000)], n = 20000;
+    t.slice(20000).split(/\n{2,}|\[page \d+\]/).forEach(function (p) { if (n >= cap || !want.test(p) || !/\d/.test(p)) return; p = p.trim().slice(0, 2000); out.push(p); n += p.length + 2; });
+    var s0 = out.join('\n\n'); while (new Blob([s0]).size > 200000) s0 = s0.slice(0, Math.floor(s0.length * 0.85));
+    return s0;
   }
   // 🗄 the source document, filed under the year it reports on (its own year, not the reporting year it was used for)
   function annualToVault(file, R, e) {
