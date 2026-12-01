@@ -22,6 +22,22 @@ export const AREAS = [
 
 export const ARTICLES = [
   // ---------------- ESG & Sustainability ----------------
+  // ---------------- ESG & Sustainability: features (website and console) ----------------
+  { id: 'esg-bumi', a: 'esg', t: 'Bumi, the AI ESG auditor', w: 'esg.html', k: 'bumi ai esg auditor audit gaps evidence sticky notes environmental social governance lead summon voice',
+    s: 'Bumi is an AI ESG auditor that checks your ESG data against the Sustainability Vault, finds evidence gaps, and raises them for the right lead to close before external auditors look.',
+    subs: [
+      { id: 'summon', h: 'Summon Bumi', st: ['Type Bumi, or say it, in the ESG & Sustainability section.'], tip: 'Bumi appears in the ESG section only.' },
+      { id: 'gaps', h: 'How gaps are assigned', st: ['Environmental gaps go to the Environmental Lead, social gaps to the Social Lead and governance gaps to the Governance Lead.', 'Other gaps are shared between the project lead and the QA auditor.'], tip: 'Gaps also appear in the ESG and project RAID logs.' } ] },
+  { id: 'esg-scope', a: 'esg', t: 'Scope 3 and switching standards', w: 'esg.html', k: 'scope 3 scope3 scope 1 2 standards switch gri tcfd sasb nger cdp material topics switch standard reporting framework',
+    s: 'Scope 3 is tracked in the same workflow as Scopes 1 and 2. You can switch between GRI, TCFD, SASB, NGER and CDP and change material topics without re-entering data.',
+    subs: [
+      { id: 'scope3', h: 'Scope 3 emissions', st: ['Open the ESG & Sustainability section and record Scope 3 alongside Scopes 1 and 2.'], tip: 'Scope 3 uses the same reporting year and evidence as the other scopes.' },
+      { id: 'switch', h: 'Switch standards', st: ['Choose the standard you report against: GRI, TCFD, SASB, NGER or CDP.', 'Change the material topics and the report re-maps.'], tip: 'Your data is kept when you switch, so you do not enter it twice.' } ] },
+  { id: 'esg-vault', a: 'esg', t: 'Sustainability Vault and report generation', w: 'esg.html', k: 'vault sustainability vault evidence audit report pdf word statement esg report generate report integration project',
+    s: 'The Sustainability Vault keeps ESG evidence in one secure place, linked to the data it supports. Reports are generated from live data as PDF or Word, and the ESG program runs as a project.',
+    subs: [
+      { id: 'vault', h: 'Sustainability Vault', st: ['Attach evidence to the ESG data it supports, so each figure can be traced back to its source.'], tip: 'Bumi checks the vault for missing evidence.' },
+      { id: 'report', h: 'Generate a report', st: ['Produce a Sustainability Statement or a full ESG report from your live data.', 'Export it as PDF or Word.'], tip: 'The report is generated from the same data Bumi checks, so the two stay consistent.' } ] },
   { id: 'esg', a: 'esg', t: 'ESG & Sustainability reporting', w: '#esg', k: 'esg sustainability report statement carbon emissions scope 1 2 3 ghg climate ifrs s1 s2 aasb esrs csrd gri tcfd sasb cdp bursa nsrf nger materiality social governance board net zero avoided emissions carbon credits cbam carbon border adjustment carbon tax ets safeguard accu icvcm vcmi article 6 sbti electricity bill upload import csv excel spreadsheet template vault monthly data evidence progress index year on year target path',
     s: 'Measure environment, social and governance performance for an organisation and a reporting year, map it to the standards you report to, and let Champ write a Sustainability Statement (under 10 pages) or a full ESG Report (about 60 pages) as PDF or Word.',
     subs: [
