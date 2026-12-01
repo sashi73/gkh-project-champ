@@ -41,6 +41,12 @@
   var HOME = os === 'iOS' ? 'In Safari tap <b>Share ⇧</b>, then <b>Add to Home Screen</b>.' : os === 'Android' ? 'In Chrome tap <b>⋮</b>, then <b>Add to Home screen</b>.' : 'Use your browser menu: <b>Add to Home screen</b>.';
   var foot = '<p class="ph-dev" data-noi18n>📱 ' + esc(window.ChampPhone.label) + '</p><p class="ph-home">Keep Champ one tap away: ' + HOME + '</p>';
 
+  function esgFilm() {
+    var o = document.createElement('div'); o.className = 'ph-film';
+    o.innerHTML = '<button type="button" class="ph-x" aria-label="Close">✕</button><video controls playsinline preload="metadata" src="assets/promo/esg-film.mp4" style="width:100%;height:auto;max-height:100%;background:#000" aria-label="Project Champ ESG film"></video>';
+    document.body.appendChild(o);
+    o.querySelector('.ph-x').onclick = function () { var v = o.querySelector('video'); if (v) v.pause(); o.remove(); };
+  }
   function film() {
     var o = document.createElement('div'); o.className = 'ph-film'; o.innerHTML = '<button type="button" class="ph-x" aria-label="Close">✕</button><iframe src="promo.html" title="GKH Project Champ in two minutes" allow="autoplay; fullscreen" allowfullscreen></iframe>';
     document.body.appendChild(o); var f = o.querySelector('iframe');
@@ -104,7 +110,7 @@
     d.innerHTML =
       '<header class="p2-top"><a class="p2-brand" href="#ph-home"><img src="assets/gkh-globe.webp" alt="" width="28" height="28"><span data-noi18n>Project Champ</span></a>' +
       '<button type="button" class="p2-langbtn" id="p2Lang" aria-haspopup="dialog">' + ico('globe') + '<span data-noi18n>' + esc(curL[1]) + '</span></button>' +
-      '<nav class="p2-nav" aria-label="Sections"><a href="#ph-home" class="on">Home</a><a href="#ph-about">About</a><a href="#ph-who">Who it’s for</a><a href="#ph-contact">Contact</a></nav></header>' +
+      '<nav class="p2-nav" aria-label="Sections"><a href="#ph-home" class="on">Home</a><a href="#ph-about">About</a><a href="#ph-esg">ESG</a><a href="#ph-who">Who it’s for</a><a href="#ph-contact">Contact</a></nav></header>' +
       '<main class="p2-main">' +
       '<section id="ph-home" class="p2-sec p2-hero"><h1>Every project. One champion.</h1>' +
       '<p class="p2-lede">Plan, run and rescue projects in one place. The AI builds the plan from your documents and tells you before work slips.</p>' + gantt +
@@ -122,6 +128,10 @@
       '<figure class="p2-founder"><div class="p2-photo"><img src="assets/team/sashi-office.webp" alt="Sashi Kumar Sivam" loading="lazy"></div><figcaption><b data-noi18n>Sashi Kumar Sivam</b><span>CEO and Co-Founder of GKH, and architect of Project Champ</span></figcaption></figure>' +
       '<blockquote class="p2-quote">I build AI into how programs are planned, governed and rescued, so problems are seen early and dealt with before they cost a project.</blockquote>' +
       '<p class="p2-small">25 years leading national programs on five continents, including as Chief Strategic Advisor to the Rwanda Development Board. PMP, PMI-ACP, CSM, CSPO, ESGP.</p></section>' +
+      '<section id="ph-esg" class="p2-sec"><h2>ESG reporting, built into your projects.</h2>' +
+      '<p>Measure environmental, social and governance performance, map it to GRI, TCFD, SASB, NGER or CDP, and let Champ draft the report. Bumi, the AI ESG auditor, checks your evidence before the auditors do.</p>' +
+      '<ul class="p2-facts"><li><b>Bumi, AI ESG auditor</b>Finds evidence gaps for the right lead</li><li><b>Scope 3 with Scopes 1 and 2</b>One workflow, no separate spreadsheet</li><li><b>Sustainability Vault</b>Evidence linked to every figure</li></ul>' +
+      '<div class="p2-actions"><button type="button" class="p2-btn p2-gold" id="phEsgWatch">' + ico('play') + 'Watch the ESG film</button></div></section>' +
       '<section id="ph-who" class="p2-sec"><h2>For any team with a scope, a deadline and a budget.</h2><ul class="p2-who">' +
       who.map(function (w) { return '<li>' + ico(w[0]) + '<div><b>' + w[1] + '</b><span>' + w[2] + '</span></div></li>'; }).join('') + '</ul></section>' +
       '<section id="ph-contact" class="p2-sec"><h2>See it on your own project.</h2><p>A 30-minute demo, a pilot on one live project, or training for your team. We reply within one business day.</p>' +
@@ -135,6 +145,7 @@
       LANGS.map(function (l) { return '<button type="button" data-l="' + l[0] + '"' + (l[0] === cur ? ' class="on" aria-current="true"' : '') + '>' + esc(l[1]) + '</button>'; }).join('') + '</div></div></div>';
     document.body.appendChild(d);
     document.getElementById('phWatch').onclick = film;
+    document.getElementById('phEsgWatch').onclick = esgFilm;
     // 🌐 the language: a sheet from the bottom with every language
     var sh = document.getElementById('p2Sheet'), open = function (v) { sh.hidden = !v; document.documentElement.classList.toggle('p2-noscroll', !!v); };
     document.getElementById('p2Lang').onclick = function () { open(true); }; document.getElementById('p2SheetX').onclick = function () { open(false); };
