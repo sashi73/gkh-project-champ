@@ -52,6 +52,13 @@ async function run(req) {
       await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
       return ok();
     }
+    if (body.mode === 'esgAnnual') {   // 📄 ESG: read an annual or sustainability report (nothing is saved until the user takes it, and figures from another year need a signature)
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const E = await import('../lib/esg.mjs'), r = await E.readAnnual(String(body.text || '').slice(0, 2000000), String(body.file || '').slice(0, 120), `Admin (${session.u})`).catch((e) => ({ error: e.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      if (!r.error) await A.audit(session.u, `ESG: read an annual report, ${r.file} (${r.year || 'year unclear'}, ${r.tokens} tokens)`).catch(() => {});
+      return ok();
+    }
     if (body.mode === 'esgBill' || body.mode === 'esgMap') {   // 🌿 ESG: read an electricity bill, or map a spreadsheet's columns onto the ESG fields (anyone signed in; nothing is saved until the user applies it)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs');

@@ -437,7 +437,7 @@ async function handle(req, context) {
         if (action !== 'esgCtlGet') { const it = r.item || {}; await A.audit(who, `ESG: ${lbl} ${action === 'esgCtlDel' ? 'deleted' : body.item && body.item.id ? 'changed' : 'added'}: ${String(it.name || it.title || it.what || '').slice(0, 80)}`).catch(() => {}); }
         return out(200, r);
       }
-      case 'esgSave': { const E = await import('../lib/esg.mjs'), r = await E.save(body.id, { rev: body.rev, patch: body.patch, source: clean(body.source, 80) }, by); if (r.error) return out(r.code || 400, { error: r.error, entity: r.entity });
+      case 'esgSave': { const E = await import('../lib/esg.mjs'), r = await E.save(body.id, { rev: body.rev, patch: body.patch, source: clean(body.source, 320) }, by); if (r.error) return out(r.code || 400, { error: r.error, entity: r.entity });
         if (body.patch && body.patch.org && r.entity) { const EC = await import('../lib/esg-control.mjs'); r.sponsor = await EC.syncSponsor(r.entity.id, r.entity.org, by).catch(() => null); }   // the contact person is the Sponsor
         return out(200, r); }
       case 'esgDelete': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('Not found', 404);

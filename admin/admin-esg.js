@@ -103,7 +103,8 @@
       '<label>Main country<input id="enCty" list="esgCountryList" autocomplete="off" maxlength="80" placeholder="Type three letters, e.g. Mal">' + countryList() + '</label>' +
       '<label>Currency<select id="enCur">' + ((SC.sec.org.fields.filter(function (f) { return f[0] === 'currency'; })[0] || [])[3] || ['AUD']).map(function (x) { return '<option' + (x === 'AUD' ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label></div>' +
       '<p class="muted" style="font-size:12.5px;margin:8px 0 0">The country sets the currency, the usual reporting standards (Australia: AASB S2; Malaysia: Bursa Malaysia; Japan: SSBJ…) and the emission factors. The industry gives its usual material topics starting ratings. You can change all of them later.</p>' +
-      '<div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" id="enGo" type="button">Create</button></div>');
+      '<div class="actions" style="justify-content:space-between"><button class="btn" id="enAnn" type="button" title="Read the company details and the year\'s achievements from its annual or sustainability report">📄 Start from an annual report</button><span><button class="btn" data-close type="button">Cancel</button> <button class="btn btn-gold" id="enGo" type="button">Create</button></span></div>');
+    $('#enAnn').onclick = function () { annualModal({ create: true, year: $('#enYear').value.trim() }); };
     $('#enCty').oninput = $('#enCty').onchange = function () { var c = ctyOf(this.value); if (c) $('#enCur').value = c[2]; };
     $('#enName').focus();
     $('#enGo').onclick = function () { var b = this; b.disabled = true; api('esgCreate', { name: $('#enName').value, year: $('#enYear').value, industry: $('#enInd').value, country: $('#enCty').value, currency: $('#enCur').value })
@@ -190,9 +191,10 @@
     var e = V.e, o = e.org || {};
     document.title = (o.name || 'ESG report') + ' · ESG · GKH Project Champ';
     view().innerHTML = '<div class="row plan-head" style="margin-bottom:12px"><a class="btn btn-sm" href="#esg">← ESG reports</a><h2 style="font-size:21px">' + esc(o.name || 'Untitled') + '</h2><span class="muted">' + esc([o.year, o.industry, o.country].filter(Boolean).join(' · ')) + '</span><span class="sp"></span>' +
-      '<span class="esg-saved muted" id="esgSaved" aria-live="polite"></span>' + (o.name ? '<a class="btn btn-sm" id="esgVault" href="#svault/' + esc(String(o.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)) + '/performance" title="This company\'s Sustainability vault: data by month, evidence, suppliers, progress">🗄 Vault</a>' : '') + (V.project && V.project.missing ? '<button class="btn btn-sm" id="esgProjGone" type="button" title="This report\'s project plan is not in Blobs yet">📋 Project plan ⏳</button>' : V.project ? '<a class="btn btn-sm" id="esgProj" href="#plan/' + esc(V.project.core) + '" title="' + esc(V.project.name) + ': the Gantt chart, critical path, costs, billing and Control tabs">📋 Project plan</a>' : canProj() ? '<button class="btn btn-sm" id="esgProjNew" type="button" title="Set this report up as a project: program, plan, costing, billing and Control tabs">📋 Run as a project</button>' : '') + '<button class="btn btn-sm btn-ai" id="esgAsk" type="button" title="Ask about this report or ESG in general">✨ Ask AI</button><button class="btn btn-sm" id="esgBumi" type="button" title="Call Bumi, the ESG audit lead: she checks the figures against the evidence (or type Bumi)">🌍 Bumi</button><button class="btn btn-sm" id="esgImp" type="button">📥 Import</button><button class="btn btn-sm" id="esgDel" type="button" title="Delete this ESG report">🗑</button></div>' +
+      '<span class="esg-saved muted" id="esgSaved" aria-live="polite"></span>' + (o.name ? '<a class="btn btn-sm" id="esgVault" href="#svault/' + esc(String(o.name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)) + '/performance" title="This company\'s Sustainability vault: data by month, evidence, suppliers, progress">🗄 Vault</a>' : '') + (V.project && V.project.missing ? '<button class="btn btn-sm" id="esgProjGone" type="button" title="This report\'s project plan is not in Blobs yet">📋 Project plan ⏳</button>' : V.project ? '<a class="btn btn-sm" id="esgProj" href="#plan/' + esc(V.project.core) + '" title="' + esc(V.project.name) + ': the Gantt chart, critical path, costs, billing and Control tabs">📋 Project plan</a>' : canProj() ? '<button class="btn btn-sm" id="esgProjNew" type="button" title="Set this report up as a project: program, plan, costing, billing and Control tabs">📋 Run as a project</button>' : '') + '<button class="btn btn-sm btn-ai" id="esgAsk" type="button" title="Ask about this report or ESG in general">✨ Ask AI</button><button class="btn btn-sm" id="esgBumi" type="button" title="Call Bumi, the ESG audit lead: she checks the figures against the evidence (or type Bumi)">🌍 Bumi</button><button class="btn btn-sm" id="esgImp" type="button">📥 Import</button><button class="btn btn-sm" id="esgAnn" type="button" title="Read company details, achievements and figures from an annual or sustainability report">📄 Annual report</button><button class="btn btn-sm" id="esgDel" type="button" title="Delete this ESG report">🗑</button></div>' +
       '<div id="esgJur">' + jurHtml() + '</div><div class="grid pkpis" id="esgTiles">' + tilesHtml() + '</div>' + tabsHtml() + '<div id="esgBody"></div>';
     $('#esgImp').onclick = function () { flush().catch(function () {}); importModal(); };
+    $('#esgAnn').onclick = function () { flush().catch(function () {}); annualModal({}); };
     $('#esgBumi').onclick = function () { if (M.bumi) M.bumi.show({ org: o.name || '', id: V.id }); else toast('Reload the page to call Bumi.', true); };
     var pn = $('#esgProjNew'); if (pn) pn.onclick = function () { flush().catch(function () {}); projModal(); };
     var pg0 = $('#esgProjGone'); if (pg0) pg0.onclick = function () {   // ⏳ the plan was made while Champ ran on the database, and is still there
@@ -549,6 +551,86 @@
       var S = q(V.id); S.ent = V.e; Object.keys(parts).forEach(function (k) { S.parts[k] = 1; }); S.source = fname;
       saveNow(V.id).then(function () { toast('Imported ' + pl(n, 'value') + ' from ' + fname); }, function (e) { if (!e.shown) fail(e); });
       var m = document.getElementById('modal'); if (M.closeModal) M.closeModal(); else if (m && m.close) m.close(); draw(); };
+  }
+
+  /* ---------- 📄 an annual or sustainability report read in ----------
+     Company details and the year's achievements come in freely. Every other figure is year-specific: it is never ticked for you, and when the
+     document's year is not the reporting year it comes in only after a signed confirmation (the same typed signature as change control).
+     The document itself is filed in the Sustainability vault as evidence. */
+  var ANN_CO = [['name', 'Organisation name'], ['reg', 'Registration number'], ['industry', 'Industry sector'], ['country', 'Main country'], ['currency', 'Currency'], ['listing', 'Listing'], ['boundary', 'Consolidation approach'], ['entities', 'Entities and sites'], ['about', 'What the organisation does'], ['tagline', 'Tagline'], ['website', 'Website'], ['phone', 'Main phone'], ['address', 'Address'], ['contact', 'Contact person'], ['contactRole', 'Contact job title'], ['contactEmail', 'Contact email']];
+  var yearNo = function (s) { s = String(s || ''); var sl = s.match(/\b((?:19|20)\d{2})\s*[\/–-]\s*(\d{2})\b(?!\d)/); if (sl) return Number(sl[1].slice(0, 2) + sl[2]); var m = s.match(/(?:19|20)\d{2}(?!.*(?:19|20)\d{2})/); return m ? Number(m[0]) : null; };
+  function annualModal(opt) {
+    var ent = opt.create ? null : V.e, o0 = (ent && ent.org) || {}, file = null, R = null;
+    M.modal('<h2>📄 Read an annual or sustainability report</h2><p class="muted" style="margin:4px 0 12px">Champ reads the company details and the year\'s achievements. Other figures (emissions, energy, people, governance) are offered too, but only for the year the document covers: you tick each one, and figures from another year need your signature. The document is filed in the Sustainability vault as evidence.</p>' +
+      '<div class="esg-imp-drop"><button class="btn btn-gold" type="button" id="anPick">Choose a PDF or Word file</button><input type="file" id="anFile" accept=".pdf,.docx,.txt" hidden><span class="muted" id="anName">annual report, sustainability report or integrated report</span></div>' +
+      '<div id="anBody"></div><div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" id="anGo" type="button" hidden>' + (opt.create ? 'Create the report with the ticked items' : 'Add the ticked items') + '</button></div>');
+    var B = function () { return $('#anBody'); };
+    $('#anPick').onclick = function () { $('#anFile').click(); };
+    $('#anFile').onchange = function () { file = this.files[0]; if (!file) return; $('#anName').textContent = file.name; B().innerHTML = '<p class="ask-think" style="margin:12px 0">Reading the document…</p>';
+      M.readDoc(file, function (k, n) { var b = B(); if (b && n > 3) b.innerHTML = '<p class="ask-think" style="margin:12px 0">Reading page ' + k + ' of ' + n + '…</p>'; }).then(function (x) {
+        if (B()) B().innerHTML = '<p class="ask-think" style="margin:12px 0">✨ Champ is reading ' + esc(file.name) + ': the year it covers, the company, its achievements and its figures… (a long report takes a minute or two)</p>';
+        bg({ mode: 'esgAnnual', text: String(x.text || '').slice(0, 1500000), file: file.name }, function (r) { R = r; show(); }, function (e) { if (B()) B().innerHTML = '<div class="esg-gaps" style="margin:12px 0">' + esc(e.message) + '</div>'; });
+      }).catch(function (e) { B().innerHTML = '<div class="esg-gaps" style="margin:12px 0">' + esc(e.message) + '</div>'; }); };
+    var target = function () { var t = $('#anYear'); return t ? t.value.trim() : (o0.year || ''); }, mismatch = function () { var a = yearNo(R.year), b = yearNo(target()); return !!(a && b && a !== b) || !a; };
+    function show() {
+      var co = R.company || {}, rows = ANN_CO.filter(function (f) { return co[f[0]]; });
+      var ach = (R.achievements || []), had = ((ent && ent.achieve) || []).map(function (x) { return String(x.what || '').toLowerCase(); });
+      B().innerHTML = '<div class="esg-gaps esg-rule" style="margin:12px 0"><b>' + esc(R.kind || 'Report') + (R.year ? ' for ' + esc(R.year) : ', year unclear') + '</b>' + (R.evidence ? ': “' + esc(R.evidence) + '”' : '') +
+          '<div class="row" style="gap:10px;margin-top:8px;align-items:center"><label style="margin:0">Reporting year of this ESG report <input id="anYear" maxlength="20" style="width:110px" value="' + esc(o0.year || opt.year || R.year || '') + '"' + (ent ? ' disabled' : '') + '></label></div></div>' +
+        '<div id="anWarn"></div>' +
+        (rows.length ? '<h3 style="margin:14px 0 6px">Company details</h3><table class="tbl esg-tbl"><tbody>' + rows.map(function (f) { var now = o0[f[0]], v = co[f[0]]; return '<tr><td><input type="checkbox" data-anco="' + f[0] + '"' + (String(now || '') === String(v) ? '' : ' checked') + '></td><td><b>' + esc(f[1]) + '</b></td><td class="muted">' + esc(now == null || now === '' ? '–' : String(now)).slice(0, 160) + '</td><td>' + esc(String(v)).slice(0, 300) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+        (ach.length ? '<h3 style="margin:14px 0 6px">Achievements in ' + esc(R.year || 'the year') + '</h3><table class="tbl esg-tbl"><tbody>' + ach.map(function (x, i) { var dup = had.indexOf(String(x.what).toLowerCase()) >= 0; return '<tr><td><input type="checkbox" data-anach="' + i + '"' + (dup ? '' : ' checked') + '></td><td><span class="pill">' + esc(x.pillar) + '</span></td><td><b>' + esc(x.what) + '</b>' + (x.result ? '<div class="muted" style="font-size:12px">' + esc(x.result) + '</div>' : '') + (dup ? '<div class="muted" style="font-size:11.5px">Already in the register</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table><p class="muted" style="font-size:12px;margin:4px 0 0">Each is dated ' + esc(R.year || 'with the document\'s year') + ' in the Achievements register.</p>' : '') +
+        ((R.indicators || []).length ? '<h3 style="margin:14px 0 6px">Figures for ' + esc(R.year || 'an unclear year') + ' <small class="muted">(not ticked for you: tick only what applies to this report)</small></h3><div class="tbl-wrap" style="max-height:34vh;overflow:auto"><table class="tbl esg-tbl"><thead><tr><th></th><th>Field</th><th>Now</th><th>In the document</th></tr></thead><tbody>' +
+          R.indicators.map(function (x, i) { var sec = x.field.split('.')[0], k = x.field.split('.')[1], now = ((ent && ent[sec]) || {})[k]; return '<tr><td><input type="checkbox" data-anind="' + i + '"></td><td><b>' + esc(x.label) + '</b><div class="muted" style="font-size:11.5px">' + esc(x.section) + '</div></td><td>' + esc(now == null ? '–' : String(now)) + '</td><td><b>' + esc(String(x.value)) + '</b> ' + esc(x.unit || '') + (x.quote ? '<div class="muted" style="font-size:11.5px">“' + esc(x.quote).slice(0, 220) + '”</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+        ((R.warnings || []).length ? '<div class="esg-gaps" style="margin:10px 0"><b>Champ noticed</b><ul>' + R.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div>' : '') +
+        '<div id="anSign"></div><p class="muted" style="font-size:12px;margin:10px 0 0">🗄 ' + esc(file.name) + ' will be filed in the Sustainability vault (Published reports) as evidence' + (R.year ? ' for ' + esc(R.year) : '') + '.</p>';
+      $('#anGo').hidden = false;
+      var sync = function () { var mm = mismatch(), n = document.querySelectorAll('[data-anind]:checked').length;
+        $('#anWarn').innerHTML = mm ? '<div class="esg-gaps" style="margin:8px 0">⚠ <b>The years do not match.</b> The document covers ' + esc(R.year || 'an unclear year') + ' and this ESG report is for ' + esc(target() || 'a year not yet set') + '. Company details and achievements can still come in. Figures from ' + esc(R.year || 'that year') + ' describe a different year: use them only as a starting point, and sign below to take them.</div>' : '';
+        $('#anSign').innerHTML = mm && n ? '<div class="form" style="margin-top:12px;border-top:1px solid var(--line,#ddd);padding-top:10px"><label>Name<input id="anBy" maxlength="80" value="' + esc(((M.me || {}).name) || '') + '"></label><label>Role<input id="anRole" maxlength="80" placeholder="e.g. Lead consultant"></label>' +
+          '<label class="full">Signature <small class="muted">(type your full name)</small><input id="anSig" maxlength="80" class="cr-sigin" autocomplete="off"></label>' +
+          '<label class="full cr-chk"><input type="checkbox" id="anOk"> <span><b>I take ' + pl(n, 'figure') + ' from the ' + esc(R.year || 'document') + ' report into the ' + esc(target() || '') + ' ESG report.</b> They will be checked and replaced with this year\'s data before publication.</span></label></div>' : ''; };
+      document.querySelectorAll('[data-anind]').forEach(function (x) { x.onchange = sync; }); var Y = $('#anYear'); if (Y) Y.oninput = sync; sync();
+      $('#anGo').onclick = apply;
+    }
+    function apply() {
+      var go = this, mm = mismatch(), inds = [].slice.call(document.querySelectorAll('[data-anind]:checked')).map(function (cb) { return R.indicators[+cb.getAttribute('data-anind')]; }), sign = '';
+      if (mm && inds.length) { var by = ($('#anBy').value || '').trim(), sig = ($('#anSig').value || '').trim();
+        if (!by) return toast('Type your name to take figures from another year', true);
+        if (sig.toLowerCase() !== by.toLowerCase()) return toast('The signature must be your full name, as typed in Name', true);
+        if (!$('#anOk').checked) return toast('Tick the confirmation to take figures from another year', true);
+        sign = '; ' + pl(inds.length, 'figure') + ' from ' + (R.year || 'another year') + ' taken into ' + target() + ', signed by ' + by + (($('#anRole').value || '').trim() ? ', ' + $('#anRole').value.trim() : ''); }
+      var co = {}; document.querySelectorAll('[data-anco]:checked').forEach(function (cb) { var k = cb.getAttribute('data-anco'); co[k] = R.company[k]; });
+      var ach = [].slice.call(document.querySelectorAll('[data-anach]:checked')).map(function (cb) { var x = R.achievements[+cb.getAttribute('data-anach')]; return { pillar: x.pillar, area: '', what: x.what, result: x.result, metric: x.metric, unit: x.unit, prev: x.prev, now: x.now, status: 'Done', when: R.year || '', story: '', photos: [] }; });
+      go.disabled = true;
+      var start = opt.create ? api('esgCreate', { name: co.name || (R.company || {}).name || '', year: target(), industry: co.industry || '', country: co.country || '', currency: co.currency || undefined }).then(function (d) { return load(d.entity.id); }) : Promise.resolve();
+      start.then(function () {
+        var e = V.e, parts = {}, n = 0; e.org = e.org || {};
+        Object.keys(co).forEach(function (k) { if (k === 'name' && !opt.create && e.org.name) return; e.org[k] = co[k]; parts.org = 1; n++; });
+        if (!mm && R.periodEnd && !e.org.to) { e.org.to = R.periodEnd; parts.org = 1; }
+        if (ach.length) { e.achieve = (e.achieve || []).concat(ach); parts.achieve = 1; n += ach.length; }
+        var byId = {}; SC.fields.forEach(function (f) { byId[f.id] = f; });
+        inds.forEach(function (x) { var f = byId[x.field]; if (!f) return; var v = toVal(f, x.value); if (v == null) return; var sec = x.field.split('.')[0], k = x.field.split('.')[1]; e[sec] = e[sec] || {}; e[sec][k] = v; parts[sec] = 1; n++; });
+        var S = q(V.id); S.ent = e; Object.keys(parts).forEach(function (k) { S.parts[k] = 1; }); S.source = file.name + ' (' + (R.kind || 'report') + ', ' + (R.year || 'year unclear') + ')' + sign;
+        return saveNow(V.id).then(function () { return n; });
+      }).then(function (n) {
+        toast('Added ' + pl(n, 'item') + ' from ' + file.name + '. Filing it in the Sustainability vault…');
+        if (M.closeModal) M.closeModal(); else { var m = document.getElementById('modal'); if (m && m.close) m.close(); }
+        if (opt.create) location.hash = '#esg/' + V.id + '/org'; else draw();
+        return annualToVault(file, R, V.e).then(function () { toast('🗄 ' + file.name + ' is in the Sustainability vault as evidence'); }, function (e) { toast('Not filed in the vault: ' + e.message, true); });
+      }).catch(function (e) { go.disabled = false; if (!e.shown) fail(e); });
+    }
+  }
+  // 🗄 the source document, filed under the year it reports on (its own year, not the reporting year it was used for)
+  function annualToVault(file, R, e) {
+    var o = (e && e.org) || {}, key = orgKey(o.name); if (!key) return Promise.reject(new Error('the organisation has no name yet'));
+    var yr = yearNo(R.year), period = R.periodEnd ? R.periodEnd.slice(0, 7) : yr ? yr + '-' + (/^(0[1-9]|1[0-2])$/.test(String((o.to || '').slice(5, 7))) ? o.to.slice(5, 7) : '12') : new Date().toISOString().slice(0, 7);
+    return api('esgVaultOpen', { key: key, name: o.name }).then(function () { return api('esgVaultUrl', { key: key, name: file.name }); }).then(function (u) {
+      if (u && u.r2) return fetch(u.url, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file }).then(function (x) { if (!x.ok) throw new Error('upload ' + x.status); return { r2Key: u.key }; });
+      if (file.size > 3.5 * 1024 * 1024) throw new Error('the file is over 3.5 MB and file storage (R2) is not set up');
+      return new Promise(function (res, rej) { var rd = new FileReader(); rd.onload = function () { res({ file: String(rd.result).replace(/^data:[^,]*,/, '') }); }; rd.onerror = rd.onabort = function () { rej(new Error('the file could not be read')); }; rd.readAsDataURL(file); });
+    }).then(function (st) { return api('esgVaultAdd', { key: key, period: period, folder: 'reports', name: file.name, type: file.type, size: file.size, r2Key: st.r2Key || '', file: st.file || '', replace: true, reportId: e.id,
+      tags: [o.name || '', R.year || '', R.kind || 'Annual report', 'Source document'].filter(Boolean), note: 'Source document read into the ' + (o.year || '') + ' ESG report' + (R.year ? '; it covers ' + R.year : '') }); });
   }
 
   /* ---------- 📊 overview ---------- */
