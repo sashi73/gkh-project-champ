@@ -1171,6 +1171,23 @@ export async function achWrite(id, ach, by) {
   const out = { result: str(d.result, 400), story: str(d.story, 1500), measure: m ? { metric: str(m.metric, 100), unit: str(m.unit, 40), better: m.better === 'higher' ? 'higher' : 'lower' } : null, tokens: r.used || 0, by: str(by, 60) };
   return out.result || out.story ? out : { error: 'The AI wrote nothing. Try again.' };
 }
+// ✨ the details of material topics: kind of impact, horizon, who raised it, why it matters and the response, from the organisation's own data
+//  (only the topics asked for; the person reviews each one before anything is saved, and only empty fields are filled)
+export async function matFill(id, keys, by) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
+  const no = await aiReady(); if (no) return { error: no };
+  keys = arr(keys, 40).map((k) => str(k, 24)).filter((k) => topicOf(e, k)); if (!keys.length) return { error: 'Rate at least one topic first.' };
+  const F = facts(e), topics = keys.map((k) => { const t = topicOf(e, k), m = (e.mat || {})[k] || {}; return { id: k, topic: t[1], pillar: t[2], description: t[3], impact: RATE[m.imp] || 'not rated', financial: RATE[m.fin] || 'not rated', already: { kind: m.kind, horizon: m.horizon, who: m.who, why: m.note, response: m.action } }; });
+  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'You fill in the double-materiality details of material topics for this organisation, from its industry, country, size and data. Be specific to it: use its figures where they explain why a topic matters. ' +
+      'Never invent a policy, target, programme or certification: describe a response only if the data shows it; otherwise write the step it should take, starting with "Proposed:". Keep anything in "already" and do not contradict it. Return JSON only.' },
+    { role: 'user', content: JSON.stringify({ task: 'For each topic give {"id":"","kind":[one or more of: ' + IRO_KINDS.join(' | ') + '],"horizon":"' + HORIZONS.join('|') + '","who":"the stakeholder groups that raise it, comma separated, under 120 characters","why":"why it matters to this organisation, one sentence under 260 characters, with a figure from the data where there is one","response":"what it does or should do, under 260 characters"}. Keys: "topics": [...]', topics, organisation_data: { organisation: F.organisation, results: { emissions_tCO2e: F.results.key_figures, women_pct: F.results.women_pct, women_in_management_pct: F.results.women_in_management_pct, gaps: F.results.gaps, achievements_this_year: F.results.achievements_this_year }, data: F.data, jurisdiction: F.jurisdiction } }) }],
+    { maxTokens: 4000, timeoutMs: 300000, temperature: 0.2 }).catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  await usage(1, r.used || 0);
+  const out = {}; arr((r.data || {}).topics, 40).forEach((x) => { if (!x || !keys.includes(x.id)) return;
+    out[x.id] = { kind: arr(x.kind, 6).map(String).filter((v) => IRO_KINDS.includes(v)), horizon: HORIZONS.includes(x.horizon) ? x.horizon : '', who: str(x.who, 200), note: str(x.why, 300), action: str(x.response, 300) }; });
+  return Object.keys(out).length ? { topics: out, tokens: r.used || 0, by: str(by, 60) } : { error: 'The AI wrote nothing. Try again.' };
+}
 /* ---------------- 📘 the lessons-learned report of an ESG report: 4 illustrated pages and a 90-second video (the same shape as a project's) ---------------- */
 const LL_ICONS = ['calendar', 'money', 'warning', 'people', 'up', 'down', 'check', 'idea', 'puzzle', 'handshake', 'rocket', 'flag', 'gear', 'document', 'clock', 'target'];
 export async function lessonsReport(id, by) {
