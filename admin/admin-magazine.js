@@ -236,6 +236,14 @@
         }
       });
       var minH = parseFloat(cs.minHeight) || 0, h = s.getBoundingClientRect().height, eff = add ? Math.max(minH, h + add) : h;
+      // Chrome drops the space left after the last thing on a page (bottom margins and padding): it never starts a page of its own.
+      //  So a chapter whose content ends on a page, with only that space spilling over, ends on that page too.
+      var addAt = function (y) { var a = 0; evs.forEach(function (e) { if (e.y <= y + 0.5) a = e.add; }); return a; }, end = 0;
+      [].forEach.call(s.querySelectorAll('*'), function (e) { if (e === bd || pinned(e) || e.classList.contains('mgpn') || e.classList.contains('mgsc')) return;
+        var r = e.getBoundingClientRect(); if (r.height < 0.5) return; var t = r.top - top, b0 = r.bottom - top;
+        end = Math.max(end, b0 + addAt(t)); });
+      if (end > 0) { var endPage = Math.floor((start + end - 0.5) / H), boxPage = Math.floor((start + eff - 0.5) / H);
+        if (boxPage > endPage) eff = Math.max(minH > 0 && minH <= (endPage + 1) * H - start ? minH : 0, Math.min(eff, (endPage + 1) * H - start)); }
       at[s.id || ''] = Math.floor(start / H) + 1;
       spans.push({ s: s, a: start, b: start + eff, evs: evs, sh: h });
       pos = start + eff; prevAfter = cs.breakAfter === 'auto' && cs.pageBreakAfter === 'always' ? 'page' : cs.breakAfter;
