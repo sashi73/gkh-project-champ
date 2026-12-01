@@ -66,6 +66,13 @@ async function run(req) {
       await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
       return ok();
     }
+    if (body.mode === 'svaultExplain') {   // ❓ Champ explains a tab of the Sustainability vault's monthly data (nothing saved)
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const E = await import('../lib/esg.mjs'), r = await E.explainTab(body.tab, String(body.q || ''), `Admin (${session.u})`).catch((e) => ({ error: e.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      if (!r.error) await A.audit(session.u, `ESG vault: Champ explained a tab (${r.tokens} tokens)`).catch(() => {});
+      return ok();
+    }
     if (body.mode === 'esgMatFill') {   // ✨ the details of material topics (nothing saved until the user takes them)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs'), r = await E.matFill(String(body.esg || '').slice(0, 24), body.keys, `Admin (${session.u})`).catch((e) => ({ error: e.message }));

@@ -1171,6 +1171,17 @@ export async function achWrite(id, ach, by) {
   const out = { result: str(d.result, 400), story: str(d.story, 1500), measure: m ? { metric: str(m.metric, 100), unit: str(m.unit, 40), better: m.better === 'higher' ? 'higher' : 'lower' } : null, tokens: r.used || 0, by: str(by, 60) };
   return out.result || out.story ? out : { error: 'The AI wrote nothing. Try again.' };
 }
+// ❓ Champ explains one tab of the Sustainability vault's monthly data: what each measure means and what stands out in these figures
+export async function explainTab(tab, q, by) {
+  const no = await aiReady(); if (no) return { error: no };
+  tab = tab && typeof tab === 'object' ? tab : {}; const rows = arr(tab.rows, 20).map((r) => ({ measure: str(r.label, 80), unit: str(r.unit, 30), year_adds_up_as: r.how === 'avg' ? 'average of the months' : 'sum of the months', meaning: str(r.help, 600), months: arr(r.months, 12).map((x) => (x == null || x === '' ? null : num(x))), year: num(r.year) }));
+  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'You explain a tab of monthly ESG data to the person filling it in, in plain words. Say what each measure is, why it is collected and what it feeds in the report. Then point out what stands out in the figures: the same value in every month (usually an annual figure split evenly, fine for the total but it hides the real pattern and is an estimate), blank months, sudden jumps or drops, figures that look like the wrong unit (kWh typed as MWh, a yearly figure typed in a month), and totals that do not fit together. Never invent figures. Use **bold** for measure names and "- " for bullets. Under 350 words. Return JSON only.' },
+    { role: 'user', content: JSON.stringify({ task: 'Keys: "answer"', organisation: str(tab.org, 120), currency: str(tab.currency, 10), year: str(tab.year, 20), tab: str(tab.cat, 40), question: str(q, 500) || 'What do these measures mean, and is anything in my figures worth checking?', rows }) }],
+    { maxTokens: 1500, timeoutMs: 120000, temperature: 0.2 }).catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  await usage(1, r.used || 0); const ans = str((r.data || {}).answer, 4000);
+  return ans ? { answer: ans, tokens: r.used || 0, by: str(by, 60) } : { error: 'Champ wrote nothing. Try again.' };
+}
 // ✨ the details of material topics: kind of impact, horizon, who raised it, why it matters and the response, from the organisation's own data
 //  (only the topics asked for; the person reviews each one before anything is saved, and only empty fields are filled)
 export async function matFill(id, keys, by) {
