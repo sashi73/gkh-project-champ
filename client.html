@@ -95,6 +95,7 @@
   function start() {
     $('#hK').textContent = 'ESG and sustainability data for ' + (F.fy ? 'FY' + F.fy : 'the year');
     $('#hT').textContent = F.org || 'Your organisation'; $('#hS').textContent = 'Requested by GKH Global Knowledge House for ' + F.label + '. Your answers save as you type and go straight into your consultant\'s system when submitted.';
+    if (F.due) { var dd = new Date(F.due + 'T00:00:00Z'), left = Math.round((dd - new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z')) / 864e5); $('#hS').insertAdjacentHTML('afterend', '<p style="margin-top:8px"><b style="background:' + (left < 0 ? '#b42318' : '#f1d58a') + ';color:' + (left < 0 ? '#fff' : '#16302a') + ';border-radius:6px;padding:3px 9px">' + (left < 0 ? 'Overdue: was due ' : 'Please submit by ') + dd.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + '</b></p>'); }
     if (F.status === 'submitted') return submitted();
     if (!who.name) return askWho();
     draw();
