@@ -78,7 +78,7 @@ export const STANDARDS = [
   { id: 'IFC_PS', group: 'Projects, buildings and infrastructure', short: 'IFC PS', name: 'IFC Performance Standards on Environmental and Social Sustainability', region: 'Global', kind: 'Lender requirement', note: 'Eight standards for managing environmental and social risk in projects financed by IFC and others.' },
   { id: 'EQUATOR', group: 'Investors, finance and ratings', short: 'Equator Principles', name: 'Equator Principles (EP4)', region: 'Global', kind: 'Lender framework', note: 'Environmental and social risk management for project finance, applying the IFC Performance Standards.' },
   { id: 'GRESB', group: 'Investors, finance and ratings', short: 'GRESB', name: 'GRESB Real Estate and Infrastructure Assessments', region: 'Global', kind: 'Investor benchmark', note: 'Annual ESG benchmark of real asset portfolios and developments for investors.' },
-  { id: 'ECOVADIS', group: 'Investors, finance and ratings', short: 'EcoVadis', name: 'EcoVadis sustainability rating', region: 'Global', kind: 'Rating', note: 'A supplier sustainability rating across environment, labour and human rights, ethics and procurement.' },
+  { id: 'ECOVADIS', group: 'Investors, finance and ratings', short: 'EcoVadis', name: 'EcoVadis sustainability rating', region: 'Global', kind: 'Rating', note: 'A third-party rating of how well the company manages sustainability (a rating, not an assurance of its figures), mostly asked for by customers of their suppliers. Four themes (environment, labour and human rights, ethics, sustainable procurement) and 21 criteria, each scored on 7 management indicators: policies, endorsements, measures, certifications, coverage, reporting and 360° watch. Built on ISO 26000, the UN Global Compact, GRI and the ILO conventions, and mapped to ESRS, ISSB and the EFRAG VSME. Medals by percentile (Platinum top 1%); a scorecard is valid for 12 months; from January 2027 medal thresholds differ by company size.' },
   { id: 'BCORP', group: 'Investors, finance and ratings', short: 'B Corp', name: 'B Corp Certification (B Lab)', region: 'Global', kind: 'Certification', note: 'Whole-company certification of social and environmental performance, accountability and transparency.' },
   { id: 'WEF_SCM', group: 'Investors, finance and ratings', short: 'WEF metrics', name: 'WEF Stakeholder Capitalism Metrics', region: 'Global', kind: 'Metrics set', note: 'Common metrics across principles of governance, planet, people and prosperity.' },
   { id: 'ISSA5000', group: 'Assurance', short: 'ISSA 5000', name: 'ISSA 5000 General Requirements for Sustainability Assurance Engagements (IAASB)', region: 'Global', kind: 'Assurance standard', note: 'The international standard for limited and reasonable assurance of sustainability information.' }
@@ -141,13 +141,13 @@ export const SECTIONS = [
     ['indigPolicy', 'Indigenous peoples policy or plan (e.g. RAP)', 's', ['Yes', 'No', 'Not applicable']], ['indigPct', 'Indigenous participation in the workforce', 'p']] },
   { id: 'community', g: 'soc', title: 'Community, suppliers and customers', fields: [
     ['dei', 'Diversity, equity and inclusion program', 'y', YN], ['parental', 'Paid parental leave', 'y', YN], ['wellbeing', 'Wellbeing and mental health support', 'y', YN], ['invest', 'Community investment', 'n', '$'],
-    ['volHrs', 'Volunteering hours', 'n', 'hours'], ['supAudit', 'Key suppliers with social or ESG audits', 'p'], ['localPct', 'Spend with local suppliers', 'p'], ['divHires', 'Under-represented or veteran hires', 'n'],
+    ['volHrs', 'Volunteering hours', 'n', 'hours'], ['supCode', 'Supplier code of conduct (signed by key suppliers)', 'y', YN], ['susProc', 'Sustainable procurement policy', 'y', YN, 'How environmental and social criteria are used in choosing and managing suppliers'], ['supAudit', 'Key suppliers with social or ESG audits', 'p'], ['localPct', 'Spend with local suppliers', 'p'], ['divHires', 'Under-represented or veteran hires', 'n'],
     ['grievance', 'Grievance mechanism', 's', ['Formal and published', 'Basic', 'None']], ['privacyComplaints', 'Customer privacy complaints', 'n']] },
   { id: 'board', g: 'gov', title: 'Board and oversight', fields: [
     ['boardSize', 'Board size', 'n'], ['boardWomen', 'Women on the board', 'n'], ['indepPct', 'Independent directors', 'p'], ['chairSep', 'Chair and CEO are different people', 'y', YN],
     ['susCommittee', 'Board sustainability committee', 'y', YN], ['indepSus', 'Independent director on the sustainability committee', 'y', YN], ['boardTrain', 'Board ESG training in the year', 'y', YN], ['execEsg', 'ESG targets in executive pay', 'y', YN]] },
   { id: 'ethics', g: 'gov', title: 'Ethics, risk and compliance', fields: [
-    ['code', 'Code of conduct published', 'y', YN], ['gWhistle', 'Whistleblower policy (board level)', 'y', YN], ['antiCorrupt', 'Anti-bribery and corruption policy', 'y', YN], ['corruptCases', 'Confirmed corruption incidents', 'n'], ['abcTrain', 'Staff trained on anti-corruption', 'p'],
+    ['code', 'Code of conduct published', 'y', YN], ['gWhistle', 'Whistleblower policy (board level)', 'y', YN], ['antiCorrupt', 'Anti-bribery and corruption policy', 'y', YN], ['antiComp', 'Fair competition (anti-trust) policy', 'y', YN], ['corruptCases', 'Confirmed corruption incidents', 'n'], ['abcTrain', 'Staff trained on anti-corruption', 'p'],
     ['erm', 'Enterprise risk management covers ESG', 's', ['Integrated', 'Partly', 'No']], ['audit', 'Internal audit function', 'y', YN], ['cyber', 'Board oversight of cyber security', 'y', YN], ['privacy', 'Data privacy program', 's', ['Formal', 'Basic', 'None']], ['breaches', 'Data breaches reported', 'n'],
     ['tax', 'Tax transparency disclosure', 'y', YN], ['political', 'Political contributions disclosed', 'y', YN], ['stakeGriev', 'Stakeholder grievance mechanism', 'y', YN]] },
   { id: 'certs', g: 'gov', title: 'Certifications and systems', fields: [
@@ -160,7 +160,8 @@ export const SECTIONS = [
     ['sa8000', 'SA8000 social accountability', 's', CERT], ['bcorp', 'B Corp certification', 's', CERT],
     ['foodSafety', 'Food safety (ISO 22000, FSSC 22000 or HACCP)', 's', CERT], ['palm', 'Sustainable palm oil (RSPO, MSPO or ISPO)', 's', CERT],
     ['forest', 'Timber and paper chain of custody (FSC, PEFC or MTCS)', 's', CERT], ['greenBuilding', 'Green building rating (Green Star, GBI, Green Mark, LEED, Estidama, Mostadam)', 's', CERT],
-    ['ecovadis', 'EcoVadis rating', 's', ['Platinum', 'Gold', 'Silver', 'Bronze', 'Committed', 'Not rated']], ['cdp', 'CDP climate score', 's', ['A', 'A-', 'B', 'B-', 'C', 'C-', 'D', 'D-', 'Not disclosed']],
+    ['ecovadis', 'EcoVadis rating', 's', ['Platinum', 'Gold', 'Silver', 'Bronze', 'Committed', 'Not rated']], ['ecovadisScore', 'EcoVadis overall score', 'n', '/100', 'From the latest scorecard; theme scores below 30 make a company ineligible for a medal'],
+    ['ecovadisDate', 'EcoVadis scorecard date', 'd', null, 'A scorecard, medal or badge is valid for 12 months from this date'], ['ungc', 'UN Global Compact participant', 'y', YN, 'An endorsement EcoVadis counts under its management indicators'], ['cdp', 'CDP climate score', 's', ['A', 'A-', 'B', 'B-', 'C', 'C-', 'D', 'D-', 'Not disclosed']],
     ['esgPlatform', 'ESG data and carbon accounting system', 's', ['Deployed', 'Manual', 'None']], ['ehsSystem', 'Health, safety and environment (EHS) software', 's', ['Deployed', 'Manual', 'None']],
     ['erpEsg', 'ERP or finance system captures ESG data', 's', PARTIAL], ['otherCerts', 'Other certifications and systems', 'l', null, 'One per line, with the certifying body and expiry date, e.g. ISO 13485 medical devices, BSI, expires 03/2028']] }
 ];
@@ -311,7 +312,12 @@ const DISC = [
   ['PAS2080', 'Whole life', 'Whole-life carbon management and reduction', ['carbon.baseT', 'climate.tgtPct', 'scope3.purch']], ['ISC_IS', 'Rating', 'Energy and carbon, resources, people and governance', ['carbon.elec', 'resources.wasteT', 'workforce.ltifr']],
   ['GREENSTAR', 'Rating', 'Energy, water and materials in buildings', ['certs.greenBuilding', 'resources.energyMWh', 'resources.waterWd', 'resources.renewPct']], ['NABERS', 'Rating', 'Measured energy and water use', ['resources.energyMWh', 'resources.waterWd']], ['LEED', 'Rating', 'Energy, water, materials and indoor quality', ['certs.greenBuilding', 'resources.energyMWh', 'resources.waterWd']],
   ['ENVISION', 'Rating', 'Quality of life, leadership, resources, natural world, climate', ['community.invest', 'resources.biodiv', 'climate.risks']], ['IFC_PS', 'PS1-PS8', 'Environmental and social risk management for the project', ['climate.risks', 'workforce.ltifr', 'resources.biodiv', 'rights.indigPolicy']], ['EQUATOR', 'EP4', 'Environmental and social assessment, climate risk and human rights', ['climate.risks', 'rights.hrPolicy']],
-  ['GRESB', 'Assessment', 'Management, performance and development of real assets', ['resources.energyMWh', 'carbon.elec', 'resources.waterWd']], ['ECOVADIS', 'Themes', 'Environment, labour and human rights, ethics, procurement', ['certs.ecovadis', 'resources.iso14001', 'rights.hrPolicy', 'ethics.code', 'community.supAudit']],
+  ['GRESB', 'Assessment', 'Management, performance and development of real assets', ['resources.energyMWh', 'carbon.elec', 'resources.waterWd']], ['ECOVADIS', 'ENV', 'Environment: energy and GHG, water, waste, pollution and environmental compliance', ['resources.iso14001', 'carbon.elec', 'climate.tgtPct', 'resources.waterWd', 'resources.wasteT', 'resources.envFines']],
+  ['ECOVADIS', 'LAB', 'Labour and human rights: health and safety, working conditions, social dialogue, careers and training, child and forced labour, discrimination', ['workforce.injuries', 'workforce.hours', 'workforce.trainHrs', 'workforce.bargain', 'rights.hrPolicy', 'rights.childLabour', 'rights.antiDisc']],
+  ['ECOVADIS', 'ETH', 'Ethics: corruption, anti-competitive practices, information security and data privacy', ['ethics.antiCorrupt', 'ethics.abcTrain', 'ethics.antiComp', 'ethics.privacy', 'ethics.gWhistle']],
+  ['ECOVADIS', 'SUP', 'Sustainable procurement: suppliers\' environmental and social practices', ['community.supCode', 'community.susProc', 'community.supAudit']],
+  ['ECOVADIS', 'MGT', 'Management indicators: policies, endorsements, certifications, coverage and reporting', ['certs.susReport', 'certs.ungc', 'certs.iso45001', 'ethics.code']],
+  ['ECOVADIS', 'Rating', 'Current scorecard: medal or badge, score and date (valid 12 months)', ['certs.ecovadis', 'certs.ecovadisScore', 'certs.ecovadisDate']],
   ['BCORP', 'Impact', 'Governance, workers, community, environment, customers', ['certs.bcorp', 'board.execEsg', 'workforce.payGap', 'community.invest', 'carbon.elec']], ['WEF_SCM', 'Core', 'Governance, planet, people, prosperity metrics', ['board.indepPct', 'carbon.elec', 'workforce.ltifr', 'org.revenue']], ['ISSA5000', 'Assurance', 'Assurance of the sustainability information', ['org.assurance', 'org.assurer']]
 ];
 export const DISCLOSURES = DISC.map((d, i) => ({ id: 'D' + (i + 1), std: d[0], ref: d[1], title: d[2], fields: d[3] }));
@@ -1268,6 +1274,8 @@ export const CALENDAR = [
   { std: 'BURSA', when: '2027-01-01', what: 'NSRF Group 3 (ACE Market and large non-listed companies): ISSB reporting from FY2027' },
   { std: 'ESRS', when: '2027-01-01', what: 'CSRD wave 2 (after Omnibus I): first reports for FY2027 under the revised ESRS' },
   { std: 'IFRS_S2', when: '2027-01-01', what: 'IFRS S2 amendments on GHG emissions (December 2025) take effect (earlier use allowed)' },
+  { std: 'ECOVADIS', when: '2026-10-14', what: 'EcoVadis: 11 new standardised metrics linked to its key sustainability issues are asked in assessments from this date' },
+  { std: 'ECOVADIS', when: '2027-01-12', what: 'EcoVadis: medal thresholds differ by company size from this date (larger companies need higher scores for Gold and Platinum)' },
   { std: 'CDP', when: '2027-06-30', what: 'CDP disclosure cycle: questionnaire usually due mid-year (check the CDP timeline)' },
   { std: 'NGER', when: '2027-10-31', what: 'NGER report for 2026-27 due 31 October' }
 ];
@@ -1280,7 +1288,7 @@ export async function cso(year) {
       s1: c.em.s1t, s2: c.em.s2loc, s3: c.em.s3t, total: c.em.total, intensity: c.em.intensity, bench: c.em.bench, vsBase: c.em.vsBase, renew: (e.resources || {}).renewPct,
       tgt: (e.climate || {}).tgtPct != null ? (e.climate.tgtPct + '% by ' + (e.climate.tgtYear || '?')) : '', netZero: (e.climate || {}).netZero || '', avoided: c.avoid.total, credits: c.avoid.credits, cbamEU: c.price.cbamEU, cbamUK: c.price.cbamUK, creditQ: c.price.highQualityPct,
       readiness: c.readiness, coverage: c.coverage, std: chosen, gaps: c.env.why.concat(c.soc.why, c.gov.why).slice(0, 4),
-      women: c.soc.womenPct, ltifr: (e.workforce || {}).ltifr, deaths: (e.workforce || {}).deaths, indep: (e.board || {}).indepPct, assurance: o.assurance || '',
+      women: c.soc.womenPct, ltifr: (e.workforce || {}).ltifr, deaths: (e.workforce || {}).deaths, indep: (e.board || {}).indepPct, assurance: o.assurance || '', evDate: (e.certs || {}).ecovadisDate || '', evMedal: (e.certs || {}).ecovadis || '',
       statement: last('statement'), report: last('report'), insights: Object.keys(e.insights || {}).length });
   }
   rows.sort((a, b) => (b.total || 0) - (a.total || 0));
@@ -1289,7 +1297,9 @@ export async function cso(year) {
   const sum = (k) => Y.reduce((a, r) => a + (Number(r[k]) || 0), 0), avg = (k) => { const L = Y.filter((r) => r[k] != null); return L.length ? Math.round(L.reduce((a, r) => a + r[k], 0) / L.length) : null; };
   const stdUse = {}; Y.forEach((r) => r.std.forEach((s) => { stdUse[s] = stdUse[s] || { n: 0, cov: 0 }; stdUse[s].n++; stdUse[s].cov += r.coverage[s] || 0; }));
   const byStd = Object.keys(stdUse).map((s) => ({ std: s, name: (STANDARDS.find((x) => x.id === s) || {}).name || s, n: stdUse[s].n, cov: Math.round(stdUse[s].cov / stdUse[s].n) })).sort((a, b) => b.n - a.n);
-  const used = new Set(Object.keys(stdUse)), cal = CALENDAR.filter((d) => used.has(d.std)).sort((a, b) => a.when.localeCompare(b.when));
+  // 🏅 each EcoVadis scorecard runs out 12 months after it was issued: reassess in time to keep the medal
+  const evDue = Y.filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.evDate || '')).map((r) => ({ std: 'ECOVADIS', when: (Number(r.evDate.slice(0, 4)) + 1) + r.evDate.slice(4), what: r.name + ': EcoVadis scorecard' + (r.evMedal && r.evMedal !== 'Not rated' ? ' (' + r.evMedal + ')' : '') + ' runs out; submit the reassessment a few months before' }));
+  const used = new Set(Object.keys(stdUse)), cal = CALENDAR.filter((d) => used.has(d.std)).concat(evDue).sort((a, b) => a.when.localeCompare(b.when));
   return { method: METHOD, rows, years, year: yr, totals: { n: Y.length, s1: sum('s1'), s2: sum('s2'), s3: sum('s3'), total: sum('total'), avoided: sum('avoided'), credits: sum('credits'), cbamEU: sum('cbamEU'), cbamUK: sum('cbamUK'), esg: avg('esg'), env: avg('env'), soc: avg('soc'), gov: avg('gov'), readiness: avg('readiness'),
     docs: Y.filter((r) => r.statement || r.report).length, assured: Y.filter((r) => /limited|reasonable/i.test(r.assurance)).length, targets: Y.filter((r) => r.tgt).length }, byStd, calendar: cal };
 }
