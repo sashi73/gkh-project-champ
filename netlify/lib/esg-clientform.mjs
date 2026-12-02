@@ -8,6 +8,7 @@ import * as kv from './kv.mjs';
 import * as E from './esg.mjs';
 import * as SV from './esg-vault.mjs';
 import { createHash, randomBytes } from 'node:crypto';
+import { sendEmail } from './shared.mjs';
 
 const str = (s, n = 300) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
 const num = (v) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/[, ]/g, '')); return Number.isFinite(n) ? n : null; };
@@ -35,7 +36,7 @@ function cleanVal(f, v) {
 function monthsOf(fy, fyStart) { const out = []; let y = fyStart <= 1 ? fy : fy - 1, m = fyStart <= 1 ? 1 : fyStart; for (let i = 0; i < 12; i++) { out.push(y + '-' + String(m).padStart(2, '0')); m++; if (m > 12) { m = 1; y++; } } return out; }
 
 async function listOf(eid) { return (await kv.get('cform:' + eid)) || { list: [] }; }
-const pub = (r) => ({ id: r.id, label: r.label, email: r.email, parts: r.parts, fy: r.fy, status: r.status, created: r.created, by: r.by, saved: r.saved || null, submitted: r.submitted || null, contact: r.contact || {},
+const pub = (r) => ({ id: r.id, label: r.label, email: r.email, due: r.due || '', emails: (r.emails || []).slice(-10), parts: r.parts, fy: r.fy, status: r.status, created: r.created, by: r.by, saved: r.saved || null, submitted: r.submitted || null, contact: r.contact || {},
   applied: r.applied || null, people: r.people || {}, done: Object.keys(r.done || {}), submittedBy: r.submittedBy || null, replaced: (r.replaced || []).map((x, i) => ({ ...x, i })).filter((x) => !x.restored), returnMsg: r.returnMsg || '', note: r.note || '', progress: progress(r) });
 function progress(r) { const n = Object.keys(r.answers || {}).length + Object.keys(r.monthly || {}).length + (r.achieve || []).length + (r.docs || []).length; return n; }
 async function newToken(eid, id) { const t = randomBytes(24).toString('base64url'), h = hash(t); await kv.set('cftok:' + h, { eid, id }); return { t, h }; }
@@ -48,7 +49,8 @@ export async function create(eid, body, by) {
   const label = str(body.label, 120) || 'Sustainability team', all = PARTS().map((p) => p.id), parts = (Array.isArray(body.parts) ? body.parts : all).filter((p) => all.includes(p));
   if (!parts.length) return { error: 'Choose at least one part for the client to fill in.', code: 400 };
   const yr = Number(String(body.fy || (e.org || {}).year || '').replace(/\D/g, '').slice(0, 4)) || new Date().getFullYear(), id = uid(), { t, h } = await newToken(eid, id);
-  const r = { id, label, email: str(body.email, 120), parts, fy: yr, note: str(body.note, 800), status: 'sent', created: Date.now(), by: str(by, 80), tok: h, answers: {}, monthly: {}, achieve: [], docs: [] };
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(String(body.due || '')) ? body.due : '';
+  const r = { id, label, email: str(body.email, 300), due, parts, fy: yr, note: str(body.note, 800), status: 'sent', created: Date.now(), by: str(by, 80), tok: h, answers: {}, monthly: {}, achieve: [], docs: [] };
   let err = null;
   await kv.update('cform:' + eid, (x) => { x = x || { list: [] }; if (x.list.length >= 30) { err = { error: 'This report has 30 client links: delete old ones first.', code: 400 }; return x; } x.list.unshift(r); return x; }, { list: [] });
   if (err) { await kv.del('cftok:' + h).catch(() => {}); return err; }
@@ -72,6 +74,40 @@ export async function reopen(eid, id, msg, by) {
   await kv.update('cform:' + eid, (x) => { x = x || { list: [] }; const r = x.list.find((y) => y.id === id); if (r && r.status === 'submitted') { r.status = 'returned'; r.returnMsg = str(msg, 800) || 'Please check and complete your answers.'; r.returnedBy = str(by, 80); r.returnedAt = Date.now(); out = r; } return x; }, { list: [] });
   return out ? { request: pub(out) } : { error: 'Only a submitted form can be reopened.', code: 409 };
 }
+// 📅 change the due date or the email on file
+export async function setDue(eid, id, body) {
+  eid = idOk(eid); let out = null; const due = /^\d{4}-\d{2}-\d{2}$/.test(String(body.due || '')) ? body.due : '';
+  await kv.update('cform:' + eid, (x) => { x = x || { list: [] }; const r = x.list.find((y) => y.id === id); if (r) { r.due = due; if (body.email != null) r.email = str(body.email, 300); out = r; } return x; }, { list: [] });
+  return out ? { request: pub(out) } : { error: 'That link is no longer there.', code: 404 };
+}
+// ✉ email the link (or a reminder). The link itself is never stored, so the email carries the one just made in the console,
+//  or a new one (the earlier link then stops working: the console says so before sending).
+const fmtDue = (d) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
+const escH = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export async function email(eid, id, body, by, origin) {
+  eid = idOk(eid); const e = await E.get(eid); if (!e) return { error: 'This reporting entity was not found', code: 404 };
+  const L = await listOf(eid), r = L.list.find((y) => y.id === id); if (!r) return { error: 'That link is no longer there.', code: 404 };
+  const to = String(body.to || '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean).slice(0, 10);
+  if (!to.length || to.some((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return { error: 'Type one or more email addresses, separated by commas.', code: 400 };
+  const subject = str(body.subject, 200), msg = str(body.message, 6000); if (!subject || !msg) return { error: 'Write a subject and a message.', code: 400 };
+  const site = /^https:\/\/[a-z0-9.-]+$/i.test(String(origin || '')) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(String(origin || '')) ? origin : '';
+  if (!site) return { error: 'The link address could not be worked out. Reload the console and try again.', code: 400 };
+  // a new link is only put in place once the email has gone: if sending fails, the link already copied keeps working
+  let tok = String(body.token || ''), nh = null; if (!(tok && /^[A-Za-z0-9_-]{30,40}$/.test(tok) && hash(tok) === r.tok)) { const n = await newToken(eid, id); tok = n.t; nh = n.h; }
+  const url = site + '/client.html#t=' + tok, org = (e.org || {}).name || 'your organisation', due = /^\d{4}-\d{2}-\d{2}$/.test(String(body.due || '')) ? body.due : r.due || '';
+  const html = '<div style="font:15px/1.6 Arial,sans-serif;color:#16302a;max-width:620px">' + escH(msg).split(/\n{2,}/).map((p) => '<p style="margin:0 0 14px">' + p.replace(/\n/g, '<br>') + '</p>').join('') +
+    '<p style="margin:22px 0"><a href="' + escH(url) + '" style="background:#0f7a5c;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block">Open the ESG data form</a></p>' +
+    (due ? '<p style="margin:0 0 14px;background:#fff6e0;border:1px solid #f1d58a;border-radius:8px;padding:10px 12px"><b>Please submit by ' + escH(fmtDue(due)) + '.</b></p>' : '') +
+    '<p style="margin:0 0 6px;font-size:13px;color:#5d6f69">If the button does not work, copy this address into your browser:<br>' + escH(url) + '</p><p style="font-size:13px;color:#5d6f69">This link is private to ' + escH(org) + '. Anyone with it can fill in the form, so share it only with colleagues who are helping.</p></div>';
+  const text = msg + '\n\nOpen the ESG data form: ' + url + (due ? '\n\nPlease submit by ' + fmtDue(due) + '.' : '') + '\n\nThis link is private to ' + org + '. Share it only with colleagues who are helping.';
+  const sent = await sendEmail({ to: to.join(','), subject, html, text });
+  if (!sent || !sent.ok) { if (nh) await kv.del('cftok:' + nh).catch(() => {}); }
+  if (!sent || !sent.ok) return { error: (sent && sent.reason) || 'The email could not be sent', code: sent && sent.skipped ? 400 : 502, notSetUp: !!(sent && sent.skipped) };
+  let out = null, oldTok = null;
+  await kv.update('cform:' + eid, (x) => { x = x || { list: [] }; const q = x.list.find((y) => y.id === id); if (q && nh) { oldTok = q.tok; q.tok = nh; } if (q) { q.emails = (q.emails || []).concat([{ at: Date.now(), to: to.join(', '), by: str(by, 80), kind: body.kind === 'reminder' ? 'reminder' : 'request', subject }]).slice(-30); if (due) q.due = due; if (!q.email) q.email = to.join(', '); out = q; } return x; }, { list: [] });
+  if (oldTok && oldTok !== nh) await kv.del('cftok:' + oldTok).catch(() => {});
+  return { request: out ? pub(out) : null, sent: to.length, token: tok };
+}
 // ↩ put back the value the console had before the client's answer replaced it
 export async function restore(eid, id, idx, by) {
   eid = idOk(eid); const L = await listOf(eid), r = L.list.find((y) => y.id === id); if (!r) return { error: 'That link is no longer there.', code: 404 };
@@ -94,7 +130,7 @@ async function view(eid, r) {
   const Q = questions(r.parts), cur = {}; Q.forEach((s) => s.fields.forEach((f) => { const [sec, k] = f.id.split('.'), val = (e[sec] || {})[k]; if (!empty(val)) cur[f.id] = val; }));
   const recs = {}; ((v && v.records) || []).forEach((x) => { if (months.includes(x.period)) recs[x.metric + '|' + x.period] = x.value; });
   return { org: o.name || '', consultant: 'GKH Global Knowledge House', label: r.label, note: r.note || '', status: r.status, returnMsg: r.status === 'returned' ? r.returnMsg : '', fy: r.fy, parts: r.parts,
-    sections: Q, current: cur, answers: r.answers || {}, contact: r.contact || {}, saved: r.saved || null, submitted: r.submitted || null,
+    due: r.due || '', sections: Q, current: cur, answers: r.answers || {}, contact: r.contact || {}, saved: r.saved || null, submitted: r.submitted || null,
     vault: r.parts.includes('vault') ? { months, metrics: SV.METRICS.map((m) => ({ id: m[0], label: m[1], unit: m[2], how: m[3], cat: m[4], help: (SV.METRIC_HELP || {})[m[0]] || '' })), current: recs, currency: o.currency || '' } : null,
     monthly: r.monthly || {}, achieve: r.achieve || [], whoBy: r.whoBy || {}, done: r.done || {}, people: r.people || {}, pillars: E.ACH_PILLARS, docs: (r.docs || []).map((d) => ({ id: d.id, name: d.name, folder: d.folder, by: d.by || '' })), folders: SV.FOLDERS, applied: r.applied || null };
 }
