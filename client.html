@@ -119,7 +119,7 @@
     mode = 'form';
     var P = parts(); if (!tab || !P.some(function (p) { return p.id === tab; })) tab = P[0] && P[0].id;
     $('#main').className = ''; $('#bar').hidden = false;
-    $('#main').innerHTML = '<nav aria-label="Parts of the form">' + P.map(function (p) { var d = F.done[p.id]; return '<button type="button" data-tab="' + p.id + '" aria-current="' + (p.id === tab) + '">' + esc(p.title) + '<span class="' + (d ? 'ok' : '') + '">' + (d ? '✓ done' : count(p.id)) + '</span></button>'; }).join('') + '</nav><div id="pane">' +
+    $('#main').innerHTML = '<nav aria-label="Parts of the form">' + P.map(function (p) { var d = F.done[p.id]; return '<button type="button" data-tab="' + p.id + '" aria-current="' + (p.id === tab) + '">' + esc(p.title) + '<span class="' + (d ? 'ok' : '') + '">' + (d ? '✓ sent' : count(p.id)) + '</span></button>'; }).join('') + '</nav><div id="pane">' +
       (F.status === 'returned' && F.returnMsg ? '<div class="note"><b>Your consultant reopened this form:</b> ' + esc(F.returnMsg) + '</div>' : '') + '<div id="overw"></div>' + pane() + '</div>';
     document.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); flush().then(function () { return call({ action: 'get' }); }).then(function (d) { F = d; }, function () {}).then(function () { draw(); window.scrollTo(0, 0); }); }; });
     bind(); prog();
@@ -133,7 +133,9 @@
     if (f.type === 'n' || f.type === 'p') { var u = f.unit === 'M' ? 'millions' + (F.vault && F.vault.currency ? ' ' + F.vault.currency : '') : f.unit; var x = '<input inputmode="decimal"' + a + ' value="' + esc(v == null ? '' : v) + '">'; return u ? '<div class="unitw">' + x + '<span>' + esc(u) + '</span></div>' : x; }
     return '<input' + a + ' value="' + esc(v || '') + '">';
   }
-  function doneTick(id) { var d = F.done[id]; return '<label class="done-t"><input type="checkbox" data-done="' + id + '"' + (d ? ' checked' : '') + '> This part is done' + (d && d.n ? ' <span class="meta" style="margin:0;font-weight:400">(marked by ' + esc(d.n) + ', ' + ago(d.at) + ')</span>' : '') + '</label>'; }
+  // ⚡ ticking a part done sends it to GKH at once; later changes to it go straight through too
+  function doneTick(id) { var d = F.done[id], lv = (F.live || {})[id]; return '<label class="done-t"><input type="checkbox" data-done="' + id + '"' + (d ? ' checked' : '') + '> This part is done: send it to GKH now' + (d && d.n ? ' <span class="meta" style="margin:0;font-weight:400">(marked by ' + esc(d.n) + ', ' + ago(d.at) + ')</span>' : '') + '</label>' +
+    (d && lv ? '<p class="meta" style="margin:6px 0 0">✓ In GKH\'s system since ' + ago(lv.at) + '. Changes you make to this part now go straight through.</p>' : '<p class="meta" style="margin:6px 0 0">Ticking this sends this part to GKH straight away. You can still change it afterwards.</p>'); }
   function pane() {
     if (tab === 'vault') return vaultPane(); if (tab === 'achieve') return achPane(); if (tab === 'docs') return docsPane();
     var s = F.sections.filter(function (x) { return x.id === tab; })[0];
@@ -191,11 +193,11 @@
       Object.keys(ch.answers || {}).forEach(function (k) { was[k] = F.answers[k] != null ? F.answers[k] : null; var el = document.getElementById('w_' + k); if (el) el.innerHTML = byLine(k); });
       Object.keys(ch.monthly || {}).forEach(function (k) { was[k] = F.monthly[k] != null ? F.monthly[k] : null; });
       if ((d.overwrote || []).length && $('#overw')) $('#overw').innerHTML = '<div class="note">' + d.overwrote.map(function (o) { return esc(o.by) + ' had changed <b>' + esc(label(o.id)) + '</b> to “' + esc(o.theirs) + '” after you opened the form. Your answer is the one kept now: check with them if that is not right.'; }).join('<br>') + '</div>';
-      prog(); document.querySelectorAll('[data-tab]').forEach(function (b) { var p = b.getAttribute('data-tab'), d2 = F.done[p], sp = b.querySelector('span'); sp.className = d2 ? 'ok' : ''; sp.textContent = d2 ? '✓ done' : count(p); });
+      prog(); document.querySelectorAll('[data-tab]').forEach(function (b) { var p = b.getAttribute('data-tab'), d2 = F.done[p], sp = b.querySelector('span'); sp.className = d2 ? 'ok' : ''; sp.textContent = d2 ? '✓ sent' : count(p); });
     }, function (e) { busy = false; $('#msg').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; if (/submitted|withdrawn|not valid/.test(e.message)) call({ action: 'get' }).then(function (d) { F = d; if (mode === 'form') draw(); }).catch(function () {}); });
   }
   function label(id) { var L = ''; (F.sections || []).forEach(function (s) { s.fields.forEach(function (f) { if (f.id === id) L = f.label; }); }); if (!L && F.vault) F.vault.metrics.forEach(function (m) { if (id.indexOf(m.id + '|') === 0) L = m.label + ', ' + mon(id.split('|')[1]); }); return L || id; }
-  function prog() { var P = parts(), d = P.filter(function (p) { return F.done[p.id]; }).length, n = Object.keys(F.answers).length; $('#prog').innerHTML = '<b>' + d + ' of ' + P.length + '</b> parts marked done · ' + n + ' answers · ' + Object.keys(F.monthly).length + ' monthly figures' + (Object.keys(F.people || {}).length > 1 ? ' · filled in by ' + esc(Object.keys(F.people).join(', ')) : ''); }
+  function prog() { var P = parts(), d = P.filter(function (p) { return F.done[p.id]; }).length, n = Object.keys(F.answers).length; $('#prog').innerHTML = '<b>' + d + ' of ' + P.length + '</b> parts sent to GKH · ' + n + ' answers · ' + Object.keys(F.monthly).length + ' monthly figures' + (Object.keys(F.people || {}).length > 1 ? ' · filled in by ' + esc(Object.keys(F.people).join(', ')) : ''); }
   function upload(files) {
     var m = $('#dMsg'), sb = $('#submit'), fo = $('#dF').value, pe = $('#dM') ? $('#dM').value : ''; sb.disabled = true;
     var one = function (i) { if (i >= files.length) { sb.disabled = false; m.textContent = 'Done.'; return call({ action: 'get' }).then(function (d) { F.docs = d.docs; if (mode === 'form' && tab === 'docs') draw(); }); } var f = files[i]; m.textContent = 'Uploading ' + f.name + '…';
@@ -208,8 +210,8 @@
   function review() {
     mode = 'review'; var P = parts(), open = P.filter(function (p) { return !F.done[p.id]; }), c = F.contact || {};
     $('#bar').hidden = true; $('#main').className = 'one';
-    $('#main').innerHTML = '<div class="card"><h2>Submit to GKH</h2><p class="lead">Submitting sends everything your organisation has entered on this link, from everyone, straight into your consultant\'s system. The form then locks; your consultant can reopen it if something needs changing.</p>' +
-      (open.length ? '<div class="note"><b>Not yet marked done:</b> ' + open.map(function (p) { return esc(p.title); }).join(', ') + '. You can still submit; what is blank is simply not sent.</div>' : '<div class="ok">Every part is marked done.</div>') +
+    $('#main').innerHTML = '<div class="card"><h2>Submit to GKH</h2><p class="lead">Submitting sends the final version of everything your organisation has entered on this link, from everyone, into your consultant\'s system, replacing what was sent part by part. The form then locks; your consultant can reopen it if something needs changing.</p>' +
+      (open.length ? '<div class="note"><b>Not yet sent:</b> ' + open.map(function (p) { return esc(p.title); }).join(', ') + '. Submitting sends these too; what is blank is simply not sent.</div>' : '<div class="ok">Every part is already in GKH\'s system. Submitting confirms it all as final and locks the form.</div>') +
       '<form id="sf" class="grid"><div class="fld"><label class="t" for="cN">Your name</label><input id="cN" required maxlength="80" value="' + esc(c.name || who.name || '') + '"></div><div class="fld"><label class="t" for="cR">Job title</label><input id="cR" maxlength="80" value="' + esc(c.role || '') + '"></div>' +
       '<div class="fld"><label class="t" for="cE">Email</label><input id="cE" type="email" required maxlength="120" value="' + esc(c.email || '') + '"></div><div class="fld"><label class="t" for="cP">Phone</label><input id="cP" maxlength="40" value="' + esc(c.phone || '') + '"></div>' +
       '<label class="fld wide" style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="cOk" style="width:auto;margin-top:4px"> I confirm the information is correct to the best of our knowledge, and I may submit it for ' + esc(F.org) + '.</label>' +

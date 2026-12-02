@@ -37,7 +37,7 @@ function monthsOf(fy, fyStart) { const out = []; let y = fyStart <= 1 ? fy : fy 
 
 async function listOf(eid) { return (await kv.get('cform:' + eid)) || { list: [] }; }
 const pub = (r) => ({ id: r.id, label: r.label, email: r.email, due: r.due || '', emails: (r.emails || []).slice(-10), parts: r.parts, fy: r.fy, status: r.status, created: r.created, by: r.by, saved: r.saved || null, submitted: r.submitted || null, contact: r.contact || {},
-  applied: r.applied || null, people: r.people || {}, done: Object.keys(r.done || {}), submittedBy: r.submittedBy || null, replaced: (r.replaced || []).map((x, i) => ({ ...x, i })).filter((x) => !x.restored), returnMsg: r.returnMsg || '', note: r.note || '', progress: progress(r) });
+  applied: r.applied || null, live: r.live || {}, people: r.people || {}, done: Object.keys(r.done || {}), submittedBy: r.submittedBy || null, replaced: (r.replaced || []).map((x, i) => ({ ...x, i })).filter((x) => !x.restored), returnMsg: r.returnMsg || '', note: r.note || '', progress: progress(r) });
 function progress(r) { const n = Object.keys(r.answers || {}).length + Object.keys(r.monthly || {}).length + (r.achieve || []).length + (r.docs || []).length; return n; }
 async function newToken(eid, id) { const t = randomBytes(24).toString('base64url'), h = hash(t); await kv.set('cftok:' + h, { eid, id }); return { t, h }; }
 
@@ -95,11 +95,12 @@ export async function email(eid, id, body, by, origin) {
   // a new link is only put in place once the email has gone: if sending fails, the link already copied keeps working
   let tok = String(body.token || ''), nh = null; if (!(tok && /^[A-Za-z0-9_-]{30,40}$/.test(tok) && hash(tok) === r.tok)) { const n = await newToken(eid, id); tok = n.t; nh = n.h; }
   const url = site + '/client.html#t=' + tok, org = (e.org || {}).name || 'your organisation', due = /^\d{4}-\d{2}-\d{2}$/.test(String(body.due || '')) ? body.due : r.due || '';
-  const html = '<div style="font:15px/1.6 Arial,sans-serif;color:#16302a;max-width:620px">' + escH(msg).split(/\n{2,}/).map((p) => '<p style="margin:0 0 14px">' + p.replace(/\n/g, '<br>') + '</p>').join('') +
+  const aLink = '<a href="' + escH(url) + '" style="color:#0f7a5c;font-weight:bold">' + escH(url) + '</a>';
+  const html = '<div style="font:15px/1.6 Arial,sans-serif;color:#16302a;max-width:620px">' + escH(msg).split(/\n{2,}/).map((p) => '<p style="margin:0 0 14px">' + p.replace(/\n/g, '<br>').split('{link}').join(aLink) + '</p>').join('') +
     '<p style="margin:22px 0"><a href="' + escH(url) + '" style="background:#0f7a5c;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block">Open the ESG data form</a></p>' +
     (due ? '<p style="margin:0 0 14px;background:#fff6e0;border:1px solid #f1d58a;border-radius:8px;padding:10px 12px"><b>Please submit by ' + escH(fmtDue(due)) + '.</b></p>' : '') +
     '<p style="margin:0 0 6px;font-size:13px;color:#5d6f69">If the button does not work, copy this address into your browser:<br>' + escH(url) + '</p><p style="font-size:13px;color:#5d6f69">This link is private to ' + escH(org) + '. Anyone with it can fill in the form, so share it only with colleagues who are helping.</p></div>';
-  const text = msg + '\n\nOpen the ESG data form: ' + url + (due ? '\n\nPlease submit by ' + fmtDue(due) + '.' : '') + '\n\nThis link is private to ' + org + '. Share it only with colleagues who are helping.';
+  const text = msg.split('{link}').join(url) + '\n\nOpen the ESG data form: ' + url + (due ? '\n\nPlease submit by ' + fmtDue(due) + '.' : '') + '\n\nThis link is private to ' + org + '. Share it only with colleagues who are helping.';
   const sent = await sendEmail({ to: to.join(','), subject, html, text });
   if (!sent || !sent.ok) { if (nh) await kv.del('cftok:' + nh).catch(() => {}); }
   if (!sent || !sent.ok) return { error: (sent && sent.reason) || 'The email could not be sent', code: sent && sent.skipped ? 400 : 502, notSetUp: !!(sent && sent.skipped) };
@@ -132,7 +133,7 @@ async function view(eid, r) {
   return { org: o.name || '', consultant: 'GKH Global Knowledge House', label: r.label, note: r.note || '', status: r.status, returnMsg: r.status === 'returned' ? r.returnMsg : '', fy: r.fy, parts: r.parts,
     due: r.due || '', sections: Q, current: cur, answers: r.answers || {}, contact: r.contact || {}, saved: r.saved || null, submitted: r.submitted || null,
     vault: r.parts.includes('vault') ? { months, metrics: SV.METRICS.map((m) => ({ id: m[0], label: m[1], unit: m[2], how: m[3], cat: m[4], help: (SV.METRIC_HELP || {})[m[0]] || '' })), current: recs, currency: o.currency || '' } : null,
-    monthly: r.monthly || {}, achieve: r.achieve || [], whoBy: r.whoBy || {}, done: r.done || {}, people: r.people || {}, pillars: E.ACH_PILLARS, docs: (r.docs || []).map((d) => ({ id: d.id, name: d.name, folder: d.folder, by: d.by || '' })), folders: SV.FOLDERS, applied: r.applied || null };
+    monthly: r.monthly || {}, achieve: r.achieve || [], whoBy: r.whoBy || {}, done: r.done || {}, live: r.live || {}, people: r.people || {}, pillars: E.ACH_PILLARS, docs: (r.docs || []).map((d) => ({ id: d.id, name: d.name, folder: d.folder, by: d.by || '' })), folders: SV.FOLDERS, applied: r.applied || null };
 }
 export async function formGet(t) { const f = await byToken(t); if (!f) return { error: 'This link is not valid any more. Ask your consultant for a new one.', code: 404 }; return view(f.eid, f.r); }
 
@@ -156,12 +157,17 @@ export async function formSave(t, body) {
     if (r.parts.includes('vault')) Object.keys(ch.monthly || {}).slice(0, 400).forEach((k) => { const [metric, period] = k.split('|'); if (!okM.has(metric) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period || '')) return; const v = num(ch.monthly[k]); note(k, r.monthly[k]); if (v == null) delete r.monthly[k]; else r.monthly[k] = v; r.whoBy[k] = stamp; });
     if (Array.isArray(ch.achieve)) { r.achieve = cleanAch(ch.achieve, r.parts); r.whoBy.achieve = stamp; }
     Object.keys(ch.done || {}).forEach((sec) => { if (!r.parts.includes(sec)) return; if (ch.done[sec]) r.done[sec] = stamp; else delete r.done[sec]; });
-    if (who.n) { r.people = r.people || {}; r.people[who.n] = { d: who.d, at: Date.now() }; }
+    if (who.n) { r.people = r.people || {}; r.people[who.n] = { d: who.d, at: Date.now() }; r.lastWho = who; }
     if (contact.name || contact.email) r.contact = contact; r.saved = Date.now();
     if (submit) { r.status = 'submitted'; r.submitted = Date.now(); r.submittedBy = { ...who, n: contact.name || who.n }; r.returnMsg = ''; } else if (r.status === 'sent') r.status = 'draft';
     out = r; return x; }, { list: [] });
   if (err) return err;
+  // ⚡ live: a part ticked done goes into the console at once; a change to a part already done goes in at once too. Submit pulls in everything.
   if (submit) { const a = await apply(f.eid, out.id).catch((e) => ({ error: e.message })); if (a && a.error) console.log('client form apply: ' + a.error); }
+  else { const secOf = (k) => (k.includes('|') ? 'vault' : (FIELDS().get(k) || {}).sec), live = new Set(Object.keys(ch.done || {}).filter((p) => ch.done[p] && out.parts.includes(p)));
+    Object.keys(ch.answers || {}).concat(Object.keys(ch.monthly || {})).forEach((k) => { const p = secOf(k); if (p && (out.done || {})[p]) live.add(p); });
+    if (Array.isArray(ch.achieve) && (out.done || {}).achieve) live.add('achieve');
+    if (live.size) { const a = await apply(f.eid, out.id, [...live]).catch((e) => ({ error: e.message })); if (a && a.error) console.log('client form live apply: ' + a.error); } }
   const v = await view(f.eid, (await listOf(f.eid)).list.find((y) => y.id === out.id) || out);
   return { ...v, overwrote };
 }
@@ -185,21 +191,22 @@ export async function formUpload(t, body) {
 
 // ⬇ Submit pulls everything into the console at once: answers into the ESG report (one save, logged with who submitted),
 //   months into the vault, achievements into the register. A different value already there is replaced and kept on the request.
-export async function apply(eid, id) {
+export async function apply(eid, id, only) {   // only: the parts to pull in (a part marked done); none: everything (Submit)
+  const want = (p) => !only || only.includes(p);
   const L = await listOf(eid), r = L.list.find((y) => y.id === id); if (!r) return { error: 'That link is no longer there.' };
   const e = await E.get(eid); if (!e) return { error: 'This reporting entity was not found' };
-  const F = FIELDS(), patch = {}, replaced = [], who = str(((r.contact || {}).name) || r.label, 80), ppl = Object.keys(r.people || {}).map((n) => n + (r.people[n].d ? ' (' + r.people[n].d + ')' : '')),
-    whoLine = who + ((r.contact || {}).role ? ', ' + r.contact.role : '') + (ppl.length > 1 ? '; answers from ' + ppl.join(', ') : '');
+  const F = FIELDS(), patch = {}, replaced = [], who = str((only && r.lastWho && r.lastWho.n) || ((r.contact || {}).name) || r.label, 80), ppl = Object.keys(r.people || {}).map((n) => n + (r.people[n].d ? ' (' + r.people[n].d + ')' : '')),
+    whoLine = who + (only ? (r.lastWho && r.lastWho.d ? ' (' + r.lastWho.d + ')' : '') : ((r.contact || {}).role ? ', ' + r.contact.role : '') + (ppl.length > 1 ? '; answers from ' + ppl.join(', ') : ''));
   let nF = 0, nM = 0, nA = 0;
-  Object.keys(r.answers || {}).forEach((fid) => { const f = F.get(fid); if (!f) return; const v = r.answers[fid], cur = (e[f.sec] || {})[f.k];
+  Object.keys(r.answers || {}).forEach((fid) => { const f = F.get(fid); if (!f || !want(f.sec)) return; const v = r.answers[fid], cur = (e[f.sec] || {})[f.k];
     if (same(cur, v)) return; if (!empty(cur) && !same(cur, (r.last || {})[fid])) replaced.push({ kind: 'field', id: fid, label: f.label, ours: cur, theirs: v });
     patch[f.sec] = patch[f.sec] || { ...(e[f.sec] || {}) }; patch[f.sec][f.k] = v; nF++; });
-  const had = new Set((e.achieve || []).map((x) => String(x.what || '').toLowerCase())), add = (r.achieve || []).filter((x) => !had.has(x.what.toLowerCase()));
+  const had = new Set((e.achieve || []).map((x) => String(x.what || '').toLowerCase())), add = want('achieve') ? (r.achieve || []).filter((x) => !had.has(x.what.toLowerCase())) : [];
   if (add.length) { patch.achieve = (e.achieve || []).concat(add.map((x) => ({ pillar: x.pillar, what: x.what, result: x.result, status: 'Done', when: (e.org || {}).year || String(r.fy), story: '', photos: [] }))); nA = add.length; }
-  if (Object.keys(patch).length) { const s = await E.save(eid, { patch, source: 'the client form, submitted by ' + whoLine }, 'Client: ' + who); if (s && s.error) return s; }
+  if (Object.keys(patch).length) { const s = await E.save(eid, { patch, source: 'the client form, ' + (only ? 'part marked done (' + only.map((p) => (PARTS().find((x) => x.id === p) || {}).title || p).join(', ') + ') by ' : 'submitted by ') + whoLine }, 'Client: ' + who); if (s && s.error) return s; }
   // the months: into the vault, as imported from the client form
   const o = (await E.get(eid)).org || {}, key = SV.keyOf(o.name);
-  if (key && Object.keys(r.monthly || {}).length) {
+  if (key && want('vault') && Object.keys(r.monthly || {}).length) {
     if (!(await SV.get(key))) await SV.open(key, o.name, 'Client form');
     const v = await SV.get(key), byK = {}; ((v && v.records) || []).forEach((x) => { byK[x.metric + '|' + x.period] = x; });
     const set = [];
@@ -208,8 +215,11 @@ export async function apply(eid, id) {
       set.push({ metric, period, value: val, source: 'Import', note: 'Client form: ' + who }); });
     for (let i = 0; i < set.length; i += 500) { const s = await SV.saveData(key, { set: set.slice(i, i + 500) }, 'Client: ' + who); if (s && s.error) return s; }
     nM = set.length;
+    // the vault's months are logged on the report too, so the change log shows every part the client sent
+    if (nM) await E.save(eid, { patch: {}, source: 'the client form: ' + nM + ' monthly figure' + (nM === 1 ? '' : 's') + ' into the Sustainability vault, ' + (only ? 'part marked done by ' : 'submitted by ') + whoLine }, 'Client: ' + who).catch(() => {});
   }
   const applied = { at: Date.now(), by: whoLine, fields: nF, months: nM, achievements: nA, files: (r.docs || []).length, replaced: replaced.length };
-  await kv.update('cform:' + eid, (x) => { x = x || { list: [] }; const q = x.list.find((y) => y.id === id); if (q) { q.applied = applied; q.last = { ...(q.last || {}), ...(r.answers || {}) }; q.replaced = (q.replaced || []).concat(replaced).slice(-200); } return x; }, { list: [] });
+  const doneLast = {}; Object.keys(r.answers || {}).forEach((k) => { const f = F.get(k); if (f && want(f.sec)) doneLast[k] = r.answers[k]; });
+  await kv.update('cform:' + eid, (x) => { x = x || { list: [] }; const q = x.list.find((y) => y.id === id); if (q) { if (only) { q.live = q.live || {}; only.forEach((p) => { q.live[p] = { at: Date.now(), by: whoLine, fields: nF, months: nM, achievements: nA }; }); } else q.applied = applied; q.last = { ...(q.last || {}), ...doneLast }; q.replaced = (q.replaced || []).concat(replaced).slice(-200); } return x; }, { list: [] });
   return applied;
 }

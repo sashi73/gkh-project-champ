@@ -553,6 +553,10 @@ export function clean(e) {
 
 /* ---------------- 🧮 the numbers ---------------- */
 const has = (v) => v != null && v !== '';
+// a state or city written instead of the country (a site "in Johor" is on the Malaysian grid)
+const PLACES = [[/johor|penang|pulau pinang|selangor|kuala lumpur|\bkl\b|putrajaya|sabah|sarawak|melaka|malacca|perak|kedah|pahang|terengganu|kelantan|negeri sembilan|perlis|labuan|cyberjaya|shah alam|ipoh|kuching|kota kinabalu/i, 'Malaysia'],
+  [/batam|jakarta|surabaya|bintan|bali/i, 'Indonesia'], [/sydney|melbourne|brisbane|perth|adelaide|nsw|victoria|queensland/i, 'Australia'], [/bangkok/i, 'Thailand'], [/ho chi minh|hanoi/i, 'Vietnam'], [/manila|cebu/i, 'Philippines'], [/dubai|abu dhabi/i, 'United Arab Emirates'], [/riyadh|jeddah/i, 'Saudi Arabia']];
+export const placeCountry = (x) => { const t = String(x || ''); const h = PLACES.find((p) => p[0].test(t)); return h ? h[1] : t; };
 function emissions(e) {
   const c = e.carbon || {}, s3 = e.scope3 || {}, set = FACTOR_SETS[c.fset] || FACTOR_SETS.IPCC;
   const f = (k, d) => (has(c[k]) ? c[k] : d), g = (k) => (has(s3[k]) ? s3[k] : S3_DEFAULTS[k]);
@@ -560,14 +564,17 @@ function emissions(e) {
   const s1 = { diesel: kgT(c.diesel, f('fDiesel', set.diesel)), petrol: kgT(c.petrol, f('fPetrol', set.petrol)), jet: kgT(c.jet, f('fJet', set.jet)), lpg: kgT(c.lpg, f('fLpg', set.lpg)), gas: kgT(c.gas, f('fGas', set.gas)), refrig: kgT(c.refrig, has(c.refGwp) ? c.refGwp : 1924) };
   const elecF = f('fElec', set.elec);
   // electricity bought in other countries uses that country's grid factor (a Johor site on the Malaysian grid, not Singapore's): one line each, country · MWh · renewable MWh
-  const other = String(c.elecOther || '').split(/\n+/).map((l) => l.split(/\s*[·|;,\t]\s*/).map((x) => x.trim())).filter((p) => p[0] && Number(String(p[1] || '').replace(/[, ]/g, '')) > 0)
-    .slice(0, 20).map((p) => { const mwh = Number(String(p[1]).replace(/[, ]/g, '')), g = Math.max(0, Math.min(mwh, Number(String(p[2] || '0').replace(/[, ]/g, '')) || 0)), k = fsetFor(p[0]), fx = (FACTOR_SETS[k] || FACTOR_SETS.IPCC).elec;
+  // "Malaysia · 4,200 · 0", "Australia - 6000 MWh", "Johor; 1200 MWh; 300": the first number is the MWh, the second the renewable MWh
+  const nOf = (x) => { const m = String(x || '').replace(/,(?=\d{3}\b)/g, '').match(/\d+(?:\.\d+)?/); return m ? Number(m[0]) : 0; };
+  const other = String(c.elecOther || '').split(/\n+/).map((l) => l.split(/\s*(?:[·|;\t]|\s[-–]\s|,(?!\d{3}\b))\s*/).map((x) => x.trim())).filter((p) => p[0] && nOf(p[1]) > 0)
+    .slice(0, 20).map((p) => { const mwh = nOf(p[1]), g = Math.max(0, Math.min(mwh, nOf(p[2]))), k = fsetFor(placeCountry(p[0])), fx = (FACTOR_SETS[k] || FACTOR_SETS.IPCC).elec;
       return { country: p[0], mwh, green: g, factor: fx, set: (FACTOR_SETS[k] || FACTOR_SETS.IPCC).label, loc: mwh * fx, mkt: Math.max(0, mwh - g) * fx }; });
   const oMwh = other.reduce((a, x) => a + x.mwh, 0), oGreen = other.reduce((a, x) => a + x.green, 0), mainMwh = has(c.elec) ? Math.max(0, c.elec - oMwh) : null, mainGreen = Math.max(0, (c.green || 0) - oGreen);
   const s2loc = has(c.elec) ? mainMwh * elecF + other.reduce((a, x) => a + x.loc, 0) : null, s2mkt = has(c.elec) ? Math.max(0, mainMwh - mainGreen) * elecF + other.reduce((a, x) => a + x.mkt, 0) : null;
   const elecSites = has(c.elec) ? [{ country: (e.org || {}).country || 'Main country', mwh: mainMwh, green: Math.min(mainGreen, mainMwh), factor: elecF, set: set.label, loc: r2(mainMwh * elecF, 3), mkt: r2(Math.max(0, mainMwh - mainGreen) * elecF, 3) }]
     .concat(other.map((x) => ({ ...x, loc: r2(x.loc, 3), mkt: r2(x.mkt, 3) }))) : [];
-  const greenOver = has(c.green) && has(c.elec) && (mainGreen > mainMwh + 0.5 || (c.green || 0) > c.elec + 0.5);   // renewable claimed beyond the electricity it can cover
+  const greenOver = has(c.green) && has(c.elec) && (mainGreen > mainMwh + 0.5 || (c.green || 0) > c.elec + 0.5);
+  const otherOver = has(c.elec) && oMwh > c.elec + 0.5;   // other countries' electricity is part of the total bought, so it cannot be larger   // renewable claimed beyond the electricity it can cover
   const s3c = { purch: has(s3.purch) ? s3.purch * g('fPurch') : null, supplier: has(s3.supplierT) ? s3.supplierT : null, freight: kgT(s3.freight, g('fFreight')), landfill: has(s3.landfill) ? s3.landfill * g('fLandfill') : null, recycled: has(s3.recycled) ? s3.recycled * g('fRecycled') : null,
     air: kgT(s3.air, g('fAir')), car: kgT(s3.car, g('fCar')), hotel: kgT(s3.hotel, g('fHotel')), commute: kgT(s3.commute, g('fCommute')), water: kgT(s3.water, g('fWater')) };
   const sum = (o) => Object.values(o).reduce((a, v) => a + (v || 0), 0), anyOf = (o) => Object.values(o).some((v) => v != null);
@@ -582,7 +589,7 @@ function emissions(e) {
   return { s1: Object.fromEntries(Object.entries(s1).map(([k, v]) => [k, r2(v, 3)])), s1t: r2(S1, 3), s2loc: r2(s2loc, 3), s2mkt: r2(s2mkt, 3), s3: Object.fromEntries(Object.entries(s3c).map(([k, v]) => [k, r2(v, 3)])), s3t: r2(S3, 3), total: r2(total, 3), totalMkt: r2(totalM, 3), s12: r2(s12, 3), s12mkt: r2(s12m, 3),
     // both intensities are on Scope 1 and 2, location-based (said wherever they are shown)
     intensity: rev && s12 != null ? r2(s12 / rev, 2) : null, perFte: fte && s12 != null ? r2(s12 / fte, 2) : null, intensityBasis: 'Scope 1 and 2 (location-based)', bench: bench || null, vsBench: rev && bench && s12 != null ? r2((s12 / rev / bench - 1) * 100, 1) : null, energy, elecFactor: elecF, set: c.fset || 'IPCC', setLabel: set.label,
-    elecSites, greenOver, baseBasis: basis, vsBaseLoc: chg(s12), vsBaseMkt: chg(s12m), vsBase: chg(basis === 'Market-based' ? s12m : s12), vsBaseTotal: chg(total), cars: total == null ? null : r2(total / 4.6, 1) };
+    elecSites, greenOver, otherOver, baseBasis: basis, vsBaseLoc: chg(s12), vsBaseMkt: chg(s12m), vsBase: chg(basis === 'Market-based' ? s12m : s12), vsBaseTotal: chg(total), cars: total == null ? null : r2(total / 4.6, 1) };
 }
 const yes = (v) => v === 'Yes' || v === 'Certified' || v === 'Validated' || v === 'Integrated' || v === 'Formal' || v === 'Deployed' || v === 'Formal and published';
 const part = (v) => v === 'Partly' || v === 'Committed' || v === 'Working towards it' || v === 'Basic' || v === 'Manual';
@@ -822,7 +829,7 @@ function keyFigures(em, e) { const c = e.carbon || {}, k = e.climate || {}, f = 
     intensity: { 'tCO2e per $M revenue (Scope 1 and 2, location-based)': em.intensity, 'tCO2e per employee (Scope 1 and 2, location-based)': em.perFte },
     target_progress: target || (k.tgtPct != null ? 'Target recorded, but a base year, base-year emissions or target year is missing: do not say the target is on track' : undefined),
     scope3_target: k.tgtS3Pct != null ? k.tgtS3Pct + '% by ' + (k.tgtS3Year || '[to confirm: year]') : 'None: a science-based or net-zero target that covers only Scope 1 and 2 is not complete when Scope 3 is significant; say so',
-    warnings: [em.greenOver ? 'The renewable electricity recorded is more than the electricity bought: check the data' : ''].filter(Boolean) };
+    warnings: [em.greenOver ? 'The renewable electricity recorded is more than the electricity bought: check the data' : '', em.otherOver ? 'The electricity bought in other countries is more than the total electricity bought (it should be included in it): check the data' : ''].filter(Boolean) };
 }
 // 🧾 assurance as recorded: never "obtained" until a provider has issued a statement
 function assuranceOf(o) { const lvl = o.assurance || 'None yet', st = o.assureStatus || (o.assurer ? '' : lvl !== 'None yet' ? 'Planned (provider to be appointed)' : 'Not started');
