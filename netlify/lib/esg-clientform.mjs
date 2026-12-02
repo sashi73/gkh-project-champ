@@ -101,13 +101,14 @@ export async function email(eid, id, body, by, origin) {
     (due ? '<p style="margin:0 0 14px;background:#fff6e0;border:1px solid #f1d58a;border-radius:8px;padding:10px 12px"><b>Please submit by ' + escH(fmtDue(due)) + '.</b></p>' : '') +
     '<p style="margin:0 0 6px;font-size:13px;color:#5d6f69">If the button does not work, copy this address into your browser:<br>' + escH(url) + '</p><p style="font-size:13px;color:#5d6f69">This link is private to ' + escH(org) + '. Anyone with it can fill in the form, so share it only with colleagues who are helping.</p></div>';
   const text = msg.split('{link}').join(url) + '\n\nOpen the ESG data form: ' + url + (due ? '\n\nPlease submit by ' + fmtDue(due) + '.' : '') + '\n\nThis link is private to ' + org + '. Share it only with colleagues who are helping.';
-  const sent = await sendEmail({ to: to.join(','), subject, html, text });
+  // ✉ manual: the person sends it from their own email app (no Resend needed); Champ only gives the final text, with the link in it
+  const sent = body.manual ? { ok: true } : await sendEmail({ to: to.join(','), subject, html, text });
   if (!sent || !sent.ok) { if (nh) await kv.del('cftok:' + nh).catch(() => {}); }
   if (!sent || !sent.ok) return { error: (sent && sent.reason) || 'The email could not be sent', code: sent && sent.skipped ? 400 : 502, notSetUp: !!(sent && sent.skipped) };
   let out = null, oldTok = null;
-  await kv.update('cform:' + eid, (x) => { x = x || { list: [] }; const q = x.list.find((y) => y.id === id); if (q && nh) { oldTok = q.tok; q.tok = nh; } if (q) { q.emails = (q.emails || []).concat([{ at: Date.now(), to: to.join(', '), by: str(by, 80), kind: body.kind === 'reminder' ? 'reminder' : 'request', subject }]).slice(-30); if (due) q.due = due; if (!q.email) q.email = to.join(', '); out = q; } return x; }, { list: [] });
+  await kv.update('cform:' + eid, (x) => { x = x || { list: [] }; const q = x.list.find((y) => y.id === id); if (q && nh) { oldTok = q.tok; q.tok = nh; } if (q) { q.emails = (q.emails || []).concat([{ at: Date.now(), to: to.join(', '), by: str(by, 80), kind: body.kind === 'reminder' ? 'reminder' : 'request', subject, manual: !!body.manual }]).slice(-30); if (due) q.due = due; if (!q.email) q.email = to.join(', '); out = q; } return x; }, { list: [] });
   if (oldTok && oldTok !== nh) await kv.del('cftok:' + oldTok).catch(() => {});
-  return { request: out ? pub(out) : null, sent: to.length, token: tok };
+  return { request: out ? pub(out) : null, sent: to.length, token: tok, manual: !!body.manual, to: to.join(','), subject, text };
 }
 // ↩ put back the value the console had before the client's answer replaced it
 export async function restore(eid, id, idx, by) {
