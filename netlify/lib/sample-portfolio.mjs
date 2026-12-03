@@ -75,12 +75,13 @@ export const COMPANIES = [
   { name: 'Harbourline Data Centres Pte Ltd', year: 'FY2026', industry: 'Data Centres', country: 'Singapore', currency: 'SGD',
     patch: {
       org: { reg: '201812345K (sample)', from: '2025-04-01', to: '2026-03-31', revenue: 420, employees: 640, listing: 'Not listed', boundary: 'Operational control',
-        entities: 'Harbourline Data Centres: three data centres in Singapore (52 MW IT load) and one in Johor, Malaysia (24 MW).', assurance: 'Reasonable assurance', assurer: 'To be appointed',
+        entities: 'Harbourline Data Centres: three data centres in Singapore (52 MW IT load) and one in Johor, Malaysia (24 MW).', assurance: 'Reasonable assurance', assureStatus: 'Planned (provider to be appointed)', assurer: '',
+        address: '1 Harbourfront Avenue, #10-01, Singapore 098632', website: 'www.harbourline.example', phone: '+65 6000 0000', contact: 'Head of Sustainability', contactRole: 'Sustainability team', contactEmail: 'sustainability@harbourline.example',
         about: 'A colocation and hyperscale data-centre operator in Singapore and Johor. (Sample data.)' },
-      carbon: { fset: 'SG_EMA', diesel: 210000, petrol: 8000, lpg: 0, gas: 0, refrig: 950, refGwp: 2088, elec: 612000, green: 168000, baseYear: 'FY2024', baseT: 268000 },
-      scope3: { purch: 160000, freight: 820000, landfill: 140, recycled: 610, air: 980000, car: 210000, hotel: 1300, commute: 2400000, water: 640000 },
+      carbon: { fset: 'SG_EMA', diesel: 210000, petrol: 8000, lpg: 0, gas: 0, refrig: 950, refGwp: 2088, elec: 612000, green: 168000, elecOther: 'Malaysia (Johor) · 193,000 · 40,000', baseYear: 'FY2024', baseT: 335000, baseTMkt: 253000, baseBasis: 'Location-based' },   // base year on the same method as this year (Johor on the Malaysian grid)
+      scope3: { purch: 160000, capex: 45000, freight: 820000, landfill: 140, recycled: 610, air: 980000, car: 210000, hotel: 1300, commute: 2400000, water: 640000 },
       resources: { renewPct: 27, waterWd: 640000, waterStress: 'No', wasteT: 750, hazT: 22, divertPct: 81, iso14001: 'Certified', envFines: 0, biodiv: 'No' },
-      climate: { tgtPct: 50, tgtYear: '2030', netZero: '2040', sbti: 'Validated', scenario: 'Yes', transition: 'Yes', carbonPrice: 45, boardClimate: 'Yes', climatePay: 'Yes',
+      climate: { tgtPct: 50, tgtYear: '2030', tgtS3Pct: 25, tgtS3Year: '2030', netZero: '2040', sbti: 'Committed', scenario: 'Yes', finEffects: 'Partly', transition: 'Yes', carbonPrice: 45, boardClimate: 'Yes', climatePay: 'Yes',
         risks: 'Rising Singapore carbon tax (S$45 a tonne from 2026) · transition · high\nHeat and humidity raising cooling energy · physical · high\nGrid supply limits on new capacity · transition · medium\nWater scarcity in Johor · physical · medium',
         opps: 'Green power purchase agreements and imported renewable electricity\nLiquid cooling for AI workloads\nHeat reuse for nearby buildings', offsets: 0 },
       workforce: { fte: 640, under18: 0, a18: 300, a41: 270, a55: 70, women: 160, mgmt: 74, womenMgmt: 19, hires: 120, leavers: 74, injuries: 3, deaths: 0, ltifr: 0.8, hours: 1300000, safetyTrain: 100, trainHrs: 38, payGap: 8.1, bargain: 0 },
@@ -95,7 +96,7 @@ export const COMPANIES = [
       achieve: [
         { pillar: 'C', area: 'Energy efficiency', what: 'Liquid cooling and hot-aisle containment in Halls 3 and 4', result: 'Power usage effectiveness improved across Singapore', metric: 'Power usage effectiveness (PUE)', prev: 1.42, now: 1.33, unit: 'PUE', better: 'lower', status: 'Done', when: 'September 2025' },
         { pillar: 'C', area: 'Renewable energy', what: '10-year solar power purchase agreement signed in Johor', metric: 'Renewable electricity', prev: 18, now: 27, unit: '%', better: 'higher', status: 'Done', when: 'December 2025' },
-        { pillar: 'E', area: 'Water', what: 'NEWater for cooling towers at two sites', metric: 'Water usage effectiveness (WUE)', prev: 1.21, now: 1.05, unit: 'L per kWh', better: 'lower', status: 'Done' },
+        { pillar: 'E', area: 'Water', what: 'NEWater for cooling towers at two Singapore sites', metric: 'Water usage effectiveness (WUE)', prev: 1.21, now: 1.05, unit: 'L per kWh', better: 'lower', status: 'Done' },
         { pillar: 'S', area: 'Training and development', what: 'Data-centre technician apprenticeship with ITE: 28 apprentices', status: 'Done', when: 'January 2026' },
         { pillar: 'G', area: 'Certifications achieved', what: 'ISO 50001 energy management certification at all sites', status: 'Done', when: 'March 2026' },
         { pillar: 'G', area: 'Disclosure and assurance', what: 'First reasonable assurance of Scope 1 and 2', status: 'Under way' }] } }];
