@@ -340,10 +340,25 @@
     var w = window.open('', '_blank'); if (!w) { say('Please allow pop-ups for this site, and I will open the checklist to save as PDF.'); return; }
     var L = sorted(a), rows = L.map(function (x) { return '<tr class="' + x.c + '"><td>☐</td><td><b>' + COL[x.c][0] + '</b></td><td><b>' + esc(x.label) + '</b><br><small>' + esc(x.kind) + '</small></td><td>' + esc(x.msg) + '</td><td>' + esc(x.owner || 'Not assigned') + '<br><small>' + esc(x.areaName || '') + '</small></td><td>' + dmy(x.due) + '</td></tr>'; }).join('');
     w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(fname(a, 'pdf').replace(/\.pdf$/, '')) + '</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px/1.45 system-ui,sans-serif;color:#1B2A3A}h1{font-size:20px;margin:0 0 2px}p.m{color:#5B6B7E;margin:0 0 12px}table{width:100%;border-collapse:collapse}th{text-align:left;background:#1D4F85;color:#fff;padding:6px}td{border-bottom:1px solid #D7E3F0;padding:6px;vertical-align:top}tr.R td:nth-child(2){background:#F8D7D5}tr.A td:nth-child(2){background:#FDEFC8}tr.G td:nth-child(2){background:#DDF2E3}small{color:#5B6B7E}</style></head><body>' +
+      '<div class="bar"><button type="button" id="bPdf">⬇ Download PDF</button><button type="button" id="bXl">⬇ Download Excel</button><button type="button" id="bPr">🖨 Print</button><span id="bMsg"></span></div>' +
       '<h1>🌍 Bumi\'s audit checklist: ' + esc(a.org || 'ESG report') + (a.year ? ' ' + esc(a.year) : '') + '</h1><p class="m">Every figure checked against the Sustainability Vault · ' + esc(new Date(a.at).toLocaleDateString('en-AU')) + ' · ' + L.length + ' to fix' + (a.lead ? ' · Lead consultant: ' + esc(a.lead.name) : '') + ' · GKH Project Champ</p>' +
       (L.length ? '<table><thead><tr><th></th><th>Priority</th><th>Figure</th><th>What to do</th><th>Responsible</th><th>Due</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>Nothing to fix: every figure is backed by evidence.</p>') +
-      '<script>setTimeout(function(){print()},300)<\/script></body></html>');
+      '</body></html>');
     w.document.close();
+    var st = w.document.createElement('style'); st.textContent = '.bar{position:sticky;top:0;display:flex;gap:8px;align-items:center;padding:8px 0 10px;background:#fff;z-index:2}.bar button{font:600 13px system-ui,sans-serif;padding:8px 14px;border-radius:8px;border:1px solid #1D4F85;background:#fff;color:#1D4F85;cursor:pointer}.bar button:first-child{background:#1D4F85;color:#fff}#bMsg{color:#5B6B7E;font-size:12px}@media print{.bar{display:none}}'; w.document.head.appendChild(st);
+    var msg = function (t) { var m = w.document.getElementById('bMsg'); if (m) m.textContent = t; };
+    w.document.getElementById('bPr').onclick = function () { w.focus(); w.print(); };
+    w.document.getElementById('bXl').onclick = function () { excel(a); };
+    // ⬇ a real PDF file, straight to Downloads (no print preview): the same checklist as a branded table
+    w.document.getElementById('bPdf').onclick = function () {
+      if (!M.studio || !M.studio.pdf) return msg('Reload Champ to download the PDF; Print → Save as PDF works meanwhile.');
+      msg('Making the PDF…'); var b = this; b.disabled = true;
+      var D = { title: a.org || 'ESG report', kicker: 'Bumi\'s audit checklist', subtitle: (a.year ? a.year + ' · ' : '') + 'Every figure checked against the Sustainability Vault', short: 'Audit checklist', footer: 'Bumi\'s audit checklist · ' + (a.org || ''), fileBase: fname(a, 'pdf').replace(/\.pdf$/, ''), lang: 'en', noCover: true,
+        chapters: [{ no: 1, title: 'Audit checklist', kicker: 'Bumi', blocks: [{ t: 'p', text: 'Checked ' + new Date(a.at).toLocaleDateString('en-AU') + '. ' + L.length + ' to fix.' + (a.lead ? ' Lead consultant: ' + a.lead.name + '.' : '') },
+          L.length ? { t: 'table', head: ['Priority', 'Figure', 'What to do', 'Responsible', 'Due'], widths: [0.8, 1.4, 3.6, 1.4, 0.8], size: 7, rows: L.map(function (x) { return [{ t: COL[x.c][0], b: true }, { t: x.label + (x.kind ? ' (' + x.kind + ')' : ''), b: true }, x.msg, (x.owner || 'Not assigned') + (x.areaName ? ', ' + x.areaName : ''), dmy(x.due)]; }) } : { t: 'p', text: 'Nothing to fix: every figure is backed by evidence.' }] }] };
+      M.studio.pdf(D).then(function (r) { var x = document.createElement('a'); x.href = URL.createObjectURL(r.blob); x.download = r.name; document.body.appendChild(x); x.click(); setTimeout(function () { URL.revokeObjectURL(x.href); x.remove(); }, 1500); b.disabled = false; msg('⬇ Saved to your Downloads: ' + r.name); },
+        function (e) { b.disabled = false; msg('The PDF could not be made (' + e.message + '). Use Print → Save as PDF.'); });
+    };
   }
   function hide() {
     var el = S.el; if (!el) return; S.el = null; S.typing = 0; stopVoice(); document.body.classList.remove('bumi-on');
