@@ -1926,3 +1926,6 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 /* ❓ the vault's measure explanations */
 .sv-q{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:4px;padding:0;border-radius:50%;border:1px solid var(--line,#cfd8d4);background:#fff;color:var(--teal,#0f9f8f);font:700 11px/1 inherit;cursor:pointer;vertical-align:1px}.sv-q[aria-expanded=true]{background:var(--teal,#0f9f8f);color:#fff;border-color:transparent}
 .sv-grid tr.sv-help td{background:rgba(15,159,143,.06);font-size:12.5px;line-height:1.5;padding:8px 12px;color:var(--ink,#1d2b27);white-space:normal}
+/* 🔗 a flagged statement's way to its field, and the field it lands on */
+.esg-fixln{display:inline-block;margin:2px 0 0 6px;font-size:12px;font-weight:600;color:var(--teal,#0f7a5c);text-decoration:none}.esg-fixln:hover{text-decoration:underline}
+.esg-fixhere{outline:3px solid #f5b83d;outline-offset:3px;border-radius:8px;transition:outline-color .4s}

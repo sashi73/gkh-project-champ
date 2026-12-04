@@ -180,8 +180,10 @@
   function mergeMeta(ent) { return api('esgGet', { id: ent.id }).then(function (d) { ent.docs = d.entity.docs; ent.log = d.entity.log; ent.insights = d.entity.insights; DOCS[ent.id] = Object.assign(DOCS[ent.id] || {}, d.docs || {}); }); }
   function entityPage(id, tab) {
     var known = {}; GROUPS.forEach(function (g) { g[2].forEach(function (t) { known[t[0]] = 1; }); });
+    var fq = String(tab || '').split('?'), want = (fq[1] || '').match(/(?:^|&)f=([^&]+)/); tab = fq[0];   // "board?f=board.meetings": open the tab at that field
     V.tab = known[tab] ? tab : 'overview';
-    var go = function () { draw(); };
+    var go = function () { draw(); if (want) setTimeout(function () { var p = decodeURIComponent(want[1]).split('.'), el = document.getElementById('ef-' + p[0] + '-' + p[1]);
+      if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); var box = el.closest('label') || el; box.classList.add('esg-fixhere'); setTimeout(function () { box.classList.remove('esg-fixhere'); }, 4000); try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }, 250); };
     if (V.e && V.id === id) { go(); return Promise.resolve(); }
     view().innerHTML = '<div class="empty">Loading the report…</div>';
     // a save still running for this report finishes first, so the form is loaded with the saved revision
@@ -1233,6 +1235,22 @@
     return B.length ? '<div class="esg-gaps" role="status" style="margin:10px 0;border-color:#e9a3a0;background:#fdf0ef"><b>🚦 Not ready for public release.</b> Documents carry DRAFT on every page until these are cleared:<ul style="margin:6px 0 0">' + B.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (fixed ? '<small class="muted">Champ already corrected ' + fixed + ' thing' + (fixed === 1 ? '' : 's') + ' itself (labels, repeated sentences, part letters).</small>' : '') + '</div>'
       : '<div class="esg-chk ok" role="status">🚦 <b>Ready for public release:</b> nothing left to confirm, no open checks, and the text matches the current data.</div>';
   }
+  // 🔗 where a flagged statement is fixed: the tab by the part of the report it comes from, the field by the words it is about
+  var FIXTAB = [[/contact|about_report|boundary|organisation|profile|basis_of/, 'org'], [/material/, 'material'], [/achiev|year_in_review|highlight/, 'achieve'],
+    [/scope_?3|value_chain|supplier_emis/, 'scope3'], [/ghg|emission|scope|inventory|methodolog|carbon_footprint|intensity/, 'carbon'], [/energy|water|waste|biodivers|resource|circular|pollut/, 'resources'],
+    [/climate|transition|scenario|target|net_?zero|resilien|physical|roadmap/, 'climate'], [/avoid/, 'avoid'], [/credit|offset/, 'credits'], [/pric|cbam|tax/, 'pricing'],
+    [/safety|workforce|people|employ|divers|training|wellbeing|health|talent|labour_practice/, 'workforce'], [/right|slavery|child|indigen|labour/, 'rights'], [/community|supplier|procure|customer|product/, 'community'],
+    [/board|governance|committee|director|remuner|oversight|leadership/, 'board'], [/ethic|corrupt|whistle|risk|complian|privacy|cyber|data_|tax_|lobby|conduct/, 'ethics'], [/certif|iso|assurance|standard/, 'certs']];
+  function whereFix(x) {
+    var key = String(x.key || '').toLowerCase(), tab = null; FIXTAB.some(function (r) { if (r[0].test(key)) { tab = r[1]; return true; } return false; });
+    if (!tab && x.key === 'contact') tab = 'org'; if (!tab) return null;
+    var name = ''; GROUPS.forEach(function (g) { g[2].forEach(function (t) { if (t[0] === tab) name = t[1]; }); });
+    var sec = (SC.sections || []).filter(function (z) { return z.id === tab; })[0], best = null;
+    if (sec) { var STOP = /^(about|report|reporting|number|details|year|this|that|with|from|their|which|confirm|data)$/, ws = function (t) { return (String(t).toLowerCase().match(/[a-z]{4,}/g) || []).filter(function (w) { return !STOP.test(w); }); };
+      var qw = ws(String(x.quote || '').replace(/\[to confirm:?/i, '')), kw = ws(key.replace(/_/g, ' '));   // the words of what is missing count twice those of the part's name
+      sec.fields.forEach(function (f) { var lw = String(f[1]).toLowerCase(), hit = function (w) { return lw.indexOf(w.slice(0, 6)) >= 0; }, sc = 2 * qw.filter(hit).length + kw.filter(hit).length; if (sc && (!best || sc > best.sc)) best = { sc: sc, f: tab + '.' + f[0], label: f[1] }; }); }
+    return { tab: tab, name: name, f: best && best.f, label: best && best.label };
+  }
   // 🔎 the sources check: statements the data does not back, to fix or confirm before publishing
   function checksBox(N) {
     if (!N || !N.checks) return '';
@@ -1240,7 +1258,9 @@
     var nm = function (k) { return k.replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); }, gaps = N.checks.filter(function (x) { return x.by === 'gap'; }).length;
     return '<details class="esg-chk" open><summary>🔎 <b>' + N.checks.length + ' statement' + (N.checks.length === 1 ? '' : 's') + ' to check before you publish</b>' + (gaps ? ' · ' + gaps + ' marked [to confirm]' : '') + '</summary>' +
       '<p class="muted" style="font-size:12.5px;margin:6px 0">These sentences say something your data does not show. Add the data (then write it again), or edit the sentence in the Word file before publishing.</p><ol>' +
-      N.checks.map(function (x) { return '<li><span class="pill' + (x.by === 'gap' ? ' t-amber' : x.by === 'rule' ? ' t-red' : '') + '">' + esc(nm(x.key)) + '</span> “' + esc(x.quote) + '”<small class="muted">' + esc(x.why) + '</small></li>'; }).join('') + '</ol></details>';
+      N.checks.map(function (x) { var w = whereFix(x);
+        return '<li><span class="pill' + (x.by === 'gap' ? ' t-amber' : x.by === 'rule' ? ' t-red' : '') + '">' + esc(nm(x.key)) + '</span> “' + esc(x.quote) + '”<small class="muted">' + esc(x.why) + '</small>' +
+          (w ? '<a class="esg-fixln" href="#esg/' + esc(V.id) + '/' + w.tab + (w.f ? '?f=' + encodeURIComponent(w.f) : '') + '">→ Fix it in ' + esc(w.name) + (w.label ? ' › ' + esc(w.label) : '') + '</a>' : '') + '</li>'; }).join('') + '</ol></details>';
   }
   var STATEMENT_TOC = ['Message from leadership', 'About this statement', 'Governance and strategy', 'Material topics', 'Contribution to the UN SDGs', 'Environment and climate', 'Social', 'Governance performance', 'Avoided emissions', 'Targets and outlook', 'Content index'];
   var REPORT_TOC = ['Part 1 Introduction and strategy: message from the CEO, about this report, our organisation, strategy, the 17 UN SDGs, stakeholders, materiality', 'Part 2 Governance: structure and oversight, ethics and integrity, risk management, cyber, privacy and tax',
@@ -1794,5 +1814,5 @@
 
   M.addView('esg', 'ESG & Sustainability', function (parts) { return parts[0] ? entityPage(parts[0], parts[1]) : listPage(); }, 'esg');
   M.esgReadSheet = readSheet;   // the CSV and Excel reader, also used by the Sustainability vault
-  M.esg = { closingPrep: closingPrep, closing: function (id) { return CLOSE[id]; }, enrich: enrich, loadProg: loadProg, trend: TREND, loadSdg: loadSdg, reportDoc: reportDoc, statementDoc: statementDoc, state: function () { return V; } };   // for tests
+  M.esg = { whereFix: whereFix, closingPrep: closingPrep, closing: function (id) { return CLOSE[id]; }, enrich: enrich, loadProg: loadProg, trend: TREND, loadSdg: loadSdg, reportDoc: reportDoc, statementDoc: statementDoc, state: function () { return V; } };   // for tests
 })();
