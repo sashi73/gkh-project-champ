@@ -1520,6 +1520,11 @@
       rows: rows.map(function (x) { var g0 = { t: x.goal, b: true, img: sdgIcon(x.n), imgH: small ? 11 : 13 }; return small ? [g0, x.text || '', x.metric || ''] : [g0, { t: x.rel || '–', center: true, rag: rg(x.rel) }, x.text || '', x.metric || '']; }), widths: small ? [1.9, 3.1, 1.6] : [1.9, 0.8, 3.1, 1.5], size: 7.2, noTr: nl,
       note: 'The UN Sustainable Development Goals (2030 Agenda). Relevance and contribution are the organisation\'s own assessment; measures are the figures reported in this document.' };
   }
+  // 📛 file names: "Coral Sky Airways ESG Report 2026 (English)", "Coral Sky Airways Sustainability Statement 2026 (English)"
+  function docName(o, kind, lang) {
+    var L = (window.ChampI18n && window.ChampI18n.langs) || [], code = lang || 'en', nm = (L.filter(function (x) { return x[0] === code; })[0] || [code, code === 'en' ? 'English' : code])[1], yr = (String(o.year || '').match(/(19|20)\d{2}/) || [''])[0];
+    return ([o.name || 'Organisation', kind, yr].filter(Boolean).join(' ') + ' (' + nm + ')').replace(/[\\/:*?"<>|]+/g, '').slice(0, 120);
+  }
   function statementDoc(N, lang, lim) {
     var X = F(), S = (N && N.sections) || {}, nl = N && N.lang === lang, n = 0, today = new Date().toISOString().slice(0, 10);
     var T = function (text, fb) { var v = text || fb; return v ? { t: 'p', text: v, noTr: !!text && nl } : null; };
@@ -1546,7 +1551,7 @@
     return { lang: lang, flow: true, cover: 'band', kicker: 'Sustainability statement', title: X.o.name || 'Sustainability statement', subtitle: [X.o.year, X.o.industry].filter(Boolean).join(' · '), short: 'Sustainability statement',
       headRight: [(X.o.year || '') + draftMark(N), 'Issued ' + dt(today)], footer: 'Sustainability statement · ' + (X.o.name || '').slice(0, 70),
       stats: [{ v: nf(X.em.s12), l: 'tCO2e Scope 1 and 2 (location-based)' }, { v: nf(X.em.total), l: 'tCO2e Scope 1, 2 and 3' }, { v: X.c.soc.womenPct != null ? X.c.soc.womenPct + '%' : '–', l: 'Women in workforce' }, { v: X.c.readiness + '%', l: 'Report readiness' }],
-      chapters: C, fileBase: ((X.o.name || 'Organisation') + '-Sustainability-Statement-' + (X.o.year || '') + (lang && lang !== 'en' ? '-' + lang : '')).replace(/[^\w.-]+/g, '-') };
+      chapters: C, fileBase: docName(X.o, 'Sustainability Statement', lang) };
   }
   function reportDoc(N, lang) {
     var X = F(), S = (N && N.sections) || {}, nl = N && N.lang === lang, n = 0, today = new Date().toISOString().slice(0, 10), em = X.em, c = X.c;
@@ -1560,7 +1565,7 @@
       headRight: [(X.o.year || '') + draftMark(N), X.o.reg || ''], footer: 'ESG report ' + (X.o.year || '') + ' · ' + (X.o.name || '').slice(0, 70),
       meta: [['Organisation', X.o.name || ''], ['Reporting period', X.o.from && X.o.to ? dt(X.o.from) + ' to ' + dt(X.o.to) : X.o.year || ''], ['Industry', X.o.industry || ''], ['Boundary', X.o.boundary || ''], ['Assurance', X.asText], ['Standards', (X.e.std || []).map(stdShort).join(', ')]],
       stats: [{ v: nf(em.s12), l: 'tCO2e Scope 1 and 2 (location-based)' }, { v: nf(em.total), l: 'tCO2e Scope 1, 2 and 3' }, { v: c.soc.womenPct != null ? c.soc.womenPct + '%' : '–', l: 'Women in the workforce' }, { v: (X.e.workforce || {}).ltifr != null ? String(X.e.workforce.ltifr) : '–', l: 'Lost time injury frequency rate' }], chapters: [],
-      fileBase: ((X.o.name || 'Organisation') + '-ESG-Report-' + (X.o.year || '') + (lang && lang !== 'en' ? '-' + lang : '')).replace(/[^\w.-]+/g, '-') };
+      fileBase: docName(X.o, 'ESG Report', lang) };
     var C = D.chapters;
     C.push(part(1, 'Introduction and strategy', 'Who we are, how this report is prepared, what matters most and where we are heading.', [['01', 'Message from the CEO'], ['02', 'About this report'], ['03', 'Our organisation'], ['04', 'Sustainability strategy'], ['05', 'Stakeholder engagement'], ['06', 'Materiality']]));
     C.push(ch('Message from the CEO', 'Leadership', [{ t: 'stats', items: D.stats }, T(S.ceo_message, miss)], 'Our year in sustainability'));
