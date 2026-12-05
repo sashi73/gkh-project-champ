@@ -1248,6 +1248,14 @@ try {
           await pg.goto(BASE + '/admin/#esg/' + eid + '/' + wf[1].tab + '?f=' + wf[1].f); await pg.waitForTimeout(1500); const lands = await pg.evaluate(() => { const a = document.activeElement; return a && a.id; });
           ok('ESGFixLinks', '🔗 each statement to check links to where it is fixed (the tab, and the field by its words), and the link opens the report at that field',
             wf[0].tab === 'board' && wf[1].tab === 'org' && /contact/i.test(wf[1].label || '') && wf[2].tab === 'ethics' && lands === 'ef-' + wf[1].f.replace('.', '-'), JSON.stringify([wf, lands])); }
+        // 🇲🇾 NSRF: ticked for a report whose main country is Malaysia (new, or changed to Malaysia), once; unticking it then stays
+        { const my = (await api('esgCreate', { name: 'NSRF Test Sdn Bhd', year: 'FY2026', country: 'Malaysia' })).j.entity, sg = (await api('esgCreate', { name: 'NSRF Move Pte Ltd', year: 'FY2026', country: 'Singapore' })).j.entity;
+          const sg1 = (await api('esgSave', { id: sg.id, rev: sg.rev, patch: { org: { ...sg.org, country: 'Malaysia' } } })).j.entity, sg2 = (await api('esgSave', { id: sg.id, rev: sg1.rev, patch: { std: sg1.std.filter((x) => x !== 'NSRF') } })).j.entity;
+          const sg3 = (await api('esgSave', { id: sg.id, rev: sg2.rev, patch: { org: { ...sg2.org, reg: '123' } } })).j.entity, stds = (await api('esgSchema', {})).j;
+          const nsrfStd = ((stds.standards || stds.STANDARDS || []).find ? (stds.standards || []).find((x) => x.id === 'NSRF') : null);
+          ok('ESGNsrf', '🇲🇾 Malaysia\'s NSRF is its own standard (groups, reliefs, assurance): ticked for a report whose main country is Malaysia, new or changed to Malaysia, and a later untick is kept',
+            my.std.includes('NSRF') && !sg.std.includes('NSRF') && sg1.std.includes('NSRF') && !sg2.std.includes('NSRF') && !sg3.std.includes('NSRF') && (sg1.log || []).some((l) => /NSRF added/.test(l.what)) && (!stds.standards || (nsrfStd && /Group 3/.test(nsrfStd.note))),
+            JSON.stringify([my.std, sg.std, sg1.std, sg2.std, sg3.std, (sg1.log || [])[0], nsrfStd && nsrfStd.name])); }
         // ⚖️ report accuracy, from reviewers' findings: each basis against its own base year, Johor on the Malaysian grid, Scope 3 Cat 2 and 3, no "provided by To be appointed",
         //  Singapore credits capped at 5%, repeated sentences removed, scenario analysis not overclaimed, no self-scores in the public report
         { const EE = await import(SITE + '/netlify/lib/esg.mjs'), SP = await import(SITE + '/netlify/lib/sample-portfolio.mjs'), h = SP.COMPANIES.find((x) => /Harbourline/.test(x.name)), he = { ...h.patch, org: { ...h.patch.org, name: h.name, year: h.year, industry: h.industry, country: h.country } }, hc = EE.compute(he);

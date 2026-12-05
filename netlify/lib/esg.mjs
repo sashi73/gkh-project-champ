@@ -1,4 +1,6 @@
 import { COUNTRIES, CURRENCIES, COUNTRY_STD, GLOBAL_STD, OWN_ISSB_CODES, countryOf, stdFor, rightsScope } from './countries.mjs';
+// 🇲🇾 Malaysia's NSRF: who reports from when
+export const NSRF_GROUPS = ['Group 1: Main Market, market cap RM2 billion or more (from 2025)', 'Group 2: other Main Market issuers (from 2026)', 'Group 3: ACE Market, or non-listed with revenue of RM2 billion or more (from 2027)', 'Not in scope (reporting voluntarily)'];
 // GKH Project Champ: 🌿 ESG & Sustainability reporting (one menu item: Environment · Social · Governance · Reporting).
 // A reporting entity is one organisation for one reporting year. Its data is entered in the E, S and G tabs, scored here,
 // mapped to the reporting standards it chooses (AASB S1/S2, IFRS S1/S2, ESRS/CSRD, GRI, TCFD, SASB, CDP, Bursa Malaysia and more),
@@ -32,7 +34,8 @@ export const STANDARDS = [
   { id: 'TCFD', group: 'Global baseline (ISSB)', short: 'TCFD', name: 'TCFD Recommendations', region: 'Global', kind: 'Framework', note: 'Governance, strategy, risk management, metrics and targets. Now carried by IFRS S2, which fully supersedes it.' },
   { id: 'SASB', group: 'Global baseline (ISSB)', short: 'SASB', name: 'SASB Standards (industry-based)', region: 'Global (ISSB)', kind: 'Industry metrics', note: 'Industry-specific metrics, maintained by the ISSB and referenced by IFRS S1.' },
   { id: 'CDP', group: 'Investors, finance and ratings', short: 'CDP', name: 'CDP Climate Change, Water Security and Forests', region: 'Global', kind: 'Disclosure system', note: 'Investor and supply-chain questionnaire, aligned with IFRS S2.' },
-  { id: 'BURSA', group: 'Jurisdictions', short: 'Bursa', name: 'Bursa Malaysia Sustainability Reporting and the NSRF', region: 'Malaysia', kind: 'Mandatory (listed)', note: 'Main Market Listing Requirements sustainability statement with common indicators; under the National Sustainability Reporting Framework the ISSB standards apply to Group 1 from 2025, Group 2 from 2026 and Group 3 (ACE Market, large non-listed) from 2027.' },
+  { id: 'NSRF', group: 'Jurisdictions', short: 'NSRF', name: 'National Sustainability Reporting Framework (NSRF), Malaysia', region: 'Malaysia', kind: 'Mandatory (phased)', note: 'Issued on 24 September 2024 by the Advisory Committee on Sustainability Reporting, chaired by the Securities Commission: the ISSB standards (IFRS S1 and S2) as Malaysia\'s baseline. Group 1 (Main Market, market capitalisation RM2 billion or more) from 2025, Group 2 (other Main Market) from 2026, Group 3 (ACE Market and large non-listed companies with revenue of RM2 billion or more) from 2027. Transition reliefs: climate first (two years for Groups 1 and 2, three for Group 3) and Scope 3 later. Reasonable assurance of Scope 1 and 2 is planned, starting with Group 1; the assurance framework is still under consultation.' },
+  { id: 'BURSA', group: 'Jurisdictions', short: 'Bursa', name: 'Bursa Malaysia Sustainability Reporting', region: 'Malaysia', kind: 'Mandatory (listed)', note: 'The Main Market and ACE Market Listing Requirements: a sustainability statement in the annual report with Bursa\'s common sustainability indicators (anti-corruption, community, diversity, energy, health and safety, labour, supply chain, data privacy, water, waste, emissions). Climate reporting to the ISSB standards follows the NSRF.' },
   { id: 'GHGP', group: 'Climate targets and carbon accounting', short: 'GHG Protocol', name: 'GHG Protocol Corporate Standard and Scope 3 Standard', region: 'Global', kind: 'Method', note: 'How Scope 1, 2 and 3 emissions are counted; the method under IFRS S2, AASB S2, ESRS E1, GRI 305 and CDP.' },
   { id: 'ISO14064', group: 'Climate targets and carbon accounting', short: 'ISO 14064-1', name: 'ISO 14064-1 Greenhouse gases', region: 'Global', kind: 'Method', note: 'Organisation-level GHG inventory and verification.' },
   { id: 'NGER', group: 'Jurisdictions', short: 'NGER', name: 'NGER Scheme (National Greenhouse and Energy Reporting)', region: 'Australia', kind: 'Mandatory (thresholds)', note: 'Facility and corporate emissions and energy reporting above the thresholds; the NGA Factors are its emission factors.' },
@@ -108,7 +111,7 @@ export const SECTIONS = [
   { id: 'org', g: 'rep', title: 'Organisation and report', fields: [
     ['name', 'Organisation name', 't'], ['reg', 'Registration number', 't'], ['industry', 'Industry sector', 's', INDUSTRIES], ['country', 'Main country of operation', 't'],
     ['year', 'Reporting year', 't', null, 'e.g. FY2026'], ['from', 'Period start', 'd'], ['to', 'Period end', 'd'], ['currency', 'Currency', 's', CURRENCIES],
-    ['revenue', 'Revenue (millions)', 'n', 'M', 'For emissions intensity'], ['employees', 'Employees (headcount)', 'n'], ['listing', 'Listing', 's', ['Not listed', 'ASX', 'Bursa Malaysia Main Market', 'Bursa Malaysia ACE Market', 'SGX', 'NZX', 'EU regulated market', 'Other']],
+    ['revenue', 'Revenue (millions)', 'n', 'M', 'For emissions intensity'], ['employees', 'Employees (headcount)', 'n'], ['listing', 'Listing', 's', ['Not listed', 'ASX', 'Bursa Malaysia Main Market', 'Bursa Malaysia ACE Market', 'SGX', 'NZX', 'EU regulated market', 'Other']], ['nsrfGroup', 'NSRF group (Malaysia)', 's', NSRF_GROUPS, 'Decides when the ISSB standards apply under the National Sustainability Reporting Framework, and which transition reliefs are open'], ['nsrfRelief', 'NSRF transition reliefs used', 'l', '', 'For example: climate only for the first two years; Scope 3 from the third year; data from the last reporting period'],
     ['boundary', 'Consolidation approach', 's', ['Operational control', 'Financial control', 'Equity share']], ['entities', 'Entities and sites included', 'l'], ['assurance', 'External assurance', 's', ['None yet', 'Limited assurance', 'Reasonable assurance']],
     ['assureStatus', 'Assurance status', 's', ['Not started', 'Planned (provider to be appointed)', 'Under way', 'Completed (statement issued)']], ['assurer', 'Assurance provider', 't'], ['contact', 'Contact person', 't', null, 'Added to the stakeholder list as the Sponsor'], ['contactRole', 'Contact job title', 't'], ['contactEmail', 'Contact email', 't'], ['contactPhone', 'Contact phone', 't'], ['phone', 'Main phone', 't'], ['website', 'Website', 't'], ['address', 'Address', 'l', null, 'For the contact panel on the disclaimer page'], ['tagline', 'Tagline', 't', null, 'A short line for the back cover'], ['about', 'What the organisation does', 'l', null, 'Two or three sentences: products, services, markets']] },
   { id: 'carbon', g: 'env', title: 'Scope 1 and 2 emissions', fields: [
@@ -280,6 +283,10 @@ const DISC = [
   ['ESRS', 'ESRS E1-5', 'Energy consumption and mix', ['resources.energyMWh', 'resources.renewPct']], ['ESRS', 'ESRS E3', 'Water', ['resources.waterWd']], ['ESRS', 'ESRS E5-5', 'Resource outflows and waste', ['resources.wasteT']], ['ESRS', 'ESRS S1-6/9', 'Own workforce characteristics and diversity', ['workforce.fte', 'workforce.women']],
   ['ESRS', 'ESRS S1-14', 'Health and safety metrics', ['workforce.injuries', 'workforce.deaths', 'workforce.incidents']], ['ESRS', 'ESRS S1-16', 'Remuneration and gender pay gap', ['workforce.payGap']], ['ESRS', 'ESRS G1', 'Business conduct and anti-corruption', ['ethics.antiCorrupt', 'ethics.corruptCases']],
   ['TCFD', 'Governance', 'Board oversight and management role', ['climate.boardClimate']], ['TCFD', 'Strategy', 'Risks, opportunities, scenarios', ['climate.risks', 'climate.scenario']], ['TCFD', 'Risk management', 'Identifying and managing climate risk', ['ethics.erm']], ['TCFD', 'Metrics and targets', 'Scope 1, 2, 3 and targets', ['carbon.elec', 'climate.tgtPct']],
+  ['NSRF', 'Scope', 'Applicable group, first reporting year and the transition reliefs used', ['org.nsrfGroup', 'org.nsrfRelief']],
+  ['NSRF', 'Climate first', 'Climate-related disclosures to IFRS S2: governance, strategy, risk management, metrics and targets', ['climate.boardClimate', 'climate.scenario', 'climate.tgtPct', 'carbon.elec']],
+  ['NSRF', 'Scope 3', 'Scope 3 emissions (after the relief years)', ['scope3.purch', 'scope3.excluded']],
+  ['NSRF', 'Assurance', 'Assurance of Scope 1 and 2 emissions (planned under the NSRF; voluntary until it applies)', ['org.assurance', 'org.assureStatus']],
   ['BURSA', 'C1', 'Anti-corruption (training, operations assessed, incidents)', ['ethics.abcTrain', 'ethics.corruptCases']], ['BURSA', 'C2', 'Community and society investment', ['community.invest']], ['BURSA', 'C3', 'Diversity (gender, age) of employees and directors', ['workforce.women', 'workforce.a18', 'board.boardWomen']],
   ['BURSA', 'C4', 'Energy management', ['resources.energyMWh', 'carbon.elec']], ['BURSA', 'C5', 'Health and safety (fatalities, LTIR, training)', ['workforce.deaths', 'workforce.ltifr', 'workforce.safetyTrain']], ['BURSA', 'C6', 'Labour practices and standards (training, turnover, complaints)', ['workforce.trainHrs', 'workforce.leavers']],
   ['BURSA', 'C7', 'Supply chain management (local suppliers)', ['community.localPct']], ['BURSA', 'C8', 'Data privacy and security', ['community.privacyComplaints', 'ethics.breaches']], ['BURSA', 'C9', 'Water', ['resources.waterWd']], ['BURSA', 'C10', 'Waste management', ['resources.wasteT', 'resources.divertPct']], ['BURSA', 'C11', 'Emissions management (Scope 1, 2, 3)', ['carbon.diesel', 'carbon.elec', 'scope3.air']],
@@ -693,7 +700,12 @@ export function compute(e) {
 /* ---------------- 📂 storage ---------------- */
 const summary = (e, c) => ({ id: e.id, rev: e.rev || 0, name: (e.org || {}).name || 'Untitled', year: (e.org || {}).year || '', industry: (e.org || {}).industry || '', updated: e.updated || 0, esg: c ? c.esg : null, total: c ? c.em.total : null, std: e.std || [] });
 export async function list() { const i = (await kv.get('esg-index')) || { ents: {} }; return Object.values(i.ents || {}).sort((a, b) => (b.updated || 0) - (a.updated || 0)); }
-export async function get(id) { id = String(id || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24); return id ? kv.get('esg:' + id) : null; }
+export async function get(id) { id = String(id || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24); if (!id) return null; const e = await kv.get('esg:' + id);
+  if (e && isMY(e) && !e.nsrfAuto) { let out = e; await kv.update('esg:' + id, (cur) => { if (!cur) return cur; if (nsrfOnce(cur)) logIt(cur, 'Champ', 'Standards: NSRF added, as the main country of operation is Malaysia'); out = cur; return cur; }); return out; }
+  return e; }
+// 🇲🇾 a report whose main country is Malaysia has the NSRF ticked, once: after that, unticking it is the person's choice
+const isMY = (e) => { const c = countryOf((e.org || {}).country); return !!(c && c[1] === 'MY'); };
+function nsrfOnce(e) { if (!isMY(e) || e.nsrfAuto) return false; e.nsrfAuto = 1; if ((e.std || []).includes('NSRF')) return false; e.std = (e.std || []).concat('NSRF'); return true; }
 async function put(e) { await kv.set('esg:' + e.id, e); const c = compute(e); await kv.update('esg-index', (x) => { x.ents = x.ents || {}; x.ents[e.id] = summary(e, c); return x; }, () => ({ ents: {} })); return c; }
 const logIt = (e, by, what) => { e.log = [{ at: Date.now(), by: str(by, 60), what: str(what, 600) }].concat(e.log || []).slice(0, 200); };
 // the factor set for a country: its preset, else the first library set for it, else the IPCC defaults
@@ -706,7 +718,7 @@ export async function create(body, by) {
   if (!org.name) return { error: 'Give the organisation a name' };
   // the country brings its currency, its usual standards and its emission factors; the industry brings its usual material topics
   const cty = countryOf(org.country); if (cty) { org.country = cty[0]; if (!body.currency) org.currency = cty[2]; }   // the country's own spelling, so its factors are found
-  const e = { id: uid(), rev: 1, created: Date.now(), updated: Date.now(), by: str(by, 60), std: stdFor(org.country), mat: matFor(org.industry), avoid: [], credits: [], insights: {}, docs: [], log: [] };
+  const e = { id: uid(), rev: 1, created: Date.now(), updated: Date.now(), by: str(by, 60), std: stdFor(org.country), nsrfAuto: countryOf(org.country) && countryOf(org.country)[1] === 'MY' ? 1 : undefined, mat: matFor(org.industry), avoid: [], credits: [], insights: {}, docs: [], log: [] };
   SECTIONS.forEach((s) => { e[s.id] = s.id === 'org' ? org : {}; });
   e.carbon.fset = fsetFor(org.country);
   logIt(e, by, 'Reporting entity created: ' + org.name + (org.year ? ' ' + org.year : ''));
@@ -722,6 +734,7 @@ export async function save(id, body, by) {
     const x = structuredClone(cur), nx = clean({ ...x, ...(body.patch || {}) }), changed = [];
     SECTIONS.forEach((sec) => { const a = x[sec.id] || {}, b = nx[sec.id]; sec.fields.forEach(([k, label]) => { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) changed.push(sec.title + ': ' + label); }); x[sec.id] = b; });
     if (JSON.stringify(x.std || []) !== JSON.stringify(nx.std)) changed.push('Standards: ' + nx.std.join(', ')); x.std = nx.std;
+    if (nsrfOnce(x)) changed.push('Standards: NSRF added, as the main country of operation is Malaysia');
     if (JSON.stringify(x.brand || {}) !== JSON.stringify(nx.brand)) changed.push('Logo'); x.brand = nx.brand;
     if (JSON.stringify(x.matx || []) !== JSON.stringify(nx.matx)) changed.push('Own material topics: ' + nx.matx.map((t) => t.name).join(', ')); x.matx = nx.matx;
     if (JSON.stringify(x.mat || {}) !== JSON.stringify(nx.mat)) changed.push('Materiality ratings'); x.mat = nx.mat;
@@ -1300,8 +1313,8 @@ export async function lessonsReportGet(id) { return (await kv.get('esg-lessons-r
 export const CALENDAR = [
   { std: 'AASB_S2', when: '2026-07-01', what: 'AASB S2 Group 2 entities: first climate statements for years beginning on or after 1 July 2026' },
   { std: 'AASB_S2', when: '2027-07-01', what: 'AASB S2 Group 3 entities: first climate statements for years beginning on or after 1 July 2027' },
-  { std: 'BURSA', when: '2026-01-01', what: 'NSRF Group 2 (other Main Market issuers): IFRS S2 climate reporting from FY2026' },
-  { std: 'BURSA', when: '2027-01-01', what: 'NSRF Group 3 (ACE Market and large non-listed companies): ISSB reporting from FY2027' },
+  { std: 'NSRF', when: '2026-01-01', what: 'NSRF Group 2 (other Main Market issuers): IFRS S2 climate reporting for years from 1 January 2026' },
+  { std: 'NSRF', when: '2027-01-01', what: 'NSRF Group 1: full IFRS S1 and S2 with Scope 3 after the relief years; Group 3 (ACE Market and large non-listed) starts' },
   { std: 'ESRS', when: '2027-01-01', what: 'CSRD wave 2 (after Omnibus I): first reports for FY2027 under the revised ESRS' },
   { std: 'IFRS_S2', when: '2027-01-01', what: 'IFRS S2 amendments on GHG emissions (December 2025) take effect (earlier use allowed)' },
   { std: 'ECOVADIS', when: '2026-10-14', what: 'EcoVadis: 11 new standardised metrics linked to its key sustainability issues are asked in assessments from this date' },
