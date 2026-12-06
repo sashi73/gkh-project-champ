@@ -1640,6 +1640,7 @@
     $('#title').textContent = 'Project plan';
     var tabs = [['overview', '◎ Overview'], ['schedule', '▤ Gantt'], ['budget', '💰 Costing'], ['critical', '⚡ Critical path'], ['board', '📋 Backlog & Board'], ['bom', '🧱 BOM / BOQ']].concat([['stake', '👥 Stakeholders'], ['scope', '🎯 Scope'], ['raid', '🧩 RAID log'], ['risks', '⚠ Risks'], ['issues', '❗ Issues'], ['contracts', '📜 Contracts'], ['docs', '📁 Documents'], ['comms', '📞 Comms'], ['reports', '📊 Reports'], ['swms', '🦺 SWMS'], ['change', '🔁 Change control'], ['lessons', '📘 Lessons learned'], ['intel', '🧠 Ask AI'], ['esg', '🌿 ESG & carbon']]);
     var MODS = S.mods || {}; tabs = tabs.filter(function (t) { return MODS[t[0]] !== false; });   // GKH Project Champ: optional modules switched off
+    if ((M.me || {}).env) { tabs = tabs.filter(function (t) { return t[0] !== 'esg'; }); if (S.tab === 'esg') S.tab = 'overview'; }   // 🏢 no ESG in an environment
     if (!seesMoney()) { tabs = tabs.filter(function (t) { return ['budget', 'bom', 'contracts', 'reports'].indexOf(t[0]) < 0; }); if (['budget', 'bom', 'contracts', 'reports'].indexOf(S.tab) >= 0) S.tab = 'overview'; S.cols = 's'; }   // 💰 no money for this login
     if (MODS[S.tab] === false) S.tab = 'overview';
     var sub = !!(M.me && M.me.scope), hide = sub ? ' style="display:none"' : '';   // v91: a sub-contractor signed in to this project

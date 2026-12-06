@@ -5,6 +5,8 @@
 // so nobody can be locked out.
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { store, ADMIN } from './admin-lib.mjs';
+import * as JKV from './kv.mjs';
+import { envNow, ENV_ID, runIn } from './envctx.mjs';
 // accounts live in the private admin store (not the job store), so the Data explorer can never list them or their password hashes
 const kv = {
   async get(k) { const s = await store(ADMIN); return s.get(k, { type: 'json' }); },
@@ -60,6 +62,9 @@ export const ROLES = {
   'Site supervisor': { crm: 'view', projects: 'edit', accounts: 'none', stock: 'view', subbies: 'view', people: 'view', data: 'none', users: 'none' },
   Accounts: { crm: 'view', projects: 'view', accounts: 'edit', stock: 'view', subbies: 'view', people: 'view', data: 'view', users: 'none' },
   'Read only': { ...all('view'), users: 'none' },
+  // 🏢 the Environment Program Super User (EPSU): the super user of an environment of their own (made only by the super user).
+  //    Everything inside it, nothing outside: no ESG & Sustainability, no customers, and in Admin only Users & access and the activity log
+  EPSU: { ...all('edit'), crm: 'none' },
   Guest: { ...all('none'), crm: 'view', projects: 'view' },   // v88: for trying the console out
   'Sub-contractor': { ...all('none'), projects: 'edit' },   // v91: a subbie: only their own project(s), nothing else
   Custom: null };
@@ -153,7 +158,7 @@ export function tempPassword() {   // easy to read out: no 0/O, 1/l
 // ---------- users ----------
 const cleanMods = (m, role) => { const base = ROLES[role] || null, o = {}; for (const k of MOD_KEYS) { const v = (m || {})[k]; o[k] = LEVELS.includes(v) ? v : base ? base[k] : 'none'; } return o; };
 const summary = (u) => ({ id: u.id, personId: u.personId, name: u.name, username: u.username, email: u.email, role: u.role, programs: u.role === 'Program manager' ? (u.programs || []) : undefined, mods: u.mods, active: u.active, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0, created: u.created,
-  kind: u.kind || 'person', subId: u.subId || '', projects: u.projects || [], projAll: !!u.projAll, mustChange2: !!u.mustChange, upgraded: !!u.upgraded, by: u.by || '' });
+  kind: u.kind || 'person', env: u.env || '', subId: u.subId || '', projects: u.projects || [], projAll: !!u.projAll, mustChange2: !!u.mustChange, upgraded: !!u.upgraded, by: u.by || '' });
 // v91: a sub-contractor login: Projects only (view or edit), and only the projects it was given
 const subMods = (lv) => ({ ...all('none'), projects: lv === 'view' ? 'view' : 'edit' });
 // v97: "Sign in with Google" (test site): anyone with a verified Google account gets View on every module, nothing in Users & access
@@ -162,7 +167,7 @@ export async function googleUser(email, name, by) {
   email = str(email, 160).toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return null;
   const hit = (await list()).find((x) => x.kind === 'google' && x.username === email);
   if (hit) { const u = await get(hit.id); if (!u || !u.active) return u ? { disabled: true } : null; u.lastLogin = Date.now(); if (name) u.name = str(name, 100); await put(u); return u; }
-  if ((await list()).some((x) => x.username === email)) return { clash: true };   // a staff login already uses this email: they sign in with their password
+  if (await taken(email)) return { clash: true };   // a staff login already uses this email: they sign in with their password
   const n = await kv.update('user-seq', (x) => ({ n: ((x && x.n) || 0) + 1 }), () => ({ n: 0 }));
   const u = { id: 'U-' + String(n.n).padStart(3, '0'), kind: 'google', personId: '', name: str(name, 100) || email, email, username: email, role: 'Read only', mods: { ...GOOGLE_MODS }, active: true, mustChange: false,
     ver: 1, created: Date.now(), lastLogin: Date.now(), by: str(by, 60) || 'Google sign-in' };
@@ -189,38 +194,92 @@ export function scopeCheck(ctx, action, body) {
   return SCOPE_FREE.has(a) ? { ok: true } : no;
 }
 // 🗺 a Program manager's reach: their programs (by id) and every project in them (cached a few seconds)
-let PGC = { at: 0, progs: null, jobs: null };
+const PGCS = {};   // 🏢 one cache per environment, so a warm server never answers one environment from another's lists
+const pgc = () => (PGCS[envNow() || '-'] ||= { at: 0, progs: null, jobs: null });
 export async function pgmScope(ids) {
-  if (!PGC.progs || Date.now() - PGC.at > 8000) { const PG = await import('./programs.mjs'), J = await import('./jobs.mjs'); const [progs, jobs] = await Promise.all([PG.list(), J.all()]); PGC = { at: Date.now(), progs, jobs }; }
+  const PGC = pgc(); if (!PGC.progs || Date.now() - PGC.at > 8000) { const PG = await import('./programs.mjs'), J = await import('./jobs.mjs'); const [progs, jobs] = await Promise.all([PG.list(), J.all()]); Object.assign(PGC, { at: Date.now(), progs, jobs }); }
   const want = new Set(Array.isArray(ids) ? ids : []), mine = PGC.progs.filter((p) => want.has(p.id)), names = mine.map((p) => p.name), low = new Set(names.map((n) => n.toLowerCase()));
   return { kind: 'program', ids: mine.map((p) => p.id), names, cores: PGC.jobs.filter((j) => low.has(String(j.program || '').toLowerCase())).map((j) => j.core) };
 }
 // 📁 a Project manager's reach: the projects given to them, plus any project naming them as its manager; their programs are those projects' programs (to read)
 const nrm = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
 export async function pmScope(u) {
-  await pgmScope([]);
+  await pgmScope([]); const PGC = pgc();
   if (!PGC.mgr || Date.now() - (PGC.mgrAt || 0) > 8000) { const P = await import('./plan.mjs'); const plans = await P.list().catch(() => []); PGC.mgr = Object.fromEntries(plans.map((p) => [p.core, (p.charter || {}).manager || ''])); PGC.mgrAt = Date.now(); }
   const given = new Set(u.projects || []), me = nrm(u.name), cores = PGC.jobs.filter((j) => given.has(j.core) || (me && (nrm(j.manager) === me || nrm(PGC.mgr[j.core]) === me))).map((j) => j.core);
   const progLow = new Set(PGC.jobs.filter((j) => cores.includes(j.core)).map((j) => String(j.program || '').toLowerCase())), mine = PGC.progs.filter((p) => progLow.has(p.name.toLowerCase()));
   return { kind: 'project', ids: mine.map((p) => p.id), names: mine.map((p) => p.name), cores };
 }
 export async function addProject(uid, core) { const u = await get(uid); if (!u || !core) return; u.projects = [...new Set([...(u.projects || []), core])]; await put(u); pgmFlush(); }
-export const pgmFlush = () => { PGC.at = 0; PGC.mgrAt = 0; };
+export const pgmFlush = () => { const PGC = pgc(); PGC.at = 0; PGC.mgrAt = 0; };
 export async function addProgram(uid, pid) { const u = await get(uid); if (!u || !pid) return; u.programs = [...new Set([...(u.programs || []), pid])]; await put(u); pgmFlush(); }
 async function index() { return (await kv.get('user-index')) || { users: {} }; }
-export async function list() { const i = await index(); return Object.values(i.users || {}).map((u) => ({ ...u, role: normRole(u.role) })).sort((a, b) => (a.name.toLowerCase() > b.name.toLowerCase() ? 1 : -1)); }
-export async function get(id) { const u = /^U-\d{3,5}$/.test(id || '') ? await kv.get('user:' + id) : null; if (u) u.role = normRole(u.role); return u; }
-async function put(u) { await kv.set('user:' + u.id, u); await kv.update('user-index', (x) => { x.users = x.users || {}; x.users[u.id] = summary(u); return x; }, () => ({ users: {} })); return u; }
+// 🏢 the logins of the environment this request runs in (the super user's own team when none): a login in another environment is not there
+const here = (u) => (u.env || '') === envNow();
+export async function list() { return (await rawList()).filter(here); }
+export async function rawList() { const i = await index(); return Object.values(i.users || {}).map((u) => ({ ...u, role: normRole(u.role) })).sort((a, b) => (a.name.toLowerCase() > b.name.toLowerCase() ? 1 : -1)); }
+export async function rawGet(id) { const u = /^U-\d{3,5}$/.test(id || '') ? await kv.get('user:' + id) : null; if (u) u.role = normRole(u.role); return u; }
+export async function get(id) { const u = await rawGet(id); return u && here(u) ? u : null; }
+const taken = async (username, exceptId) => (await rawList()).find((x) => x.id !== exceptId && (x.username === username || (x.email || '').toLowerCase() === username));   // usernames are one list for the whole site
+async function put(u) { if (!('env' in u) && envNow()) u.env = envNow(); await kv.set('user:' + u.id, u); await kv.update('user-index', (x) => { x.users = x.users || {}; x.users[u.id] = summary(u); return x; }, () => ({ users: {} })); return u; }
 
 // the signed-in user's access (or null when the login no longer works: disabled, password reset, removed from People)
 // 🔒 money is the CFO's: project managers and directors no longer see quotes, invoices or payments, whatever an older login says
 const finLock = (c) => (c && DELIVERY.includes(c.role) && c.mods ? { ...c, mods: { ...c.mods, accounts: 'none' } } : c);
-export async function context(session, ownerName, personOk) { return finLock(await context0(session, ownerName, personOk)); }
+export async function context(session, ownerName, personOk) { const c = finLock(await context0(session, ownerName, personOk)); if (c && envNow()) { c.env = envNow(); c.envName = ((await envGet(c.env)) || {}).name || c.env; } return c; }
+// ---------- 🏢 environments (EPSU) ----------
+// envs (admin store, shared): { list: [{ id: 'E-001', name, epsu: 'U-012', frozen, at, by, frozenAt }] }. Only the super user makes, freezes and restores them.
+export async function envList() { return ((await kv.get('envs')) || { list: [] }).list || []; }
+export async function envGet(id) { return ENV_ID.test(String(id || '')) ? (await envList()).find((e) => e.id === id) || null : null; }
+// which environment a request runs in: a login's own (an EPSU and the people they make), or the one the super user picked in the switcher
+export async function envFor(session) {
+  if (!session) return '';
+  if (!session.uid) { const e = await envGet(session.en); return e ? e.id : ''; }
+  const u = await rawGet(session.uid); return (u && u.env) || '';
+}
+async function envSave(fn) { return (await kv.update('envs', (x) => { x = x || { list: [] }; x.list = x.list || []; fn(x.list); return x; }, () => ({ list: [] }))).list; }
+export async function envCreate(f, by) {
+  const name = str(f.name, 100), email = str(f.email, 160).toLowerCase(), who = str(f.epsuName, 100) || email;
+  if (!name) return { error: 'Name the environment (the organisation or program it is for).' };
+  if ((await envList()).some((e) => e.name.toLowerCase() === name.toLowerCase())) return { error: 'There is already an environment called ' + name + '.' };
+  if (!EMAIL.test(email)) return { error: 'Type the EPSU\'s email address (it is their username).' };
+  if (await taken(email)) return { error: email + ' already has a login.' };
+  const bad = pwProblem(f.password); if (bad) return { error: bad };
+  const n = await kv.update('env-seq', (x) => ({ n: ((x && x.n) || 0) + 1 }), () => ({ n: 0 })), id = 'E-' + String(n.n).padStart(3, '0');
+  const un = await kv.update('user-seq', (x) => ({ n: ((x && x.n) || 0) + 1 }), () => ({ n: 0 }));
+  const u = { id: 'U-' + String(un.n).padStart(3, '0'), kind: 'email', personId: '', name: who, email, username: email, role: 'EPSU', mods: cleanMods(ROLES.EPSU, 'EPSU'), projects: [], projAll: true, env: id,
+    active: true, mustChange: f.mustChange !== false, ver: 1, created: Date.now(), by: str(by, 60), ...hashPw(f.password) };
+  await put(u);
+  await envSave((L) => L.push({ id, name, epsu: u.id, epsuName: who, epsuEmail: email, frozen: false, at: Date.now(), by: str(by, 60) }));
+  return { env: await envGet(id), user: summary(u) };
+}
+// ❄ revoke = freeze: every login in it stops working at once (their sessions end), the data stays; restore turns them back on
+export async function envFreeze(id, frozen, by) {
+  const e = await envGet(id); if (!e) return { error: 'No such environment.' };
+  await envSave((L) => { const x = L.find((y) => y.id === id); if (x) Object.assign(x, { frozen: !!frozen, frozenAt: frozen ? Date.now() : 0, frozenBy: frozen ? str(by, 60) : '' }); });
+  return { env: await envGet(id) };
+}
+export async function epsuReset(uid) { const u = await rawGet(uid); if (!u || u.role !== 'EPSU') return { error: 'The EPSU login is missing.' }; const temp = tempPassword(); Object.assign(u, hashPw(temp)); u.mustChange = true; u.ver = (u.ver || 0) + 1; u.active = true; await kv.set('user:' + u.id, u); await kv.update('user-index', (x) => { x.users = x.users || {}; x.users[u.id] = summary(u); return x; }, () => ({ users: {} })); return { temp, user: summary(u) }; }
+export async function envCounts() { const L = await rawList(), c = {}; L.forEach((u) => { if (u.env) c[u.env] = (c[u.env] || 0) + 1; }); return c; }
+// 👥 teams: named groups of the logins in this environment (kept in the environment's own store)
+export async function teamList() { return ((await JKV.get('teams')) || { list: [] }).list || []; }
+export async function teamSave(f, by) {
+  const name = str(f.name, 80); if (!name) return { error: 'Name the team.' };
+  const mine = new Set((await list()).map((u) => u.id)), members = [...new Set((Array.isArray(f.members) ? f.members : []).map((x) => str(x, 10)))].filter((x) => mine.has(x)).slice(0, 200);
+  const id = /^T-[a-z0-9]{4,16}$/.test(f.id || '') ? f.id : 'T-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const next = await JKV.update('teams', (x) => { x = x || { list: [] }; x.list = (x.list || []).filter((t) => t.id !== id); if (x.list.some((t) => t.name.toLowerCase() === name.toLowerCase())) { x.clash = 1; return x; } x.list.push({ id, name, about: str(f.about, 200), members, at: Date.now(), by: str(by, 60) }); x.list.sort((a, b) => (a.name.toLowerCase() > b.name.toLowerCase() ? 1 : -1)); delete x.clash; return x; }, () => ({ list: [] }));
+  if (next.clash) { await JKV.update('teams', (x) => { delete x.clash; return x; }); return { error: 'There is already a team called ' + name + '.' }; }
+  return { team: next.list.find((t) => t.id === id), teams: next.list };
+}
+export async function teamDelete(id) { const next = await JKV.update('teams', (x) => { x = x || { list: [] }; x.list = (x.list || []).filter((t) => t.id !== id); return x; }, () => ({ list: [] })); return { teams: next.list }; }
 async function context0(session, ownerName, personOk) {
   if (!session) return null;
   if (!session.uid) return { owner: true, who: session.u, uid: '', role: 'Super user', mods: OWNER_MODS, name: process.env.OWNER_NAME || 'Sashi Sivam', email: String(process.env.OWNER_EMAIL || '').trim().toLowerCase() };   // OWNER_EMAIL (Netlify): the super user's email, so the plans know them by it
-  const u = await get(session.uid);
+  const u = await rawGet(session.uid);
   if (!u || !u.active || (u.ver || 0) !== (session.v || 0)) return null;
+  if ((u.env || '') !== envNow()) return null;   // 🏢 a login only ever works in its own environment
+  if (u.env) { const e = await envGet(u.env); if (!e || e.frozen) return null; }   // ❄ a frozen environment: nobody in it signs in
+  if (u.role === 'EPSU') { if (!u.env) return null; return { owner: true, epsu: true, who: u.username, uid: u.id, role: 'EPSU', mods: OWNER_MODS, name: u.name, mustChange: !!u.mustChange, personId: '', kind: 'email' }; }   // 🏢 the super user of their own environment
   if (personOk && !(await personOk(u.personId, u))) return null;
   if (u.kind === 'google' && u.upgraded && DELIVERY.includes(u.role)) { const g = await pmScope(u); return { owner: false, who: u.username, uid: u.id, role: u.role, mods: cleanMods(u.mods, u.role), name: u.name, mustChange: false, personId: '', kind: 'google', scope: g.cores, pgm: g }; }   // 📁 a Google delivery lead: their own projects, like any delivery lead
   if (u.kind === 'google' && u.upgraded && ROLES[u.role]) return { owner: false, who: u.username, uid: u.id, role: u.role, mods: cleanMods(u.mods, u.role), name: u.name, mustChange: false, personId: '', kind: 'google', scope: ALL_PROJECTS(u) ? null : (u.projects || []).slice() };   // ⬆ upgraded by the super user: signs in with Google, works with the role
@@ -244,10 +303,11 @@ export async function removeForPerson(personId) {
 }
 export async function login(username, password, personOk) {
   const name = str(username, 160).toLowerCase(); if (!name) return null;
-  const s = (await list()).find((x) => x.username === name || (x.email && x.email.toLowerCase() === name));
+  const s = (await rawList()).find((x) => x.username === name || (x.email && x.email.toLowerCase() === name));
   if (!s || !s.active) return null;
-  const u = await get(s.id); if (!u || !checkPw(u, password)) return null;
-  if (personOk && !(await personOk(u.personId, u))) return null;
+  const u = await rawGet(s.id); if (!u || !checkPw(u, password)) return null;
+  if (u.env) { const e = await envGet(u.env); if (!e || e.frozen) return { frozen: true }; }
+  if (personOk && u.role !== 'EPSU' && !(await runIn(u.env, () => personOk(u.personId, u)))) return null;   // 🏢 their People record is in their environment
   u.lastLogin = Date.now(); await put(u);
   return u;
 }
@@ -269,6 +329,9 @@ export async function userPost(action, body, { ctx, audit, person, sub, project,
     if (action !== 'userCreate' && !(await teamOk(action === 'userSave' ? (body.user || {}).id : body.id))) return out(403, { error: MY === PMO_TEAM ? 'You can look after the logins of the program managers, project managers, contractors and project personnel only.' : 'You can look after the contractor and project personnel logins only. Ask the super user.' });
     if (action === 'userSave' && !MY.includes((body.user || {}).role)) return out(403, { error: 'Only the super user can upgrade someone to project manager or director.' });
   }
+    // 🏢 an EPSU's own login is the super user's to change (from Users & access > Environments), not the EPSU's
+    if (['userSave', 'userSetPw', 'userReset', 'userDelete', 'userPrograms'].includes(action) && !(ctx.owner && !ctx.epsu && !ctx.env)) { const t = await get(str(action === 'userSave' ? (body.user || {}).id : body.id, 10)); if (t && t.role === 'EPSU') return out(403, { error: 'Only the super user can change an EPSU login.' }); }
+    if (action === 'userUpgrade' && ctx.env) return out(403, { error: 'Google sign-ins are not used in an environment.' });
   switch (action) {
     case 'userList': return out(200, { users: ctx.scope ? (await list()).filter((u) => u.id === ctx.uid || (TEAM_ROLES.includes(u.role) && (u.projects || []).some((c) => ctx.scope.includes(c)))) : await list(), mods: MODS.map((m) => ({ key: m[0], name: m[1], about: m[2] })), roles: ROLE_KEYS.map((r) => ({ name: r, mods: ROLES[r] })), pick: ctx.owner ? PICK_ROLES : team ? MY : [], levels: LEVELS, super: ctx.owner ? ctx.who : '', superName: process.env.OWNER_NAME || 'Sashi Sivam', team });
     case 'userPrograms': {   // 🗺 the programs a Program manager runs (from People or Users & access): they see those programs and nothing else
@@ -296,7 +359,7 @@ export async function userPost(action, body, { ctx, audit, person, sub, project,
     case 'userCreate': {   // the super user: email, name, a password they choose, the role; permissions come next (userSave)
       const f = body.user || {}, email = str(f.email, 160).toLowerCase(), name = str(f.name, 100) || email;
       if (!EMAIL.test(email)) return out(400, { error: 'Type their email address (it is their username).' });
-      if ((await list()).some((x) => x.username === email || (x.email || '').toLowerCase() === email)) return out(400, { error: email + ' already has a login.' });
+      if (await taken(email)) return out(400, { error: email + ' already has a login.' });
       const bad = pwProblem(f.password); if (bad) return out(400, { error: bad });
       const role = (ctx.owner ? PICK_ROLES : MY).includes(f.role) && f.role !== 'Custom' ? f.role : 'Project personnel';
       if (ONE_ROLE.includes(role)) { const t = await ceoTaken('', role); if (t) return out(400, { error: t }); }
@@ -350,7 +413,7 @@ export async function userPost(action, body, { ctx, audit, person, sub, project,
         if (!projects.length) return out(400, { error: 'Give them at least one project.' });
         const username = str(f.username || sc.email || (old && old.username), 160).toLowerCase();
         if (!/^[a-z0-9._@+-]{3,160}$/.test(username)) return out(400, { error: 'The username can use letters, numbers and . _ @ + - (at least 3). Add an email to the subbie, or type a username.' });
-        const clash = (await list()).find((x) => x.id !== id && (x.username === username || (x.subId && x.subId === sc.id)));
+        const clash = (await list()).find((x) => x.id !== id && x.subId && x.subId === sc.id) || (await taken(username, id));
         if (clash) return out(400, { error: clash.subId === sc.id ? sc.business + ' already has a login (' + clash.username + ').' : 'That username is taken.' });
         const mods = subMods(f.level || (old && old.mods && old.mods.projects));
         const u = { ...(old || {}), kind: 'subbie', subId: sc.id, personId: '', name: sc.contact ? sc.contact + ' (' + sc.business + ')' : sc.business, email: sc.email || '', username, role: 'Sub-contractor', mods, projects, active: f.active !== false, by: ctx.who, updated: Date.now() };
@@ -370,9 +433,9 @@ export async function userPost(action, body, { ctx, audit, person, sub, project,
       if (p.archived || p.status === 'Inactive') return out(400, { error: p.name + ' is not active in People.' });
       const username = str(f.username || p.email || (old && old.username), 160).toLowerCase();
       if (!/^[a-z0-9._@+-]{3,160}$/.test(username)) return out(400, { error: 'The username can use letters, numbers and . _ @ + - (at least 3)' });
-      const clash = (await list()).find((x) => x.id !== id && (x.username === username || x.personId === p.id));
+      const clash = (await list()).find((x) => x.id !== id && x.personId === p.id) || (await taken(username, id));
       if (clash) return out(400, { error: clash.personId === p.id ? p.name + ' already has a login (' + clash.username + ').' : 'That username is taken.' });
-      const role = ROLE_KEYS.includes(f.role) && f.role !== 'Sub-contractor' ? f.role : 'Read only';
+      const role = ROLE_KEYS.includes(f.role) && f.role !== 'Sub-contractor' && f.role !== 'EPSU' ? f.role : 'Read only';
       const mods = cleanMods(role === 'Custom' ? f.mods : ROLES[role], role);
       if (ctx.uid && id === ctx.uid && (mods.users !== 'edit' || f.active === false)) return out(400, { error: 'You can\'t take away your own access to Users & access.' });
       const u = { ...(old || {}), personId: p.id, name: p.name, email: p.email || '', username, role, mods, active: f.active !== false, by: ctx.who, updated: Date.now() };

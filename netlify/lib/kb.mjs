@@ -6,6 +6,7 @@
 //   kb:index      { docs: [{ id, name, title, credit, pages, chunks, chars, on, at, by }] }
 //   kb:doc:<id>   { chunks: [{ page, text }] }
 import * as kv from './kv.mjs';
+import { envNow } from './envctx.mjs';
 import { chunks as cut, vectors, cos } from './docingest.mjs';
 
 const str = (s, max = 300) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
@@ -55,11 +56,11 @@ export async function remove(id) {
 }
 async function load() {
   const idx = (await kv.get('kb:index').catch(() => null)) || { docs: [] }, v = idx.v || 0;
-  if (cache && cache.v === v) return cache;
+  if (cache && cache.v === v && cache.env === envNow()) return cache;   // 🏢 never another environment's knowledge base
   const docs = (idx.docs || []).filter((d) => d.on);
   const list = [];
   for (const d of docs) { const x = await kv.get('kb:doc:' + d.id).catch(() => null); ((x && x.chunks) || []).forEach((c) => list.push({ doc: d, page: c.page, text: c.text })); }
-  cache = { v, list, vec: list.length ? vectors(list) : null };
+  cache = { v, env: envNow(), list, vec: list.length ? vectors(list) : null };
   return cache;
 }
 // the class material closest to a question: [{ title, credit, slides: [n], text }], at most maxChars of text

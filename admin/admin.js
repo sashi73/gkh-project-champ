@@ -95,8 +95,29 @@
     $('#who').textContent = me.name || me.user; $('#who').title = (me.owner ? 'Super user' : me.role) + ' · click to change your password';
     var r = $('#whoRole'); if (r) r.textContent = me.owner ? '⭐ Super user' : me.role;
     document.body.classList.toggle('is-owner', !!me.owner);
+    envAccess(me);
     document.body.classList.toggle('is-subbie', !!me.scope);   // v91: a sub-contractor signed in to their project
   }
+  // 🏢 an environment (EPSU): no ESG & Sustainability, no customers, no People pages, and in Admin only Users & access and the activity log
+  var ENV_HIDE = ['cso', 'esg', 'svault', 'esgq', 'people', 'peoplecal', 'peoplework', 'enquiries', 'visitors', 'knowledge', 'data', 'builds', 'dashboard', 'jobs', 'customers', 'new', 'reminders', 'wonderbird', 'inventory', 'suppliers', 'subs', 'subscomp', 'payroll', 'leave', 'quotes', 'invoices', 'expenses', 'accounts'];
+  function envAccess(me) {
+    if (me.env) {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (a) { if (ENV_HIDE.indexOf(a.getAttribute('data-nav')) >= 0) a.hidden = true; });
+      Array.prototype.forEach.call(document.querySelectorAll('.side-nav .side-h'), function (h) { var n = h.nextElementSibling, any = false; while (n && !n.classList.contains('side-h')) { if (n.matches('[data-nav],[data-today]') && !n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; });
+    }
+    var r = $('#whoRole'); if (r) r.textContent = me.epsu ? '🏢 EPSU · ' + (me.envName || me.env) : me.owner && me.env ? '⭐ Super user · in ' + (me.envName || me.env) : r.textContent;
+    document.body.classList.toggle('in-env', !!me.env);
+    var chip = $('#envChip'); if (!chip) { var top = document.querySelector('header.top'); if (top) { chip = document.createElement('span'); chip.id = 'envChip'; chip.className = 'env-chip'; top.insertBefore(chip, top.querySelector('.top-search')); } }
+    if (chip) { chip.hidden = !me.env; chip.textContent = me.env ? '🏢 ' + (me.envName || me.env) : ''; chip.title = me.env ? 'You are working in the environment ' + (me.envName || me.env) + ' (' + me.env + '): nothing outside it shows here.' : ''; }
+    // the super user's switcher: GKH or any environment
+    var sw = $('#envSwitch');
+    if (me.envs && me.envs.length) {
+      if (!sw) { sw = document.createElement('select'); sw.id = 'envSwitch'; sw.className = 'env-switch'; sw.setAttribute('aria-label', 'Environment'); sw.title = 'Which environment you are working in'; var foot = document.querySelector('.side-foot'); if (foot) foot.parentNode.insertBefore(sw, foot); sw.onchange = function () { envSwitch(sw.value); }; }
+      sw.innerHTML = '<option value="">🌐 GKH</option>' + me.envs.map(function (e) { return '<option value="' + esc(e.id) + '">🏢 ' + esc(e.name) + (e.frozen ? ' (frozen)' : '') + '</option>'; }).join('');
+      sw.value = me.env || '';
+    } else if (sw) sw.remove();
+  }
+  function envSwitch(id) { api('envSwitch', { env: id || '' }).then(function () { try { sessionStorage.removeItem('champToday'); } catch (e) {} location.hash = '#programs'; location.reload(); }).catch(fail); }
   function firstPage() { var me0 = window.MBS && window.MBS.me; if (me0 && me0.scope) return 'portfolio'; if (me0 && me0.role === 'CEO') return 'ceo'; if (me0 && me0.role === 'PMO Director') return 'pmo'; if (me0 && me0.role === 'Program manager') return 'pgm'; if (me0 && me0.role === 'CFO') return 'finance';   // 💵 the CFO starts on Finance   // 👔 the CEO starts on the CEO view   // a contractor or project personnel: their projects only
     var order = [['programs', 'projects'], ['dashboard', 'crm'], ['quotes', 'accounts'], ['subs', 'subbies'], ['people', 'people'], ['sql/ask', 'data'], ['users', 'users']];
     for (var i = 0; i < order.length; i++) if (allowed(order[i][1], 'view')) return order[i][0]; return 'portfolio'; }
@@ -619,7 +640,7 @@ try {
   var jobExtras = [];
   window.MBS = {
     api: api, esc: esc, money: money, gst: gst, date: date, day: day, chip: chip, toast: toast, fail: fail, modal: modal, closeModal: closeModal,
-    confirmBox: confirmBox, route: route, $: $, view: function () { return view; }, API: API,
+    confirmBox: confirmBox, route: route, $: $, view: function () { return view; }, API: API, envSwitch: envSwitch,
     foreign: function (t) { return FOREIGN.test(String(t || '')); },
     addView: function (name, title, fn, navKey) { VIEWS[name] = fn; TITLES[name] = title; if (navKey) NAVKEY[name] = navKey; },
     allowed: allowed, me: null,

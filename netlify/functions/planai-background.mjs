@@ -1,4 +1,5 @@
 import { langCtx } from '../lib/ai.mjs';
+import { runIn } from '../lib/envctx.mjs';
 // MBS Console: "✨ Ask AI to build the plan", and (v38) "✨ Fit to finish-by". A Netlify background function (name ends in -background):
 // the browser gets an immediate 202, the AI can take up to a couple of minutes, and the result is saved in Blobs
 // as aiplan:<id>; the console asks for it with the "planAiStatus" action until it is ready.
@@ -19,7 +20,9 @@ import * as DOCI from '../lib/docingest.mjs';
 const ok = () => new Response('', { status: 202 });
 export default async (req) => {
   const lg = String(req.headers.get('x-champ-lang') || '').slice(0, 5).toLowerCase();   // 🌐 the console language: the AI writes in it
-  return langCtx.run(/^[a-z]{2}$/.test(lg) ? lg : 'en', () => run(req));
+  // 🏢 the job runs in the environment of whoever asked (envctx.mjs): it reads and writes that environment's data only
+  let envId = ''; try { await A.ensureSecret(); const ses = A.readSession(req); envId = ses ? await U.envFor(ses) : ''; } catch (e) { console.log('environment check failed: ' + e.message); }
+  return runIn(envId, () => langCtx.run(/^[a-z]{2}$/.test(lg) ? lg : 'en', () => run(req)));
 };
 async function run(req) {
   let id = '';
@@ -31,6 +34,9 @@ async function run(req) {
       if (!A.cronOk(req, [t, y])) return new Response('', { status: 403 });
       const W = await import('../lib/watch.mjs'), r = await W.sweep({ ai: true });
       await kv.set('watch:run', { at: Date.now(), by: 'schedule', briefs: r.briefs, counts: r.counts, alerts: (r.alerts || []).length }).catch(() => {});
+      for (const e of (await U.envList().catch(() => [])).filter((x) => !x.frozen)) {   // 🏢 each environment's projects, in that environment only
+        await runIn(e.id, async () => { const re = await W.sweep({ ai: true }).catch((x) => ({ error: x.message })); await kv.set('watch:run', { at: Date.now(), by: 'schedule', briefs: re.briefs, counts: re.counts, alerts: (re.alerts || []).length }).catch(() => {}); });
+      }
       return ok();
     }
     const session = A.readSession(req);
@@ -43,6 +49,7 @@ async function run(req) {
     if (id.length < 12) return new Response('', { status: 400 });
     const refuse = async (why) => { await kv.set('aiplan:' + id, { status: 'error', error: why, at: Date.now() }).catch(() => {}); return new Response('', { status: 403 }); };   // the browser polls: tell it why
     if (!U.allowsBg(ctx, body.mode)) return refuse('This login cannot change this project.');
+    if (ctx.env && /^(esg|sv|pesg)/i.test(String(body.mode || ''))) return refuse('ESG & Sustainability is not part of this environment.');   // 🏢
     // 💰 AI work that reads or writes money (costing, BOM, reports, the project plan document, change impacts, the watch, document reviews, the CEO's briefing):
     //    not for a login without money (contractors, project personnel ...)
     if (!U.seesMoney(ctx) && ['bom', 'cost', 'report', 'plandoc', 'charter', 'cr', 'fit', 'watch', 'watchAll', 'docAnalyse', 'docReview', 'ceoBrief', 'ceoAsk', 'vaultRedact', 'lessonsReport'].includes(body.mode)) { await kv.set('aiplan:' + id, { status: 'error', error: 'Cost and billing work is only for the project manager and the finance team.', at: Date.now() }); return ok(); }
