@@ -12,6 +12,7 @@ export const NSRF_GROUPS = ['Group 1: Main Market, market cap RM2 billion or mor
 // The design, the scoring rules, the standards list and the iteration log are kept in docs/ESG-REGISTRY.md.
 import * as kv from './kv.mjs';
 import * as LEARN from './learn.mjs';
+import * as BENCH from './bench.mjs';
 import { GOV_STANDARDS, GOV_DISC, GOV_THEMES, GOV_STATUS, GOV_CODES, GOV_BY_ISO, cleanGovReg, govPart, govCode } from './govcodes.mjs';
 export { GOV_THEMES, GOV_STATUS, GOV_CODES } from './govcodes.mjs';
 import { EF_LIBRARY } from './esg-factors.mjs';
@@ -1002,15 +1003,26 @@ export async function writeDoc(id, kind, lang, by) {
   tokens += checks.used || 0; checks.items = consistency(sections, F, e).concat(checks.items || []).slice(0, 80); rec0fix = fixed;
   const rec = { at: Date.now(), by: str(by, 60), kind, ver: 0, lang: L, tokens, cap: budget, parts: PARTS.length, checks: checks.items, fixed: rec0fix, toConfirm: Object.values(sections).reduce((a, v) => a + (JSON.stringify(v || '').match(/\[to confirm/gi) || []).length, 0), checkedBy: checks.by, partial: [lost.length ? lost.length + ' of ' + PARTS.length + ' parts could not be written in full: ' + lost.join('; ') : '', kept.length ? 'the AI could not rewrite ' + kept.join(', ') : '', cut ? cut + ' part' + (cut === 1 ? ' was' : 's were') + ' cut short by the token limit' : ''].filter(Boolean).join('; '), method: METHOD, std: e.std || [], rev: keptRev != null && keptRev < e.rev ? keptRev : e.rev, sections };   // text kept from an older version keeps the older data version, so the out-of-date warning shows
   // 🧠 an episode on Champ's learning trajectory: its automatic reward now, the person's 👍 / 👎 later
-  const ep = await LEARN.episode({ slot: kind, v: pol.v, rules: pol.rules, esg: e.id, kind, rev: e.rev, auto: LEARN.docReward(rec), checks: (rec.checks || []).length, toConfirm: rec.toConfirm, by }).catch(() => null);
+  // 📚 the report on the benchmark scorecard, against its peers among the best published reports; it is part of the reward
+  const bm = await benchOf(e, rec, PG).catch(() => null);
+  if (bm) rec.bench = { score: bm.score, median: bm.median, top: bm.top, group: bm.group, peers: bm.peers, gaps: bm.gaps.slice(0, 10) };
+  const ep = await LEARN.episode({ slot: kind, v: pol.v, rules: pol.rules, esg: e.id, kind, rev: e.rev, auto: bm ? 0.6 * LEARN.docReward(rec) + 0.4 * bm.score / 100 : LEARN.docReward(rec), checks: (rec.checks || []).length, toConfirm: rec.toConfirm, by }).catch(() => null);
   if (ep) rec.learn = { ep: ep.id, v: pol.vName, rules: pol.rules.length, reward: Math.round(100 * ep.r) };
   // the version is given out atomically, so two people writing at once get v2 and v3, not two v2s
   const saved = await kv.update('esgdoc:' + e.id + ':' + kind, (prev) => ({ ...rec, ver: ((prev && prev.ver) || 0) + 1 }), () => null), ver = saved.ver; rec.ver = ver;
   await kv.update('esg:' + e.id, (x) => { if (!x) return x; x.docs = [{ kind, ver, at: rec.at, by: rec.by, lang: L, tokens, std: rec.std, partial: rec.partial, rev: rec.rev }].concat(x.docs || []).sort((a, b) => (b.kind === a.kind ? b.ver - a.ver : b.at - a.at)).slice(0, 40); logIt(x, by, (kind === 'report' ? 'ESG report' : 'Sustainability statement') + ' narrative v' + ver + ' written by AI (' + tokens.toLocaleString('en-AU') + ' tokens)'); return x; }, () => null).catch(() => {});
   await usage(1, tokens);
   // 📝 the learning step: reasons given with 👍 / 👎 and findings the checks keep raising become rules for next time
-  await learnStep((rec.checks || []).map((c) => c.why || c.what || '').filter(Boolean)).catch(() => {});
+  await learnStep((rec.checks || []).map((c) => c.why || c.what || '').filter(Boolean).concat(((rec.bench || {}).gaps || []).filter((g) => g.writing && (g.leaders == null || g.leaders >= 50)).map((g) => 'Leading published reports show this and this report fell short: ' + g.practice))).catch(() => {});
   return rec;
+}
+export async function benchOf(e, doc, prog) {
+  const c = compute(e), own = BENCH.scoreOwn({ e, calc: c, cover: c.coverage, doc, prog: prog === undefined ? await progress(e).catch(() => null) : prog });
+  return BENCH.compare(own, (e.org || {}).industry, (e.org || {}).country);
+}
+export async function benchRead(id, text, file, by) {
+  const no = await aiReady(); if (no) return { error: no };
+  return BENCH.scoreReport(id, text, file, async (q) => { const r = await llmJson([{ role: 'system', content: q.system }, { role: 'user', content: JSON.stringify(q.user) }], { maxTokens: 4500, timeoutMs: 300000, temperature: 0.1 }).catch((err) => ({ error: err.message })); if (r.error) return { error: r.error }; await usage(1, r.used || 0); return { ...(r.data || {}), _used: r.used || 0 }; }, by);
 }
 export async function learnStep(findings) {
   return LEARN.distill(async (q) => { const r = await llmJson([{ role: 'system', content: q.system }, { role: 'user', content: JSON.stringify(q.user) }], { maxTokens: 900, timeoutMs: 90000, temperature: 0.2 }); await usage(1, r.used || 0); return r.data; }, findings);
