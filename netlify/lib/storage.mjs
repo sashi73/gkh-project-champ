@@ -18,6 +18,7 @@
 //   getMany(keys)     one query for many records (Blobs needs one request each)
 //   values(prefix)    every record whose key starts with prefix, in one query (Blobs: a listing, then one request each)
 import { env } from './shared.mjs';
+import { envNow, ENV_ID } from './envctx.mjs';
 
 export const usingPostgres = () => env('CHAMP_DB').trim().toLowerCase() === 'postgres';
 // the database as Blobs' second choice: the nightly backup, and reads when Blobs fails
@@ -35,10 +36,30 @@ export async function blobStore(name) {
   return getStore({ name, consistency: 'strong' });
 }
 
-export async function getStore({ name }) {
+async function getStore0(name) {
   if (usingPostgres()) return pgStore(name);
   const b = await blobStore(name);
   return dbSecond() ? withFallback(b, name) : b;
+}
+export async function getStore({ name }) {
+  const e = envNow();
+  return e && ENV_ID.test(e) ? envStore(name, e) : getStore0(name);
+}
+// 🏢 an environment's own stores (envctx.mjs): every key goes to "<store>-env-<id>", apart from the few that are shared by
+// everyone: the admin store keeps the logins (one list, so anyone can sign in), the list of environments, sessions, sign-in
+// limits and keys for the whole site; only its activity log is the environment's.
+const SHARED = { 'mbs-admin': (k) => k !== 'log' };
+export const envStoreName = (name, e) => name + '-env-' + String(e).toLowerCase();
+async function envStore(name, e) {
+  const own = SHARED[name] || (() => false), [base, mine] = await Promise.all([getStore0(name), getStore0(envStoreName(name, e))]);
+  const at = (k) => (own(String(k || '')) ? base : mine);
+  const w = {
+    name: envStoreName(name, e),
+    get: (k, o) => at(k).get(k, o), getWithMetadata: (k, o) => at(k).getWithMetadata(k, o), setJSON: (k, v, o) => at(k).setJSON(k, v, o), set: (k, v, o) => at(k).set(k, v, o), delete: (k) => at(k).delete(k),
+    list: (o = {}) => at(o.prefix || '').list(o) };
+  if (base.getMany && mine.getMany) w.getMany = async (keys) => { const out = new Array(keys.length), sh = [], ow = []; keys.forEach((k, i) => (own(k) ? sh : ow).push(i)); const [a, b] = await Promise.all([sh.length ? base.getMany(sh.map((i) => keys[i])) : [], ow.length ? mine.getMany(ow.map((i) => keys[i])) : []]); sh.forEach((i, j) => { out[i] = a[j]; }); ow.forEach((i, j) => { out[i] = b[j]; }); return out; };
+  if (base.values && mine.values) w.values = (p) => at(p || '').values(p);
+  return w;
 }
 // 🛟 Blobs, with the database as the emergency copy for reads: a read that fails in Blobs (not one that finds nothing) is read
 // from the database instead (the last nightly backup). Saves and deletes always go to Blobs, so the two never drift apart.

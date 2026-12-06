@@ -47,6 +47,11 @@ jobs:
         run: |
           set -o pipefail
           node tools/champ-quick.mjs . 2>&1 | tee champ-quick.log
+      - name: Environment leak test (EPSU environments never see each other or GKH, screens and AI)
+        shell: bash
+        run: |
+          set -o pipefail
+          node tools/env-leak-test.mjs . 2>&1 | tee -a champ-quick.log
       - name: Storage test (Blobs and Postgres give the same answers)
         shell: bash
         env:

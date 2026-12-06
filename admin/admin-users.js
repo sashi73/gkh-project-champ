@@ -23,6 +23,7 @@
     'Product Owner': { ic: '🎯', cls: 'pm', about: 'Owns the product backlog on the projects given to them (and any project naming them): priorities, Definition of Ready, sprint goals, the plan and its people, Ask AI & reports over them, and the billing of those projects (raises milestone invoices; internal projects have no billing). No other projects, customers or admin.' },
     Contractor: { ic: '🛠', cls: 'ct', about: 'Limited: Projects only, and only the projects you tick.' },
     'Project personnel': { ic: '👥', cls: 'pp', about: 'Limited: Projects and Ask AI, on all projects or only the ones you tick.' },
+    EPSU: { ic: '🏢', cls: 'ceo', about: 'Environment Program Super User: the super user of an environment of their own, made only by the GKH super user. Starts with a clean slate and sees nothing outside it.' },
     Custom: { ic: '⚙', cls: 'cu', about: 'You set each module yourself.' } };
   var LEADS = ['Project manager', 'Scrum Master', 'Product Owner'];   // 📁 the delivery leads: their own projects only
   var LVI = { none: 'No access', view: '👁 View', edit: '✎ Edit' };
@@ -36,7 +37,8 @@
   var lv = function (v) { return '<span class="us-lv ' + (v || 'none') + '" title="' + esc(LVI[v || 'none']) + '">' + (v === 'edit' ? '✎' : v === 'view' ? '👁' : '–') + '</span>'; };
   var pwBad = function (pw) { return pw.length < 10 ? 'Use at least 10 characters' : !/[a-z]/i.test(pw) || !/\d/.test(pw) ? 'Use letters and at least one number' : ''; };
 
-  function load() { return Promise.all([api('userList'), api('planList', {}).catch(function () { return { plans: [] }; })]).then(function (r) { S.data = r[0]; S.plans = r[1].plans || []; S.progs = (r[1].programs || []).filter(function (p) { return p.status !== 'closed'; }); }); }
+  var trueSuper = function () { var me = M.me || {}; return !!me.owner && !me.epsu; };   // 🏢 the GKH super user (never an EPSU): looks after the environments
+  function load() { return Promise.all([api('userList'), api('planList', {}).catch(function () { return { plans: [] }; }), trueSuper() ? api('envList').catch(function () { return { envs: [] }; }) : null, api('teamList').catch(function () { return { teams: [], users: [] }; })]).then(function (r) { S.data = r[0]; S.plans = r[1].plans || []; S.progs = (r[1].programs || []).filter(function (p) { return p.status !== 'closed'; }); S.envs = r[2] ? r[2].envs || [] : null; S.teams = r[3].teams || []; }); }
   function page() { return load().then(draw); }
   function projText(u) {
     if (u.kind === 'google' && !u.upgraded) return 'All (view only)';
@@ -54,11 +56,11 @@
   function draw() {
     var d = S.data, U = d.users, me = M.me || {};
     var count = function (r) { return U.filter(function (u) { return u.kind === 'google' && !u.upgraded ? r === 'g' : u.role === r; }).length; };
-    V().innerHTML = '<div class="row us-head"><div><h2 style="margin:0">🔐 Users &amp; access</h2><p class="muted" style="margin:2px 0 0;font-size:13px">' + (isSuper() ? 'You are the <b>super user</b>: you make each login with the person\'s email and a password you choose, set what they can use, and upgrade people (⬆).' : isTeam() ? 'You can add <b>contractors</b> and <b>project personnel</b> and look after their logins. Only the super user makes project managers and directors, and upgrades people.' : 'Who can sign in and what each person can use. Only the super user can change it.') + '</p></div><span class="sp"></span>' +
+    V().innerHTML = '<div class="row us-head"><div><h2 style="margin:0">🔐 Users &amp; access</h2><p class="muted" style="margin:2px 0 0;font-size:13px">' + (isSuper() && (M.me || {}).epsu ? 'You are the <b>EPSU</b> of <b>' + esc((M.me || {}).envName || '') + '</b>: you make the logins in your environment with the person\'s email and a password you choose, and set what they can use. Nobody outside your environment sees them.' : isSuper() ? 'You are the <b>super user</b>: you make each login with the person\'s email and a password you choose, set what they can use, and upgrade people (⬆).' : isTeam() ? 'You can add <b>contractors</b> and <b>project personnel</b> and look after their logins. Only the super user makes project managers and directors, and upgrades people.' : 'Who can sign in and what each person can use. Only the super user can change it.') + '</p></div><span class="sp"></span>' +
         (isSuper() || isTeam() ? '<button class="btn btn-gold" id="usNew" type="button">＋ New user</button>' : '<span class="us-role us-r-pm">View only</span>') + '</div>' +
-      '<div class="us-kpis">' + [['⭐', 'Super user', 1], ['👔', 'CEO', count('CEO')], ['💵', 'CFO', count('CFO')], ['🏛', 'PMO Director', count('PMO Director')], ['🗺', 'Program manager', count('Program manager')], ['🧭', 'Project managers', count('Project manager')], ['🏃', 'Scrum Masters', count('Scrum Master')], ['🎯', 'Product Owners', count('Product Owner')], ['🛠', 'Contractors', count('Contractor')], ['👥', 'Project personnel', count('Project personnel')], ['G', 'Google (view only)', count('g')]].map(function (k) { return '<div class="us-kpi"><span>' + k[0] + '</span><b>' + k[2] + '</b><small>' + k[1] + '</small></div>'; }).join('') + '</div>' +
+      '<div class="us-kpis">' + [me.env ? ['🏢', 'EPSU', count('EPSU')] : ['⭐', 'Super user', 1], ['👔', 'CEO', count('CEO')], ['💵', 'CFO', count('CFO')], ['🏛', 'PMO Director', count('PMO Director')], ['🗺', 'Program manager', count('Program manager')], ['🧭', 'Project managers', count('Project manager')], ['🏃', 'Scrum Masters', count('Scrum Master')], ['🎯', 'Product Owners', count('Product Owner')], ['🛠', 'Contractors', count('Contractor')], ['👥', 'Project personnel', count('Project personnel')], ['G', 'Google (view only)', count('g')]].map(function (k) { return '<div class="us-kpi"><span>' + k[0] + '</span><b>' + k[2] + '</b><small>' + k[1] + '</small></div>'; }).join('') + '</div>' +
       '<div class="card"><div class="table-wrap"><table class="sc-table us-table"><thead><tr><th>Person</th><th>Role</th><th>Projects</th>' + MODS.map(function (m) { return '<th class="us-m" title="' + esc(m[1] + ': ' + m[2]) + '">' + esc(m[1]) + '</th>'; }).join('') + '<th>Last sign-in</th><th></th></tr></thead><tbody>' +
-        '<tr class="us-owner"><td><b>' + esc(d.superName || 'Super user') + '</b><br><small class="muted">' + (me.owner ? esc(me.user) + ' · ' : '') + 'the Netlify login (ADMIN_USERNAME)</small></td><td><span class="us-role owner">⭐ Super user</span></td><td>All projects</td>' + MODS.map(function () { return '<td class="us-m">' + lv('edit') + '</td>'; }).join('') + '<td class="muted">–</td><td></td></tr>' +
+        (me.env ? '' : '<tr class="us-owner"><td><b>' + esc(d.superName || 'Super user') + '</b><br><small class="muted">' + (me.owner ? esc(me.user) + ' · ' : '') + 'the Netlify login (ADMIN_USERNAME)</small></td><td><span class="us-role owner">⭐ Super user</span></td><td>All projects</td>' + MODS.map(function () { return '<td class="us-m">' + lv('edit') + '</td>'; }).join('') + '<td class="muted">–</td><td></td></tr>') +
         U.map(function (u) {
           return '<tr data-uid="' + esc(u.id) + '" class="' + (u.active ? '' : 'tdone') + '"><td><b>' + esc(u.name) + '</b>' + (u.active ? '' : ' <span class="bad" style="font-size:11.5px">· switched off</span>') + '<br><small class="muted">' + esc(u.username) + (u.mustChange2 ? ' · sets own password at first sign-in' : '') + '</small></td>' +
             '<td>' + badge(u) + '</td><td class="us-pj">' + projText(u) + '</td>' + MODS.map(function (m) { return '<td class="us-m">' + lv((u.mods || {})[m[0]]) + '</td>'; }).join('') +
@@ -66,11 +68,14 @@
         }).join('') +
         (U.length ? '' : '<tr><td colspan="9"><div class="empty">No logins yet: only the super user can sign in.' + (isSuper() ? ' Press <b>＋ New user</b>.' : '') + '</div></td></tr>') +
         '</tbody></table></div><p class="muted" style="font-size:12.5px;margin:10px 0 0">✎ Edit · 👁 View · – No access (hidden from their menu). Changing someone\'s permissions, switching them off or setting a new password signs them out straight away.</p></div>' +
+      envCard() + teamCard() +
       '<div class="card" style="margin-top:14px"><h2>Who gets what</h2><div class="us-kinds">' +
-        '<div class="us-k"><b>⭐ Super user (' + esc(d.superName || '') + ')</b><span>The username and password set in Netlify. Everything, always: makes any login, sets passwords and permissions, upgrades people, and alone sees customers, the activity log and builds. Nobody can lock it out.</span></div>' +
+        (me.env ? '<div class="us-k"><b>🏢 EPSU</b><span>' + esc(KIND.EPSU.about) + ' Makes the logins and teams here; no ESG &amp; Sustainability and no customers.</span></div>' : '') +
+        (me.env ? '' : '<div class="us-k"><b>⭐ Super user (' + esc(d.superName || '') + ')</b><span>The username and password set in Netlify. Everything, always: makes any login, sets passwords and permissions, upgrades people, and alone sees customers, the activity log and builds. Nobody can lock it out.</span></div>') +
         ['CEO', 'CFO', 'PMO Director', 'Program manager', 'Project manager', 'Scrum Master', 'Product Owner', 'Contractor', 'Project personnel'].map(function (r) { var m = roleMods(r); return '<div class="us-k"><b>' + KIND[r].ic + ' ' + esc(r) + '</b><span>' + esc(KIND[r].about) + '</span><div class="us-k-m">' + MODS.map(function (x) { return '<i>' + lv(m[x[0]]) + ' ' + esc(x[1]) + '</i>'; }).join('') + '</div></div>'; }).join('') +
         '<div class="us-k"><b>G Google sign-in</b><span>Anyone who signs in with Google gets <b>view only</b> on everything (never Users &amp; access). The super user can switch each one off, or <b>⬆ upgrade</b> them to a role: they keep signing in with Google.</span></div></div></div>';
     var n = $('#usNew'); if (n) n.onclick = function () { newUser(); };
+    wireExtra();
     V().querySelectorAll('tr[data-uid]').forEach(function (tr) {
       var u = S.data.users.filter(function (y) { return y.id === tr.getAttribute('data-uid'); })[0]; if (!u) return;
       var b = tr.querySelector('[data-uperm]'); if (b) b.onclick = function () { if (u.kind === 'google') editGoogle(u); else perms(u); };
@@ -216,6 +221,54 @@
       if (f.pw.value !== f.pw2.value) return toast('The two new passwords are not the same', true);
       api('userPassword', { old: f.old.value, password: f.pw.value }).then(function () { $('#modal').removeAttribute('data-locked'); M.closeModal(); toast('Password saved'); if (forced) location.reload(); }).catch(fail);
     };
+  }
+
+  /* ---------------- 🏢 Environments (EPSU) and 👥 Teams ---------------- */
+  function envCard() {
+    if (!S.envs) return '';
+    var me = M.me || {};
+    return '<div class="card us-env" style="margin-top:14px"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">🏢 Environments (EPSU)</h2><span class="sp"></span><button class="btn btn-gold" id="envNew" type="button">＋ New EPSU</button></div>' +
+      '<p class="muted" style="font-size:13px;margin:6px 0 10px">An <b>Environment Program Super User</b> runs an environment of their own: they start with a clean slate, make their own logins (CEO, CFO, PMO Director, managers, contractors and personnel) and teams, and never see anything outside it, nor does anyone in GKH except you. Ask AI and Champ answer only from inside it. No ESG &amp; Sustainability and no customers. Only you make, freeze and restore them.</p>' +
+      (S.envs.length ? '<div class="table-wrap"><table class="sc-table"><thead><tr><th>Environment</th><th>EPSU</th><th>Logins</th><th>Made</th><th>Status</th><th></th></tr></thead><tbody>' + S.envs.map(function (e) {
+        return '<tr data-env="' + esc(e.id) + '"><td><b>' + esc(e.name) + '</b><br><small class="muted">' + esc(e.id) + '</small></td><td>' + esc(e.epsuName || '') + '<br><small class="muted">' + esc(e.epsuEmail || '') + '</small></td><td>' + (e.users || 0) + '</td><td class="nowrap muted" style="font-size:12.5px">' + esc(when(e.at)) + '</td>' +
+          '<td>' + (e.frozen ? '<span class="bad">❄ Frozen</span><br><small class="muted">' + esc(when(e.frozenAt)) + '</small>' : '<span class="good">● Active</span>') + '</td>' +
+          '<td class="nowrap"><button class="btn btn-sm" data-envopen type="button" title="Work inside this environment">' + (me.env === e.id ? '✓ Open' : '↪ Open') + '</button> <button class="btn btn-sm" data-envpw type="button" title="A new temporary password for the EPSU">🔑</button> ' +
+          (e.frozen ? '<button class="btn btn-sm btn-gold" data-envon type="button">↺ Restore</button>' : '<button class="btn btn-sm us-del" data-envoff type="button" title="Revoke: every login in it stops working; the data is kept">❄ Freeze</button>') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="empty">No environments yet. Press <b>＋ New EPSU</b> to make the first.</div>') + '</div>';
+  }
+  function teamCard() {
+    var me = M.me || {}, users = S.data.users || [], nameOf = function (id) { var u = users.filter(function (x) { return x.id === id; })[0]; return u ? u.name : id; };
+    return '<div class="card us-teams" style="margin-top:14px"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">👥 Teams</h2><span class="sp"></span>' + (me.owner ? '<button class="btn" id="teamNew" type="button">＋ New team</button>' : '') + '</div>' +
+      '<p class="muted" style="font-size:13px;margin:6px 0 10px">Named groups of the logins ' + (me.env ? 'in this environment' : 'here') + '.</p>' +
+      (S.teams.length ? '<div class="us-kinds">' + S.teams.map(function (t) { return '<div class="us-k" data-team="' + esc(t.id) + '"><b>👥 ' + esc(t.name) + '</b><span>' + (t.about ? esc(t.about) + '<br>' : '') + (t.members.length ? t.members.map(function (m) { return esc(nameOf(m)); }).join(', ') : '<i class="muted">No members yet</i>') + '</span>' + (me.owner ? '<div><button class="btn btn-sm" data-tedit type="button">✎ Edit</button> <button class="btn btn-sm us-del" data-tdel type="button">🗑</button></div>' : '') + '</div>'; }).join('') + '</div>' : '<div class="empty">No teams yet.</div>') + '</div>';
+  }
+  function envNew() {
+    M.modal('<h2>🏢 New EPSU</h2><p class="muted" style="font-size:13px">Makes a new, empty environment and its Environment Program Super User. Share the email and password with them yourself: they set their own password when they first sign in.</p><form id="envF" class="us-form"><label class="full">Environment name<input name="name" required maxlength="100" placeholder="e.g. Acme Holdings PMO"></label><label>EPSU\'s name<input name="epsuName" maxlength="100"></label><label>EPSU\'s email (their username)<input name="email" type="email" required maxlength="160"></label><label class="full">Temporary password<input name="password" type="text" required minlength="10" autocomplete="off"></label><div class="actions full" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" type="submit">Make the environment</button></div></form>');
+    var F = $('#envF'); F.password.value = Math.random().toString(36).slice(2, 7) + 'Champ' + Math.floor(100 + Math.random() * 900); setTimeout(function () { F.name.focus(); }, 30);
+    F.onsubmit = function (e) { e.preventDefault(); var b = F.querySelector('[type=submit]'); b.disabled = true;
+      api('envCreate', { name: F.name.value.trim(), epsuName: F.epsuName.value.trim(), email: F.email.value.trim().toLowerCase(), password: F.password.value }).then(function (r) { M.closeModal(); toast('🏢 ' + r.env.name + ' made: ' + r.user.username + ' can sign in'); return page(); }).catch(function (x) { b.disabled = false; fail(x); }); };
+  }
+  function teamEdit(t) {
+    t = t || { name: '', about: '', members: [] }; var users = S.data.users || [];
+    M.modal('<h2>👥 ' + (t.id ? 'Edit team' : 'New team') + '</h2><form id="teamF" class="us-form"><label class="full">Name<input name="name" required maxlength="80" value="' + esc(t.name) + '"></label><label class="full">About <small class="muted">(optional)</small><input name="about" maxlength="200" value="' + esc(t.about || '') + '"></label><div class="full"><b>Members</b><div class="us-projs">' + (users.length ? users.map(function (u) { return '<label><input type="checkbox" name="m" value="' + esc(u.id) + '"' + (t.members.indexOf(u.id) >= 0 ? ' checked' : '') + '> ' + esc(u.name) + ' <small class="muted">' + esc(u.role) + '</small></label>'; }).join('') : '<span class="muted">Make some logins first.</span>') + '</div></div><div class="actions full" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" type="submit">Save the team</button></div></form>');
+    var F = $('#teamF'); F.onsubmit = function (e) { e.preventDefault();
+      api('teamSave', { team: { id: t.id, name: F.name.value.trim(), about: F.about.value.trim(), members: Array.prototype.map.call(F.querySelectorAll('[name=m]:checked'), function (x) { return x.value; }) } }).then(function () { M.closeModal(); toast('✓ Team saved'); return page(); }).catch(fail); };
+  }
+  function wireExtra() {
+    var n = $('#envNew'); if (n) n.onclick = envNew;
+    V().querySelectorAll('tr[data-env]').forEach(function (tr) {
+      var id = tr.getAttribute('data-env'), e = S.envs.filter(function (x) { return x.id === id; })[0];
+      tr.querySelector('[data-envopen]').onclick = function () { M.envSwitch(id); };
+      tr.querySelector('[data-envpw]').onclick = function () { M.confirmBox('New password for the EPSU of ' + e.name + '?', 'They get a temporary password and set their own when they sign in. They are signed out now.', 'Reset the password').then(function (ok) { if (ok) api('envEpsuReset', { id: id }).then(function (r) { M.modal('<h2>🔑 Temporary password</h2><p>' + esc(r.user.username) + '</p><p style="font-size:20px"><b>' + esc(r.temp) + '</b></p><div class="actions" style="justify-content:flex-end"><button class="btn btn-gold" data-close type="button">Done</button></div>'); }).catch(fail); }); };
+      var off = tr.querySelector('[data-envoff]'); if (off) off.onclick = function () { M.confirmBox('Freeze ' + e.name + '?', 'Revokes the EPSU: every login in this environment stops working straight away. Nothing is deleted, and you can restore it.', '❄ Freeze', true).then(function (ok) { if (ok) api('envFreeze', { id: id }).then(function () { toast('❄ ' + e.name + ' frozen'); return page(); }).catch(fail); }); };
+      var on = tr.querySelector('[data-envon]'); if (on) on.onclick = function () { api('envRestore', { id: id }).then(function () { toast('↺ ' + e.name + ' restored'); return page(); }).catch(fail); };
+    });
+    var tn = $('#teamNew'); if (tn) tn.onclick = function () { teamEdit(); };
+    V().querySelectorAll('[data-team]').forEach(function (el) {
+      var t = S.teams.filter(function (x) { return x.id === el.getAttribute('data-team'); })[0]; if (!t) return;
+      var ed = el.querySelector('[data-tedit]'); if (ed) ed.onclick = function () { teamEdit(t); };
+      var dl = el.querySelector('[data-tdel]'); if (dl) dl.onclick = function () { M.confirmBox('Delete the team ' + t.name + '?', 'The logins stay; only the group goes.', 'Delete').then(function (ok) { if (ok) api('teamDelete', { id: t.id }).then(function () { return page(); }).catch(fail); }); };
+    });
   }
 
   M.users = { changePassword: changePassword };

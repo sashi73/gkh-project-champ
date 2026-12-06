@@ -5,6 +5,7 @@
 // downloads come the same way. The keys never leave the server. S3 API, AWS Signature Version 4, no SDK.
 // Netlify environment: R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (R2_ENDPOINT only for tests).
 import { createHash, createHmac } from 'node:crypto';
+import { envNow, ENV_ID } from './envctx.mjs';
 
 const env = (k) => String(process.env[k] || '').trim();
 export function cfg() {
@@ -31,7 +32,10 @@ export function presignRaw({ method, proto = 'https:', host, path, id, secret, r
   const sig = createHmac('sha256', signingKey(secret, date, region, service)).update(sts).digest('hex');
   return `${proto}//${host}${encPath(path)}?${cq}&X-Amz-Signature=${sig}`;
 }
-function keyPath(c, key) { return `/${c.bucket}/${String(key).replace(/^\/+/, '')}`; }
+// 🏢 an environment's files live in their own folder (env/E-001/...): the keys saved in its records stay the same, so nothing
+// outside the environment can be opened, listed or overwritten from inside it, nor the other way round (envctx.mjs)
+export const envKey = (key) => { const e = envNow(), k = String(key).replace(/^\/+/, ''); return e && ENV_ID.test(e) ? `env/${e}/${k}` : k; };
+function keyPath(c, key) { return `/${c.bucket}/${envKey(key)}`; }
 // a link the browser can PUT the file to (or GET it from) for a few minutes
 export function presign(method, key, { expires = 900, download = '' } = {}) {
   const c = cfg(); if (!c) return null;
@@ -60,7 +64,7 @@ export async function head(key) { const r = await call('HEAD', key).catch(() => 
 export async function usage(prefix = '') {
   let token = '', objects = 0, bytes = 0, pages = 0;
   do {
-    const q = { 'list-type': '2', 'max-keys': '1000' }; if (prefix) q.prefix = prefix; if (token) q['continuation-token'] = token;
+    const q = { 'list-type': '2', 'max-keys': '1000' }; if (prefix || envNow()) q.prefix = envKey(prefix); if (token) q['continuation-token'] = token;
     const r = await call('GET', null, { query: q }); if (!r.ok) throw new Error('R2 answered ' + r.status + (r.status === 403 ? ': check the API token (Object Read & Write on this bucket)' : ''));
     const x = await r.text();
     for (const m of x.matchAll(/<Contents>[\s\S]*?<Size>(\d+)<\/Size>[\s\S]*?<\/Contents>/g)) { objects++; bytes += Number(m[1]) || 0; }

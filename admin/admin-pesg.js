@@ -165,6 +165,7 @@
   }
   function mount() {
     var h = (location.hash || '').replace(/^#/, '').split('/'), kind = KIND[h[0]], v = M.view && M.view();
+    if ((M.me || {}).env) return;   // 🏢 no ESG in an environment
     if (!kind || !v || h[1] || document.getElementById('peCard') || v.querySelector('.empty:only-child')) return;
     var host = document.createElement('div'); host.id = 'peCard'; host.className = 'card pe-card'; host.innerHTML = '<p class="muted" style="margin:0">🌿 Gathering the projects\' ESG figures…</p>'; v.appendChild(host);
     getPortfolio().then(function (d) { if (!host.isConnected) return; host.outerHTML = card(kind, d); var go = document.getElementById('pePriceGo');

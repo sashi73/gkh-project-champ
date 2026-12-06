@@ -1,4 +1,5 @@
 import { langCtx } from '../lib/ai.mjs';
+import { runIn, envNow } from '../lib/envctx.mjs';
 // MBS admin console API.  POST /.netlify/functions/admin  { action, ... }   (JSON in, JSON out)
 //                          GET  /.netlify/functions/admin?action=photo|export|backup ...
 // Every action except "login" needs a valid session cookie. POSTs must carry the X-MBS-Admin header,
@@ -113,11 +114,30 @@ function signLog(req, context, e) {
 export default async (req, context) => {
   const t0 = Date.now(), first = served++ === 0;
   const lg = String(req.headers.get('x-champ-lang') || '').slice(0, 5).toLowerCase();   // 🌐 the console language: the AI writes in it
-  const res = await langCtx.run(/^[a-z]{2}$/.test(lg) ? lg : 'en', () => handle(req, context));
+  // 🏢 the environment this request runs in, fixed here for everything it does (envctx.mjs): an EPSU's and their people's own, or the one the super user picked
+  let envId = ''; try { await A.ensureSecret(); const ses = A.readSession(req); envId = ses ? await U.envFor(ses) : ''; } catch (e) { console.log('environment check failed: ' + e.message); }
+  const res = await runIn(envId, () => langCtx.run(/^[a-z]{2}$/.test(lg) ? lg : 'en', () => handle(req, context)));
   try { res.headers.set('Server-Timing', `app;dur=${Date.now() - t0}`); res.headers.set('X-MBS-Start', first ? 'cold' : 'warm'); } catch {}
   return res;
 };
 
+// 🏢 what is never part of an environment (the menu hides them too)
+const ENV_DENY = /^(esg[A-Z]|planEsg|pesg|enquiry|visitor|signIn|cust[A-Z]|promo[A-Z]|dashboard$|jobs$|reminders$|kb[A-Z]|r2Status$|backupKey|dbMove|dataMove$|dataDelete$|dataList$|dataGet$|stores$|rebuildIndex$|buildList$|sampleSeed$|userGuestLoad$|userUpgrade$|[a-z]+(Test|Sample)Load$)/;
+async function envPost(action, body, ctx, req) {
+  const id = String(body.id || body.env || '').slice(0, 8), by = ctx.who;
+  if (action === 'envList') { const c = await U.envCounts(); return out(200, { envs: (await U.envList()).map((e) => ({ ...e, users: c[e.id] || 0 })), current: ctx.env || '' }); }
+  if (action === 'envCreate') { const r = await U.envCreate(body, by); if (r.error) return bad(r.error, 400); await runIn('', () => A.audit(by, 'Environment made: ' + r.env.id + ' ' + r.env.name + ', EPSU ' + r.user.username)); return out(200, r); }
+  if (action === 'envFreeze' || action === 'envRestore') { const r = await U.envFreeze(id, action === 'envFreeze', by); if (r.error) return bad(r.error, 404); await runIn('', () => A.audit(by, (action === 'envFreeze' ? 'Environment frozen (revoked): ' : 'Environment restored: ') + r.env.id + ' ' + r.env.name)); return out(200, r); }
+  if (action === 'envEpsuReset') {   // a new temporary password for the EPSU (they change it when they sign in)
+    const e = await U.envGet(id); if (!e) return bad('No such environment.', 404);
+    const r = await U.epsuReset(e.epsu); if (r.error) return bad(r.error, 400); await runIn('', () => A.audit(by, 'EPSU password reset: ' + e.id + ' ' + e.name)); return out(200, r); }
+  if (action === 'envSwitch') {   // the switcher: which environment the super user is working in ('' = GKH)
+    const e = id ? await U.envGet(id) : null; if (id && !e) return bad('No such environment.', 404);
+    const s = A.readSession(req);
+    return out(200, { ok: true, env: e ? e.id : '', name: e ? e.name : '' }, { 'Set-Cookie': A.sessionCookie(req, A.makeSession(s.u, Date.now(), { en: e ? e.id : '' })) });
+  }
+  return bad('Unknown request', 404);
+}
 async function handle(req, context) {
   A.setDefer(context && typeof context.waitUntil === 'function' ? (p) => context.waitUntil(p) : null);
   try {
@@ -149,6 +169,7 @@ async function handle(req, context) {
         const g = await acctGet(action, url); return g || bad('Not found', 404);
       }
       if (gctx.scope) return bad('Not available to sub-contractor logins.', 403);   // v91
+      if (envNow() && ['backup', 'export'].includes(action)) return bad('Not available in an environment.', 403);   // 🏢
       const gmod = action === 'photo' || action === 'export' ? 'job' : action === 'backup' ? 'dataDelete' : action === 'voucherPdf' ? 'promoList' : action === 'payslipPdf' ? 'prlRuns' : 'acctReport';
       const gok = U.allows(gctx, gmod); if (!gok.ok) return bad(gok.error, 403);
       if (action === 'photo') {
@@ -196,6 +217,7 @@ async function handle(req, context) {
       if (wait) return bad(`Too many wrong attempts. Try again in ${wait} minute${wait > 1 ? 's' : ''}.`, 429);
       const owner = A.checkPassword(body.username, body.password);
       const usr = owner ? null : await U.login(body.username, body.password, canIn);   // v86: a user from Users & access
+      if (usr && usr.frozen) return bad('This environment has been switched off. Ask GKH to restore it.', 403);   // ❄
       if (!owner && !usr) {
         const left = await A.noteFailure(ip);
         await signLog(req, context, { ok: false, method: 'Password', user: body.username, email: /@/.test(String(body.username || '')) ? body.username : '', note: 'Wrong username or password' });
@@ -206,7 +228,7 @@ async function handle(req, context) {
       if (usr && usr.kind === 'subbie') {   // v91: a sub-contractor signs in to one of their projects, by its project code
         const code = String(body.project || '').trim();
         if (!code) return out(200, { needProject: true });
-        const j = await J.find(code);
+        const j = await runIn(usr.env, () => J.find(code));
         if (!j || !(usr.projects || []).includes(j.core)) {
           const left = await A.noteFailure(ip);
           return bad(left ? 'That project code is not one of your projects. Check it with MBS.' : 'Too many wrong attempts. Locked for 15 minutes.', 401);
@@ -214,8 +236,8 @@ async function handle(req, context) {
         pc = j.core;
       }
       if (usr) {
-        await A.audit(usr.username, 'Logged in (' + usr.role + (pc ? ', project ' + pc : '') + ')');
-        await signLog(req, context, { ok: true, method: 'Password', user: usr.username, email: usr.email || (/@/.test(usr.username) ? usr.username : ''), name: usr.name, role: usr.role + (pc ? ', project ' + pc : '') });
+        await runIn(usr.env, () => A.audit(usr.username, 'Logged in (' + usr.role + (pc ? ', project ' + pc : '') + ')'));   // 🏢 into their environment's own activity log
+        if (!usr.env) await signLog(req, context, { ok: true, method: 'Password', user: usr.username, email: usr.email || (/@/.test(usr.username) ? usr.username : ''), name: usr.name, role: usr.role + (pc ? ', project ' + pc : '') });
         return out(200, { ok: true, user: usr.username, name: usr.name, mustChange: !!usr.mustChange, project: pc }, { 'Set-Cookie': A.sessionCookie(req, A.makeSession(usr.username, Date.now(), { uid: usr.id, v: usr.ver || 0, pc })) });
       }
       const user = A.ownerName();
@@ -251,6 +273,20 @@ async function handle(req, context) {
     if (!ok.ok) return bad(ok.error, 403);
     const sc = U.scopeCheck(ctx, action, body);   // v91: a sub-contractor: their own project only
     if (!sc.ok) return bad(sc.error, 403);
+    // 🏢 in an environment: no ESG & Sustainability, no customers, none of the site's own admin (knowledge base, builds, data and backups, sample data)
+    if (ctx.env && ENV_DENY.test(action)) return bad(/^(esg|planEsg|pesg)/.test(action) ? 'ESG & Sustainability is not part of this environment.' : /^(enquiry|visitor|signIn|cust|promo|dashboard|jobs$|reminders$)/.test(action) ? 'Customers are not part of this environment.' : 'This is not part of this environment.', 403);
+    if (/^env[A-Z]/.test(action)) {   // 🏢 environments: made, frozen and restored by the super user only (never an EPSU), from any view
+      if (!ctx.owner || ctx.epsu || ctx.uid) return bad('Only the super user looks after environments.', 403);
+      return envPost(action, body, ctx, req);
+    }
+    if (/^team[A-Z]/.test(action)) {   // 👥 named teams of the logins in this environment
+      if (action !== 'teamList' && !ctx.owner) return bad('Only the super user (or the EPSU of this environment) makes teams.', 403);
+      if (action === 'teamList') return out(200, { teams: await U.teamList(), users: (await U.list()).map((u) => ({ id: u.id, name: u.name, role: u.role })) });
+      const r = action === 'teamSave' ? await U.teamSave(body.team || {}, who) : await U.teamDelete(String(body.id || '').slice(0, 24));
+      if (r.error) return bad(r.error, 400);
+      await A.audit(who, action === 'teamSave' ? 'Team saved: ' + r.team.name + ' (' + r.team.members.length + ' member(s))' : 'Team deleted');
+      return out(200, r);
+    }
     if (ctx.scope) body.onlyCores = ctx.scope; else delete body.onlyCores;
     // 🗺 a Program manager: their programs only. Checks before the action; new programs they make become theirs; people filtered after
     let pgmBefore = null;
@@ -279,7 +315,7 @@ async function handle(req, context) {
     const loginOf = (L, p) => p && L.find((u) => u.kind !== 'google' && u.kind !== 'subbie' && (u.personId === p.id || (p.email && String(u.email || u.username || '').toLowerCase() === String(p.email).toLowerCase())));
     if (action === 'pplSave' && body.person) { const lu = loginOf(await U.list(), body.person); if (lu) body.person.role = lu.role; }
     let res = await (async () => { switch (action) {
-      case 'me': return out(200, { sampleDue: ctx.owner && !ctx.scope ? !(await kv.get('sample-portfolio').catch(() => true)) : false, build: { label: `${BUILD.version}.${BUILD.build}`, build: BUILD.build, commit: (BUILD.commit || '').slice(0, 7) }, test: PPL.isTest(), user: who, name: ctx.name, expires: session.exp, owner: ctx.owner, r2: R2.ready(), role: ctx.role, money: U.seesMoney(ctx), mods: ctx.mods, mustChange: !!ctx.mustChange, personId: ctx.personId || '', kind: ctx.kind || '', scope: ctx.pgm ? null : ctx.scope || null, pgm: ctx.pgm ? { kind: ctx.pgm.kind, programs: ctx.pgm.names, projects: ctx.pgm.cores.length } : null, subId: ctx.subId || '', modules: U.MODS.map((m) => ({ key: m[0], name: m[1] })) });
+      case 'me': return out(200, { env: ctx.env || '', envName: ctx.envName || '', epsu: !!ctx.epsu, envs: ctx.owner && !ctx.epsu && !ctx.uid ? (await U.envList()).map((e) => ({ id: e.id, name: e.name, frozen: !!e.frozen })) : undefined, sampleDue: ctx.owner && !ctx.scope && !ctx.env ? !(await kv.get('sample-portfolio').catch(() => true)) : false, build: { label: `${BUILD.version}.${BUILD.build}`, build: BUILD.build, commit: (BUILD.commit || '').slice(0, 7) }, test: PPL.isTest(), user: who, name: ctx.name, expires: session.exp, owner: ctx.owner, r2: R2.ready(), role: ctx.role, money: U.seesMoney(ctx), mods: ctx.mods, mustChange: !!ctx.mustChange, personId: ctx.personId || '', kind: ctx.kind || '', scope: ctx.pgm ? null : ctx.scope || null, pgm: ctx.pgm ? { kind: ctx.pgm.kind, programs: ctx.pgm.names, projects: ctx.pgm.cores.length } : null, subId: ctx.subId || '', modules: U.MODS.map((m) => ({ key: m[0], name: m[1] })) });
 
       // 📍 Location: search a place (countries and states offline, towns from OpenStreetMap), and its weekend and public holidays
       case 'planPlacesGet': return out(200, { places: await WCAL.places(clean(body.q, 60)) });
