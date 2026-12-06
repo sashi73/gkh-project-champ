@@ -84,7 +84,7 @@
           '<button class="btn" id="esgSample" type="button">🧪 Start with a sample</button><button class="btn btn-gold" id="esgNew" type="button">＋ New report</button></div>' +
         '<div class="card esg-intro"><div class="esg-steps">' + [['1', 'Set up', 'The organisation, the reporting year and the standards: AASB S1 and S2, IFRS S1 and S2, ESRS / CSRD, GRI, TCFD, SASB, CDP, Bursa Malaysia and more.'],
           ['2', 'Measure', 'Environment, Social and Governance data, with Scope 1, 2 and 3 emissions worked out from your factor set, and the emissions your solutions avoid.'],
-          ['3', 'Report', '✨ Champ writes a Sustainability Statement (under 10 pages) or a full ESG Report (about 60 pages), as PDF or Word, with a content index for each standard.']].map(function (s) {
+          ['3', 'Report', '✨ Champ writes a Sustainability Statement (under 10 pages) or a full ESG Report (about 60 pages, never more than 100), as PDF or Word, with a content index for each standard.']].map(function (s) {
           return '<div class="esg-step"><b>' + s[0] + '</b><div><h4>' + s[1] + '</h4><p class="muted">' + s[2] + '</p></div></div>'; }).join('') + '</div></div>' +
         (L.length ? '<div class="esg-cards">' + L.map(function (x) {
           return '<a class="card esg-ent" href="#esg/' + esc(x.id) + '/overview"><div class="row" style="gap:8px"><b class="esg-ent-n">' + esc(x.name) + '</b><span class="sp"></span><span class="pill">' + esc(x.year || 'Year not set') + '</span></div>' +
@@ -1489,7 +1489,7 @@
     THEME = $('#dTheme').value || 'forest';
     var snap = { e: V.e, docs: V.docs, N: V.docs[kind], org: JSON.parse(JSON.stringify(V.e.org || {})), id: V.e.id },   // the organisation as it was when the document started: filing never reads a later edit
       same = function () { if (V.e !== snap.e) throw new Error('Another report was opened while this one was being prepared. Go back to it and make the document again.'); };
-    var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }); D0.closing = CLOSE[snap.id] || null; var PS = photoSet(snap.id); D0.photoSets = { gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return enrich(D0, kind); };
+    var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }).slice(0, kind === 'report' && lim >= 3 ? 0 : kind === 'report' && lim >= 2 ? 4 : 99); D0.closing = CLOSE[snap.id] || null; var PS = photoSet(snap.id); D0.photoSets = { gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return enrich(D0, kind); };
     say('Gathering the figures…');
     return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), loadPhotos(snap.id).then(function () { return closingPrep(snap); }), achCollages({ id: snap.id, achieve: (snap.e || {}).achieve })])
       .then(function () { return makeDoc2(kind, fmt, lang, build, say, snap, win); }).catch(function (e) { say(''); if (win) win.close(); fail(e); });
@@ -1507,9 +1507,12 @@
       say('Laying out…'); return M.studio.print(D, win || window.open('', '_blank')).then(function () { say(''); toast('Print view open: choose “Save as PDF”'); return M.studio.docx(build(0)).then(file); });
     }
     say(fmt === 'pdf' ? 'Designing the PDF…' : 'Designing the Word file…');
-    var run = function (lim, D1) { return M.studio[fmt](D1).then(function (r) { if (fmt === 'pdf' && kind === 'statement' && r.pages > 10 && lim < 2) { return run(lim + 1, build(lim + 1)); } return r; }); };   // the statement stays under 10 pages
-    return run(0, D).then(function (r) { M.report.save(r.blob, r.name); say(''); toast((fmt === 'pdf' ? 'PDF' : 'Word') + ' ready' + (r.pages ? ': ' + r.pages + ' pages' : '')); return file(r); });
+    // the statement stays under 10 pages, the ESG report at 100 or fewer: each try is a little tighter; the Word file uses the level the PDF needed
+    var MAXP = kind === 'statement' ? 10 : 100, TOP = kind === 'statement' ? 2 : 3, lim0 = fmt === 'pdf' ? 0 : LIMNEED[snap.id + ':' + kind] || 0;
+    var run = function (lim, D1) { return M.studio[fmt](D1).then(function (r) { if (fmt === 'pdf' && r.pages > MAXP && lim < TOP) return run(lim + 1, build(lim + 1)); if (fmt === 'pdf') { LIMNEED[snap.id + ':' + kind] = lim; if (r.pages > MAXP) toast('This ' + (kind === 'statement' ? 'statement' : 'report') + ' is ' + r.pages + ' pages, over the ' + MAXP + '-page limit even at its tightest: shorten long text fields or choose fewer standards, then write it again.', true); } return r; }); };
+    return run(lim0, lim0 ? build(lim0) : D).then(function (r) { M.report.save(r.blob, r.name); say(''); toast((fmt === 'pdf' ? 'PDF' : 'Word') + ' ready' + (r.pages ? ': ' + r.pages + ' pages' : '')); return file(r); });
   }
+  var LIMNEED = {};   // how tight each document had to be to fit its page limit, so the Word file matches the PDF
   // shared pieces for both documents
   function F() {
     var e = V.e, c = V.calc, o = e.org || {}, em = c.em, w = e.workforce || {}, b = e.board || {}, t = e.ethics || {};
@@ -1648,7 +1651,8 @@
       stats: [{ v: nf(X.em.s12), l: 'tCO2e Scope 1 and 2 (location-based)' }, { v: nf(X.em.total), l: 'tCO2e Scope 1, 2 and 3' }, { v: X.c.soc.womenPct != null ? X.c.soc.womenPct + '%' : '–', l: 'Women in workforce' }, { v: X.c.readiness + '%', l: 'Report readiness' }],
       chapters: C, fileBase: docName(X.o, 'Sustainability Statement', lang) };
   }
-  function reportDoc(N, lang) {
+  function reportDoc(N, lang, lim) {
+    lim = lim || 0;   // 📏 the report keeps to 100 pages: each level is a little tighter (see run() in the export)
     var X = F(), S = (N && N.sections) || {}, nl = N && N.lang === lang, n = 0, today = new Date().toISOString().slice(0, 10), em = X.em, c = X.c;
     var T = function (text, fb) { var v = text || fb; return v ? { t: 'p', text: v, noTr: !!text && nl } : null; };
     var miss = 'This section is written by ✨ AI in the ESG report tab.';
@@ -1732,8 +1736,13 @@
         if (eff == null || eff === '') return null; return [{ t: f.label.replace(/^Factor: /, ''), b: true }, { t: String(eff), right: true }, f.unit, same ? d.label : v != null ? 'Entered by the organisation' : setL]; }).filter(Boolean);
       return rows.length ? { t: 'table', title: 'Emission factors used', head: ['Factor', 'Value', 'Unit', 'Source'], rows: rows, widths: [1.4, 0.8, 1, 3], size: 7.4 } : null; })()], 'Data sources, controls and assurance'));
     (function () { var K = conclusionOf(X, S); C.push(ch('Conclusion', 'Conclusion', [T(S.conclusion, K.conclusion), { t: 'callout', title: 'Looking Ahead', text: K.ahead, big: true, noTr: !!S.looking_ahead && nl }], 'What this report shows, and where we go next')); })();
-    C.push(ch('Appendix: content index', 'Appendix', [X.idx.length ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7.2 } : T('Choose the standards in the Standards tab to build the content index.')], 'Where each disclosure is answered'));
-    C.push(ch('Appendix: glossary and forward-looking statements', 'Appendix', [tbl('glossary', ['Term', 'Meaning'], ['term', 'meaning'], [1.3, 4]), T(S.forward_looking),
+    // the content index in full; tighter: only what is answered, with a count of the rest per standard; tightest: each standard's coverage
+    var stdSum = function () { return (X.e.std || []).map(function (s0) { var nm = (SC.std[s0] || {}).name || s0; return [nm, { t: (X.c.coverage[s0] || 0) + '%', right: true }]; }); };
+    var IDX = !X.idx.length ? null : lim === 0 ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7.2 }
+      : lim === 1 ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx.filter(function (r) { return !/^Not yet/.test(String((r[3] && r[3].t) || r[3] || '')); }), widths: [0.9, 1.1, 3.4, 0.9], size: 6.8 }
+      : { t: 'table', head: ['Standard', 'Disclosures answered'], rows: stdSum(), widths: [4, 1] };
+    C.push(ch('Appendix: content index', 'Appendix', [IDX || T('Choose the standards in the Standards tab to build the content index.'), lim === 1 && X.idx.length ? T('Disclosures not yet answered are left out of this index to keep the report to 100 pages; the full index is in the Standards tab.') : lim >= 2 && X.idx.length ? T('To keep the report to 100 pages, this index shows how much of each standard is answered; the full, disclosure-by-disclosure index is in the Standards tab and can be issued as a separate appendix.') : null], 'Where each disclosure is answered'));
+    C.push(ch(lim >= 2 ? 'Appendix: forward-looking statements' : 'Appendix: glossary and forward-looking statements', 'Appendix', [lim >= 2 ? null : tbl('glossary', ['Term', 'Meaning'], ['term', 'meaning'], [1.3, 4]), T(S.forward_looking),
       { t: 'sign', title: 'Approval', intro: 'This ESG report was approved by the board on the date below.', rows: [{ role: 'Chair of the board', name: '' }, { role: 'Chief executive officer', name: '' }] }], 'Terms used, and approval'));
     var cur = null; C.forEach(function (x) { if (x.divider) { cur = x; x.list = []; } else if (cur) cur.list.push([('0' + x.no).slice(-2), x.title]); });   // the part pages list their chapters with the real numbers
     return D;

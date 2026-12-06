@@ -120,6 +120,16 @@ export async function distill(ask, extra) {
   await kv.set('learn:pending', { list: [] });
   return { added };
 }
+// rules from elsewhere (a GKH sample report read in): the same checks as learned ones (no near-duplicates, the cap)
+export async function addRules(list, from, by) {
+  const out = (list || []).filter((x) => x && typeof x.rule === 'string' && x.rule.length > 12 && x.rule.length < 260).slice(0, 6), rules = await rulesOf();
+  const words = (t) => t.toLowerCase().replace(/[^a-z ]/g, '').split(' ').filter((w) => w.length > 3), near = (a, b) => { const A = new Set(words(a)), B = words(b); return B.filter((w) => A.has(w)).length >= Math.max(4, 0.7 * B.length); };
+  let added = 0;
+  await kv.update('learn:rules', (x) => { x = x || { list: [] }; x.list = x.list || []; added = 0;
+    out.forEach((n) => { if (x.list.some((r0) => near(r0.rule, n.rule))) return; x.list.unshift({ id: uid(), rule: n.rule.trim(), slot: ['docs', 'govFill', 'matFill'].includes(n.slot) ? n.slot : 'docs', on: true, by: 'sample', from: String(from || '').slice(0, 120), who: String(by || '').slice(0, 60), at: Date.now(), n: 0, sum: 0 }); added++; });
+    x.list = x.list.slice(0, RULE_MAX); return x; }, () => ({ list: [] }));
+  return added;
+}
 // the person's own rules, switching a rule on or off, and removing one
 export async function ruleSave(f, by) {
   const id = String(f.id || ''), text = String(f.rule || '').trim().slice(0, 260);
