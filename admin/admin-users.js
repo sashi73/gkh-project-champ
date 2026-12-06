@@ -23,6 +23,7 @@
     'Product Owner': { ic: '🎯', cls: 'pm', about: 'Owns the product backlog on the projects given to them (and any project naming them): priorities, Definition of Ready, sprint goals, the plan and its people, Ask AI & reports over them, and the billing of those projects (raises milestone invoices; internal projects have no billing). No other projects, customers or admin.' },
     Contractor: { ic: '🛠', cls: 'ct', about: 'Limited: Projects only, and only the projects you tick.' },
     'Project personnel': { ic: '👥', cls: 'pp', about: 'Limited: Projects and Ask AI, on all projects or only the ones you tick.' },
+    'System administrator': { ic: '🛠', cls: 'cu', about: 'Makes and looks after logins (program managers, contractors and project personnel) and sees the activity log. You switch any other module on or off for them in Permissions. Never the PMO view, CEO view, Finance or the Finance vault.' },
     EPSU: { ic: '🏢', cls: 'ceo', about: 'Environment Program Super User: the super user of an environment of their own, made only by the GKH super user. Starts with a clean slate and sees nothing outside it.' },
     Custom: { ic: '⚙', cls: 'cu', about: 'You set each module yourself.' } };
   var LEADS = ['Project manager', 'Scrum Master', 'Product Owner'];   // 📁 the delivery leads: their own projects only
@@ -31,7 +32,7 @@
   var isTeam = function () { return !!(S.data && S.data.team); };   // a project manager or director: adds and looks after contractors and project personnel
   var canTouch = function (u) { return isSuper() || (isTeam() && u.kind === 'email' && (S.data.pick || ['Contractor', 'Project personnel']).indexOf(u.role) >= 0 && u.id !== (M.me || {}).uid); };
   var scoped = function () { var p = (M.me || {}).pgm; return !!(p && p.kind === 'project'); };   // 📁 a project manager: logins only on their own projects
-  var pickRoles = function () { return isSuper() ? ['CEO', 'CFO', 'PMO Director', 'Program manager', 'Project manager', 'Scrum Master', 'Product Owner', 'Contractor', 'Project personnel'].concat(trueSuper() && !(M.me || {}).env ? ['EPSU'] : []) : ((S.data && S.data.pick) || ['Contractor', 'Project personnel']); };
+  var pickRoles = function () { return isSuper() ? ['CEO', 'CFO', 'PMO Director', 'Program manager', 'Project manager', 'Scrum Master', 'Product Owner', 'Contractor', 'Project personnel', 'System administrator'].concat(trueSuper() && !(M.me || {}).env ? ['EPSU'] : []) : ((S.data && S.data.pick) || ['Contractor', 'Project personnel']); };
   var when = function (t) { return t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never'; };
   var roleMods = function (r) { var x = (S.data.roles || []).filter(function (y) { return y.name === r; })[0]; return Object.assign({}, x && x.mods); };
   var lv = function (v) { return '<span class="us-lv ' + (v || 'none') + '" title="' + esc(LVI[v || 'none']) + '">' + (v === 'edit' ? '✎' : v === 'view' ? '👁' : '–') + '</span>'; };

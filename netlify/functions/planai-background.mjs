@@ -50,6 +50,7 @@ async function run(req) {
     const refuse = async (why) => { await kv.set('aiplan:' + id, { status: 'error', error: why, at: Date.now() }).catch(() => {}); return new Response('', { status: 403 }); };   // the browser polls: tell it why
     if (!U.allowsBg(ctx, body.mode)) return refuse('This login cannot change this project.');
     if (ctx.env && /^(esg|sv|pesg)/i.test(String(body.mode || ''))) return refuse('ESG & Sustainability is not part of this environment.');   // 🏢
+    if (ctx.role === 'System administrator' && /^(ceo|pmo|fin|acct)/i.test(String(body.mode || ''))) return refuse('The CEO and PMO views are not open to a System administrator.');   // 🛠
     // 💰 AI work that reads or writes money (costing, BOM, reports, the project plan document, change impacts, the watch, document reviews, the CEO's briefing):
     //    not for a login without money (contractors, project personnel ...)
     if (!U.seesMoney(ctx) && ['bom', 'cost', 'report', 'plandoc', 'charter', 'cr', 'fit', 'watch', 'watchAll', 'docAnalyse', 'docReview', 'ceoBrief', 'ceoAsk', 'vaultRedact', 'lessonsReport'].includes(body.mode)) { await kv.set('aiplan:' + id, { status: 'error', error: 'Cost and billing work is only for the project manager and the finance team.', at: Date.now() }); return ok(); }

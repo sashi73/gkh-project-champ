@@ -276,6 +276,8 @@ async function handle(req, context) {
     if (!sc.ok) return bad(sc.error, 403);
     // 🏢 in an environment: no ESG & Sustainability, no customers, none of the site's own admin (knowledge base, builds, data and backups, sample data)
     if (ctx.env && ENV_DENY.test(action)) return bad(/^(esg|planEsg|pesg)/.test(action) ? 'ESG & Sustainability is not part of this environment.' : /^(enquiry|visitor|signIn|cust|promo|dashboard|jobs$|reminders$)/.test(action) ? 'Customers are not part of this environment.' : 'This is not part of this environment.', 403);
+    // 🛠 a System administrator never opens the PMO view, the CEO view, Finance or the Finance vault, whatever modules they are given
+    if (ctx.role === 'System administrator' && /^(planCeo|planPmo|acct|vault)/.test(action)) return bad('The PMO view, CEO view, Finance and the Finance vault are not open to a System administrator.', 403);
     if (/^env[A-Z]/.test(action)) {   // 🏢 environments: made, frozen and restored by the super user only (never an EPSU), from any view
       if (!ctx.owner || ctx.epsu || ctx.uid) return bad('Only the super user looks after environments.', 403);
       return envPost(action, body, ctx, req);
@@ -941,7 +943,7 @@ async function handle(req, context) {
         await A.audit(who, `Rebuilt the job list of ${body.store} (${n} jobs)`);
         return out(200, { jobs: n });
       }
-      case 'log': if (!ctx.owner) return bad('Only the super user sees the activity log.', 403); return out(200, { log: await A.auditLog() });
+      case 'log': if (!ctx.owner && ctx.role !== 'System administrator') return bad('Only the super user (or a System administrator) sees the activity log.', 403); return out(200, { log: await A.auditLog() });
       default: {
         const a = (await acctPost(action, body, { who, by })) || (await sqlPost(action, body, { who, by, ctx })) || (await planPost(action, body, { who, by, audit: A.audit, ctx })) || (await invPost(action, body, { who, by, audit: A.audit })) || (await custPost(action, body, { who, by, audit: A.audit })) || (await planQuotePost(action, body, { who, by, audit: A.audit })) || (await subPost(action, body, { who, by, audit: A.audit })) || (await intelPost(action, body, { who, by, audit: A.audit, ctx })) || (await swmsPost(action, body, { who, by, audit: A.audit })) || (await commsPost(action, body, { who, by, audit: A.audit, money: U.seesMoney(ctx) })) || (await reportPost(action, body, { who, by, audit: A.audit })) || (await PPL.pplPost(action, body, { who, by, audit: A.audit, unlogin: U.removeForPerson, ctx })) || (await bomPost(action, body, { who, by, audit: A.audit })) || (await prlPost(action, body, { who, by, audit: A.audit, A: ACC, SUB })) || (await lvPost(action, body, { who, by, audit: A.audit, ctx })) || (await U.userPost(action, action === 'userGuestLoad' ? { ...body, test: PPL.isTest() } : body, { ctx, audit: A.audit, person: PPL.get, sub: SUB.getSub, project: projectOf, addPerson: (u) => PPL.selfMake(u, by) }));
         // 💰 a login without money (contractors, project personnel ...): the money taken out of every project answer (lists, programs, boards, reports);

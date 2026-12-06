@@ -77,7 +77,7 @@
   function applyAccess(me) {
     window.MBS.me = me;
     var vEl = document.querySelector('.side-foot .ver, .ver'); if (vEl && me && me.build) { vEl.textContent = 'PC ' + me.build.label; vEl.title = 'Build ' + me.build.build + (me.build.commit ? ' · commit ' + me.build.commit : '') + ' (Admin > Builds)'; }
-    Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (a) { var mod = NAVMOD[a.getAttribute('data-nav')]; a.hidden = (!!mod && !allowed(mod, 'view')) || (a.hasAttribute('data-owner') && !me.owner); });   // the super user's own pages (activity log, builds, knowledge base)
+    Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (a) { var mod = NAVMOD[a.getAttribute('data-nav')]; a.hidden = (!!mod && !allowed(mod, 'view')) || (a.hasAttribute('data-owner') && !me.owner && !(me.role === 'System administrator' && a.getAttribute('data-nav') === 'activity')); });   // 🛠 a System administrator sees the activity log   // the super user's own pages (activity log, builds, knowledge base)
     Array.prototype.forEach.call(document.querySelectorAll('.side-nav .side-h'), function (h) { var n = h.nextElementSibling, any = false; while (n && !n.classList.contains('side-h')) { if (n.matches('[data-nav]') && !n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; });
     var ceoOk = !!(me.owner || ['CEO', 'CFO', 'PMO Director'].indexOf(me.role) >= 0) && !me.scope;   // 👔 the CEO view: the CEO, the super user, directors and managers
     Array.prototype.forEach.call(document.querySelectorAll('[data-ceo]'), function (a) { a.hidden = !ceoOk; });
@@ -111,7 +111,7 @@
     // the company's environment in the banner, bold on its own gradient (fixed colours, so it reads the same in every skin and theme)
     var bar = document.querySelector('.gkh-bar'), eb = $('#envBanner');
     if (bar && me.env && !eb) { eb = document.createElement('em'); eb.id = 'envBanner'; eb.className = 'env-banner'; bar.insertBefore(eb, bar.querySelector('small')); }
-    if (eb) { eb.hidden = !me.env; eb.innerHTML = me.env ? '<i aria-hidden="true">🏢</i><b>' + esc(me.envName || me.env) + '</b><u>Environment</u>' : ''; eb.title = me.env ? 'Everything here is in ' + (me.envName || me.env) + '\'s own environment' : ''; }
+    if (eb) { eb.hidden = !me.env; eb.innerHTML = me.env ? '<i aria-hidden="true">🏢</i><b>' + esc(me.envName || me.env) + '</b>' + (/environment/i.test(me.envName || '') ? '' : '<u>Environment</u>') : ''; eb.title = me.env ? 'Everything here is in ' + (me.envName || me.env) + '\'s own environment' : ''; }
     if (chip) { chip.hidden = !me.env; chip.textContent = me.env ? '🏢 ' + (me.envName || me.env) : ''; chip.title = me.env ? 'You are working in the environment ' + (me.envName || me.env) + ' (' + me.env + '): nothing outside it shows here.' : ''; }
     // the super user's switcher: GKH or any environment
     var sw = $('#envSwitch');

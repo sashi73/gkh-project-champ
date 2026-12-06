@@ -92,6 +92,17 @@ try {
   ok('EPSU', 'makes projects, a CEO and a PMO Director (one CEO in their own environment, even though GKH has one) and a team; never another EPSU; cannot remove their own EPSU login',
     a1.status === 200 && ceoA.status === 200 && pmoA.status === 200 && sneak.status === 200 && sneak.j.user.role !== 'EPSU' && reuse.status === 400 && tm.status === 200 && tm.j.team.members.length === 2 && selfDel.status === 403,
     JSON.stringify([a1.status, ceoA.j, pmoA.status, sneak.j.user && sneak.j.user.role, reuse.j, tm.j, selfDel.j]).slice(0, 500));
+  // 🛠 a System administrator, made by the EPSU: logins and the activity log; modules the EPSU switches on; never PMO, CEO, Finance or the vault
+  const sa = await api('userCreate', { user: { email: 'sysa@example.com', name: 'ACMESECRET Admin', password: 'Sysapass2026x', role: 'System administrator' } });
+  const grant = await api('userSave', { user: { id: sa.j.user.id, name: 'ACMESECRET Admin', role: 'System administrator', mods: { projects: 'view', accounts: 'edit', users: 'edit', people: 'view' }, active: true } });
+  const epsuCookie = cookie; await login('sysa@example.com', 'Sysapass2026x');
+  const saOk = { pm: (await api('userCreate', { user: { email: 'pma@example.com', name: 'PM A', password: 'Pmapass2026x', role: 'Program manager' } })).status, ceo: (await api('userCreate', { user: { email: 'ceo2@example.com', name: 'X', password: 'Ceopass2026x', role: 'CFO' } })).status,
+    log: (await api('log')).status, progs: (await api('planProgramList', {})).status, ceoV: (await api('planCeoGet')).status, pmoV: (await api('planPmoGet')).status, fin: (await api('acctFinanceGet')).status, vault: (await api('vaultTree')).status, epsuDel: (await api('userDelete', { id: e1.j.user.id })).status };
+  const saBg = await bg({ mode: 'ceoAsk', q: 'x', history: [] });
+  ok('SysAdmin', 'a System administrator makes program managers (never a CFO), sees the activity log and the modules switched on for them, and never the PMO view, CEO view, Finance or the vault, even with Accounts switched on',
+    sa.status === 200 && grant.status === 200 && grant.j.user.mods.accounts === 'none' && saOk.pm === 200 && saOk.ceo === 403 && saOk.log === 200 && saOk.progs === 200 && saOk.ceoV === 403 && saOk.pmoV === 403 && saOk.fin === 403 && saOk.vault === 403 && saOk.epsuDel === 403 && saBg.status === 'error',
+    JSON.stringify([sa.status, grant.j.user && grant.j.user.mods, saOk, saBg.status]));
+  cookie = epsuCookie;
   const mine = await sweep();
   ok('EPSU', 'their own projects, logins and teams are there', mine.planProgramList.includes('ACMESECRET One') && mine.userList.includes('ceoa@') && mine.teamList.includes('ACMESECRET Team') && mine.log.includes('ACMESECRET'), JSON.stringify({ pl: mine.planList.slice(0, 120), ul: mine.userList.slice(0, 120) }));
   const ai1 = await aiProbe();
