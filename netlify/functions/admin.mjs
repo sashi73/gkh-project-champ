@@ -451,6 +451,12 @@ async function handle(req, context) {
       case 'esgLearn': { if (!ctx.owner) return bad('Only the super user sees Champ\'s learning.', 403); const LR = await import('../lib/learn.mjs'); return out(200, await LR.overview()); }
       case 'esgLearnRule': { if (!ctx.owner) return bad('Only the super user changes Champ\'s rules.', 403); const LR = await import('../lib/learn.mjs'); const r = await LR.ruleSave(body, who); await A.audit(who, 'Champ\'s learning: ' + (body.del ? 'rule removed' : body.id ? (body.on === false ? 'rule switched off' : body.on === true ? 'rule switched on' : 'rule edited') : 'rule added')); return out(200, r); }
       case 'esgLearnPairs': { if (!ctx.owner) return bad('Only the super user exports the training pairs.', 403); const LR = await import('../lib/learn.mjs'); return out(200, { jsonl: await LR.pairsJsonl() }); }
+      // 📚 benchmarking: a report against the best published reports, and the library (kept by GKH's super user)
+      case 'esgBench': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
+        const doc = (await E.lastDoc(e.id, 'report')) || (await E.lastDoc(e.id, 'statement')); return out(200, { bench: await E.benchOf(e, doc) }); }
+      case 'esgBenchLib': { if (!ctx.owner) return bad('Only the super user looks after the benchmark library.', 403); const B = await import('../lib/bench.mjs'); if (!ctx.env) await B.seed(who); return out(200, await B.summary()); }
+      case 'esgBenchAdd': case 'esgBenchEdit': { if (!ctx.owner || ctx.env) return bad('The benchmark library is kept by GKH\'s super user.', 403); const B = await import('../lib/bench.mjs');
+        const r = action === 'esgBenchAdd' ? await B.add(body, who) : await B.edit(body); if (r.error) return bad(r.error, 400); return out(200, await B.summary()); }
       case 'esgFactors': { const F = await import('../lib/esg-factors.mjs'); return out(200, { factors: F.EF_LIBRARY }); }
       case 'esgList': { const E = await import('../lib/esg.mjs'); return out(200, { ents: await E.list() }); }
       case 'esgGet': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
