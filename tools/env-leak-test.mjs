@@ -141,6 +141,8 @@ try {
   // ---------- the super user's switcher ----------
   const sw = await api('envSwitch', { env: 'E-001' }), inA = await sweep();
   ok('Switch', 'the super user can work inside an environment, and sees only it there', sw.status === 200 && inA.planProgramList.includes('ACMESECRET One') && inA.me.includes('"env":"E-001"') && !leaks(inA, ['GKHSECRET', 'BETASECRET']).length, leaks(inA, ['GKHSECRET', 'BETASECRET']).join(' | '));
+  const usersIn = await api('userList');
+  ok('Switch', 'inside an environment, its Users & access lists only its own logins (no other environment, no GKH)', !/epsu2@|gkhceo@|ceob@/.test(JSON.stringify(usersIn.j)) && JSON.stringify(usersIn.j).includes('epsu1@'), JSON.stringify(usersIn.j).slice(0, 200));
   const back = await api('envSwitch', { env: '' }), inG = await api('planProgramList', {});
   ok('Switch', 'and back to GKH', back.status === 200 && JSON.stringify(inG.j).includes('GKHSECRET') && !JSON.stringify(inG.j).includes('ACMESECRET'));
 
@@ -166,6 +168,17 @@ try {
   ok('Freeze', 'restoring it brings it back with its data', rs.status === 200 && lr.status === 200 && JSON.stringify(kept.j).includes('ACMESECRET One'), JSON.stringify([rs.status, lr.status]));
   const epsuEnv = await api('envFreeze', { id: 'E-002' });
   ok('Freeze', 'an EPSU cannot freeze or restore any environment', epsuEnv.status === 403);
+  // ---------- 🔑 the EPSU's password, set by the super user, and 🕶 no trace of the super user inside an environment ----------
+  await login('sashi73', 'sashi98');
+  const dset = await api('envDefaultSet', { password: 'Defaultpass2026x' }), g = await api('envCreate', { name: 'Gamma Env', email: 'epsu4@example.com', useDefault: true, mustChange: true });
+  const tp = await api('envSetPw', { id: 'E-002', mode: 'typed', password: 'Typedpass2026x', mustChange: false });
+  const lg = await login('epsu4@example.com', 'Defaultpass2026x'), mg = (await api('me')).j, lb = await login('epsu2@example.com', 'Typedpass2026x'), mb = (await api('me')).j;
+  ok('Password', 'the super user sets an EPSU\'s password (a default one, or one they type) and chooses whether they must change it at first sign-in', dset.status === 200 && g.status === 200 && tp.status === 200 && lg.status === 200 && mg.mustChange === true && lb.status === 200 && mb.mustChange === false,
+    JSON.stringify([dset.status, g.j.error, tp.j.error, lg.status, mg.mustChange, lb.status, mb.mustChange]));
+  await login('sashi73', 'sashi98'); await api('envSwitch', { env: 'E-001' }); await api('planNewProject', { name: 'STEALTHMARK Project', client: 'x', program: 'ACMESECRET Program' }); await api('envSwitch', { env: '' });
+  const gl = await api('log'); await login('epsu1@example.com', 'Epsupass2026x'); const al = await api('log'), ap = await api('planProgramList', {});
+  ok('Stealth', 'what the super user does inside an environment is not in its activity log (it goes to GKH\'s, marked with the environment)', !JSON.stringify(al.j).includes('sashi73') && JSON.stringify(ap.j).includes('STEALTHMARK') && /\[in E-001\]/.test(JSON.stringify(gl.j)),
+    JSON.stringify(al.j).slice(0, 300));
 } catch (e) {
   ok('Run', 'the leak test ran to the end', false, e.stack || String(e));
 } finally {

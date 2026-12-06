@@ -39,7 +39,7 @@
   var pwBad = function (pw) { return pw.length < 10 ? 'Use at least 10 characters' : !/[a-z]/i.test(pw) || !/\d/.test(pw) ? 'Use letters and at least one number' : ''; };
 
   var trueSuper = function () { var me = M.me || {}; return !!me.owner && !me.epsu; };   // 🏢 the GKH super user (never an EPSU): looks after the environments
-  function load() { return Promise.all([api('userList'), api('planList', {}).catch(function () { return { plans: [] }; }), trueSuper() ? api('envList').catch(function () { return { envs: [] }; }) : null, api('teamList').catch(function () { return { teams: [], users: [] }; })]).then(function (r) { S.data = r[0]; S.plans = r[1].plans || []; S.progs = (r[1].programs || []).filter(function (p) { return p.status !== 'closed'; }); S.envs = r[2] ? r[2].envs || [] : null; S.teams = r[3].teams || []; }); }
+  function load() { return Promise.all([api('userList'), api('planList', {}).catch(function () { return { plans: [] }; }), trueSuper() && !(M.me || {}).env ? api('envList').catch(function () { return { envs: [] }; }) : null, api('teamList').catch(function () { return { teams: [], users: [] }; })]).then(function (r) { S.data = r[0]; S.plans = r[1].plans || []; S.progs = (r[1].programs || []).filter(function (p) { return p.status !== 'closed'; }); S.envs = r[2] ? r[2].envs || [] : null; S.envDef = r[2] ? r[2].def || { set: false } : null; S.teams = r[3].teams || []; }); }
   function page() { return load().then(draw); }
   function projText(u) {
     if (u.kind === 'google' && !u.upgraded) return 'All (view only)';
@@ -232,14 +232,15 @@
 
   /* ---------------- 🏢 Environments (EPSU) and 👥 Teams ---------------- */
   function envCard() {
-    if (!S.envs) return '';
+    if (!S.envs || (M.me || {}).env) return '';
     var me = M.me || {};
     return '<div class="card us-env" style="margin-top:14px"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">🏢 Environments (EPSU)</h2><span class="sp"></span><button class="btn btn-gold" id="envNew" type="button">＋ New EPSU</button></div>' +
+      '<div class="row" style="align-items:center;gap:10px;margin:8px 0 2px;font-size:13.5px">🔑 <span>Default EPSU password: ' + (S.envDef && S.envDef.set ? '<b class="good">set</b> <small class="muted">(' + esc(when(S.envDef.at)) + '; kept scrambled, so nobody can read it back)</small>' : '<b class="muted">not set</b>') + '</span><button class="btn btn-sm" id="envDef" type="button">' + (S.envDef && S.envDef.set ? 'Change' : 'Set it') + '</button></div>' +
       '<p class="muted" style="font-size:13px;margin:6px 0 10px">An <b>Environment Program Super User</b> runs an environment of their own: they start with a clean slate, make their own logins (CEO, CFO, PMO Director, managers, contractors and personnel) and teams, and never see anything outside it, nor does anyone in GKH except you. Ask AI and Champ answer only from inside it. No ESG &amp; Sustainability and no customers. Only you make, freeze and restore them.</p>' +
       (S.envs.length ? '<div class="table-wrap"><table class="sc-table"><thead><tr><th>Environment</th><th>EPSU</th><th>Logins</th><th>Made</th><th>Status</th><th></th></tr></thead><tbody>' + S.envs.map(function (e) {
         return '<tr data-env="' + esc(e.id) + '"><td><b>' + esc(e.name) + '</b><br><small class="muted">' + esc(e.id) + '</small></td><td>' + esc(e.epsuName || '') + '<br><small class="muted">' + esc(e.epsuEmail || '') + '</small></td><td>' + (e.users || 0) + '</td><td class="nowrap muted" style="font-size:12.5px">' + esc(when(e.at)) + '</td>' +
           '<td>' + (e.frozen ? '<span class="bad">❄ Frozen</span><br><small class="muted">' + esc(when(e.frozenAt)) + '</small>' : '<span class="good">● Active</span>') + '</td>' +
-          '<td class="nowrap"><button class="btn btn-sm" data-envopen type="button" title="Work inside this environment">' + (me.env === e.id ? '✓ Open' : '↪ Open') + '</button> <button class="btn btn-sm" data-envpw type="button" title="A new temporary password for the EPSU">🔑</button> ' +
+          '<td class="nowrap"><button class="btn btn-sm" data-envopen type="button" title="Work inside this environment">' + (me.env === e.id ? '✓ Open' : '↪ Open') + '</button> <button class="btn btn-sm" data-envpw type="button" title="Set the EPSU password">🔑 Password</button> ' +
           (e.frozen ? '<button class="btn btn-sm btn-gold" data-envon type="button">↺ Restore</button>' : '<button class="btn btn-sm us-del" data-envoff type="button" title="Revoke: every login in it stops working; the data is kept">❄ Freeze</button>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">No environments yet. Press <b>＋ New EPSU</b> to make the first.</div>') + '</div>';
   }
@@ -250,10 +251,11 @@
       (S.teams.length ? '<div class="us-kinds">' + S.teams.map(function (t) { return '<div class="us-k" data-team="' + esc(t.id) + '"><b>👥 ' + esc(t.name) + '</b><span>' + (t.about ? esc(t.about) + '<br>' : '') + (t.members.length ? t.members.map(function (m) { return esc(nameOf(m)); }).join(', ') : '<i class="muted">No members yet</i>') + '</span>' + (me.owner ? '<div><button class="btn btn-sm" data-tedit type="button">✎ Edit</button> <button class="btn btn-sm us-del" data-tdel type="button">🗑</button></div>' : '') + '</div>'; }).join('') + '</div>' : '<div class="empty">No teams yet.</div>') + '</div>';
   }
   function envNew() {
-    M.modal('<h2>🏢 New EPSU</h2><p class="muted" style="font-size:13px">Makes a new, empty environment and its Environment Program Super User. Share the email and password with them yourself: they set their own password when they first sign in.</p><form id="envF" class="us-form"><label class="full">Environment name<input name="name" required maxlength="100" placeholder="e.g. Acme Holdings PMO"></label><label>EPSU\'s name<input name="epsuName" maxlength="100"></label><label>EPSU\'s email (their username)<input name="email" type="email" required maxlength="160"></label><label class="full">Temporary password<input name="password" type="text" required minlength="10" autocomplete="off"></label><div class="actions full" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" type="submit">Make the environment</button></div></form>');
+    M.modal('<h2>🏢 New EPSU</h2><p class="muted" style="font-size:13px">Makes a new, empty environment and its Environment Program Super User. Share the email and password with them yourself: they set their own password when they first sign in.</p><form id="envF" class="us-form"><label class="full">Environment name<input name="name" required maxlength="100" placeholder="e.g. Acme Holdings PMO"></label><label>EPSU\'s name<input name="epsuName" maxlength="100"></label><label>EPSU\'s email (their username)<input name="email" type="email" required maxlength="160"></label>' + (S.envDef && S.envDef.set ? '<label class="full us-chk"><input type="checkbox" name="useDef" checked> <span>Use my default EPSU password</span></label>' : '') + '<label class="full" id="envPwRow">Password<input name="password" type="text" minlength="10" autocomplete="off"></label><label class="full us-chk"><input type="checkbox" name="must" checked> <span>Make them change it the first time they sign in</span></label><div class="actions full" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" type="submit">Make the environment</button></div></form>');
     var F = $('#envF'); F.password.value = Math.random().toString(36).slice(2, 7) + 'Champ' + Math.floor(100 + Math.random() * 900); setTimeout(function () { F.name.focus(); }, 30);
+    var sync = function () { $('#envPwRow').hidden = !!(F.useDef && F.useDef.checked); }; if (F.useDef) F.useDef.onchange = sync; sync();
     F.onsubmit = function (e) { e.preventDefault(); var b = F.querySelector('[type=submit]'); b.disabled = true;
-      api('envCreate', { name: F.name.value.trim(), epsuName: F.epsuName.value.trim(), email: F.email.value.trim().toLowerCase(), password: F.password.value }).then(function (r) { M.closeModal(); toast('🏢 ' + r.env.name + ' made: ' + r.user.username + ' can sign in'); return page(); }).catch(function (x) { b.disabled = false; fail(x); }); };
+      api('envCreate', { name: F.name.value.trim(), epsuName: F.epsuName.value.trim(), email: F.email.value.trim().toLowerCase(), password: F.password.value, useDefault: !!(F.useDef && F.useDef.checked), mustChange: F.must.checked }).then(function (r) { M.closeModal(); toast('🏢 ' + r.env.name + ' made: ' + r.user.username + ' can sign in'); return page(); }).catch(function (x) { b.disabled = false; fail(x); }); };
   }
   function teamEdit(t) {
     t = t || { name: '', about: '', members: [] }; var users = S.data.users || [];
@@ -269,12 +271,34 @@
         if (r.temp) M.modal('<h2>🔑 Temporary password</h2><p>' + esc(r.user.username) + ' signs in with this, then sets their own:</p><p style="font-size:20px"><b>' + esc(r.temp) + '</b></p><div class="actions" style="justify-content:flex-end"><button class="btn btn-gold" data-close type="button">Done</button></div>');
         return page(); }).catch(function (x) { b.disabled = false; fail(x); }); };
   }
+  function envPw(e) {
+    var def = S.envDef && S.envDef.set;
+    M.modal('<h2>🔑 Password for ' + esc(e.epsuName || e.epsuEmail) + '</h2><p class="muted" style="font-size:13px">EPSU of <b>' + esc(e.name) + '</b> (' + esc(e.epsuEmail || '') + '). They are signed out when you save.</p><form id="epF" class="us-form">' +
+      '<label class="full us-chk"><input type="radio" name="mode" value="default"' + (def ? ' checked' : ' disabled') + '> <span>My default EPSU password' + (def ? '' : ' <small class="muted">(set it first, on the Environments card)</small>') + '</span></label>' +
+      '<label class="full us-chk"><input type="radio" name="mode" value="typed"' + (def ? '' : ' checked') + '> <span>This password:</span></label><label class="full" id="epTyped"><input name="password" type="text" minlength="10" autocomplete="off" placeholder="At least 10 characters, with letters and a number"></label>' +
+      '<label class="full us-chk"><input type="radio" name="mode" value="temp"> <span>A new temporary password (shown once)</span></label>' +
+      '<label class="full us-chk" style="margin-top:6px"><input type="checkbox" name="must" checked> <span>Make them change it the first time they sign in</span></label>' +
+      '<div class="actions full" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" type="submit">Save the password</button></div></form>');
+    var F = $('#epF'), sync = function () { $('#epTyped').hidden = F.querySelector('[name=mode]:checked').value !== 'typed'; };
+    F.querySelectorAll('[name=mode]').forEach(function (x) { x.onchange = sync; }); sync();
+    F.onsubmit = function (ev) { ev.preventDefault(); var mode = F.querySelector('[name=mode]:checked').value; if (mode === 'typed') { var bad = pwBad(F.password.value); if (bad) return toast(bad, true); }
+      api('envSetPw', { id: e.id, mode: mode, password: F.password.value, mustChange: F.must.checked }).then(function (r) { M.closeModal();
+        if (r.temp) M.modal('<h2>🔑 Temporary password</h2><p>' + esc(r.user.username) + '</p><p style="font-size:20px"><b>' + esc(r.temp) + '</b></p><div class="actions" style="justify-content:flex-end"><button class="btn btn-gold" data-close type="button">Done</button></div>');
+        else toast('🔑 Password set for ' + (e.epsuName || e.epsuEmail) + (r.mustChange ? ': they choose their own at first sign-in' : '')); }).catch(fail); };
+  }
+  function envDefault() {
+    M.modal('<h2>🔑 Default EPSU password</h2><p class="muted" style="font-size:13px">Used when you make an EPSU or set an EPSU\'s password with “my default”. It is kept scrambled: nobody can read it back, you included, so keep a note of it.</p><form id="edF" class="us-form"><label class="full">Password<input name="pw" type="password" required minlength="10" autocomplete="new-password"></label><label class="full">Again<input name="pw2" type="password" required autocomplete="new-password"></label><div class="actions full" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" type="submit">Save the default</button></div></form>');
+    var F = $('#edF'); setTimeout(function () { F.pw.focus(); }, 30);
+    F.onsubmit = function (ev) { ev.preventDefault(); var bad = pwBad(F.pw.value); if (bad) return toast(bad, true); if (F.pw.value !== F.pw2.value) return toast('The two passwords are not the same', true);
+      api('envDefaultSet', { password: F.pw.value }).then(function () { M.closeModal(); toast('🔑 Default EPSU password saved'); return page(); }).catch(fail); };
+  }
   function wireExtra() {
+    var ed = $('#envDef'); if (ed) ed.onclick = envDefault;
     var n = $('#envNew'); if (n) n.onclick = envNew;
     V().querySelectorAll('tr[data-env]').forEach(function (tr) {
       var id = tr.getAttribute('data-env'), e = S.envs.filter(function (x) { return x.id === id; })[0];
       tr.querySelector('[data-envopen]').onclick = function () { M.envSwitch(id); };
-      tr.querySelector('[data-envpw]').onclick = function () { M.confirmBox('New password for the EPSU of ' + e.name + '?', 'They get a temporary password and set their own when they sign in. They are signed out now.', 'Reset the password').then(function (ok) { if (ok) api('envEpsuReset', { id: id }).then(function (r) { M.modal('<h2>🔑 Temporary password</h2><p>' + esc(r.user.username) + '</p><p style="font-size:20px"><b>' + esc(r.temp) + '</b></p><div class="actions" style="justify-content:flex-end"><button class="btn btn-gold" data-close type="button">Done</button></div>'); }).catch(fail); }); };
+      tr.querySelector('[data-envpw]').onclick = function () { envPw(e); };
       var off = tr.querySelector('[data-envoff]'); if (off) off.onclick = function () { M.confirmBox('Freeze ' + e.name + '?', 'Revokes the EPSU: every login in this environment stops working straight away. Nothing is deleted, and you can restore it.', '❄ Freeze', true).then(function (ok) { if (ok) api('envFreeze', { id: id }).then(function () { toast('❄ ' + e.name + ' frozen'); return page(); }).catch(fail); }); };
       var on = tr.querySelector('[data-envon]'); if (on) on.onclick = function () { api('envRestore', { id: id }).then(function () { toast('↺ ' + e.name + ' restored'); return page(); }).catch(fail); };
     });
