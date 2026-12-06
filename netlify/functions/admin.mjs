@@ -1,5 +1,5 @@
 import { langCtx } from '../lib/ai.mjs';
-import { runIn, envNow } from '../lib/envctx.mjs';
+import { runIn, envNow, runQuiet } from '../lib/envctx.mjs';
 // MBS admin console API.  POST /.netlify/functions/admin  { action, ... }   (JSON in, JSON out)
 //                          GET  /.netlify/functions/admin?action=photo|export|backup ...
 // Every action except "login" needs a valid session cookie. POSTs must carry the X-MBS-Admin header,
@@ -115,8 +115,8 @@ export default async (req, context) => {
   const t0 = Date.now(), first = served++ === 0;
   const lg = String(req.headers.get('x-champ-lang') || '').slice(0, 5).toLowerCase();   // 🌐 the console language: the AI writes in it
   // 🏢 the environment this request runs in, fixed here for everything it does (envctx.mjs): an EPSU's and their people's own, or the one the super user picked
-  let envId = ''; try { await A.ensureSecret(); const ses = A.readSession(req); envId = ses ? await U.envFor(ses) : ''; } catch (e) { console.log('environment check failed: ' + e.message); }
-  const res = await runIn(envId, () => langCtx.run(/^[a-z]{2}$/.test(lg) ? lg : 'en', () => handle(req, context)));
+  let envId = '', su = false; try { await A.ensureSecret(); const ses = A.readSession(req); envId = ses ? await U.envFor(ses) : ''; su = !!(ses && !ses.uid && envId); } catch (e) { console.log('environment check failed: ' + e.message); }
+  const res = await runQuiet(su, () => runIn(envId, () => langCtx.run(/^[a-z]{2}$/.test(lg) ? lg : 'en', () => handle(req, context))));
   try { res.headers.set('Server-Timing', `app;dur=${Date.now() - t0}`); res.headers.set('X-MBS-Start', first ? 'cold' : 'warm'); } catch {}
   return res;
 };
@@ -125,10 +125,12 @@ export default async (req, context) => {
 const ENV_DENY = /^(esg[A-Z]|planEsg|pesg|enquiry|visitor|signIn|cust[A-Z]|promo[A-Z]|dashboard$|jobs$|reminders$|kb[A-Z]|r2Status$|backupKey|dbMove|dataMove$|dataDelete$|dataList$|dataGet$|stores$|rebuildIndex$|buildList$|sampleSeed$|userGuestLoad$|userUpgrade$|[a-z]+(Test|Sample)Load$)/;
 async function envPost(action, body, ctx, req) {
   const id = String(body.id || body.env || '').slice(0, 8), by = ctx.who;
-  if (action === 'envList') { const c = await U.envCounts(); return out(200, { envs: (await U.envList()).map((e) => ({ ...e, users: c[e.id] || 0 })), current: ctx.env || '' }); }
+  if (action === 'envList') { const c = await U.envCounts(); return out(200, { envs: (await U.envList()).map((e) => ({ ...e, users: c[e.id] || 0 })), current: ctx.env || '', def: await U.envDefaultInfo() }); }
   if (action === 'envCreate') { const r = await U.envCreate(body, by); if (r.error) return bad(r.error, 400); await runIn('', () => A.audit(by, 'Environment made: ' + r.env.id + ' ' + r.env.name + ', EPSU ' + r.user.username)); return out(200, r); }
   if (action === 'envUpgrade') { if (ctx.env) return bad('Switch back to GKH first: you upgrade your own logins.', 400); const r = await U.envUpgrade(body.uid, body, by); if (r.error) return bad(r.error, 400); await runIn('', () => A.audit(by, 'Upgraded to EPSU: ' + r.user.username + ' (was ' + r.was + '), new environment ' + r.env.id + ' ' + r.env.name)); return out(200, r); }
   if (action === 'envFreeze' || action === 'envRestore') { const r = await U.envFreeze(id, action === 'envFreeze', by); if (r.error) return bad(r.error, 404); await runIn('', () => A.audit(by, (action === 'envFreeze' ? 'Environment frozen (revoked): ' : 'Environment restored: ') + r.env.id + ' ' + r.env.name)); return out(200, r); }
+  if (action === 'envDefaultSet') { const r = await U.envDefaultSet(body.password); if (r.error) return bad(r.error, 400); await runIn('', () => A.audit(by, 'Default EPSU password set')); return out(200, await U.envDefaultInfo()); }
+  if (action === 'envSetPw') { const r = await U.envSetPw(id, { mode: String(body.mode || ''), password: body.password, mustChange: body.mustChange !== false }); if (r.error) return bad(r.error, 400); const e = await U.envGet(id); await runIn('', () => A.audit(by, 'EPSU password set (' + (body.mode === 'default' ? 'default' : body.mode === 'typed' ? 'chosen' : 'temporary') + (r.mustChange ? ', to change at first sign-in' : '') + '): ' + e.id + ' ' + e.name)); return out(200, r); }
   if (action === 'envEpsuReset') {   // a new temporary password for the EPSU (they change it when they sign in)
     const e = await U.envGet(id); if (!e) return bad('No such environment.', 404);
     const r = await U.epsuReset(e.epsu); if (r.error) return bad(r.error, 400); await runIn('', () => A.audit(by, 'EPSU password reset: ' + e.id + ' ' + e.name)); return out(200, r); }

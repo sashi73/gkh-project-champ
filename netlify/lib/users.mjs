@@ -250,11 +250,12 @@ export async function envCreate(f, by) {
   if ((await envList()).some((e) => e.name.toLowerCase() === name.toLowerCase())) return { error: 'There is already an environment called ' + name + '.' };
   if (!EMAIL.test(email)) return { error: 'Type the EPSU\'s email address (it is their username).' };
   if (await taken(email)) return { error: email + ' already has a login.' };
-  const bad = pwProblem(f.password); if (bad) return { error: bad };
+  const def = f.useDefault ? await kv.get('env-defpw') : null; if (f.useDefault && !def) return { error: 'Set your default EPSU password first.' };
+  const bad = def ? '' : pwProblem(f.password); if (bad) return { error: bad };
   const n = await kv.update('env-seq', (x) => ({ n: ((x && x.n) || 0) + 1 }), () => ({ n: 0 })), id = 'E-' + String(n.n).padStart(3, '0');
   const un = await kv.update('user-seq', (x) => ({ n: ((x && x.n) || 0) + 1 }), () => ({ n: 0 }));
   const u = { id: 'U-' + String(un.n).padStart(3, '0'), kind: 'email', personId: '', name: who, email, username: email, role: 'EPSU', mods: cleanMods(ROLES.EPSU, 'EPSU'), projects: [], projAll: true, env: id,
-    active: true, mustChange: f.mustChange !== false, ver: 1, created: Date.now(), by: str(by, 60), ...hashPw(f.password) };
+    active: true, mustChange: f.mustChange !== false, ver: 1, created: Date.now(), by: str(by, 60), ...(def ? { salt: def.salt, hash: def.hash } : hashPw(f.password)) };
   await put(u);
   await envSave((L) => L.push({ id, name, epsu: u.id, epsuName: who, epsuEmail: email, frozen: false, at: Date.now(), by: str(by, 60) }));
   return { env: await envGet(id), user: summary(u) };
@@ -280,6 +281,20 @@ export async function envFreeze(id, frozen, by) {
   const e = await envGet(id); if (!e) return { error: 'No such environment.' };
   await envSave((L) => { const x = L.find((y) => y.id === id); if (x) Object.assign(x, { frozen: !!frozen, frozenAt: frozen ? Date.now() : 0, frozenBy: frozen ? str(by, 60) : '' }); });
   return { env: await envGet(id) };
+}
+// 🔑 the EPSU's password, set by the super user: one they type, their default EPSU password, or a new temporary one; and whether the EPSU must change it at first sign-in.
+//    The default is kept only as a hash (admin store, shared), so nobody can read it back, the super user included.
+export async function envDefaultInfo() { const d = await kv.get('env-defpw'); return d ? { set: true, at: d.at } : { set: false }; }
+export async function envDefaultSet(pw) { const bad = pwProblem(pw); if (bad) return { error: bad }; await kv.set('env-defpw', { ...hashPw(pw), at: Date.now() }); return { ok: true }; }
+export async function envSetPw(envId, f) {
+  const e = await envGet(envId); if (!e) return { error: 'No such environment.' };
+  const u = await rawGet(e.epsu); if (!u || u.role !== 'EPSU') return { error: 'The EPSU login is missing.' };
+  let temp = '';
+  if (f.mode === 'default') { const d = await kv.get('env-defpw'); if (!d) return { error: 'Set your default EPSU password first.' }; u.salt = d.salt; u.hash = d.hash; }
+  else if (f.mode === 'typed') { const bad = pwProblem(f.password); if (bad) return { error: bad }; Object.assign(u, hashPw(f.password)); }
+  else { temp = tempPassword(); Object.assign(u, hashPw(temp)); }
+  u.mustChange = f.mustChange !== false; u.ver = (u.ver || 0) + 1; u.active = true; u.updated = Date.now(); await put(u);
+  return { temp, user: summary(u), mustChange: u.mustChange };
 }
 export async function epsuReset(uid) { const u = await rawGet(uid); if (!u || u.role !== 'EPSU') return { error: 'The EPSU login is missing.' }; const temp = tempPassword(); Object.assign(u, hashPw(temp)); u.mustChange = true; u.ver = (u.ver || 0) + 1; u.active = true; await kv.set('user:' + u.id, u); await kv.update('user-index', (x) => { x.users = x.users || {}; x.users[u.id] = summary(u); return x; }, () => ({ users: {} })); return { temp, user: summary(u) }; }
 export async function envCounts() { const L = await rawList(), c = {}; L.forEach((u) => { if (u.env) c[u.env] = (c[u.env] || 0) + 1; }); return c; }

@@ -8,3 +8,7 @@ export const ENV = new AsyncLocalStorage();
 export const envNow = () => ENV.getStore() || '';
 export const runIn = (env, fn) => ENV.run(String(env || ''), fn);
 export const ENV_ID = /^E-\d{3,5}$/;
+// 🕶 the super user working inside an environment leaves no trace in its activity log: what they do there is written to GKH's own log instead
+export const STEALTH = new AsyncLocalStorage();
+export const quiet = () => !!STEALTH.getStore();
+export const runQuiet = (on, fn) => STEALTH.run(!!on, fn);
