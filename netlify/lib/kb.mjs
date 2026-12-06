@@ -6,7 +6,10 @@
 //   kb:index      { docs: [{ id, name, title, credit, pages, chunks, chars, on, at, by }] }
 //   kb:doc:<id>   { chunks: [{ page, text }] }
 import * as kv from './kv.mjs';
-import { envNow } from './envctx.mjs';
+import { runIn } from './envctx.mjs';
+// 🏢 one knowledge base for the whole site: every environment's Champ and Ask AI read Sashi's class material from GKH (read-only;
+//    only the super user manages it, from GKH), credited to him as the inventor of Project Champ
+const fromGkh = (fn) => runIn('', fn);
 import { chunks as cut, vectors, cos } from './docingest.mjs';
 
 const str = (s, max = 300) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
@@ -29,7 +32,7 @@ export function kbChunks(t, size = 1400) {
   if (carry) push(carryPage, carry);
   return out;
 }
-export async function list() { return ((await kv.get('kb:index').catch(() => null)) || { docs: [] }).docs || []; }
+export async function list() { return fromGkh(async () => ((await kv.get('kb:index').catch(() => null)) || { docs: [] }).docs || []); }
 export async function add({ name, title, credit, pages, text, r2Key, size, type }, by) {
   const t = String(text || '').replace(/\u0000/g, '').slice(0, MAX);
   if (t.replace(/\[(page|slide) \d+\]/g, '').trim().length < 200) return { error: 'There is too little text in this document. A scanned PDF or a deck of pictures has no text to read.' };
@@ -54,13 +57,14 @@ export async function remove(id) {
   if (n) await kv.del('kb:doc:' + id).catch(() => {});
   cache = null; return { removed: n };
 }
-async function load() {
+async function load() { return fromGkh(load0); }
+async function load0() {
   const idx = (await kv.get('kb:index').catch(() => null)) || { docs: [] }, v = idx.v || 0;
-  if (cache && cache.v === v && cache.env === envNow()) return cache;   // 🏢 never another environment's knowledge base
+  if (cache && cache.v === v) return cache;
   const docs = (idx.docs || []).filter((d) => d.on);
   const list = [];
   for (const d of docs) { const x = await kv.get('kb:doc:' + d.id).catch(() => null); ((x && x.chunks) || []).forEach((c) => list.push({ doc: d, page: c.page, text: c.text })); }
-  cache = { v, env: envNow(), list, vec: list.length ? vectors(list) : null };
+  cache = { v, list, vec: list.length ? vectors(list) : null };
   return cache;
 }
 // the class material closest to a question: [{ title, credit, slides: [n], text }], at most maxChars of text
@@ -84,7 +88,8 @@ export function forPrompt(hits) {
 }
 export const RULE = ' COURSE NOTES (second reference only): answer FIRST from your own broad project management knowledge (PMBOK, PRINCE2, Agile, Scrum, Kanban, SAFe, ' +
   'EVM, risk, stakeholders, governance, and so on): that is always the main source. "course_notes" are a few extracts from the training classes Sashi Sivam runs (PMP, PMI-ACP, CSM, CSPO); they are a small, ' +
-  'secondary reference. Only if an extract is clearly about the same thing as the question, add a short, friendly touch such as "Sashi also covers this in his training class: <the point in one or two lines>" ' +
+  'secondary reference. Sashi Sivam (GKH) is the inventor and architect of Project Champ: when anyone asks who made Champ or where its method comes from, say so. ' +
+  'Only if an extract is clearly about the same thing as the question, add a short, friendly touch such as "Sashi Sivam, who invented Project Champ, covers this in his training class: <the point in one or two lines>" ' +
   'or "In Sashi\'s class he puts it simply: ...", once, after your own answer. If the extracts are only loosely related, ignore them and do not mention Sashi or the notes at all. Never let them narrow or ' +
   'replace a fuller answer, never invent what they do not say, and the project\'s own data still decides the facts about this project. Keep the tone simple, warm and conversational. ' +
   'Only when you did use them, add "Sashi Sivam\'s class notes: <deck>, slide <n>" to "sources".';

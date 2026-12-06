@@ -61,6 +61,10 @@ try {
   const gc = await api('userCreate', { user: { email: 'gkhceo@example.com', name: 'GKHSECRET Chief', password: 'Ceopass2026x', role: 'CEO' } });
   ok('Setup', 'GKH has a project and a CEO', g1.status === 200 && gc.status === 200, JSON.stringify([g1.j, gc.j]).slice(0, 300));
 
+  const kbText = 'KBMARKER work breakdown structure. ' + 'The work breakdown structure (WBS) breaks the project scope into deliverables and work packages. Each work package in the WBS has an owner, a cost and a duration. Build the WBS before the schedule. '.repeat(4);
+  const kb = await api('kbAdd', { name: 'WBS class.pdf', title: 'WBS class', pages: 1, text: '[page 1] ' + kbText });
+  ok('Setup', 'Sashi\'s class material is in the knowledge base', kb.status === 200, JSON.stringify(kb.j).slice(0, 200));
+  const sr = await api('userCreate', { user: { email: 'saras@example.com', name: 'Saras Upgraded', password: 'Saraspass2026x', role: 'PMO Director' } });
   // ---------- two environments ----------
   const e1 = await api('envCreate', { name: 'Acme Env', epsuName: 'Ann Epsu', email: 'epsu1@example.com', password: 'Epsupass2026x', mustChange: false });
   const e2 = await api('envCreate', { name: 'Beta Env', epsuName: 'Ben Epsu', email: 'epsu2@example.com', password: 'Epsupass2026x', mustChange: false });
@@ -103,6 +107,10 @@ try {
   const ai2 = await aiProbe();
   ok('EPSU', 'the second environment\'s AI sees only its own data', !/GKHSECRET|ACMESECRET/.test(ai2) && /BETASECRET/.test(ai2), (ai2.match(/.{60}(GKHSECRET|ACMESECRET).{60}/) || [''])[0]);
 
+  PROMPTS = []; await api('guideAsk', { q: 'What is a work breakdown structure (WBS) and its work packages?', tours: [] }); const kbP = PROMPTS.join('\n');
+  ok('EPSU', 'Champ in an environment still uses Sashi\'s class material, credited to him as the inventor of Project Champ', /KBMARKER/.test(kbP) && /invent/i.test(kbP) && /Sashi/.test(kbP), kbP.length + ' chars');
+  const kbl = await api('kbList');
+  ok('EPSU', 'but cannot manage the knowledge base', kbl.status === 403);
   // ---------- a login the EPSU made ----------
   const lc = await login('ceoa@example.com', 'Ceopass2026x'); const ceoView = await sweep();
   ok('Env login', 'the CEO an EPSU made works only inside that environment', lc.status === 200 && ceoView.me.includes('"env":"E-001"') && ceoView.planCeoGet.includes('ACMESECRET') && !leaks(ceoView, ['GKHSECRET', 'BETASECRET']).length, leaks(ceoView, ['GKHSECRET', 'BETASECRET']).join(' | ') || ceoView.me.slice(0, 200));
@@ -125,6 +133,15 @@ try {
   const back = await api('envSwitch', { env: '' }), inG = await api('planProgramList', {});
   ok('Switch', 'and back to GKH', back.status === 200 && JSON.stringify(inG.j).includes('GKHSECRET') && !JSON.stringify(inG.j).includes('ACMESECRET'));
 
+  // ---------- upgrading one of GKH's own logins to EPSU ----------
+  const up = await api('envUpgrade', { uid: sr.j.user.id, name: 'Saras Env' }), gkhAfter = await api('userList');
+  const ls = await login('saras@example.com', 'Saraspass2026x'), meS = (await api('me')).j, sS = await sweep();
+  ok('Upgrade', 'the super user upgrades any of their logins to EPSU: a new, empty environment, same password, nothing of GKH\'s in it, and gone from GKH\'s list',
+    up.status === 200 && up.j.env.id === 'E-003' && !JSON.stringify(gkhAfter.j).includes('saras@') && ls.status === 200 && meS.env === 'E-003' && meS.epsu === true && !leaks(sS, ['GKHSECRET', 'ACMESECRET', 'BETASECRET', 'gkhceo']).length,
+    JSON.stringify([up.status, up.j.error, ls.status, meS.env, leaks(sS, ['GKHSECRET', 'ACMESECRET', 'BETASECRET', 'gkhceo'])]).slice(0, 400));
+  const upAgain = await api('envUpgrade', { uid: sr.j.user.id });
+  ok('Upgrade', 'only the super user can upgrade', upAgain.status === 403);
+  await login('sashi73', 'sashi98');
   // ---------- freeze (revoke) and restore ----------
   await login('pmoa@example.com', 'Pmopass2026x'); const pmoCookie = cookie;
   await login('sashi73', 'sashi98'); const fr = await api('envFreeze', { id: 'E-001' });

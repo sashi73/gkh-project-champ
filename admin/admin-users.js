@@ -31,7 +31,7 @@
   var isTeam = function () { return !!(S.data && S.data.team); };   // a project manager or director: adds and looks after contractors and project personnel
   var canTouch = function (u) { return isSuper() || (isTeam() && u.kind === 'email' && (S.data.pick || ['Contractor', 'Project personnel']).indexOf(u.role) >= 0 && u.id !== (M.me || {}).uid); };
   var scoped = function () { var p = (M.me || {}).pgm; return !!(p && p.kind === 'project'); };   // 📁 a project manager: logins only on their own projects
-  var pickRoles = function () { return isSuper() ? ['CEO', 'CFO', 'PMO Director', 'Program manager', 'Project manager', 'Scrum Master', 'Product Owner', 'Contractor', 'Project personnel'] : ((S.data && S.data.pick) || ['Contractor', 'Project personnel']); };
+  var pickRoles = function () { return isSuper() ? ['CEO', 'CFO', 'PMO Director', 'Program manager', 'Project manager', 'Scrum Master', 'Product Owner', 'Contractor', 'Project personnel'].concat(trueSuper() && !(M.me || {}).env ? ['EPSU'] : []) : ((S.data && S.data.pick) || ['Contractor', 'Project personnel']); };
   var when = function (t) { return t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never'; };
   var roleMods = function (r) { var x = (S.data.roles || []).filter(function (y) { return y.name === r; })[0]; return Object.assign({}, x && x.mods); };
   var lv = function (v) { return '<span class="us-lv ' + (v || 'none') + '" title="' + esc(LVI[v || 'none']) + '">' + (v === 'edit' ? '✎' : v === 'view' ? '👁' : '–') + '</span>'; };
@@ -64,7 +64,7 @@
         U.map(function (u) {
           return '<tr data-uid="' + esc(u.id) + '" class="' + (u.active ? '' : 'tdone') + '"><td><b>' + esc(u.name) + '</b>' + (u.active ? '' : ' <span class="bad" style="font-size:11.5px">· switched off</span>') + '<br><small class="muted">' + esc(u.username) + (u.mustChange2 ? ' · sets own password at first sign-in' : '') + '</small></td>' +
             '<td>' + badge(u) + '</td><td class="us-pj">' + projText(u) + '</td>' + MODS.map(function (m) { return '<td class="us-m">' + lv((u.mods || {})[m[0]]) + '</td>'; }).join('') +
-            '<td class="nowrap muted" style="font-size:12.5px">' + esc(when(u.lastLogin)) + '</td><td class="nowrap">' + (canTouch(u) ? (isSuper() && u.kind === 'google' ? '<button class="btn btn-sm btn-gold" data-uup type="button" title="Give them a role (they keep signing in with Google)">⬆ ' + (u.upgraded ? 'Role' : 'Upgrade') + '</button> ' : '') + '<button class="btn btn-sm" data-uperm type="button">' + (u.kind === 'google' ? 'On / off' : '⚙ Permissions') + '</button>' + (u.kind === 'google' ? '' : ' <button class="btn btn-sm" data-upw type="button" title="Set a new password">🔑</button>') + ' <button class="btn btn-sm us-del" data-udel type="button" title="Delete this login">🗑</button>' : '') + '</td></tr>';
+            '<td class="nowrap muted" style="font-size:12.5px">' + esc(when(u.lastLogin)) + '</td><td class="nowrap">' + (canTouch(u) ? (isSuper() && u.kind === 'google' ? '<button class="btn btn-sm btn-gold" data-uup type="button" title="Give them a role (they keep signing in with Google)">⬆ ' + (u.upgraded ? 'Role' : 'Upgrade') + '</button> ' : '') + '<button class="btn btn-sm" data-uperm type="button">' + (u.kind === 'google' ? 'On / off' : '⚙ Permissions') + '</button>' + (u.kind === 'google' ? '' : ' <button class="btn btn-sm" data-upw type="button" title="Set a new password">🔑</button>') + (trueSuper() && !me.env && u.kind !== 'subbie' && u.role !== 'EPSU' ? ' <button class="btn btn-sm" data-uepsu type="button" title="Upgrade to EPSU: their own new, empty environment">🏢 EPSU</button>' : '') + ' <button class="btn btn-sm us-del" data-udel type="button" title="Delete this login">🗑</button>' : '') + '</td></tr>';
         }).join('') +
         (U.length ? '' : '<tr><td colspan="9"><div class="empty">No logins yet: only the super user can sign in.' + (isSuper() ? ' Press <b>＋ New user</b>.' : '') + '</div></td></tr>') +
         '</tbody></table></div><p class="muted" style="font-size:12.5px;margin:10px 0 0">✎ Edit · 👁 View · – No access (hidden from their menu). Changing someone\'s permissions, switching them off or setting a new password signs them out straight away.</p></div>' +
@@ -80,6 +80,7 @@
       var u = S.data.users.filter(function (y) { return y.id === tr.getAttribute('data-uid'); })[0]; if (!u) return;
       var b = tr.querySelector('[data-uperm]'); if (b) b.onclick = function () { if (u.kind === 'google') editGoogle(u); else perms(u); };
       var up = tr.querySelector('[data-uup]'); if (up) up.onclick = function () { upgrade(u); };
+      var ue = tr.querySelector('[data-uepsu]'); if (ue) ue.onclick = function () { toEpsu(u); };
       var w = tr.querySelector('[data-upw]'); if (w) w.onclick = function () { setPw(u); };
       var x = tr.querySelector('[data-udel]'); if (x) x.onclick = function () {
         M.confirmBox('Delete the login for ' + u.name + '?', u.username + ' can no longer sign in. Their work on the projects stays.', 'Delete the login').then(function (y) { if (y) api('userDelete', { id: u.id }).then(function () { toast('Login deleted'); return load().then(draw); }).catch(fail); });
@@ -95,6 +96,7 @@
       '<form class="form" id="nuF" autocomplete="off"><label>Email (their username)<input name="email" type="email" required maxlength="160" value="' + esc(f.email) + '" placeholder="name@company.com"></label>' +
       '<label>Full name<input name="name" maxlength="100" value="' + esc(f.name) + '" placeholder="e.g. Aisha Rahman"></label>' +
       '<div class="full"><b>Role</b><div class="us-rpick">' + pickRoles().map(function (r) { return '<label class="us-rcard"><input type="radio" name="role" value="' + esc(r) + '"' + (f.role === r ? ' checked' : '') + '><span><b>' + KIND[r].ic + ' ' + esc(r) + '</b><small>' + esc(KIND[r].about) + '</small></span></label>'; }).join('') + '</div></div>' +
+      '<label class="full" id="nuEnvRow"' + (f.role === 'EPSU' ? '' : ' hidden') + '>🏢 Environment name <small class="muted">(a new, empty environment that this EPSU runs: e.g. the organisation or program it is for)</small><input name="envName" maxlength="100" value="' + esc(f.envName || '') + '" placeholder="e.g. Acme Holdings PMO"></label>' +
       '<label>Password (you choose it)<span class="us-pwrow"><input name="pw" type="password" required minlength="10" autocomplete="new-password" value="' + esc(f.pw) + '"><button class="btn btn-sm" type="button" id="nuShow">Show</button></span><small class="muted">At least 10 characters, with letters and a number</small></label>' +
       '<label>Password again<input name="pw2" type="password" required autocomplete="new-password" value="' + esc(f.pw) + '"></label>' +
       '<label class="full us-chk"><input type="checkbox" name="must"' + (f.must ? ' checked' : '') + '> <span>Ask them to choose their own password the first time they sign in</span></label>' +
@@ -104,9 +106,11 @@
     var F = $('#nuF');
     $('#nuShow').onclick = function () { var t = F.pw.type === 'password' ? 'text' : 'password'; F.pw.type = t; F.pw2.type = t; this.textContent = t === 'text' ? 'Hide' : 'Show'; };
     setTimeout(function () { F.email.focus(); }, 30);
+    F.querySelectorAll('[name=role]').forEach(function (x) { x.onchange = function () { $('#nuEnvRow').hidden = x.value !== 'EPSU' || !x.checked; if (x.value === 'EPSU' && x.checked && !F.envName.value) F.envName.value = (F.name.value.trim() || 'New') + '\'s environment'; }; });
     F.onsubmit = function (e) {
       e.preventDefault();
       var o = { email: F.email.value.trim().toLowerCase(), name: F.name.value.trim(), role: (F.querySelector('[name=role]:checked') || {}).value || 'Project personnel', pw: F.pw.value, must: F.must.checked, projects: [].map.call(F.querySelectorAll('[data-np]:checked'), function (x) { return x.value; }) };
+      o.envName = F.envName.value.trim(); if (o.role === 'EPSU' && !o.envName) return toast('Name their environment', true);
       if (scoped() && !o.projects.length) return toast('Tick at least one of your projects for this login', true);
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)) return toast('Type their email address', true);
       if (S.data.users.some(function (u) { return u.username === o.email; })) return toast(o.email + ' already has a login', true);
@@ -119,6 +123,7 @@
     var m = roleMods(o.role);
     M.modal('<h2>＋ New user</h2>' + steps(2) + '<p style="margin:4px 0 10px">Please check, then confirm. The login is made only when you press <b>Confirm and create</b>.</p>' +
       '<table class="pp-kv us-confirm"><tbody><tr><td class="muted">Name</td><td><b>' + esc(o.name || o.email) + '</b></td></tr><tr><td class="muted">Username (email)</td><td><b>' + esc(o.email) + '</b></td></tr>' +
+      (o.role === 'EPSU' ? '<tr><td class="muted">Environment</td><td>🏢 <b>' + esc(o.envName) + '</b><br><small class="muted">New and empty. They see only this environment; GKH\'s team never sees it.</small></td></tr>' : '') +
       '<tr><td class="muted">Role</td><td>' + KIND[o.role].ic + ' <b>' + esc(o.role) + '</b><br><small class="muted">' + esc(KIND[o.role].about) + '</small></td></tr>' +
       '<tr><td class="muted">Password</td><td><code id="cnPw">••••••••••</code> <button class="btn btn-sm" type="button" id="cnShow">Show</button>' + (o.must ? '<br><small class="muted">They choose their own at first sign-in</small>' : '') + '</td></tr>' +
       '<tr><td class="muted">Starts with</td><td>' + MODS.map(function (x) { return lv(m[x[0]]) + ' ' + esc(x[1]); }).join(' · ') + '<br><small class="muted">' + (LEADS.indexOf(o.role) >= 0 ? 'Only the projects you tick on the next step (and any naming them as manager)' : o.role === 'Program manager' ? 'Only the programs you tick on the next step' : o.role === 'Contractor' ? 'No projects until you tick them on the next step' : 'All projects (you can limit it on the next step)') + '</small></td></tr></tbody></table>' +
@@ -127,6 +132,7 @@
     $('#cnBack').onclick = function () { newUser(o); };
     $('#cnGo').onclick = function () {
       var b = this; b.disabled = true;
+      if (o.role === 'EPSU') return api('envCreate', { name: o.envName, epsuName: o.name, email: o.email, password: o.pw, mustChange: o.must }).then(function (r) { M.closeModal(); toast('🏢 ' + r.env.name + ' made: ' + r.user.username + ' is its EPSU'); return page(); }).catch(function (e) { b.disabled = false; fail(e); });
       api('userCreate', { user: { email: o.email, name: o.name, role: o.role, password: o.pw, mustChange: o.must, projects: o.projects || [] } }).then(function (r) {
         toast('Login made: ' + r.user.username);
         return load().then(function () { draw(); perms(S.data.users.filter(function (u) { return u.id === r.user.id; })[0] || r.user, true); });
@@ -253,6 +259,14 @@
     M.modal('<h2>👥 ' + (t.id ? 'Edit team' : 'New team') + '</h2><form id="teamF" class="us-form"><label class="full">Name<input name="name" required maxlength="80" value="' + esc(t.name) + '"></label><label class="full">About <small class="muted">(optional)</small><input name="about" maxlength="200" value="' + esc(t.about || '') + '"></label><div class="full"><b>Members</b><div class="us-projs">' + (users.length ? users.map(function (u) { return '<label><input type="checkbox" name="m" value="' + esc(u.id) + '"' + (t.members.indexOf(u.id) >= 0 ? ' checked' : '') + '> ' + esc(u.name) + ' <small class="muted">' + esc(u.role) + '</small></label>'; }).join('') : '<span class="muted">Make some logins first.</span>') + '</div></div><div class="actions full" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" type="submit">Save the team</button></div></form>');
     var F = $('#teamF'); F.onsubmit = function (e) { e.preventDefault();
       api('teamSave', { team: { id: t.id, name: F.name.value.trim(), about: F.about.value.trim(), members: Array.prototype.map.call(F.querySelectorAll('[name=m]:checked'), function (x) { return x.value; }) } }).then(function () { M.closeModal(); toast('✓ Team saved'); return page(); }).catch(fail); };
+  }
+  function toEpsu(u) {
+    M.modal('<h2>🏢 Upgrade ' + esc(u.name) + ' to EPSU</h2><p style="font-size:13.5px;line-height:1.5">' + esc(u.name) + ' becomes the <b>Environment Program Super User</b> of a new, empty environment. They are signed out now, and from then on they see <b>only that environment</b>: none of GKH\'s programs, projects, people or data, and GKH no longer sees what they do there. They keep their email' + (u.kind === 'google' ? '; as Google sign-in is not used in an environment, they get a temporary password' : ' and password') + '. You can freeze or restore it any time under Environments.</p><form id="ueF" class="us-form"><label class="full">Environment name<input name="name" required maxlength="100" value="' + esc(u.name + '\'s environment') + '"></label><div class="actions full" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" type="submit">🏢 Upgrade to EPSU</button></div></form>');
+    var F = $('#ueF'); setTimeout(function () { F.name.select(); }, 30);
+    F.onsubmit = function (e) { e.preventDefault(); var b = F.querySelector('[type=submit]'); b.disabled = true;
+      api('envUpgrade', { uid: u.id, name: F.name.value.trim() }).then(function (r) { M.closeModal(); toast('🏢 ' + u.name + ' is now the EPSU of ' + r.env.name);
+        if (r.temp) M.modal('<h2>🔑 Temporary password</h2><p>' + esc(r.user.username) + ' signs in with this, then sets their own:</p><p style="font-size:20px"><b>' + esc(r.temp) + '</b></p><div class="actions" style="justify-content:flex-end"><button class="btn btn-gold" data-close type="button">Done</button></div>');
+        return page(); }).catch(function (x) { b.disabled = false; fail(x); }); };
   }
   function wireExtra() {
     var n = $('#envNew'); if (n) n.onclick = envNew;

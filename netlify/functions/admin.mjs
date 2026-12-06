@@ -127,6 +127,7 @@ async function envPost(action, body, ctx, req) {
   const id = String(body.id || body.env || '').slice(0, 8), by = ctx.who;
   if (action === 'envList') { const c = await U.envCounts(); return out(200, { envs: (await U.envList()).map((e) => ({ ...e, users: c[e.id] || 0 })), current: ctx.env || '' }); }
   if (action === 'envCreate') { const r = await U.envCreate(body, by); if (r.error) return bad(r.error, 400); await runIn('', () => A.audit(by, 'Environment made: ' + r.env.id + ' ' + r.env.name + ', EPSU ' + r.user.username)); return out(200, r); }
+  if (action === 'envUpgrade') { if (ctx.env) return bad('Switch back to GKH first: you upgrade your own logins.', 400); const r = await U.envUpgrade(body.uid, body, by); if (r.error) return bad(r.error, 400); await runIn('', () => A.audit(by, 'Upgraded to EPSU: ' + r.user.username + ' (was ' + r.was + '), new environment ' + r.env.id + ' ' + r.env.name)); return out(200, r); }
   if (action === 'envFreeze' || action === 'envRestore') { const r = await U.envFreeze(id, action === 'envFreeze', by); if (r.error) return bad(r.error, 404); await runIn('', () => A.audit(by, (action === 'envFreeze' ? 'Environment frozen (revoked): ' : 'Environment restored: ') + r.env.id + ' ' + r.env.name)); return out(200, r); }
   if (action === 'envEpsuReset') {   // a new temporary password for the EPSU (they change it when they sign in)
     const e = await U.envGet(id); if (!e) return bad('No such environment.', 404);

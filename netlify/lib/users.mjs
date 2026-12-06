@@ -253,6 +253,22 @@ export async function envCreate(f, by) {
   await envSave((L) => L.push({ id, name, epsu: u.id, epsuName: who, epsuEmail: email, frozen: false, at: Date.now(), by: str(by, 60) }));
   return { env: await envGet(id), user: summary(u) };
 }
+// ⬆ turn one of the super user's own logins into the EPSU of a new, empty environment: they leave GKH (signed out now) and start clean.
+//    Their password stays; a Google sign-in gets a temporary password (an environment has no Google sign-in). Their People record stays in GKH.
+export async function envUpgrade(uid, f, by) {
+  const u = await rawGet(str(uid, 10)); if (!u || u.env) return { error: 'Pick one of your own logins.' };
+  if (u.kind === 'subbie') return { error: 'A sub-contractor login cannot be an EPSU.' };
+  const name = str(f.name, 100) || (u.name + '\'s environment');
+  if ((await envList()).some((e) => e.name.toLowerCase() === name.toLowerCase())) return { error: 'There is already an environment called ' + name + '.' };
+  const n = await kv.update('env-seq', (x) => ({ n: ((x && x.n) || 0) + 1 }), () => ({ n: 0 })), id = 'E-' + String(n.n).padStart(3, '0');
+  let temp = '';
+  if (u.kind === 'google' || !u.hash) { temp = tempPassword(); Object.assign(u, hashPw(temp)); u.mustChange = true; }
+  const was = u.role;
+  Object.assign(u, { kind: 'email', personId: '', role: 'EPSU', mods: cleanMods(ROLES.EPSU, 'EPSU'), projects: [], programs: [], projAll: true, upgraded: false, env: id, active: true, ver: (u.ver || 0) + 1, by: str(by, 60), updated: Date.now() });
+  await put(u);
+  await envSave((L) => L.push({ id, name, epsu: u.id, epsuName: u.name, epsuEmail: u.email || u.username, frozen: false, at: Date.now(), by: str(by, 60), from: was }));
+  return { env: await envGet(id), user: summary(u), temp, was };
+}
 // ❄ revoke = freeze: every login in it stops working at once (their sessions end), the data stays; restore turns them back on
 export async function envFreeze(id, frozen, by) {
   const e = await envGet(id); if (!e) return { error: 'No such environment.' };
