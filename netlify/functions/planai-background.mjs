@@ -91,7 +91,7 @@ async function run(req) {
     if (body.mode === 'esgBenchRead') {   // 📚 a published report read and scored for the benchmark library (scores and short notes only)
       if (!session || session.uid || ctx.env) return refuse('Only GKH\'s super user adds benchmark reports.');
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
-      const E = await import('../lib/esg.mjs'), r = await E.benchRead(String(body.bid || ''), String(body.text || ''), String(body.file || ''), session.u).catch((e) => ({ error: e.message }));
+      const E = await import('../lib/esg.mjs'), r = await E.benchRead(String(body.bid || ''), String(body.text || ''), String(body.file || ''), session.u, { own: !!body.own, r2: String(body.r2 || ''), size: Number(body.size) || 0 }).catch((e) => ({ error: e.message }));
       await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
       if (!r.error) await A.audit(session.u, 'Benchmark report scored: ' + ((r.report || {}).company || '') + ' (' + ((r.report || {}).total || 0) + '/100)').catch(() => {});
       return ok();

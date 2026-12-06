@@ -83,14 +83,27 @@ export async function add(f, by) {
   const L = await libSave((list) => { list.unshift({ id: bid(), company, title: clip(f.title, 160) || 'Sustainability report', year: clip(f.year, 12), sector: clip(f.sector, 80), country: clip(f.country, 60), url: /^https?:\/\//.test(f.url || '') ? clip(f.url, 400) : '', status: 'suggested', at: Date.now(), by: clip(by, 60), source: 'Added by hand' }); });
   return { list: L };
 }
+// 📁 the report files themselves are kept in R2 (bench/...), so the library holds the originals as well as their scores
+export async function uploadUrl(name) {
+  if (envNow()) return { error: 'The benchmark library is kept by GKH.' };
+  const R2 = await import('./r2.mjs'); if (!R2.ready()) return { r2: false };
+  const k = 'bench/' + Date.now().toString(36) + '-' + clip(name, 100).replace(/[^\w.-]+/g, '_');
+  return { r2: true, key: k, url: R2.presign('PUT', k, { expires: 1800 }) };
+}
+export async function fileUrl(id) {
+  const b = (await library()).find((x) => x.id === id); if (!b || !b.r2) return { error: 'No file is kept for this report.' };
+  const R2 = await import('./r2.mjs'); return { url: R2.presign('GET', b.r2, { expires: 300, download: b.file || 'report.pdf' }) };
+}
 export async function edit(f) {
   const id = clip(f.id, 20);
-  const L = await libSave((list) => { const i = list.findIndex((b) => b.id === id); if (i < 0) return; if (f.del) { list.splice(i, 1); return; } const b = list[i];
+  let gone = null;
+  const L = await libSave((list) => { const i = list.findIndex((b) => b.id === id); if (i < 0) return; if (f.del) { gone = list[i].r2 || null; list.splice(i, 1); return; } const b = list[i];
     ['company', 'title', 'year', 'sector', 'country'].forEach((k) => { if (f[k] != null) b[k] = clip(f[k], k === 'title' ? 160 : 120); }); if (f.approve) b.approved = true; });
+  if (gone) { const R2 = await import('./r2.mjs'); await R2.del(gone).catch(() => {}); }
   return { list: L };
 }
 // ✨ a benchmark report read by the AI and scored (ask is the AI call, given by the caller); only scores and short notes are kept
-export async function scoreReport(id, textIn, file, ask, by) {
+export async function scoreReport(id, textIn, file, ask, by, more = {}) {
   const L = await library(), b = id ? L.find((x) => x.id === id) : null;
   const t = String(textIn || ''); if (t.length < 2000) return { error: 'Too little text could be read from this file: is it a scanned PDF?' };
   const r = await ask({ system: 'You assess a published ESG or sustainability report against a scorecard of 30 reporting practices, as evidence for benchmarking. For each practice decide: 1 (clearly shown), 0.5 (partly) or 0 (not found in the text given). ' +
@@ -99,9 +112,15 @@ export async function scoreReport(id, textIn, file, ask, by) {
   if (!r || r.error) return { error: (r && r.error) || 'The AI could not read the report.' };
   const s = {}, notes = {}; (Array.isArray(r.scores) ? r.scores : []).forEach((x) => { if (!x || !CRIT.some((c) => c[0] === x.id)) return; const v = Number(x.v); s[x.id] = v >= 1 ? 1 : v >= 0.5 ? 0.5 : 0; notes[x.id] = clip(x.note, 160); });
   if (Object.keys(s).length < 20) return { error: 'The AI scored too few practices. Try again.' };
-  const rec = { company: clip(r.company || (b && b.company), 120) || clip(file, 80), title: clip(r.title, 160) || (b && b.title) || 'Sustainability report', year: clip(r.year, 12), sector: (b && b.sector) || clip(r.sector, 80), country: (b && b.country) || clip(r.country, 60), scores: s, notes, total: total(s), status: 'scored', scoredAt: Date.now(), file: clip(file, 160), approved: true };
+  const rec = { company: clip(r.company || (b && b.company), 120) || clip(file, 80), title: clip(r.title, 160) || (b && b.title) || 'Sustainability report', year: clip(r.year, 12), sector: (b && b.sector) || clip(r.sector, 80), country: (b && b.country) || clip(r.country, 60), scores: s, notes, total: total(s), status: 'scored', scoredAt: Date.now(), file: clip(file, 160), approved: true, own: !!more.own, ...(more.r2 && /^bench\/[\w.-]+$/.test(more.r2) ? { r2: more.r2, size: Number(more.size) || 0 } : {}) };
   const list = await libSave((list) => { const i = b ? list.findIndex((x) => x.id === b.id) : -1; if (i >= 0) Object.assign(list[i], rec); else list.unshift({ id: bid(), url: '', at: Date.now(), by: clip(by, 60), source: 'Added by hand', ...rec }); });
-  return { report: list.find((x) => x.company === rec.company && x.scoredAt === rec.scoredAt), tokens: r._used || 0 };
+  const report = list.find((x) => x.company === rec.company && x.scoredAt === rec.scoredAt);
+  // ✍️ one of GKH's own sample reports: Champ also learns how it is written (structure, style, how it handles evidence), as rules without any figures or names
+  let lessons = 0;
+  if (more.own) { const w = await ask({ system: 'You read a sustainability report written by GKH, the consultancy that uses this AI, as an example of the writing it wants. Draw out what makes it good to learn from: its structure, how it leads with evidence, how it handles targets, gaps and assurance, its tone. ' +
+      'Write each as a short, general writing rule for the AI (one sentence under 30 words, starting with a verb). Never include the client\'s name, places, people or any figure. At most 6 rules. Return JSON only: {"rules":[{"rule":"","slot":"docs"}]}.', user: { report_text: t.slice(0, 60000) } });
+    const LR = await import('./learn.mjs'); lessons = await LR.addRules((w && w.rules) || [], 'GKH sample: ' + (rec.title || rec.company), by).catch(() => 0); }
+  return { report, lessons, tokens: r._used || 0 };
 }
 // the peers of a report: its sector and country (3 or more), else its sector (3 or more), else every scored report
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');

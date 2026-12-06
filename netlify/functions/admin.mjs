@@ -455,6 +455,8 @@ async function handle(req, context) {
       case 'esgBench': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
         const doc = (await E.lastDoc(e.id, 'report')) || (await E.lastDoc(e.id, 'statement')); return out(200, { bench: await E.benchOf(e, doc) }); }
       case 'esgBenchLib': { if (!ctx.owner) return bad('Only the super user looks after the benchmark library.', 403); const B = await import('../lib/bench.mjs'); if (!ctx.env) await B.seed(who); return out(200, await B.summary()); }
+      case 'esgBenchUpload': case 'esgBenchFile': { if (!ctx.owner || ctx.env) return bad('The benchmark library is kept by GKH\'s super user.', 403); const B = await import('../lib/bench.mjs');
+        const r = action === 'esgBenchUpload' ? await B.uploadUrl(String(body.name || 'report.pdf')) : await B.fileUrl(String(body.id || '')); if (r.error) return bad(r.error, 400); return out(200, r); }
       case 'esgBenchAdd': case 'esgBenchEdit': { if (!ctx.owner || ctx.env) return bad('The benchmark library is kept by GKH\'s super user.', 403); const B = await import('../lib/bench.mjs');
         const r = action === 'esgBenchAdd' ? await B.add(body, who) : await B.edit(body); if (r.error) return bad(r.error, 400); return out(200, await B.summary()); }
       case 'esgFactors': { const F = await import('../lib/esg-factors.mjs'); return out(200, { factors: F.EF_LIBRARY }); }

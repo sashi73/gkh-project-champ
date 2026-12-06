@@ -1020,9 +1020,9 @@ export async function benchOf(e, doc, prog) {
   const c = compute(e), own = BENCH.scoreOwn({ e, calc: c, cover: c.coverage, doc, prog: prog === undefined ? await progress(e).catch(() => null) : prog });
   return BENCH.compare(own, (e.org || {}).industry, (e.org || {}).country);
 }
-export async function benchRead(id, text, file, by) {
+export async function benchRead(id, text, file, by, more) {
   const no = await aiReady(); if (no) return { error: no };
-  return BENCH.scoreReport(id, text, file, async (q) => { const r = await llmJson([{ role: 'system', content: q.system }, { role: 'user', content: JSON.stringify(q.user) }], { maxTokens: 4500, timeoutMs: 300000, temperature: 0.1 }).catch((err) => ({ error: err.message })); if (r.error) return { error: r.error }; await usage(1, r.used || 0); return { ...(r.data || {}), _used: r.used || 0 }; }, by);
+  return BENCH.scoreReport(id, text, file, async (q) => { const r = await llmJson([{ role: 'system', content: q.system }, { role: 'user', content: JSON.stringify(q.user) }], { maxTokens: 4500, timeoutMs: 300000, temperature: 0.1 }).catch((err) => ({ error: err.message })); if (r.error) return { error: r.error }; await usage(1, r.used || 0); return { ...(r.data || {}), _used: r.used || 0 }; }, by, more);
 }
 export async function learnStep(findings) {
   return LEARN.distill(async (q) => { const r = await llmJson([{ role: 'system', content: q.system }, { role: 'user', content: JSON.stringify(q.user) }], { maxTokens: 900, timeoutMs: 90000, temperature: 0.2 }); await usage(1, r.used || 0); return r.data; }, findings);
