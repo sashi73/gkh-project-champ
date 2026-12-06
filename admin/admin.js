@@ -113,13 +113,9 @@
     if (bar && me.env && !eb) { eb = document.createElement('em'); eb.id = 'envBanner'; eb.className = 'env-banner'; bar.insertBefore(eb, bar.querySelector('small')); }
     if (eb) { eb.hidden = !me.env; eb.innerHTML = me.env ? '<i aria-hidden="true">🏢</i><b>' + esc(me.envName || me.env) + '</b>' + (/environment/i.test(me.envName || '') ? '' : '<u>Environment</u>') : ''; eb.title = me.env ? 'Everything here is in ' + (me.envName || me.env) + '\'s own environment' : ''; }
     if (chip) { chip.hidden = !me.env; chip.textContent = me.env ? '🏢 ' + (me.envName || me.env) : ''; chip.title = me.env ? 'You are working in the environment ' + (me.envName || me.env) + ' (' + me.env + '): nothing outside it shows here.' : ''; }
-    // the super user's switcher: GKH or any environment
-    var sw = $('#envSwitch');
-    if (me.envs && me.envs.length) {
-      if (!sw) { sw = document.createElement('select'); sw.id = 'envSwitch'; sw.className = 'env-switch'; sw.setAttribute('aria-label', 'Environment'); sw.title = 'Which environment you are working in'; var foot = document.querySelector('.side-foot'); if (foot) foot.parentNode.insertBefore(sw, foot); sw.onchange = function () { envSwitch(sw.value); }; }
-      sw.innerHTML = '<option value="">🌐 GKH</option>' + me.envs.map(function (e) { return '<option value="' + esc(e.id) + '">🏢 ' + esc(e.name) + (e.frozen ? ' (frozen)' : '') + '</option>'; }).join('');
-      sw.value = me.env || '';
-    } else if (sw) sw.remove();
+    // 🏢 Environments (after Help): the super user's alone, in every view; nobody else ever sees it
+    Array.prototype.forEach.call(document.querySelectorAll('[data-envnav]'), function (a) { a.hidden = !me.su; });
+    var old = $('#envSwitch'); if (old) old.remove();
   }
   function envSwitch(id) { api('envSwitch', { env: id || '' }).then(function () { try { sessionStorage.removeItem('champToday'); } catch (e) {} location.hash = '#programs'; location.reload(); }).catch(fail); }
   function firstPage() { var me0 = window.MBS && window.MBS.me; if (me0 && me0.scope) return 'portfolio'; if (me0 && me0.role === 'CEO') return 'ceo'; if (me0 && me0.role === 'PMO Director') return 'pmo'; if (me0 && me0.role === 'Program manager') return 'pgm'; if (me0 && me0.role === 'CFO') return 'finance';   // 💵 the CFO starts on Finance   // 👔 the CEO starts on the CEO view   // a contractor or project personnel: their projects only

@@ -39,7 +39,7 @@
   var pwBad = function (pw) { return pw.length < 10 ? 'Use at least 10 characters' : !/[a-z]/i.test(pw) || !/\d/.test(pw) ? 'Use letters and at least one number' : ''; };
 
   var trueSuper = function () { var me = M.me || {}; return !!me.owner && !me.epsu; };   // 🏢 the GKH super user (never an EPSU): looks after the environments
-  function load() { return Promise.all([api('userList'), api('planList', {}).catch(function () { return { plans: [] }; }), trueSuper() && !(M.me || {}).env ? api('envList').catch(function () { return { envs: [] }; }) : null, api('teamList').catch(function () { return { teams: [], users: [] }; })]).then(function (r) { S.data = r[0]; S.plans = r[1].plans || []; S.progs = (r[1].programs || []).filter(function (p) { return p.status !== 'closed'; }); S.envs = r[2] ? r[2].envs || [] : null; S.envDef = r[2] ? r[2].def || { set: false } : null; S.teams = r[3].teams || []; }); }
+  function load() { return Promise.all([api('userList'), api('planList', {}).catch(function () { return { plans: [] }; }), null, api('teamList').catch(function () { return { teams: [], users: [] }; })]).then(function (r) { S.data = r[0]; S.plans = r[1].plans || []; S.progs = (r[1].programs || []).filter(function (p) { return p.status !== 'closed'; }); S.envs = r[2] ? r[2].envs || [] : null; S.envDef = r[2] ? r[2].def || { set: false } : null; S.teams = r[3].teams || []; }); }
   function page() { return load().then(draw); }
   function projText(u) {
     if (u.kind === 'google' && !u.upgraded) return 'All (view only)';
@@ -69,7 +69,7 @@
         }).join('') +
         (U.length ? '' : '<tr><td colspan="9"><div class="empty">No logins yet: only the super user can sign in.' + (isSuper() ? ' Press <b>＋ New user</b>.' : '') + '</div></td></tr>') +
         '</tbody></table></div><p class="muted" style="font-size:12.5px;margin:10px 0 0">✎ Edit · 👁 View · – No access (hidden from their menu). Changing someone\'s permissions, switching them off or setting a new password signs them out straight away.</p></div>' +
-      envCard() + teamCard() +
+      teamCard() +
       '<div class="card" style="margin-top:14px"><h2>Who gets what</h2><div class="us-kinds">' +
         (me.env ? '<div class="us-k"><b>🏢 EPSU</b><span>' + esc(KIND.EPSU.about) + ' Makes the logins and teams here; no ESG &amp; Sustainability and no customers.</span></div>' : '') +
         (me.env ? '' : '<div class="us-k"><b>⭐ Super user (' + esc(d.superName || '') + ')</b><span>The username and password set in Netlify. Everything, always: makes any login, sets passwords and permissions, upgrades people, and alone sees customers, the activity log and builds. Nobody can lock it out.</span></div>') +
@@ -232,7 +232,7 @@
 
   /* ---------------- 🏢 Environments (EPSU) and 👥 Teams ---------------- */
   function envCard() {
-    if (!S.envs || (M.me || {}).env) return '';
+    if (!S.envs) return '';
     var me = M.me || {};
     return '<div class="card us-env" style="margin-top:14px"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">🏢 Environments (EPSU)</h2><span class="sp"></span><button class="btn btn-gold" id="envNew" type="button">＋ New EPSU</button></div>' +
       '<div class="row" style="align-items:center;gap:10px;margin:8px 0 2px;font-size:13.5px">🔑 <span>Default EPSU password: ' + (S.envDef && S.envDef.set ? '<b class="good">set</b> <small class="muted">(' + esc(when(S.envDef.at)) + '; kept scrambled, so nobody can read it back)</small>' : '<b class="muted">not set</b>') + '</span><button class="btn btn-sm" id="envDef" type="button">' + (S.envDef && S.envDef.set ? 'Change' : 'Set it') + '</button></div>' +
@@ -255,7 +255,7 @@
     var F = $('#envF'); F.password.value = Math.random().toString(36).slice(2, 7) + 'Champ' + Math.floor(100 + Math.random() * 900); setTimeout(function () { F.name.focus(); }, 30);
     var sync = function () { $('#envPwRow').hidden = !!(F.useDef && F.useDef.checked); }; if (F.useDef) F.useDef.onchange = sync; sync();
     F.onsubmit = function (e) { e.preventDefault(); var b = F.querySelector('[type=submit]'); b.disabled = true;
-      api('envCreate', { name: F.name.value.trim(), epsuName: F.epsuName.value.trim(), email: F.email.value.trim().toLowerCase(), password: F.password.value, useDefault: !!(F.useDef && F.useDef.checked), mustChange: F.must.checked }).then(function (r) { M.closeModal(); toast('🏢 ' + r.env.name + ' made: ' + r.user.username + ' can sign in'); return page(); }).catch(function (x) { b.disabled = false; fail(x); }); };
+      api('envCreate', { name: F.name.value.trim(), epsuName: F.epsuName.value.trim(), email: F.email.value.trim().toLowerCase(), password: F.password.value, useDefault: !!(F.useDef && F.useDef.checked), mustChange: F.must.checked }).then(function (r) { M.closeModal(); toast('🏢 ' + r.env.name + ' made: ' + r.user.username + ' can sign in'); return envPage(); }).catch(function (x) { b.disabled = false; fail(x); }); };
   }
   function teamEdit(t) {
     t = t || { name: '', about: '', members: [] }; var users = S.data.users || [];
@@ -290,7 +290,7 @@
     M.modal('<h2>🔑 Default EPSU password</h2><p class="muted" style="font-size:13px">Used when you make an EPSU or set an EPSU\'s password with “my default”. It is kept scrambled: nobody can read it back, you included, so keep a note of it.</p><form id="edF" class="us-form"><label class="full">Password<input name="pw" type="password" required minlength="10" autocomplete="new-password"></label><label class="full">Again<input name="pw2" type="password" required autocomplete="new-password"></label><div class="actions full" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" type="submit">Save the default</button></div></form>');
     var F = $('#edF'); setTimeout(function () { F.pw.focus(); }, 30);
     F.onsubmit = function (ev) { ev.preventDefault(); var bad = pwBad(F.pw.value); if (bad) return toast(bad, true); if (F.pw.value !== F.pw2.value) return toast('The two passwords are not the same', true);
-      api('envDefaultSet', { password: F.pw.value }).then(function () { M.closeModal(); toast('🔑 Default EPSU password saved'); return page(); }).catch(fail); };
+      api('envDefaultSet', { password: F.pw.value }).then(function () { M.closeModal(); toast('🔑 Default EPSU password saved'); return envPage(); }).catch(fail); };
   }
   function wireExtra() {
     var ed = $('#envDef'); if (ed) ed.onclick = envDefault;
@@ -299,8 +299,8 @@
       var id = tr.getAttribute('data-env'), e = S.envs.filter(function (x) { return x.id === id; })[0];
       tr.querySelector('[data-envopen]').onclick = function () { M.envSwitch(id); };
       tr.querySelector('[data-envpw]').onclick = function () { envPw(e); };
-      var off = tr.querySelector('[data-envoff]'); if (off) off.onclick = function () { M.confirmBox('Freeze ' + e.name + '?', 'Revokes the EPSU: every login in this environment stops working straight away. Nothing is deleted, and you can restore it.', '❄ Freeze', true).then(function (ok) { if (ok) api('envFreeze', { id: id }).then(function () { toast('❄ ' + e.name + ' frozen'); return page(); }).catch(fail); }); };
-      var on = tr.querySelector('[data-envon]'); if (on) on.onclick = function () { api('envRestore', { id: id }).then(function () { toast('↺ ' + e.name + ' restored'); return page(); }).catch(fail); };
+      var off = tr.querySelector('[data-envoff]'); if (off) off.onclick = function () { M.confirmBox('Freeze ' + e.name + '?', 'Revokes the EPSU: every login in this environment stops working straight away. Nothing is deleted, and you can restore it.', '❄ Freeze', true).then(function (ok) { if (ok) api('envFreeze', { id: id }).then(function () { toast('❄ ' + e.name + ' frozen'); return envPage(); }).catch(fail); }); };
+      var on = tr.querySelector('[data-envon]'); if (on) on.onclick = function () { api('envRestore', { id: id }).then(function () { toast('↺ ' + e.name + ' restored'); return envPage(); }).catch(fail); };
     });
     var tn = $('#teamNew'); if (tn) tn.onclick = function () { teamEdit(); };
     V().querySelectorAll('[data-team]').forEach(function (el) {
@@ -312,4 +312,15 @@
 
   M.users = { changePassword: changePassword };
   M.addView('users', 'Users & access', page, 'users');
+  // 🏢 Environments: the super user's own page (menu, after Help): every environment they can open, and looking after them. Nothing here is logged.
+  function envPage() {
+    if (!(M.me || {}).su) { V().innerHTML = '<div class="empty">Not available.</div>'; return Promise.resolve(); }
+    return api('envList').then(function (r) { S.envs = r.envs || []; S.envDef = r.def || { set: false }; S.teams = S.teams || []; S.data = S.data || { users: [] };
+      var me = M.me || {};
+      V().innerHTML = '<div class="card us-env-here"><div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><h2 style="margin:0">🌐 GKH</h2><span class="muted" style="font-size:13px">Your own console: all of GKH\'s programs, projects, people and data.</span><span class="sp"></span>' + (me.env ? '<button class="btn btn-gold" id="envGkh" type="button">↩ Back to GKH</button>' : '<b class="good">✓ You are here</b>') + '</div></div>' + envCard();
+      var g = $('#envGkh'); if (g) g.onclick = function () { M.envSwitch(''); };
+      wireExtra();
+    });
+  }
+  M.addView('envs', 'Environments', envPage, 'envs');
 })();

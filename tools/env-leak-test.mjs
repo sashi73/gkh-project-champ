@@ -177,7 +177,8 @@ try {
     JSON.stringify([dset.status, g.j.error, tp.j.error, lg.status, mg.mustChange, lb.status, mb.mustChange]));
   await login('sashi73', 'sashi98'); await api('envSwitch', { env: 'E-001' }); await api('planNewProject', { name: 'STEALTHMARK Project', client: 'x', program: 'ACMESECRET Program' }); await api('envSwitch', { env: '' });
   const gl = await api('log'); await login('epsu1@example.com', 'Epsupass2026x'); const al = await api('log'), ap = await api('planProgramList', {});
-  ok('Stealth', 'what the super user does inside an environment is not in its activity log (it goes to GKH\'s, marked with the environment)', !JSON.stringify(al.j).includes('sashi73') && JSON.stringify(ap.j).includes('STEALTHMARK') && /\[in E-001\]/.test(JSON.stringify(gl.j)),
+  const meE = (await api('me')).j;
+  ok('Stealth', 'environments are kept secret: nothing the super user does about or inside them is in any activity log, and only the super user has the Environments menu', !JSON.stringify(al.j).includes('sashi73') && JSON.stringify(ap.j).includes('STEALTHMARK') && !/STEALTHMARK|Environment|EPSU|\[in E-/.test(JSON.stringify(gl.j)) && meE.su === false && meO.su === true,
     JSON.stringify(al.j).slice(0, 300));
 } catch (e) {
   ok('Run', 'the leak test ran to the end', false, e.stack || String(e));

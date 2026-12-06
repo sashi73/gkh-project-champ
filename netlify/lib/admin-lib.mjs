@@ -1,7 +1,7 @@
 // MBS admin console (CRM): login, sessions and data tools. Runs on Netlify, data in Netlify Blobs or Postgres (storage.mjs).
 // GKH Project Champ: see ownerName() / ensureSecret() below for how the Owner login works.
 import { createHmac, createHash, timingSafeEqual, scryptSync, randomBytes } from 'node:crypto';
-import { envNow, runIn, quiet } from './envctx.mjs';
+import { envNow, quiet } from './envctx.mjs';
 import { env } from './shared.mjs';
 import * as J from './jobs.mjs';
 import * as kv from './kv.mjs';
@@ -123,7 +123,7 @@ async function writeAudit(user, text) {
     await new Promise((res) => setTimeout(res, Math.min(1500, 25 * 2 ** Math.min(i, 6)) * (0.5 + Math.random())));
   }
 }
-export function audit(user, text) { if (quiet() && envNow()) { const e = envNow(); return later(runIn('', () => writeAudit(user, '[in ' + e + '] ' + text))); } return later(writeAudit(user, text)); }   // 🕶 the super user inside an environment: into GKH's log, not theirs
+export function audit(user, text) { if (quiet() && envNow()) return Promise.resolve(); return later(writeAudit(user, text)); }   // 🕶 the super user inside an environment leaves no trace in any log (kept secret)
 export async function auditLog() { const s = await store(ADMIN); return (await s.get('log', { type: 'json' })) || []; }
 
 // ---------- data explorer ----------
