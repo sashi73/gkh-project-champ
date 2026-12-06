@@ -279,7 +279,7 @@
     if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
   }
   // after a save: the tiles and the live results change, the fields being typed in stay as they are
-  function refresh() { var jr = $('#esgJur'); if (jr && SC) jr.innerHTML = jurHtml(); var bs = $('#esgBillSum'); if (bs) { bs.innerHTML = billSum(); wireUse(); } if (V.tab === 'standards' && !document.activeElement.matches('input:not([type=checkbox]),select,textarea')) { var y = scrollY; body(); scrollTo(0, y); } var T = $('#esgTiles'); if (T) T.innerHTML = tilesHtml(); var r = $('#esgRes'); if (r) r.innerHTML = results(V.tab); var x = $('#esgLive'); if (x) x.innerHTML = live(V.tab); }
+  function refresh() { onlyRefresh(); var jr = $('#esgJur'); if (jr && SC) jr.innerHTML = jurHtml(); var bs = $('#esgBillSum'); if (bs) { bs.innerHTML = billSum(); wireUse(); } if (V.tab === 'standards' && !document.activeElement.matches('input:not([type=checkbox]),select,textarea')) { var y = scrollY; body(); scrollTo(0, y); } var T = $('#esgTiles'); if (T) T.innerHTML = tilesHtml(); var r = $('#esgRes'); if (r) r.innerHTML = results(V.tab); var x = $('#esgLive'); if (x) x.innerHTML = live(V.tab); }
 
   /* ---------- 💾 saving: a short pause after typing, then the changed sections; each report keeps its own queue ---------- */
   var Q = {};   // report id → { ent, parts, saving, timer, failed }
@@ -344,6 +344,10 @@
     if (any && !force) { M.toast('Material topics for ' + ind + ' are marked ⭐ in Material topics; your ratings are kept.'); return; }
     Object.keys(st).forEach(function (k) { var m = mat[k] = mat[k] || {}; if (!m.imp && !m.fin) { m.imp = st[k].imp; m.fin = st[k].fin; n++; } }); if (n) { touch('mat'); M.toast(n + ' material topics usual for ' + ind + ' given starting ratings: review them in Material topics.'); }
   }
+  // 🌏 fields that belong to one country's rules: shown only where they apply (and hidden again if the country changes)
+  var isMYe = function (e) { var c = ctyOf(((e || {}).org || {}).country, true); return (c && c[1] === 'MY') || ((e || {}).std || []).indexOf('NSRF') >= 0; };
+  var ONLY = { 'org.nsrfGroup': isMYe, 'org.nsrfRelief': isMYe };
+  function onlyRefresh() { document.querySelectorAll('[data-only]').forEach(function (el) { var f = ONLY[el.getAttribute('data-only')]; if (f) el.hidden = !f(V.e); }); }
   function field(sec, f) {
     var k = f[0], label = f[1], t = f[2], opts = f[3], hint = f[4], v = (V.e[sec] || {})[k], unit = typeof opts === 'string' ? opts : t === 'p' ? '%' : '', id = 'ef-' + sec + '-' + k, ctl;
     var val = v == null ? '' : String(v);
@@ -364,7 +368,8 @@
       ' value="' + esc(val) + '"' + (isF(k) || k === 'refGwp' ? ' placeholder="' + esc(nf(defOf(sec, k), 4).replace(/,/g, '')) + '"' : '') + '>' + (unit ? '<i>' + esc(unit) + '</i>' : '') + '</span>';
     var fk = sec + '.' + k, isEf = isF(k) || k === 'refGwp', src = isEf && (V.e.efsrc || {})[fk];
     if (isEf) ctl = '<span class="esg-efrow">' + ctl + '<button type="button" class="btn btn-sm esg-find" data-find="' + fk + '" title="Find a factor in the library" aria-label="Find ' + esc(label) + ' in the emission factor library">🔎</button></span>';
-    return '<label class="esg-f' + (t === 'l' ? ' full' : '') + '" for="' + id + '"><span>' + esc(label) + '</span>' + ctl + (src ? '<small class="esg-efsrc">📚 ' + esc(src.label) + '</small>' : hint ? '<small class="muted">' + esc(hint) + '</small>' : '') + '</label>';
+    var only = ONLY[sec + '.' + k];
+    return '<label class="esg-f' + (t === 'l' ? ' full' : '') + '" for="' + id + '"' + (only ? ' data-only="' + sec + '.' + k + '"' + (only(V.e) ? '' : ' hidden') : '') + '><span>' + esc(label) + '</span>' + ctl + (src ? '<small class="esg-efsrc">📚 ' + esc(src.label) + '</small>' : hint ? '<small class="muted">' + esc(hint) + '</small>' : '') + '</label>';
   }
   var INTRO = { org: 'Who is reporting, for what period, and how. This becomes the basis of preparation in the statement and the report.',
     carbon: 'Scope 1 (fuels you burn and refrigerant leaks) and Scope 2 (electricity you buy). The factor set fills the emission factors; leave a factor blank to use the set\'s value, or type your own.',
