@@ -1248,6 +1248,16 @@ try {
           await pg.goto(BASE + '/admin/#esg/' + eid + '/' + wf[1].tab + '?f=' + wf[1].f); await pg.waitForTimeout(1500); const lands = await pg.evaluate(() => { const a = document.activeElement; return a && a.id; });
           ok('ESGFixLinks', '🔗 each statement to check links to where it is fixed (the tab, and the field by its words), and the link opens the report at that field',
             wf[0].tab === 'board' && wf[1].tab === 'org' && /contact/i.test(wf[1].label || '') && wf[2].tab === 'ethics' && lands === 'ef-' + wf[1].f.replace('.', '-'), JSON.stringify([wf, lands])); }
+        // 🧠 Champ's learning: an episode per piece of writing, 👍/👎 with a reason, drafts taken, rules added and switched, and the trajectory
+        { const ents = (await api('esgList', {})).j.ents || [], ent0 = ents[0];
+          const fb0 = await api('esgLearnFeedback', { ep: 'Lnope', thumb: 1 });
+          const lo0 = (await api('esgLearn', {})).j, ep0 = (lo0.recent || []).find((x) => x.slot === 'report' || x.slot === 'statement');
+          const LR = await import(path.join(SITE, 'netlify/lib/learn.mjs'));
+          const rAdd = await api('esgLearnRule', { rule: 'Give every emissions figure its scope, boundary and year', slot: 'docs' }), rid = (rAdd.j.rules || [])[0] && rAdd.j.rules[0].id;
+          const rOff = await api('esgLearnRule', { id: rid, on: false }), lo1 = (await api('esgLearn', {})).j;
+          ok('ESGLearn', '🧠 Champ\'s learning: every report and statement Champ writes is an episode with an automatic reward on the trajectory, the super user adds and switches rules, and feedback on an unknown piece is refused',
+            lo0.episodes >= 1 && !!ep0 && ep0.auto != null && Array.isArray(lo0.traj) && lo0.slots.length === 4 && fb0.status === 404 && rAdd.status === 200 && rOff.status === 200 && lo1.rules.find((r) => r.id === rid).on === false && LR.docReward({ toConfirm: 0, checks: [], fixed: [], partial: [] }) === 1 && LR.docReward({ toConfirm: 50, checks: new Array(20), fixed: [], partial: ['x'] }) < 0.2,
+            JSON.stringify([lo0.episodes, ep0, lo0.slots && lo0.slots.length, fb0.status, rAdd.status, rOff.status]).slice(0, 600)); }
         // ⚖️ national governance codes: King V ticked for a South African report; the register saves, counts in coverage, and reaches the AI facts
         { const za = (await api('esgCreate', { name: 'King Test (Pty) Ltd', year: 'FY2026', country: 'South Africa' })).j.entity;
           const zs = (await api('esgSave', { id: za.id, rev: za.rev, patch: { govreg: { ethics: { st: 'Applied', how: 'Our board charter sets our values.', ev: 'Board charter' }, risk: { st: 'Bogus', how: 'x' } } } })).j;

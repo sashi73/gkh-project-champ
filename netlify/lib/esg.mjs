@@ -11,6 +11,7 @@ export const NSRF_GROUPS = ['Group 1: Main Market, market cap RM2 billion or mor
 //   esgdoc:<id>:<kind>  the last narrative written: { at, by, kind, ver, lang, tokens, cap, sections }   kind: statement | report
 // The design, the scoring rules, the standards list and the iteration log are kept in docs/ESG-REGISTRY.md.
 import * as kv from './kv.mjs';
+import * as LEARN from './learn.mjs';
 import { GOV_STANDARDS, GOV_DISC, GOV_THEMES, GOV_STATUS, GOV_CODES, GOV_BY_ISO, cleanGovReg, govPart, govCode } from './govcodes.mjs';
 export { GOV_THEMES, GOV_STATUS, GOV_CODES } from './govcodes.mjs';
 import { EF_LIBRARY } from './esg-factors.mjs';
@@ -958,7 +959,8 @@ export async function writeDoc(id, kind, lang, by) {
   const budget = cap(kind), inTok = Math.ceil(JSON.stringify(F).length / 3.6) + 900;
   const perOut0 = Math.floor((budget - PARTS.length * inTok) / PARTS.length), perOut = Math.max(3000, Math.min(8000, Math.floor((budget - PARTS.length * inTok) / PARTS.length)));
   if (perOut0 < 3000) return { error: 'There is too much data for the AI budget of ' + budget.toLocaleString('en-AU') + ' tokens (' + PARTS.length + ' parts need about ' + (PARTS.length * (inTok + 3000)).toLocaleString('en-AU') + '). Raise AI_ESG_' + (kind === 'report' ? 'MAX' : 'STATEMENT') + '_TOKENS, or shorten the long text fields.' };
-  const L = LANG[lang] ? lang : 'en', sys = BASE + (L !== 'en' ? ` Write every value in ${LANG[L]} (natural, professional ${LANG[L]}; JSON keys stay in English; keep standard names such as IFRS S2, GRI 305, ESRS E1 and units as they are).` : '');
+  const pol = await LEARN.policy(kind).catch(() => ({ v: 'v0', vName: 'Baseline', rules: [], text: '' }));   // 🧠 the variant and the learned rules for this writing
+  const L = LANG[lang] ? lang : 'en', sys = BASE + pol.text + (L !== 'en' ? ` Write every value in ${LANG[L]} (natural, professional ${LANG[L]}; JSON keys stay in English; keep standard names such as IFRS S2, GRI 305, ESRS E1 and units as they are).` : '');
   // every part is asked for; a part that fails or comes back empty is asked again (up to twice, while there is time), so the whole document gets written
   const t0 = Date.now(), keysOf = (p) => [...new Set([...p.ask.matchAll(/"([a-z][a-z0-9_]{2,})"\s*\(/g)].map((m) => m[1]))], textKeys = (p) => [...new Set([...p.ask.matchAll(/"([a-z][a-z0-9_]{2,})"\s*\(\d+-\d+ words/g)].map((m) => m[1]))];
   const asText = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' && !Array.isArray(v) && typeof (v.text || v.content || v.body) === 'string' ? (v.text || v.content || v.body) : v);   // {"text":"…"} is read as text
@@ -999,11 +1001,19 @@ export async function writeDoc(id, kind, lang, by) {
   const checks = await sourceCheck(sections, F, L, t0).catch(() => ({ items: [], used: 0 }));
   tokens += checks.used || 0; checks.items = consistency(sections, F, e).concat(checks.items || []).slice(0, 80); rec0fix = fixed;
   const rec = { at: Date.now(), by: str(by, 60), kind, ver: 0, lang: L, tokens, cap: budget, parts: PARTS.length, checks: checks.items, fixed: rec0fix, toConfirm: Object.values(sections).reduce((a, v) => a + (JSON.stringify(v || '').match(/\[to confirm/gi) || []).length, 0), checkedBy: checks.by, partial: [lost.length ? lost.length + ' of ' + PARTS.length + ' parts could not be written in full: ' + lost.join('; ') : '', kept.length ? 'the AI could not rewrite ' + kept.join(', ') : '', cut ? cut + ' part' + (cut === 1 ? ' was' : 's were') + ' cut short by the token limit' : ''].filter(Boolean).join('; '), method: METHOD, std: e.std || [], rev: keptRev != null && keptRev < e.rev ? keptRev : e.rev, sections };   // text kept from an older version keeps the older data version, so the out-of-date warning shows
+  // 🧠 an episode on Champ's learning trajectory: its automatic reward now, the person's 👍 / 👎 later
+  const ep = await LEARN.episode({ slot: kind, v: pol.v, rules: pol.rules, esg: e.id, kind, rev: e.rev, auto: LEARN.docReward(rec), checks: (rec.checks || []).length, toConfirm: rec.toConfirm, by }).catch(() => null);
+  if (ep) rec.learn = { ep: ep.id, v: pol.vName, rules: pol.rules.length, reward: Math.round(100 * ep.r) };
   // the version is given out atomically, so two people writing at once get v2 and v3, not two v2s
   const saved = await kv.update('esgdoc:' + e.id + ':' + kind, (prev) => ({ ...rec, ver: ((prev && prev.ver) || 0) + 1 }), () => null), ver = saved.ver; rec.ver = ver;
   await kv.update('esg:' + e.id, (x) => { if (!x) return x; x.docs = [{ kind, ver, at: rec.at, by: rec.by, lang: L, tokens, std: rec.std, partial: rec.partial, rev: rec.rev }].concat(x.docs || []).sort((a, b) => (b.kind === a.kind ? b.ver - a.ver : b.at - a.at)).slice(0, 40); logIt(x, by, (kind === 'report' ? 'ESG report' : 'Sustainability statement') + ' narrative v' + ver + ' written by AI (' + tokens.toLocaleString('en-AU') + ' tokens)'); return x; }, () => null).catch(() => {});
   await usage(1, tokens);
+  // 📝 the learning step: reasons given with 👍 / 👎 and findings the checks keep raising become rules for next time
+  await learnStep((rec.checks || []).map((c) => c.why || c.what || '').filter(Boolean)).catch(() => {});
   return rec;
+}
+export async function learnStep(findings) {
+  return LEARN.distill(async (q) => { const r = await llmJson([{ role: 'system', content: q.system }, { role: 'user', content: JSON.stringify(q.user) }], { maxTokens: 900, timeoutMs: 90000, temperature: 0.2 }); await usage(1, r.used || 0); return r.data; }, findings);
 }
 // ⚖️ tidy: rule fixes on the AI's text. Each returns what it changed, so the person sees it in the checks.
 const PARTNAME = { A: 'Introduction and strategy', B: 'Governance', C: 'Climate', D: 'Environment', E: 'Social', F: 'Performance and roadmap', G: 'Reporting standards', H: 'Appendices' };
@@ -1263,16 +1273,19 @@ export async function matFill(id, keys, by) {
   const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
   const no = await aiReady(); if (no) return { error: no };
   keys = arr(keys, 40).map((k) => str(k, 24)).filter((k) => topicOf(e, k)); if (!keys.length) return { error: 'Rate at least one topic first.' };
+  const pol = await LEARN.policy('matFill').catch(() => ({ v: 'v0', rules: [], text: '' }));
   const F = facts(e), topics = keys.map((k) => { const t = topicOf(e, k), m = (e.mat || {})[k] || {}; return { id: k, topic: t[1], pillar: t[2], description: t[3], impact: RATE[m.imp] || 'not rated', financial: RATE[m.fin] || 'not rated', already: { kind: m.kind, horizon: m.horizon, who: m.who, why: m.note, response: m.action } }; });
   const r = await llmJson([{ role: 'system', content: ASK_SYS + 'You fill in the double-materiality details of material topics for this organisation, from its industry, country, size and data. Be specific to it: use its figures where they explain why a topic matters. ' +
-      'Never invent a policy, target, programme or certification: describe a response only if the data shows it; otherwise write the step it should take, starting with "Proposed:". Keep anything in "already" and do not contradict it. Return JSON only.' },
+      'Never invent a policy, target, programme or certification: describe a response only if the data shows it; otherwise write the step it should take, starting with "Proposed:". Keep anything in "already" and do not contradict it. Return JSON only.' + pol.text },
     { role: 'user', content: JSON.stringify({ task: 'For each topic give {"id":"","kind":[one or more of: ' + IRO_KINDS.join(' | ') + '],"horizon":"' + HORIZONS.join('|') + '","who":"the stakeholder groups that raise it, comma separated, under 120 characters","why":"why it matters to this organisation, one sentence under 260 characters, with a figure from the data where there is one","response":"what it does or should do, under 260 characters"}. Keys: "topics": [...]', topics, organisation_data: { organisation: F.organisation, results: { emissions_tCO2e: F.results.key_figures, women_pct: F.results.women_pct, women_in_management_pct: F.results.women_in_management_pct, gaps: F.results.gaps, achievements_this_year: F.results.achievements_this_year }, data: F.data, jurisdiction: F.jurisdiction } }) }],
     { maxTokens: 4000, timeoutMs: 300000, temperature: 0.2 }).catch((err) => ({ error: err.message }));
   if (r.error) return { error: r.error };
   await usage(1, r.used || 0);
   const out = {}; arr((r.data || {}).topics, 40).forEach((x) => { if (!x || !keys.includes(x.id)) return;
     out[x.id] = { kind: arr(x.kind, 6).map(String).filter((v) => IRO_KINDS.includes(v)), horizon: HORIZONS.includes(x.horizon) ? x.horizon : '', who: str(x.who, 200), note: str(x.why, 300), action: str(x.response, 300) }; });
-  return Object.keys(out).length ? { topics: out, tokens: r.used || 0, by: str(by, 60) } : { error: 'The AI wrote nothing. Try again.' };
+  if (!Object.keys(out).length) return { error: 'The AI wrote nothing. Try again.' };
+  const ep = await LEARN.episode({ slot: 'matFill', v: pol.v, rules: pol.rules, esg: e.id, kind: 'matFill', rev: e.rev, by }).catch(() => null);
+  return { topics: out, tokens: r.used || 0, by: str(by, 60), ep: ep && ep.id };
 }
 // ⚖️ the governance code register drafted from the report's own data (nothing saved until the user takes it): only what the data shows,
 // "[to confirm: ...]" where it does not, and the status left for the user where the data cannot decide it
@@ -1281,16 +1294,19 @@ export async function govFill(id, keys, by) {
   const gc = govCodeFor(e); if (!gc) return { error: 'Tick a governance code under Standards first.' };
   const no = await aiReady(); if (no) return { error: no };
   keys = (keys ? arr(keys, 12).map(String) : GOV_THEMES.map((t) => t[0])).filter((k) => GOV_THEMES.some((t) => t[0] === k));
+  const pol = await LEARN.policy('govFill').catch(() => ({ v: 'v0', rules: [], text: '' }));
   const F = facts(e), themes = keys.map((k) => { const t = GOV_THEMES.find((x) => x[0] === k), cur = (e.govreg || {})[k] || {}; return { id: k, theme: t[1], covers: t[2], already: { status: cur.st || undefined, how: cur.how || undefined } }; });
   const r = await llmJson([{ role: 'system', content: ASK_SYS + 'You draft the corporate governance code register of this organisation: for each governance theme, how it applies ' + gc.name + ' (' + gc.regime + '). ' +
       'Use ONLY the organisation data (board, ethics, risk and certification fields, policies, stakeholders, the report so far). Never invent a committee, policy, charter, percentage or practice: where the data does not show how a theme is applied, write the gap as "[to confirm: what is needed]" and set status to "". ' +
-      'Write in the organisation\'s voice (we), plain and specific, 50 to 110 words per theme. Never quote the code. Return JSON only.' },
+      'Write in the organisation\'s voice (we), plain and specific, 50 to 110 words per theme. Never quote the code. Return JSON only.' + pol.text },
     { role: 'user', content: JSON.stringify({ task: 'For each theme give {"id":"","status":"' + GOV_STATUS.join('|') + '| (empty when the data cannot tell)","how":"how we apply it, or the departure and our alternative","evidence":"where it is shown: the policy, report section or document named in the data, else empty"}. Keep anything in "already" and do not contradict it. Keys: "themes": [...]', code: { name: gc.name, how_it_works: gc.regime, structure: gc.structure, what_it_asks: gc.asks }, themes, organisation_data: { organisation: F.organisation, data: F.data, standards_chosen: F.standards_chosen, assurance: F.results.assurance } }) }],
     { maxTokens: 5000, timeoutMs: 300000, temperature: 0.2 }).catch((err) => ({ error: err.message }));
   if (r.error) return { error: r.error };
   await usage(1, r.used || 0);
   const out = {}; arr((r.data || {}).themes, 12).forEach((x) => { if (!x || !keys.includes(x.id)) return; out[x.id] = { st: GOV_STATUS.includes(x.status) ? x.status : '', how: str(x.how, 1200), ev: str(x.evidence, 300) }; });
-  return Object.keys(out).length ? { themes: out, code: gc.short, tokens: r.used || 0, by: str(by, 60) } : { error: 'The AI wrote nothing. Try again.' };
+  if (!Object.keys(out).length) return { error: 'The AI wrote nothing. Try again.' };
+  const ep = await LEARN.episode({ slot: 'govFill', v: pol.v, rules: pol.rules, esg: e.id, kind: 'govFill', rev: e.rev, by }).catch(() => null);
+  return { themes: out, code: gc.short, tokens: r.used || 0, by: str(by, 60), ep: ep && ep.id };
 }
 /* ---------------- 📘 the lessons-learned report of an ESG report: 4 illustrated pages and a 90-second video (the same shape as a project's) ---------------- */
 const LL_ICONS = ['calendar', 'money', 'warning', 'people', 'up', 'down', 'check', 'idea', 'puzzle', 'handshake', 'rocket', 'flag', 'gear', 'document', 'clock', 'target'];

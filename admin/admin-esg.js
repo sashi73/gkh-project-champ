@@ -242,9 +242,9 @@
     var fb = $('#govFill'); if (fb) fb.onclick = govFillRun;
   }
   function govFillRun() {
-    var ent = V.e, g = govOf(ent); if (!g) return;
+    var ent = V.e, g = govOf(ent), G0 = {}; if (!g) return;
     M.modal('<h2>✨ ' + esc(g.short) + ' register</h2><p class="ask-think" style="margin:8px 0">Champ is drafting how you apply ' + esc(g.short) + ' from what this report already holds…</p><div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button></div>');
-    flush().catch(function () {}).then(function () { bg({ mode: 'esgGovFill', esg: V.id }, function (r) { if (V.e !== ent) return; show(r.themes || {}); }, function (e) { if (M.closeModal) M.closeModal(); fail(e); }); });
+    flush().catch(function () {}).then(function () { bg({ mode: 'esgGovFill', esg: V.id }, function (r) { if (V.e !== ent) return; G0.ep = r.ep; show(r.themes || {}); }, function (e) { if (M.closeModal) M.closeModal(); fail(e); }); });
     function show(T) {
       var TH = SC.govThemes || [], reg = ent.govreg || {}, ks = TH.filter(function (t) { return T[t[0]]; });
       M.modal('<h2>✨ ' + esc(g.short) + ' register</h2><p class="muted" style="margin:4px 0 10px">Check each draft. Only empty themes are filled; what you wrote stays. “[to confirm: …]” marks what your data does not show yet.</p><div style="max-height:58vh;overflow:auto">' +
@@ -253,7 +253,7 @@
         '</div><div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" id="gfGo" type="button">Use the ticked drafts</button></div>');
       $('#gfGo').onclick = function () { if (V.e !== ent) return; var n = 0; ent.govreg = ent.govreg || {};
         document.querySelectorAll('[data-gfk]:checked').forEach(function (cb) { var k = cb.getAttribute('data-gfk'), x = T[k]; ent.govreg[k] = { st: x.st || '', how: x.how || '', ev: x.ev || '', ai: 1 }; n++; });
-        if (M.closeModal) M.closeModal(); if (!n) return toast('Nothing to fill');
+        if (M.closeModal) M.closeModal(); if (G0.ep) api('esgLearnFeedback', { ep: G0.ep, took: n, of: ks.length }).catch(function () {}); if (!n) return toast('Nothing to fill');
         touch('govreg'); body(); toast('✨ Drafted ' + pl(n, 'theme') + ': check each one and set its status'); };
     }
   }
@@ -273,7 +273,7 @@
     else if (t === 'org') b.innerHTML = formTab(t) + brandCard();
     else if (t === 'board') b.innerHTML = formTab(t) + govCard();
     else b.innerHTML = formTab(t);
-    wire(b); if (t === 'board') wireGov(b);
+    wire(b); if (t === 'board') wireGov(b); if (t === 'statement' || t === 'report') wireTeach(t);
     if (M.esgNotes && M.esgNotes.fields) M.esgNotes.fields();   // 🗒 the field note buttons after every redraw
     if (t === 'ask') { if (M.esgAsk) M.esgAsk.show($('#esgAskBox'), V.id); else $('#esgAskBox').innerHTML = '<div class="empty">Reload the page to open Ask AI.</div>'; }
     if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
@@ -851,11 +851,11 @@
   var MF = [['kind', 'Kind'], ['horizon', 'Time horizon'], ['who', 'Raised by'], ['note', 'Why it matters'], ['action', 'Our response']];
   var mfEmpty = function (m, f) { var v = (m || {})[f]; return f === 'kind' ? !(v || []).length : !String(v || '').trim(); };
   function matFillRun(keys) {
-    var mat = V.e.mat || {}, ent = V.e;
+    var mat = V.e.mat || {}, ent = V.e, MF0 = {};
     keys = keys || topicsAll().filter(function (t) { var m = mat[t[0]]; return m && (m.imp || m.fin) && MF.some(function (f) { return mfEmpty(m, f[0]); }); }).map(function (t) { return t[0]; }).slice(0, 40);
     if (!keys.length) return toast('Every rated topic has its details. Rate more topics, or open one and use ✨ on it.');
     M.modal('<h2>✨ Material topic details</h2><p class="ask-think" style="margin:8px 0">Champ is filling ' + pl(keys.length, 'topic') + ' from your industry, country and data…</p><div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button></div>');
-    flush().catch(function () {}).then(function () { bg({ mode: 'esgMatFill', esg: V.id, keys: keys }, function (r) { if (V.e !== ent) return; show(r.topics || {}); }, function (e) { var m = document.getElementById('modal'); if (M.closeModal) M.closeModal(); else if (m && m.close) m.close(); fail(e); }); });
+    flush().catch(function () {}).then(function () { bg({ mode: 'esgMatFill', esg: V.id, keys: keys }, function (r) { if (V.e !== ent) return; MF0.ep = r.ep; show(r.topics || {}); }, function (e) { var m = document.getElementById('modal'); if (M.closeModal) M.closeModal(); else if (m && m.close) m.close(); fail(e); }); });
     function show(T) {
       var ks = keys.filter(function (k) { return T[k]; }), name = function (k) { return (topicsAll().filter(function (t) { return t[0] === k; })[0] || [k, k])[1]; };
       M.modal('<h2>✨ Material topic details</h2><p class="muted" style="margin:4px 0 10px">Check each suggestion. Only empty fields are filled; what you typed stays. Responses marked “Proposed:” are suggestions, not something in your data.</p><div style="max-height:58vh;overflow:auto">' +
@@ -867,6 +867,7 @@
         document.querySelectorAll('[data-mfk]:checked').forEach(function (cb) { var k = cb.getAttribute('data-mfk'), x = T[k], m = V.e.mat[k] = V.e.mat[k] || { imp: 0, fin: 0 }, did = 0;
           MF.forEach(function (f) { if (!mfEmpty(m, f[0])) return; var v = x[f[0]]; if (f[0] === 'kind' ? (v || []).length : v) { m[f[0]] = f[0] === 'kind' ? v.slice() : v; did = 1; } }); n += did; });
         var m0 = document.getElementById('modal'); if (M.closeModal) M.closeModal(); else if (m0 && m0.close) m0.close();
+        if (MF0.ep) api('esgLearnFeedback', { ep: MF0.ep, took: n, of: ks.length }).catch(function () {});
         if (!n) return toast('Nothing to fill');
         touch('mat'); body(); toast('✨ Filled the details of ' + pl(n, 'topic') + ': check them in each topic'); };
     }
@@ -1263,9 +1264,27 @@
       '<div class="form" style="margin-top:10px"><label>Language<select id="dLang" data-noi18n>' + L.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === l ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>' +
       '<label>Colour scheme<select id="dTheme">' + T.map(function (t) { return '<option value="' + t.id + '"' + (t.id === THEME ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label></div>' + photoBox() +
       '<div class="row" style="gap:6px;margin-top:14px;flex-wrap:wrap"><button class="btn btn-gold" id="dAi" type="button"' + (busy ? ' disabled' : '') + '>' + (busy ? '✨ Writing…' : N ? '✨ Write it again' : '✨ Write with AI') + '</button><button class="btn" id="dPrev" type="button" title="The first two pages in the colour scheme you chose, before you download">👁 Preview 2 pages</button><button class="btn" id="dPdf" type="button">⬇ PDF</button><button class="btn" id="dDocx" type="button">⬇ Word</button><button class="btn" id="dMag" type="button" title="A designed report: full-page photos chosen by the AI, in the magazine style below">📰 Magazine PDF</button><span class="muted" id="dMsg" style="font-size:12.5px">' + (busy ? '<span class="ask-think">✨ Champ is writing…</span>' : '') + '</span></div>' +
-      magBox() +
+      magBox() + teachBox(kind, N) +
       (N && N.rev != null && N.rev < V.e.rev ? '<div class="esg-stale" role="status">⚠ The data has changed since this narrative was written (data version ' + N.rev + ', now ' + V.e.rev + '). The figures, tables and charts use today\'s data, so the text may quote older numbers: <b>write it again</b> before you publish. The documents are marked until you do.</div>' : '') + releaseBox(N) + checksBox(N) + '<div class="esg-dstate">' + (N ? '✓ Narrative v' + N.ver + ' written ' + esc(when(N.at)) + ' by ' + esc(N.by || '') + ' · ' + nf(N.tokens) + ' tokens' + (N.partial ? ' · <span class="t-amber">' + esc(N.partial) + '</span>' : '') + '. Write it again after you change the data.' : 'No narrative yet: the PDF and Word still work, with the data, charts and tables, and a note where the narrative goes.') + '</div></div>' +
       '<div class="card"><h3 style="margin-top:0">Inside</h3><ol class="esg-toc">' + (rep ? REPORT_TOC : STATEMENT_TOC).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div></div>';
+  }
+  // 🧠 teach Champ: 👍 / 👎 on this draft (or one part of it), with a reason; it becomes a reward on Champ's learning trajectory and, with a reason, a rule for next time
+  var SECNAME = function (k) { return String(k).replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); };
+  function teachBox(kind, N) {
+    if (!N || !N.learn || !N.learn.ep) return '';
+    var keys = Object.keys(N.sections || {}).filter(function (k) { return typeof N.sections[k] === 'string'; });
+    return '<div class="card esg-teach" style="margin-top:12px;padding:12px 14px"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><b>🧠 Teach Champ</b><span class="muted" style="font-size:12.5px">This draft: approach “' + esc(N.learn.v || 'Baseline') + '”, ' + (N.learn.rules || 0) + ' learned lesson' + (N.learn.rules === 1 ? '' : 's') + ' followed, automatic score ' + (N.learn.reward != null ? N.learn.reward : '–') + '/100</span></div>' +
+      '<div class="form" style="margin-top:8px"><label>Which part<select id="tPart"><option value="">The whole ' + (kind === 'report' ? 'report' : 'statement') + '</option>' + keys.map(function (k) { return '<option value="' + esc(k) + '">' + esc(SECNAME(k)) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="full">What should Champ keep doing, or do differently? <small class="muted">(optional; a reason teaches it a rule)</small><textarea id="tWhy" rows="2" maxlength="400" placeholder="e.g. Too many generic claims in the climate part; name the target year every time"></textarea></label></div>' +
+      '<div class="row" style="gap:6px;margin-top:8px"><button class="btn" id="tUp" type="button">👍 Good</button><button class="btn" id="tDown" type="button">👎 Needs work</button></div></div>';
+  }
+  function wireTeach(kind) {
+    var N = V.docs[kind]; if (!N || !N.learn) return;
+    var go = function (t) { var part = $('#tPart').value, why = $('#tWhy').value.trim(), text = part && N.sections ? N.sections[part] : '';
+      api('esgLearnFeedback', { ep: N.learn.ep, thumb: t, part: part, why: why, text: typeof text === 'string' ? text : '' }).then(function (r) {
+        toast(t > 0 ? '👍 Thanks: Champ will do more of this' : '👎 Thanks: Champ will learn from this'); $('#tWhy').value = '';
+        if (r.pending) bg({ mode: 'esgLearnStep' }, function (x) { if (x && x.added) toast('🧠 Champ learned ' + x.added + ' new rule' + (x.added === 1 ? '' : 's') + ' from your feedback'); }, function () {}); }).catch(fail); };
+    var u = $('#tUp'), d = $('#tDown'); if (u) u.onclick = function () { go(1); }; if (d) d.onclick = function () { go(-1); };
   }
   // 🚦 public release: a report goes to customers, lenders or the public only with nothing left to confirm, no open checks and current text
   function releaseBox(N) {
