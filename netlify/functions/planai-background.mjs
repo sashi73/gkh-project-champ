@@ -88,6 +88,12 @@ async function run(req) {
       if (!r.error) await A.audit(session.u, `ESG: AI filled material topic details (${Object.keys(r.topics).length} topics, ${r.tokens} tokens)`).catch(() => {});
       return ok();
     }
+    if (body.mode === 'esgLearnStep') {   // 🧠 turn the latest 👍 / 👎 reasons into rules now, without waiting for the next report
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const E = await import('../lib/esg.mjs'), r = await E.learnStep([]).catch((e) => ({ error: e.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      return ok();
+    }
     if (body.mode === 'esgGovFill') {   // ⚖️ the governance code register drafted from the report's data (nothing saved until the user takes it)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs'), r = await E.govFill(String(body.esg || '').slice(0, 24), body.keys || null, `Admin (${session.u})`).catch((e) => ({ error: e.message }));

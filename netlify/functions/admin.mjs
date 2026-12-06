@@ -446,6 +446,11 @@ async function handle(req, context) {
         const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
         return out(200, { progress: await E.progress(e).catch(() => null), kpis: E.sectorKpis((e.org || {}).industry) });
       }
+      // 🧠 Champ's learning: feedback on a piece of writing (anyone working on ESG), the trajectory and the rules (the super user or the EPSU)
+      case 'esgLearnFeedback': { const LR = await import('../lib/learn.mjs'); const r = await LR.feedback({ ep: body.ep, took: body.took, of: body.of, thumb: Number(body.thumb) || 0, part: body.part, why: body.why, text: body.text }, who); if (r.error) return bad(r.error, 404); return out(200, r); }
+      case 'esgLearn': { if (!ctx.owner) return bad('Only the super user sees Champ\'s learning.', 403); const LR = await import('../lib/learn.mjs'); return out(200, await LR.overview()); }
+      case 'esgLearnRule': { if (!ctx.owner) return bad('Only the super user changes Champ\'s rules.', 403); const LR = await import('../lib/learn.mjs'); const r = await LR.ruleSave(body, who); await A.audit(who, 'Champ\'s learning: ' + (body.del ? 'rule removed' : body.id ? (body.on === false ? 'rule switched off' : body.on === true ? 'rule switched on' : 'rule edited') : 'rule added')); return out(200, r); }
+      case 'esgLearnPairs': { if (!ctx.owner) return bad('Only the super user exports the training pairs.', 403); const LR = await import('../lib/learn.mjs'); return out(200, { jsonl: await LR.pairsJsonl() }); }
       case 'esgFactors': { const F = await import('../lib/esg-factors.mjs'); return out(200, { factors: F.EF_LIBRARY }); }
       case 'esgList': { const E = await import('../lib/esg.mjs'); return out(200, { ents: await E.list() }); }
       case 'esgGet': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
