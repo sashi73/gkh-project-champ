@@ -214,6 +214,49 @@
     body();
     if (M.esgNotes) M.esgNotes.attach(V.id, V.tab);   // 🗒 sticky notes on the report (admin-esgnotes.js)
   }
+  /* ---------- ⚖️ the national corporate governance code: what it is, and how we apply it, theme by theme ---------- */
+  function govOf(e) { var L = SC.govCodes || [], std = (e && e.std) || [], cn = String(((e && e.org) || {}).country || '').toLowerCase(), c = (SC.countries || []).filter(function (x) { return x[0].toLowerCase() === cn; })[0];
+    var own = c ? L.filter(function (g) { return g.iso === c[1]; })[0] : null; return own && std.indexOf(own.id) >= 0 ? own : L.filter(function (g) { return std.indexOf(g.id) >= 0; })[0] || null; }
+  // the register as a table in the report and the statement: only recorded themes (a theme not yet recorded is a gap shown in the editor, not printed)
+  function govTable(e) { var g = govOf(e), reg = (e && e.govreg) || {}; if (!g) return null;
+    var R = (SC.govThemes || []).filter(function (t) { var x = reg[t[0]]; return x && (x.how || x.st === 'Not applicable'); }).map(function (t) { var x = reg[t[0]]; return [{ t: t[1], b: true }, x.st || '', x.how || '', x.ev || '']; });
+    if (!R.length) return null; var ev = R.some(function (r) { return r[3]; });
+    return { t: 'table', title: 'How we apply the ' + g.name + ' (' + g.regime.split(' (')[0].toLowerCase() + ')', head: ev ? ['Theme', 'Status', 'How we apply it', 'Evidence'] : ['Theme', 'Status', 'How we apply it'], rows: ev ? R : R.map(function (r) { return r.slice(0, 3); }), widths: ev ? [1.5, 1, 3.6, 1.3] : [1.6, 1, 4.2], size: 7.4 }; }
+  function govCard() {
+    var g = govOf(V.e), TH = SC.govThemes || [], ST = SC.govStatus || [], reg = V.e.govreg || {};
+    if (!g) return '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">⚖️ Governance code</h3><p class="muted" style="margin:0">No national corporate governance code is ticked. Tick one under <b>Standards › Governance codes</b> (it is ticked for you when the main country has one).</p></div>';
+    var done = TH.filter(function (t) { var x = reg[t[0]]; return x && x.st && (x.how || x.st === 'Not applicable'); }).length;
+    return '<div class="card esg-gov" style="margin-top:14px"><div class="row" style="align-items:flex-start;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h3 style="margin:0">⚖️ ' + esc(g.name) + '</h3><p class="muted" style="margin:4px 0 0;font-size:13px">' + esc(g.issuer) + ' · <b>' + esc(g.regime) + '</b></p></div>' +
+      '<span class="pill">' + done + ' of ' + TH.length + ' themes recorded</span><button type="button" class="btn btn-sm btn-gold" id="govFill">✨ Draft from this report</button></div>' +
+      '<details style="margin:10px 0"><summary style="cursor:pointer;font-weight:600">What this code is, and who must apply it</summary><div style="font-size:13.5px;line-height:1.55;margin-top:6px"><p style="margin:4px 0"><b>Who:</b> ' + esc(g.who) + '</p><p style="margin:4px 0"><b>From when:</b> ' + esc(g.effective) + '</p><p style="margin:4px 0"><b>How it is built:</b> ' + esc(g.structure) + '</p>' +
+      '<p style="margin:8px 0 2px"><b>What it asks for in particular</b></p><ul style="margin:0 0 6px 18px;padding:0">' + (g.asks || []).map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul><p class="muted" style="margin:6px 0 0;font-size:12.5px">Check the current version at ' + esc(g.url) + ' before publishing. Champ paraphrases the code; it never quotes it.</p></div></details>' +
+      '<p class="muted" style="font-size:13px;margin:6px 0 10px">How we apply the code, by the 12 themes every code covers (its own principles map onto them). This goes into the governance chapter of the ESG report and the statement, and into the content index.</p>' +
+      '<div class="table-wrap"><table class="tbl esg-tbl"><thead><tr><th style="width:24%">Theme</th><th style="width:17%">Status</th><th>How we apply it (or the departure and our alternative)</th><th style="width:20%">Evidence</th></tr></thead><tbody>' +
+      TH.map(function (t) { var x = reg[t[0]] || {};
+        return '<tr><td><b>' + esc(t[1]) + '</b><br><small class="muted">' + esc(t[2]) + '</small></td><td><select data-gov="' + t[0] + '" data-gk="st"><option value="">Not yet recorded</option>' + ST.map(function (s0) { return '<option' + (x.st === s0 ? ' selected' : '') + '>' + esc(s0) + '</option>'; }).join('') + '</select>' + (x.ai ? '<br><small class="muted">✨ drafted: check it</small>' : '') + '</td>' +
+          '<td><textarea data-gov="' + t[0] + '" data-gk="how" rows="3" maxlength="2400" placeholder="How we apply this">' + esc(x.how || '') + '</textarea></td><td><textarea data-gov="' + t[0] + '" data-gk="ev" rows="3" maxlength="600" placeholder="e.g. Board charter, Integrated report p.42">' + esc(x.ev || '') + '</textarea></td></tr>'; }).join('') + '</tbody></table></div></div>';
+  }
+  function wireGov(b) {
+    b.querySelectorAll('[data-gov]').forEach(function (el) { el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () {
+      var k = el.getAttribute('data-gov'), f = el.getAttribute('data-gk'); V.e.govreg = V.e.govreg || {}; var x = V.e.govreg[k] = V.e.govreg[k] || {}; x[f] = el.value; delete x.ai; touch('govreg'); }); });
+    var fb = $('#govFill'); if (fb) fb.onclick = govFillRun;
+  }
+  function govFillRun() {
+    var ent = V.e, g = govOf(ent); if (!g) return;
+    M.modal('<h2>✨ ' + esc(g.short) + ' register</h2><p class="ask-think" style="margin:8px 0">Champ is drafting how you apply ' + esc(g.short) + ' from what this report already holds…</p><div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button></div>');
+    flush().catch(function () {}).then(function () { bg({ mode: 'esgGovFill', esg: V.id }, function (r) { if (V.e !== ent) return; show(r.themes || {}); }, function (e) { if (M.closeModal) M.closeModal(); fail(e); }); });
+    function show(T) {
+      var TH = SC.govThemes || [], reg = ent.govreg || {}, ks = TH.filter(function (t) { return T[t[0]]; });
+      M.modal('<h2>✨ ' + esc(g.short) + ' register</h2><p class="muted" style="margin:4px 0 10px">Check each draft. Only empty themes are filled; what you wrote stays. “[to confirm: …]” marks what your data does not show yet.</p><div style="max-height:58vh;overflow:auto">' +
+        ks.map(function (t) { var x = T[t[0]], cur = reg[t[0]] || {}, keep = !!(cur.how || cur.st);
+          return '<div class="card" style="margin:0 0 10px;padding:10px 12px"><label class="cr-chk" style="margin:0 0 6px"><input type="checkbox" data-gfk="' + t[0] + '"' + (keep ? '' : ' checked') + '> <b>' + esc(t[1]) + '</b>' + (keep ? ' <small class="muted">(already recorded: kept unless ticked)</small>' : '') + '</label><p style="margin:2px 0;font-size:13px"><b>' + esc(x.st || 'Status for you to set') + '</b></p><p style="margin:2px 0;font-size:13.5px">' + esc(x.how) + '</p>' + (x.ev ? '<p class="muted" style="margin:2px 0;font-size:12.5px">Evidence: ' + esc(x.ev) + '</p>' : '') + '</div>'; }).join('') +
+        '</div><div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" id="gfGo" type="button">Use the ticked drafts</button></div>');
+      $('#gfGo').onclick = function () { if (V.e !== ent) return; var n = 0; ent.govreg = ent.govreg || {};
+        document.querySelectorAll('[data-gfk]:checked').forEach(function (cb) { var k = cb.getAttribute('data-gfk'), x = T[k]; ent.govreg[k] = { st: x.st || '', how: x.how || '', ev: x.ev || '', ai: 1 }; n++; });
+        if (M.closeModal) M.closeModal(); if (!n) return toast('Nothing to fill');
+        touch('govreg'); body(); toast('✨ Drafted ' + pl(n, 'theme') + ': check each one and set its status'); };
+    }
+  }
   function body() {
     var t = V.tab, b = $('#esgBody');
     if (t === 'overview') b.innerHTML = overview();
@@ -228,8 +271,9 @@
     else if (CTL[t]) b.innerHTML = '<div id="esgCtl"><div class="empty">Loading…</div></div>';
     else if (t === 'ask') b.innerHTML = '<div id="esgAskBox"></div>';
     else if (t === 'org') b.innerHTML = formTab(t) + brandCard();
+    else if (t === 'board') b.innerHTML = formTab(t) + govCard();
     else b.innerHTML = formTab(t);
-    wire(b);
+    wire(b); if (t === 'board') wireGov(b);
     if (M.esgNotes && M.esgNotes.fields) M.esgNotes.fields();   // 🗒 the field note buttons after every redraw
     if (t === 'ask') { if (M.esgAsk) M.esgAsk.show($('#esgAskBox'), V.id); else $('#esgAskBox').innerHTML = '<div class="empty">Reload the page to open Ask AI.</div>'; }
     if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
@@ -254,7 +298,7 @@
     S.saving = api('esgSave', { id: id, rev: ent.rev, patch: patch, source: src || undefined }).then(function (d) {
       keys.forEach(function (k) { if (!S.parts[k]) ent[k] = d.entity[k]; });   // keep anything typed while it saved
       delete PROG[id]; if (V.e === ent && V.tab === 'achieve') loadProg(id).then(function () { var L0 = $('#esgLive'); if (L0 && V.tab === 'achieve' && V.e === ent) L0.innerHTML = progSummary(); });   // progress follows every save
-      ent.rev = d.entity.rev; ent.log = d.entity.log; if (!S.parts.std && JSON.stringify(ent.std) !== JSON.stringify(d.entity.std)) { ent.std = d.entity.std; if (V.e === ent && (d.entity.std || []).indexOf('NSRF') >= 0 && keys.indexOf('org') >= 0) toast('🇲🇾 NSRF ticked: the main country of operation is Malaysia'); } if (!S.parts.bills) ent.bills = d.entity.bills; if (!S.parts.efsrc) ent.efsrc = d.entity.efsrc; ent.updated = d.entity.updated; ent.docs = d.entity.docs; ent.insights = d.entity.insights;
+      ent.rev = d.entity.rev; ent.log = d.entity.log; if (!S.parts.std && JSON.stringify(ent.std) !== JSON.stringify(d.entity.std)) { ent.std = d.entity.std; var gcN = govOf(d.entity); if (V.e === ent && gcN && keys.indexOf('org') >= 0 && (d.entity.std || []).indexOf(gcN.id) >= 0) setTimeout(function () { toast('⚖️ ' + gcN.short + ' ticked: the governance code of ' + ((d.entity.org || {}).country || 'the main country')); }, 2500); if (V.e === ent && (d.entity.std || []).indexOf('NSRF') >= 0 && keys.indexOf('org') >= 0) toast('🇲🇾 NSRF ticked: the main country of operation is Malaysia'); } if (!S.parts.bills) ent.bills = d.entity.bills; if (!S.parts.efsrc) ent.efsrc = d.entity.efsrc; ent.updated = d.entity.updated; ent.docs = d.entity.docs; ent.insights = d.entity.insights;
       if (V.e === ent) { V.calc = d.calc; if (d.cover) V.cover = d.cover; say('✓ Saved'); refresh(); }
       S.saving = null; return Object.keys(S.parts).length ? saveNow(id) : null;
     }, function (e) {
@@ -1553,7 +1597,7 @@
     var C = [
       ch('Message from leadership', 'Our commitment', [T(S.leadership_message, miss)]),
       ch('About this statement', 'Basis of preparation', [T(S.basis_of_preparation), { t: 'kv', rows: [['Organisation', X.o.name || ''], ['Reporting period', X.o.from && X.o.to ? dt(X.o.from) + ' to ' + dt(X.o.to) : X.o.year || ''], ['Boundary', (X.o.boundary || '') + (X.o.entities ? ': ' + X.o.entities : '')], ['Standards', X.std.join('; ') || 'Not chosen yet'], ['Assurance', X.asText], ['Contact', X.contact || '[to confirm: contact for this statement]']] }]),
-      ch('Governance and strategy', 'How we manage sustainability', [T(S.governance), T(S.strategy)]),
+      ch('Governance and strategy', 'How we manage sustainability', [T(S.governance), govTable(X.e), T(S.strategy)]),
       ch('Material topics', 'What matters most', [T(S.materiality), (S.material_topics || []).length ? { t: 'table', head: ['Topic', 'Pillar', 'Why it matters'], rows: S.material_topics.map(function (x) { return [{ t: x.topic, b: true }, { t: x.pillar, center: true }, x.why]; }), widths: [2, 0.6, 4], noTr: nl }
         : X.mat.length ? { t: 'table', head: ['Topic', 'Impact', 'Financial'], rows: X.mat.slice(0, 10).map(function (m) { return [{ t: m.tp[1], b: true }, RT[m.m.imp], RT[m.m.fin]]; }), widths: [3, 1, 1] } : null]),
       (function () { var R0 = sdgRows(X, S), top = (S.sdgs || []).length ? R0.filter(function (x) { return x.text; }) : R0.filter(function (x) { return x.metric; }).slice(0, 6);
@@ -1600,7 +1644,7 @@
       var keep = H.map(function (h, i) { return i === 0 || R.some(function (r) { return String(r[i] || '').trim(); }); });   // an empty column is left out, not printed blank
       if (keep.filter(Boolean).length > 2) C[C.length - 1].blocks.push({ t: 'table', title: 'Material topics: impacts, risks and opportunities', head: H.filter(function (h, i) { return keep[i]; }), rows: R.map(function (r) { return r.filter(function (x, i) { return keep[i]; }); }), widths: W.filter(function (w, i) { return keep[i]; }), size: 7.2 }); })();
     C.push(part(2, 'Governance', 'How the organisation is directed and controlled, and how sustainability is overseen.', [['07', 'Governance of sustainability'], ['08', 'Ethics and integrity'], ['09', 'Risk management'], ['10', 'Cyber, privacy, tax and remuneration']]));
-    C.push(ch('Governance of sustainability', 'Oversight', [T(S.governance_structure, miss), T(S.board_oversight), T(S.sustainability_committee), tbl('roles', ['Role', 'Responsibilities'], ['role', 'responsibilities'], [1.4, 4], 'Roles and responsibilities'), { t: 'table', title: 'Board and governance measures', head: ['Measure', 'This year'], rows: X.gov.slice(0, 5), widths: [3, 2] }], 'Board, committees and roles'));
+    C.push(ch('Governance of sustainability', 'Oversight', [T(S.governance_structure, miss), T(S.board_oversight), T(S.sustainability_committee), tbl('roles', ['Role', 'Responsibilities'], ['role', 'responsibilities'], [1.4, 4], 'Roles and responsibilities'), { t: 'table', title: 'Board and governance measures', head: ['Measure', 'This year'], rows: X.gov.slice(0, 5), widths: [3, 2] }, T(S.governance_code), govTable(X.e)], 'Board, committees and roles'));
     C.push(ch('Ethics and integrity', 'Conduct', [T(S.ethics_conduct, miss), T(S.anti_corruption), T(S.whistleblowing), tbl('policies', ['Policy', 'What it covers', 'Status'], ['policy', 'covers', 'status'], [1.8, 3.6, 1], 'Policies')], 'Code of conduct, anti-corruption and speaking up'));
     C.push(ch('Risk management', 'Risk', [T(S.risk_management, miss)], 'How sustainability and climate risks are managed'));
     C.push(ch('Cyber, privacy, tax and remuneration', 'Responsible business', [T(S.cyber_privacy, miss), T(S.tax_transparency), T(S.remuneration)], 'Protecting data, paying fair tax, rewarding performance'));
