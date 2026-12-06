@@ -139,6 +139,8 @@ try {
   ok('Upgrade', 'the super user upgrades any of their logins to EPSU: a new, empty environment, same password, nothing of GKH\'s in it, and gone from GKH\'s list',
     up.status === 200 && up.j.env.id === 'E-003' && !JSON.stringify(gkhAfter.j).includes('saras@') && ls.status === 200 && meS.env === 'E-003' && meS.epsu === true && !leaks(sS, ['GKHSECRET', 'ACMESECRET', 'BETASECRET', 'gkhceo']).length,
     JSON.stringify([up.status, up.j.error, ls.status, meS.env, leaks(sS, ['GKHSECRET', 'ACMESECRET', 'BETASECRET', 'gkhceo'])]).slice(0, 400));
+  const pw1 = await api('userPassword', { old: 'Saraspass2026x', password: 'Saraspass2026x' }), relog = await login('saras@example.com', 'Saraspass2026x'), meS2 = (await api('me')).j;
+  ok('Upgrade', 'an EPSU sets their own password inside their environment (the same one again is fine) and stays in it', pw1.status === 200 && relog.status === 200 && meS2.env === 'E-003' && meS2.mustChange === false, JSON.stringify([pw1.status, pw1.j, relog.status, meS2.env]));
   const upAgain = await api('envUpgrade', { uid: sr.j.user.id });
   ok('Upgrade', 'only the super user can upgrade', upAgain.status === 403);
   await login('sashi73', 'sashi98');

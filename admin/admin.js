@@ -92,14 +92,14 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-archive]'), function (a) { a.hidden = !(!me.scope && (me.owner || me.role === 'CEO' || me.role === 'PMO Director' || me.role === 'Site administrator')); });   // 🗄 the project archive
     Array.prototype.forEach.call(document.querySelectorAll('[data-vault]'), function (a) { a.hidden = !(finOk || (['PMO Director', 'Project manager', 'Scrum Master', 'Product Owner'].indexOf(me.role) >= 0 && !me.scope)); });
     document.body.classList.toggle('is-ceo', me.role === 'CEO' || me.role === 'CFO');   // read-only on plans: no New project
-    $('#who').textContent = me.name || me.user; $('#who').title = (me.owner ? 'Super user' : me.role) + ' · click to change your password';
+    $('#who').textContent = me.name || me.user; $('#who').title = (me.epsu ? 'EPSU' : me.owner ? 'Super user' : me.role) + ' · click to change your password';
     var r = $('#whoRole'); if (r) r.textContent = me.owner ? '⭐ Super user' : me.role;
     document.body.classList.toggle('is-owner', !!me.owner);
     envAccess(me);
     document.body.classList.toggle('is-subbie', !!me.scope);   // v91: a sub-contractor signed in to their project
   }
-  // 🏢 an environment (EPSU): no ESG & Sustainability, no customers, no People pages, and in Admin only Users & access and the activity log
-  var ENV_HIDE = ['cso', 'esg', 'svault', 'esgq', 'people', 'peoplecal', 'peoplework', 'enquiries', 'visitors', 'knowledge', 'data', 'builds', 'dashboard', 'jobs', 'customers', 'new', 'reminders', 'wonderbird', 'inventory', 'suppliers', 'subs', 'subscomp', 'payroll', 'leave', 'quotes', 'invoices', 'expenses', 'accounts'];
+  // 🏢 an environment (EPSU): People (the register, team calendar, workload, my profile) yes; no ESG & Sustainability, no customers, and in Admin only Users & access and the activity log
+  var ENV_HIDE = ['cso', 'esg', 'svault', 'esgq', 'enquiries', 'visitors', 'knowledge', 'data', 'builds', 'dashboard', 'jobs', 'customers', 'new', 'reminders', 'wonderbird', 'inventory', 'suppliers', 'subs', 'subscomp', 'payroll', 'leave', 'quotes', 'invoices', 'expenses', 'accounts'];
   function envAccess(me) {
     if (me.env) {
       Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (a) { if (ENV_HIDE.indexOf(a.getAttribute('data-nav')) >= 0) a.hidden = true; });
@@ -108,6 +108,10 @@
     var r = $('#whoRole'); if (r) r.textContent = me.epsu ? '🏢 EPSU · ' + (me.envName || me.env) : me.owner && me.env ? '⭐ Super user · in ' + (me.envName || me.env) : r.textContent;
     document.body.classList.toggle('in-env', !!me.env);
     var chip = $('#envChip'); if (!chip) { var top = document.querySelector('header.top'); if (top) { chip = document.createElement('span'); chip.id = 'envChip'; chip.className = 'env-chip'; top.insertBefore(chip, top.querySelector('.top-search')); } }
+    // the company's environment in the banner, bold on its own gradient (fixed colours, so it reads the same in every skin and theme)
+    var bar = document.querySelector('.gkh-bar'), eb = $('#envBanner');
+    if (bar && me.env && !eb) { eb = document.createElement('em'); eb.id = 'envBanner'; eb.className = 'env-banner'; bar.insertBefore(eb, bar.querySelector('small')); }
+    if (eb) { eb.hidden = !me.env; eb.innerHTML = me.env ? '<i aria-hidden="true">🏢</i><b>' + esc(me.envName || me.env) + '</b><u>Environment</u>' : ''; eb.title = me.env ? 'Everything here is in ' + (me.envName || me.env) + '\'s own environment' : ''; }
     if (chip) { chip.hidden = !me.env; chip.textContent = me.env ? '🏢 ' + (me.envName || me.env) : ''; chip.title = me.env ? 'You are working in the environment ' + (me.envName || me.env) + ' (' + me.env + '): nothing outside it shows here.' : ''; }
     // the super user's switcher: GKH or any environment
     var sw = $('#envSwitch');

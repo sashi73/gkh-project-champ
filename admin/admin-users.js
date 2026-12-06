@@ -215,7 +215,7 @@
   function changePassword(forced) {
     var me = M.me || {};
     if (me.kind === 'google') return M.modal('<h2>🔑 Your password</h2><p>You signed in with your <b>Google account</b> (' + esc(me.user) + '), so there is no password here. Manage it at Google.</p><div class="actions"><button class="btn btn-gold" data-close type="button">OK</button></div>');
-    if (me.owner) return M.modal('<h2>🔑 Your password</h2><p>You are the <b>super user</b>. Your username and password are set in Netlify (ADMIN_USERNAME and ADMIN_PASSWORD under Project configuration, Environment variables). Change them there.</p><div class="actions"><button class="btn btn-gold" data-close type="button">OK</button></div>');
+    if (me.owner && !me.epsu) return M.modal('<h2>🔑 Your password</h2><p>You are the <b>super user</b>. Your username and password are set in Netlify (ADMIN_USERNAME and ADMIN_PASSWORD under Project configuration, Environment variables). Change them there.</p><div class="actions"><button class="btn btn-gold" data-close type="button">OK</button></div>');
     M.modal('<h2>🔑 ' + (forced ? 'Choose your own password' : 'Change your password') + '</h2>' + (forced ? '<p>Welcome, ' + esc(me.name || me.user) + '. Choose your own password to carry on.</p>' : '') +
       '<form class="form" id="pwF"><label class="full">' + (forced ? 'The password you were given' : 'Current password') + '<input type="password" name="old" required autocomplete="current-password"></label>' +
       '<label class="full">New password<input type="password" name="pw" required minlength="10" autocomplete="new-password"><small class="muted">At least 10 characters, with letters and a number</small></label>' +

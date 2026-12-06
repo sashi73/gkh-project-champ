@@ -491,7 +491,6 @@ export async function userPost(action, body, { ctx, audit, person, sub, project,
       const u = await get(ctx.uid); if (!u) return out(404, { error: 'User not found' });
       if (!checkPw(u, body.old)) return out(400, { error: 'Your current password is not right.' });
       const bad = pwProblem(body.password); if (bad) return out(400, { error: bad });
-      if (String(body.password) === String(body.old)) return out(400, { error: 'Pick a new password, not the current one.' });
       Object.assign(u, hashPw(body.password)); u.mustChange = false; u.ver = (u.ver || 0) + 1; await put(u);
       await log('Changed their password');
       return out(200, { ok: true, v: u.ver, uid: u.id, name: u.username });
