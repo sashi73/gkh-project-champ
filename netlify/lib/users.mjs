@@ -43,6 +43,9 @@ export const ROLES = {
   CFO: { ...all('none'), projects: 'view', accounts: 'edit', data: 'view' },
   // 🗄 the site administrator (to be defined further): sees every project, and can archive projects (with the super user and the CEO)
   'Site administrator': { ...all('none'), projects: 'view', data: 'view' },
+  // 🛠 the System administrator (made by the super user or an EPSU): Users & access and the activity log; the super user or EPSU switches any other
+  //    module on or off for them in Permissions. Never the PMO view, the CEO view, Finance or the Finance vault, whatever is switched on (SYSADMIN_OFF)
+  'System administrator': { ...all('none'), users: 'edit' },
   // 💵 finance personnel (any number): billing, invoices and payments on every project, like the CFO; projects read-only
   'Finance personnel': { ...all('none'), projects: 'view', accounts: 'edit', data: 'view' },
   // 🧭 the PMO Director (one per company, third in charge after the CEO and the CFO): runs delivery across every program and project;
@@ -69,15 +72,17 @@ export const ROLES = {
   'Sub-contractor': { ...all('none'), projects: 'edit' },   // v91: a subbie: only their own project(s), nothing else
   Custom: null };
 export const ROLE_KEYS = Object.keys(ROLES);
-export const PICK_ROLES = ['CEO', 'CFO', 'PMO Director', 'Program manager', 'Finance personnel', 'Site administrator', 'Project manager', 'Scrum Master', 'Product Owner', 'Contractor', 'Project personnel', 'Custom'];
+export const PICK_ROLES = ['CEO', 'CFO', 'PMO Director', 'Program manager', 'Finance personnel', 'Site administrator', 'System administrator', 'Project manager', 'Scrum Master', 'Product Owner', 'Contractor', 'Project personnel', 'Custom'];
 // 📁 the delivery leads: project-level only (the projects given to them, and any naming them as manager); billing and invoices for those projects
 export const DELIVERY = ['Project manager', 'Scrum Master', 'Product Owner'];
 export const isLead = (ctx) => !!ctx && DELIVERY.includes(ctx.role) && !!ctx.pgm && ctx.pgm.kind === 'project';
 export const TEAM_ROLES = ['Contractor', 'Project personnel'];
+// 🛠 the logins a System administrator makes and looks after: none that can open the PMO view, the CEO view, Finance or the vault (so they cannot make a way in)
+export const SYS_TEAM = ['Program manager', 'Contractor', 'Project personnel'];
 export const PMO_TEAM = ['Program manager', 'Project manager', 'Scrum Master', 'Product Owner', 'Contractor', 'Project personnel'];   // 🧭 the PMO Director makes and looks after these logins (the people who report in)
 const ONE_ROLE = ['CEO', 'CFO'];   // one each per company (there can be several PMO Directors)   // what a project director or manager may make and look after   // the project manager is the super user   // what the super user picks from
 // 📁 every project: the CEO, the CFO, PMO Directors, finance and site administrators. A Project manager sees only the projects given to them (and those they are named manager of)
-const ALL_PROJECTS = (u) => u.role === 'PMO Director' || u.role === 'Site administrator' || u.role === 'Finance personnel' || u.role === 'CEO' || u.role === 'CFO' || (u.projAll === true && !['Project manager', 'Scrum Master', 'Product Owner', 'Program manager'].includes(u.role));
+const ALL_PROJECTS = (u) => u.role === 'PMO Director' || u.role === 'Site administrator' || u.role === 'System administrator' || u.role === 'Finance personnel' || u.role === 'CEO' || u.role === 'CFO' || (u.projAll === true && !['Project manager', 'Scrum Master', 'Product Owner', 'Program manager'].includes(u.role));
 // 🔁 Project director is now PMO Director (several allowed): older logins are read as PMO Director
 export const normRole = (r) => (r === 'Project director' ? 'PMO Director' : r);
 // 👔 a company has one CEO: giving the role to someone else is refused until the current CEO has another role
@@ -117,6 +122,7 @@ const SUPPORT = { subList: ['projects', 'people', 'users'], invList: ['projects'
 export function allows(ctx, action) {
   if (!ctx) return { ok: false };
   if (ctx.owner) return { ok: true };
+  if (action === 'log' && ctx.role === 'System administrator') return { ok: true };   // 🛠 the activity log is part of their job
   const n = need(action); if (!n) return { ok: true };
   const have = LV[(ctx.mods || {})[n.mod]] || 0;
   if (have >= LV[n.level]) return { ok: true };
@@ -156,7 +162,7 @@ export function tempPassword() {   // easy to read out: no 0/O, 1/l
 }
 
 // ---------- users ----------
-const cleanMods = (m, role) => { const base = ROLES[role] || null, o = {}; for (const k of MOD_KEYS) { const v = (m || {})[k]; o[k] = LEVELS.includes(v) ? v : base ? base[k] : 'none'; } return o; };
+const cleanMods = (m, role) => { const base = ROLES[role] || null, o = {}; for (const k of MOD_KEYS) { const v = (m || {})[k]; o[k] = LEVELS.includes(v) ? v : base ? base[k] : 'none'; } if (role === 'System administrator') o.accounts = 'none'; return o; };   // 🛠 never money for a System administrator
 const summary = (u) => ({ id: u.id, personId: u.personId, name: u.name, username: u.username, email: u.email, role: u.role, programs: u.role === 'Program manager' ? (u.programs || []) : undefined, mods: u.mods, active: u.active, mustChange: !!u.mustChange, lastLogin: u.lastLogin || 0, created: u.created,
   kind: u.kind || 'person', env: u.env || '', subId: u.subId || '', projects: u.projects || [], projAll: !!u.projAll, mustChange2: !!u.mustChange, upgraded: !!u.upgraded, by: u.by || '' });
 // v91: a sub-contractor login: Projects only (view or edit), and only the projects it was given
@@ -336,12 +342,12 @@ export async function userPost(action, body, { ctx, audit, person, sub, project,
   if (ctx.scope) { const okP = new Set(ctx.scope), p0 = project; project = async (c) => (okP.has(String(c)) && p0 ? p0(c) : null); }
   // the super user makes any login, sets roles and upgrades people; a project director or manager with Users & access (edit) makes and looks after
   // contractor and project personnel logins only (never their own, another manager's, a Google sign-in's, and never a role above those)
-  const team = !ctx.owner && (ctx.mods || {}).users === 'edit' && [...DELIVERY, 'PMO Director'].includes(ctx.role), MY = ctx.role === 'PMO Director' ? PMO_TEAM : TEAM_ROLES;
+  const team = !ctx.owner && (ctx.mods || {}).users === 'edit' && [...DELIVERY, 'PMO Director', 'System administrator'].includes(ctx.role), MY = ctx.role === 'PMO Director' ? PMO_TEAM : ctx.role === 'System administrator' ? SYS_TEAM : TEAM_ROLES;
   const inReach = (u) => !ctx.scope || (!u.projAll && (u.projects || []).length > 0 && (u.projects || []).every((c) => ctx.scope.includes(c)));   // 🔒 a project manager: only logins wholly on their own projects (a login shared with other projects stays with the super user and PMO Directors)
   const teamOk = async (id) => { const u = await get(str(id, 10)); return u && u.id !== ctx.uid && u.kind === 'email' && MY.includes(u.role) && inReach(u) ? u : null; };
   if (!['userList', 'userPassword'].includes(action) && !ctx.owner) {
     if (!team || !['userCreate', 'userSave', 'userSetPw', 'userReset', 'userDelete', 'userPrograms'].includes(action)) return out(403, { error: 'Only the super user can change this.' });
-    if (action === 'userCreate' && !MY.includes((body.user || {}).role)) return out(403, { error: MY === PMO_TEAM ? 'You can add program managers, project managers, contractors and project personnel.' : 'You can add contractors and project personnel. Only the super user makes project managers and directors.' });
+    if (action === 'userCreate' && !MY.includes((body.user || {}).role)) return out(403, { error: MY === SYS_TEAM ? 'You can add program managers, contractors and project personnel.' : MY === PMO_TEAM ? 'You can add program managers, project managers, contractors and project personnel.' : 'You can add contractors and project personnel. Only the super user makes project managers and directors.' });
     if (action !== 'userCreate' && !(await teamOk(action === 'userSave' ? (body.user || {}).id : body.id))) return out(403, { error: MY === PMO_TEAM ? 'You can look after the logins of the program managers, project managers, contractors and project personnel only.' : 'You can look after the contractor and project personnel logins only. Ask the super user.' });
     if (action === 'userSave' && !MY.includes((body.user || {}).role)) return out(403, { error: 'Only the super user can upgrade someone to project manager or director.' });
   }
@@ -381,7 +387,7 @@ export async function userPost(action, body, { ctx, audit, person, sub, project,
       if (ONE_ROLE.includes(role)) { const t = await ceoTaken('', role); if (t) return out(400, { error: t }); }
       if (ctx.scope && !(await projectList(f.projects, project)).length) return out(400, { error: 'Tick at least one of your projects for this login.' });
       const n = await kv.update('user-seq', (x) => ({ n: ((x && x.n) || 0) + 1 }), () => ({ n: 0 }));
-      const u = { id: 'U-' + String(n.n).padStart(3, '0'), kind: 'email', personId: '', name, email, username: email, role, mods: cleanMods(ROLES[role], role), projects: ctx.scope ? await projectList(f.projects, project) : [], projAll: !ctx.scope && (role === 'Project personnel' || role === 'PMO Director' || role === 'CEO' || role === 'CFO'),
+      const u = { id: 'U-' + String(n.n).padStart(3, '0'), kind: 'email', personId: '', name, email, username: email, role, mods: cleanMods(ROLES[role], role), projects: ctx.scope ? await projectList(f.projects, project) : [], projAll: !ctx.scope && (role === 'Project personnel' || role === 'PMO Director' || role === 'CEO' || role === 'CFO' || role === 'System administrator'),
         active: true, mustChange: f.mustChange === true, ver: 1, created: Date.now(), by: ctx.who, ...hashPw(f.password) };
       await put(u); await log(`Login made: ${email} (${name}), ${role}`);
       if (addPerson) { try { await addPerson(u); } catch (e) { console.error('People record for the new login failed:', e.message); } }
@@ -412,7 +418,7 @@ export async function userPost(action, body, { ctx, audit, person, sub, project,
         const role = PICK_ROLES.includes(f.role) ? f.role : old.role;
         const mods = cleanMods(role === 'Custom' || (ctx.owner && f.mods && typeof f.mods === 'object') ? f.mods : ROLES[role], role);   // the super user may change a module and keep the role (a delivery lead keeps their projects and billing)
         if (ONE_ROLE.includes(role) && old.role !== role) { const t = await ceoTaken(old.id, role); if (t) return out(400, { error: t }); }
-        const projAll = ctx.scope ? false : role === 'PMO Director' || role === 'CEO' || role === 'CFO' ? true : [...DELIVERY, 'Program manager'].includes(role) ? false : f.projAll === true;
+        const projAll = ctx.scope ? false : role === 'PMO Director' || role === 'CEO' || role === 'CFO' || role === 'System administrator' ? true : [...DELIVERY, 'Program manager'].includes(role) ? false : f.projAll === true;
         const projects = projAll ? [] : await projectList(f.projects, project);
         const u = { ...old, kind: 'email', subId: '', name: str(f.name, 100) || old.name, role, mods, projAll, projects, active: f.active !== false, by: ctx.who, updated: Date.now() };
         if (old.active !== u.active || old.role !== u.role || JSON.stringify(old.mods) !== JSON.stringify(u.mods) || !!old.projAll !== projAll || JSON.stringify(old.projects || []) !== JSON.stringify(projects) || old.kind !== 'email') u.ver = (old.ver || 0) + 1;   // signs them out so it takes effect now
