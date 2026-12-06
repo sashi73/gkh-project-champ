@@ -11,6 +11,8 @@ export const NSRF_GROUPS = ['Group 1: Main Market, market cap RM2 billion or mor
 //   esgdoc:<id>:<kind>  the last narrative written: { at, by, kind, ver, lang, tokens, cap, sections }   kind: statement | report
 // The design, the scoring rules, the standards list and the iteration log are kept in docs/ESG-REGISTRY.md.
 import * as kv from './kv.mjs';
+import { GOV_STANDARDS, GOV_DISC, GOV_THEMES, GOV_STATUS, GOV_CODES, GOV_BY_ISO, cleanGovReg, govPart, govCode } from './govcodes.mjs';
+export { GOV_THEMES, GOV_STATUS, GOV_CODES } from './govcodes.mjs';
 import { EF_LIBRARY } from './esg-factors.mjs';
 import { llmJson, usage, checkLimit, llmSetup } from './ai.mjs';
 
@@ -23,7 +25,7 @@ const uid = () => 'E' + Date.now().toString(36).toUpperCase() + Math.random().to
 
 /* ---------------- 📚 reporting standards ---------------- */
 // status and dates as checked in November 2026; kept up to date in docs/ESG-REGISTRY.md
-export const STD_GROUPS = ['Global baseline (ISSB)', 'Jurisdictions', 'Climate targets and carbon accounting', 'Impact reporting', 'Nature and biodiversity', 'Human rights and supply chain', 'Management systems (ISO)', 'Projects, buildings and infrastructure', 'Investors, finance and ratings', 'Assurance'];
+export const STD_GROUPS = ['Global baseline (ISSB)', 'Jurisdictions', 'Governance codes', 'Climate targets and carbon accounting', 'Impact reporting', 'Nature and biodiversity', 'Human rights and supply chain', 'Management systems (ISO)', 'Projects, buildings and infrastructure', 'Investors, finance and ratings', 'Assurance'];
 export const STANDARDS = [
   { id: 'AASB_S2', group: 'Jurisdictions', short: 'AASB S2', name: 'AASB S2 Climate-related Disclosures', region: 'Australia', kind: 'Mandatory', note: 'Corporations Act climate reporting, phased in: Group 1 from years beginning 1 January 2025, Group 2 from 1 July 2026, Group 3 from 1 July 2027. Amended December 2025 to match the IFRS S2 GHG amendments.' },
   { id: 'AASB_S1', group: 'Jurisdictions', short: 'AASB S1', name: 'AASB S1 General Requirements for Disclosure of Sustainability-related Financial Information', region: 'Australia', kind: 'Voluntary', note: 'The Australian version of IFRS S1. Voluntary; AASB S2 carries the parts of S1 it needs.' },
@@ -84,7 +86,8 @@ export const STANDARDS = [
   { id: 'ECOVADIS', group: 'Investors, finance and ratings', short: 'EcoVadis', name: 'EcoVadis sustainability rating', region: 'Global', kind: 'Rating', note: 'A third-party rating of how well the company manages sustainability (a rating, not an assurance of its figures), mostly asked for by customers of their suppliers. Four themes (environment, labour and human rights, ethics, sustainable procurement) and 21 criteria, each scored on 7 management indicators: policies, endorsements, measures, certifications, coverage, reporting and 360° watch. Built on ISO 26000, the UN Global Compact, GRI and the ILO conventions, and mapped to ESRS, ISSB and the EFRAG VSME. Medals by percentile (Platinum top 1%); a scorecard is valid for 12 months; from January 2027 medal thresholds differ by company size.' },
   { id: 'BCORP', group: 'Investors, finance and ratings', short: 'B Corp', name: 'B Corp Certification (B Lab)', region: 'Global', kind: 'Certification', note: 'Whole-company certification of social and environmental performance, accountability and transparency.' },
   { id: 'WEF_SCM', group: 'Investors, finance and ratings', short: 'WEF metrics', name: 'WEF Stakeholder Capitalism Metrics', region: 'Global', kind: 'Metrics set', note: 'Common metrics across principles of governance, planet, people and prosperity.' },
-  { id: 'ISSA5000', group: 'Assurance', short: 'ISSA 5000', name: 'ISSA 5000 General Requirements for Sustainability Assurance Engagements (IAASB)', region: 'Global', kind: 'Assurance standard', note: 'The international standard for limited and reasonable assurance of sustainability information.' }
+  { id: 'ISSA5000', group: 'Assurance', short: 'ISSA 5000', name: 'ISSA 5000 General Requirements for Sustainability Assurance Engagements (IAASB)', region: 'Global', kind: 'Assurance standard', note: 'The international standard for limited and reasonable assurance of sustainability information.' },
+  ...GOV_STANDARDS   // ⚖️ national corporate governance codes (govcodes.mjs)
 ];
 const STD_IDS = new Set(STANDARDS.map((s) => s.id));
 
@@ -327,7 +330,7 @@ const DISC = [
   ['ECOVADIS', 'Rating', 'Current scorecard: medal or badge, score and date (valid 12 months)', ['certs.ecovadis', 'certs.ecovadisScore', 'certs.ecovadisDate']],
   ['BCORP', 'Impact', 'Governance, workers, community, environment, customers', ['certs.bcorp', 'board.execEsg', 'workforce.payGap', 'community.invest', 'carbon.elec']], ['WEF_SCM', 'Core', 'Governance, planet, people, prosperity metrics', ['board.indepPct', 'carbon.elec', 'workforce.ltifr', 'org.revenue']], ['ISSA5000', 'Assurance', 'Assurance of the sustainability information', ['org.assurance', 'org.assurer']]
 ];
-export const DISCLOSURES = DISC.map((d, i) => ({ id: 'D' + (i + 1), std: d[0], ref: d[1], title: d[2], fields: d[3] }));
+export const DISCLOSURES = [...DISC, ...GOV_DISC].map((d, i) => ({ id: 'D' + (i + 1), std: d[0], ref: d[1], title: d[2], fields: d[3] }));
 
 /* ---------------- 🌱 carbon avoidance: emissions avoided by the organisation's projects and solutions (WBCSD Guidance on Avoided Emissions, 2023) ---------------- */
 // Reported beside the Scope 1-3 inventory, never netted against it. Avoided = quantity × (baseline factor − solution factor) × attribution share.
@@ -562,6 +565,7 @@ export function clean(e) {
   const br = (e && e.brand) || {};
   const out = { brand: { logo: str(br.logo, 24).replace(/[^A-Za-z0-9]/g, '') }, std: arr(e.std, 80).map(String).filter((s) => STD_IDS.has(s)), matx: cleanMatx(e.matx), mat: cleanMat(keepRatings(e), cleanMatx(e.matx)), avoid: uniqIds(cleanAvoid(e.avoid)), achieve: uniqIds(cleanAchieve(e.achieve)), credits: uniqIds(cleanCredits(e.credits)), pricing: (() => { const P = cleanPricing(e.pricing); uniqIds(P.cbam); uniqIds(P.exp); return P; })(), bills: cleanBills(e.bills), efsrc: cleanEfSrc(e.efsrc) };
   SECTIONS.forEach((s) => { out[s.id] = cleanSection(s.id, e[s.id]); });
+  out.govreg = cleanGovReg(e.govreg);   // ⚖️ how the organisation applies its governance code, theme by theme
   // a source record only stands while the field still holds its value (an import or a typed value replaces it)
   Object.keys(out.efsrc).forEach((fk) => { const [sec, key] = fk.split('.'), cur = (out[sec] || {})[key], src = out.efsrc[fk]; if (!(cur == null ? src.value == null : Number(cur) === Number(src.value))) delete out.efsrc[fk]; });
   return out;
@@ -677,8 +681,8 @@ function govScore(e) {
 }
 // a Yes, a figure or text counts in full; No, Partly or Working towards it count as partly disclosed
 const WEAK = /^(No|Partly|Working towards it|Not started|Not rated|None yet|Planned.*|Committed|Under way|In progress)$/;
-function fieldPart(e, f) { const v = fieldHas(e, f); if (!v) return 0; const [s, k] = f.split('.'); return k && WEAK.test(String(((e[s] || {})[k]) ?? '')) ? 0.5 : 1; }
-function fieldHas(e, f) { if (f === 'mat') return Object.values(e.mat || {}).filter((v) => v.imp || v.fin).length >= 3; if (f === 'credits' || f === 'avoid') return (e[f] || []).length > 0; if (f === 'pricing') return !!((e.pricing || {}).cbam || []).length || !!((e.pricing || {}).exp || []).length; const [s, k] = f.split('.'); return has((e[s] || {})[k]); }
+function fieldPart(e, f) { if (f.startsWith('govreg.')) return govPart(e.govreg, f.slice(7)); const v = fieldHas(e, f); if (!v) return 0; const [s, k] = f.split('.'); return k && WEAK.test(String(((e[s] || {})[k]) ?? '')) ? 0.5 : 1; }
+function fieldHas(e, f) { if (f.startsWith('govreg.')) return govPart(e.govreg, f.slice(7)) > 0; if (f === 'mat') return Object.values(e.mat || {}).filter((v) => v.imp || v.fin).length >= 3; if (f === 'credits' || f === 'avoid') return (e[f] || []).length > 0; if (f === 'pricing') return !!((e.pricing || {}).cbam || []).length || !!((e.pricing || {}).exp || []).length; const [s, k] = f.split('.'); return has((e[s] || {})[k]); }
 // a disclosure that does not apply to this organisation is marked so in the index, with the reason, and is not counted as a gap
 function notApplicable(e, d) { const ind = (e.org || {}).industry || '';
   if (d.std === 'PCAF' && !/bank|financ|insur|invest|asset manag|fund|lend/i.test(ind)) return 'Financed emissions apply to banks, insurers and investors';
@@ -701,10 +705,15 @@ export function compute(e) {
 const summary = (e, c) => ({ id: e.id, rev: e.rev || 0, name: (e.org || {}).name || 'Untitled', year: (e.org || {}).year || '', industry: (e.org || {}).industry || '', updated: e.updated || 0, esg: c ? c.esg : null, total: c ? c.em.total : null, std: e.std || [] });
 export async function list() { const i = (await kv.get('esg-index')) || { ents: {} }; return Object.values(i.ents || {}).sort((a, b) => (b.updated || 0) - (a.updated || 0)); }
 export async function get(id) { id = String(id || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24); if (!id) return null; const e = await kv.get('esg:' + id);
-  if (e && isMY(e) && !e.nsrfAuto) { let out = e; await kv.update('esg:' + id, (cur) => { if (!cur) return cur; if (nsrfOnce(cur)) logIt(cur, 'Champ', 'Standards: NSRF added, as the main country of operation is Malaysia'); out = cur; return cur; }); return out; }
+  if (e && ((isMY(e) && !e.nsrfAuto) || codeDue(e))) { let out = e; await kv.update('esg:' + id, (cur) => { if (!cur) return cur; if (nsrfOnce(cur)) logIt(cur, 'Champ', 'Standards: NSRF added, as the main country of operation is Malaysia'); const gc = codeOnce(cur); if (gc) logIt(cur, 'Champ', 'Standards: ' + gc.short + ' added, the governance code of the main country of operation'); out = cur; return cur; }); return out; }
   return e; }
 // 🇲🇾 a report whose main country is Malaysia has the NSRF ticked, once: after that, unticking it is the person's choice
 const isMY = (e) => { const c = countryOf((e.org || {}).country); return !!(c && c[1] === 'MY'); };
+// ⚖️ the governance code of the main country of operation, ticked once per country (unticking it afterwards is kept)
+const codeOf = (e) => { const c = countryOf((e.org || {}).country); return c ? GOV_BY_ISO[c[1]] || null : null; };
+const codeDue = (e) => { const g = codeOf(e); return !!g && e.govAuto !== g.id; };
+function codeOnce(e) { const g = codeOf(e); if (!g || e.govAuto === g.id) return null; e.govAuto = g.id; if ((e.std || []).includes(g.id)) return null; e.std = (e.std || []).concat(g.id); return g; }
+export const govCodeFor = (e) => { const s = new Set(e.std || []), own = codeOf(e); return (own && s.has(own.id) ? own : GOV_CODES.find((g) => s.has(g.id))) || null; };
 function nsrfOnce(e) { if (!isMY(e) || e.nsrfAuto) return false; e.nsrfAuto = 1; if ((e.std || []).includes('NSRF')) return false; e.std = (e.std || []).concat('NSRF'); return true; }
 async function put(e) { await kv.set('esg:' + e.id, e); const c = compute(e); await kv.update('esg-index', (x) => { x.ents = x.ents || {}; x.ents[e.id] = summary(e, c); return x; }, () => ({ ents: {} })); return c; }
 const logIt = (e, by, what) => { e.log = [{ at: Date.now(), by: str(by, 60), what: str(what, 600) }].concat(e.log || []).slice(0, 200); };
@@ -718,7 +727,7 @@ export async function create(body, by) {
   if (!org.name) return { error: 'Give the organisation a name' };
   // the country brings its currency, its usual standards and its emission factors; the industry brings its usual material topics
   const cty = countryOf(org.country); if (cty) { org.country = cty[0]; if (!body.currency) org.currency = cty[2]; }   // the country's own spelling, so its factors are found
-  const e = { id: uid(), rev: 1, created: Date.now(), updated: Date.now(), by: str(by, 60), std: stdFor(org.country), nsrfAuto: countryOf(org.country) && countryOf(org.country)[1] === 'MY' ? 1 : undefined, mat: matFor(org.industry), avoid: [], credits: [], insights: {}, docs: [], log: [] };
+  const e = { id: uid(), rev: 1, created: Date.now(), updated: Date.now(), by: str(by, 60), std: stdFor(org.country), nsrfAuto: countryOf(org.country) && countryOf(org.country)[1] === 'MY' ? 1 : undefined, govAuto: countryOf(org.country) && GOV_BY_ISO[countryOf(org.country)[1]] ? GOV_BY_ISO[countryOf(org.country)[1]].id : undefined, mat: matFor(org.industry), avoid: [], credits: [], insights: {}, docs: [], log: [] };
   SECTIONS.forEach((s) => { e[s.id] = s.id === 'org' ? org : {}; });
   e.carbon.fset = fsetFor(org.country);
   logIt(e, by, 'Reporting entity created: ' + org.name + (org.year ? ' ' + org.year : ''));
@@ -735,6 +744,8 @@ export async function save(id, body, by) {
     SECTIONS.forEach((sec) => { const a = x[sec.id] || {}, b = nx[sec.id]; sec.fields.forEach(([k, label]) => { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) changed.push(sec.title + ': ' + label); }); x[sec.id] = b; });
     if (JSON.stringify(x.std || []) !== JSON.stringify(nx.std)) changed.push('Standards: ' + nx.std.join(', ')); x.std = nx.std;
     if (nsrfOnce(x)) changed.push('Standards: NSRF added, as the main country of operation is Malaysia');
+    { const gc = codeOnce(x); if (gc) changed.push('Standards: ' + gc.short + ' added, the governance code of the main country of operation'); }
+    if (JSON.stringify(x.govreg || {}) !== JSON.stringify(nx.govreg)) changed.push('Governance code register: ' + GOV_THEMES.filter(([k]) => JSON.stringify((x.govreg || {})[k]) !== JSON.stringify(nx.govreg[k])).map((t) => t[1]).join(', ')); x.govreg = nx.govreg;
     if (JSON.stringify(x.brand || {}) !== JSON.stringify(nx.brand)) changed.push('Logo'); x.brand = nx.brand;
     if (JSON.stringify(x.matx || []) !== JSON.stringify(nx.matx)) changed.push('Own material topics: ' + nx.matx.map((t) => t.name).join(', ')); x.matx = nx.matx;
     if (JSON.stringify(x.mat || {}) !== JSON.stringify(nx.mat)) changed.push('Materiality ratings'); x.mat = nx.mat;
@@ -810,6 +821,7 @@ const GROUND = 'Every factual claim must come from organisation_data. Do NOT sta
   '(7) Place: name only facilities, utilities and programmes of the countries in the data (for example NEWater is Singapore only; a Malaysian site uses the Malaysian grid); keep water stress, risk and site statements consistent with the data fields. ' +
   '(8) One figure, one value: each measure (women in management, LTIFR and its target, supplier code of conduct status, policies) has one value and one target across the whole document, taken from the data. ' +
   '(9) Standards: use only the standards in standards_chosen; AASB S1 and S2 apply only to Australian reporting entities; TCFD is the legacy framework now built into IFRS S2. ' +
+  '(12) Governance codes: describe the national corporate governance code only from governance_code and follow its rules; never claim a principle is applied beyond its register. ' +
   '(10) Refer to other chapters by their title, never by a part letter. Ratings use the scale given in the data (Very high, High, Medium, Low). Write for the public: no "draft", "sample", "version" or internal notes. Say each point once, in the chapter where it belongs; never repeat a sentence or a sentence pattern. (11) Never publish internal self-assessment scores (an ESG score, pillar scores, report readiness or a standard alignment percentage) or call a framework alignment "achieved". ';
 const BASE = GROUND + 'Lead with what was done, not what is planned. Readers want to see quickly what improved, what changed, what was reduced, which initiatives were delivered, and progress against the previous year. ' +
   'In every pillar (climate and emissions, environment, social, governance) open with the year\'s results and achievements, using results.progress_vs_previous_year (quote the previous and current figures and the change) and results.achievements_this_year (what was done and its measured result); then explain; then give plans, each with a date or horizon. ' +
@@ -823,7 +835,12 @@ function facts(e) {
   const mat = Object.entries(e.mat || {}).filter(([, v]) => v.imp || v.fin).map(([k, v]) => { const t = topicOf(e, k) || []; return { topic: t[1], pillar: t[2], impact: RATE[v.imp], financial: RATE[v.fin], kinds: v.kind, horizon: v.horizon, stakeholders: v.who, actions: v.action, gri: t[4], esrs: t[5], note: v.note || undefined }; }).sort((a, b) => RATE.indexOf(b.impact) + RATE.indexOf(b.financial) - RATE.indexOf(a.impact) - RATE.indexOf(a.financial));
   const data = {}; SECTIONS.forEach((s) => { const v = e[s.id] || {}; if (Object.keys(v).length) data[s.title] = Object.fromEntries(s.fields.filter((f) => has(v[f[0]])).map((f) => [f[1] + (typeof f[3] === 'string' && f[3] ? ' (' + f[3] + ')' : ''), v[f[0]]])); });
   const rs = rightsScope(o.country, o);
-  return { organisation: o, standards_chosen: std, data, jurisdiction: { main_country_of_operation: rs.country || o.country || '', indigenous_peoples_items: rs.indigenous ? 'apply' : 'not applicable in this jurisdiction: do not report them as a gap or a weakness', modern_slavery_statement: rs.msNote || 'good practice' }, results: { emissions_tCO2e: { scope1: c.em.s1t, scope1_by_source: c.em.s1, scope2_location: c.em.s2loc, scope2_market: c.em.s2mkt, scope3: c.em.s3t, scope3_by_category: c.em.s3, total: c.em.total,
+  const gc = govCodeFor(e), reg = e.govreg || {};
+  const governance_code = gc ? { name: gc.name, issuer: gc.issuer, how_it_works: gc.regime, who_must_apply: gc.who, effective: gc.effective, structure: gc.structure, what_it_asks: gc.asks,
+    listed: (o.listing || '') || '[to confirm: whether the organisation is listed]',
+    register: GOV_THEMES.map(([k, title]) => { const x = reg[k] || {}; return { theme: title, status: x.st || 'Not yet recorded', how_applied: x.how || undefined, evidence: x.ev || undefined }; }),
+    rules: 'Describe the code only as given here, in your own words; never quote the code. Say the organisation applies a principle only where the register says so; for a theme "Not yet recorded" write "[to confirm: how we apply ' + gc.short + ' on this]". Name departures and the alternative plainly (' + gc.regime + '). Where the organisation is not listed, say it follows the code voluntarily.' } : undefined;
+  return { organisation: o, standards_chosen: std, governance_code, data, jurisdiction: { main_country_of_operation: rs.country || o.country || '', indigenous_peoples_items: rs.indigenous ? 'apply' : 'not applicable in this jurisdiction: do not report them as a gap or a weakness', modern_slavery_statement: rs.msNote || 'good practice' }, results: { emissions_tCO2e: { scope1: c.em.s1t, scope1_by_source: c.em.s1, scope2_location: c.em.s2loc, scope2_market: c.em.s2mkt, scope3: c.em.s3t, scope3_by_category: c.em.s3, total: c.em.total,
     intensity_per_million_revenue: c.em.intensity, sector_intensity_indicative: c.em.bench, vs_sector_pct: c.em.vsBench, per_employee: c.em.perFte, intensity_basis: c.em.intensityBasis, energy_MWh: c.em.energy, factor_set: c.em.setLabel,
     electricity_by_country: c.em.elecSites.map((x) => ({ country: x.country, MWh: x.mwh, renewable_MWh: x.green, grid_factor_tCO2e_per_MWh: x.factor, scope2_location: x.loc, scope2_market: x.mkt })) },
     // ⚖️ the only totals the narrative may use, each with its exact label: never call a total that includes Scope 3 "Scope 1 and 2"
@@ -904,9 +921,11 @@ export async function progress(e) {
 // 🇺🇳 the 17 UN Sustainable Development Goals: covered by default in every statement and report
 export const SDGS = ['No poverty', 'Zero hunger', 'Good health and well-being', 'Quality education', 'Gender equality', 'Clean water and sanitation', 'Affordable and clean energy', 'Decent work and economic growth',
   'Industry, innovation and infrastructure', 'Reduced inequalities', 'Sustainable cities and communities', 'Responsible consumption and production', 'Climate action', 'Life below water', 'Life on land', 'Peace, justice and strong institutions', 'Partnerships for the goals'];
+// ⚖️ asked only of a report that has a governance code ticked
+const GOVCODE_ASK = ', "governance_code" (300-380 words: the national corporate governance code, who must apply it and how (its apply-or-explain basis), and how the organisation applies it theme by theme from the register, naming any departure and its alternative)';
 const STATEMENT = [
   { ask: 'Write the first half of a concise Sustainability Statement (the whole statement must stay under 10 pages). Keys: "leadership_message" (220-280 words, from the board chair or CEO, opening with the main results of the year), "year_in_review" (120-170 words: what improved, what was reduced, what was delivered and how the year compares with the previous one, with the figures), "basis_of_preparation" (160-220 words: reporting period, entities and boundary, consolidation approach, the standards applied and how, assurance, restatements), ' +
-    '"governance" (180-240 words: how the board and management oversee sustainability and climate), "materiality" (140-200 words: how material topics were chosen, double materiality where ESRS is chosen), "material_topics" (6-10 items {"topic":"","pillar":"E|S|G","why":"one sentence"}), "strategy" (160-220 words), "sdgs" (the 3 to 6 UN Sustainable Development Goals the organisation contributes to most, from its data and activities: {"sdg":"SDG 13 Climate action","contribution":"one sentence with a number where there is one"}).' },
+    '"governance" (180-240 words: how the board and management oversee sustainability and climate; where governance_code is given, one or two sentences on how the organisation applies that code), "materiality" (140-200 words: how material topics were chosen, double materiality where ESRS is chosen), "material_topics" (6-10 items {"topic":"","pillar":"E|S|G","why":"one sentence"}), "strategy" (160-220 words), "sdgs" (the 3 to 6 UN Sustainable Development Goals the organisation contributes to most, from its data and activities: {"sdg":"SDG 13 Climate action","contribution":"one sentence with a number where there is one"}).' },
   { ask: 'Write the second half of a concise Sustainability Statement (the whole statement must stay under 10 pages). Keys: "environment" (220-280 words: emissions, energy, water, waste, with the numbers), "climate" (240-300 words: climate summary under the climate standard chosen (IFRS S2, or AASB S2 for an Australian entity) covering governance, strategy and resilience, risk management, metrics and targets), ' +
     '"social" (220-280 words: people, safety, diversity, human rights, community, with the numbers), "governance_performance" (160-220 words: board, ethics, risk, certifications), "avoided" (110-160 words: emissions avoided by its solutions, reported separately from Scope 1-3 and not netted, per the WBCSD guidance; say if none yet), "targets" (5-8 items {"target":"","baseline":"","status":"On track|Watch|Behind|Not started|Achieved"}: an emissions target takes its status from key_figures.target_progress), "outlook" (120-170 words: priorities for next year), "conclusion" (260-340 words: what the year showed across environment, social and governance, with the main figures, honest about what still needs work), "looking_ahead" (160-220 words, in the organisation\'s voice: a short opening paragraph on the direction from here, then a list of 4 to 6 priorities for the year ahead as lines starting "- ", then a closing sentence on reporting progress).' }
 ];
@@ -915,7 +934,7 @@ const REPORT = [
     '"strategy" (450-550 words: sustainability strategy, its pillars and how it links to the business), "stakeholder_engagement" (300-380 words), "stakeholders" (6-8 items {"group":"","concerns":"","how_engaged":"","frequency":""}), "materiality" (380-460 words: the assessment method, double materiality for ESRS, impact and financial ratings, validation), ' +
     '"material_topics" (8-16 items, the rated material topics first, with their ratings copied from material_topics {"topic":"","pillar":"E|S|G","impact":"Very high|High|Medium|Low","financial":"Very high|High|Medium|Low","why":"one or two sentences: the impact, risk or opportunity, and the response"}), "sdg_overview" (150-220 words: how the organisation contributes to the UN Sustainable Development Goals, the goals it affects most, positively and negatively, and how it tracks them), "sdgs" (ALL 17 UN Sustainable Development Goals, in order, one item each: {"sdg":"SDG 1 No poverty","relevance":"High|Medium|Low|Not material","contribution":"one or two sentences grounded in the facts given; for a goal that is not material say why in a few words","metric":"the reported figure that tracks it, or empty"}).' },
   { ask: 'Write PART B (governance of sustainability) of a full ESG Report of about 60 pages. Keys: "governance_structure" (420-500 words), "board_oversight" (320-400 words), "sustainability_committee" (260-340 words), "roles" (5-8 items {"role":"","responsibilities":""}), "policies" (6-10 items {"policy":"","covers":"","status":"In place|In progress|Planned"}), ' +
-    '"ethics_conduct" (320-400 words), "anti_corruption" (260-340 words), "whistleblowing" (220-300 words), "risk_management" (420-500 words: ERM and how sustainability and climate risks are integrated), "cyber_privacy" (260-340 words), "tax_transparency" (160-240 words), "remuneration" (220-300 words).' },
+    '"ethics_conduct" (320-400 words), "anti_corruption" (260-340 words), "whistleblowing" (220-300 words), "risk_management" (420-500 words: ERM and how sustainability and climate risks are integrated), "cyber_privacy" (260-340 words), "tax_transparency" (160-240 words), "remuneration" (220-300 words)' + GOVCODE_ASK + '.' },
   { ask: 'Write PART C (climate, under the climate standard in standards_chosen: IFRS S2, or AASB S2 for an Australian entity, both of which build in the TCFD recommendations) of a full ESG Report of about 60 pages. Keys: "climate_governance" (320-400 words), "climate_strategy" (460-550 words), "climate_risks" (6-10 items {"risk":"","type":"Physical acute|Physical chronic|Transition policy|Transition market|Transition technology|Transition reputation","horizon":"Short|Medium|Long","likelihood":"High|Medium|Low","impact":"High|Medium|Low","financial_effect":"","response":""}), ' +
     '"opportunities" (3-6 items {"opportunity":"","horizon":"Short|Medium|Long","financial_effect":"","action":""}), "scenario_analysis" (460-550 words: at least a 1.5°C orderly, a 2.5-3°C and a 4°C hot-house scenario, with assumptions and what changes for the business), "resilience" (260-340 words), "climate_risk_management" (320-400 words), ' +
     '"metrics_targets" (360-440 words: with the emission numbers, intensity and targets), "transition_plan" (360-440 words), "transition_actions" (5-8 items {"action":"","timing":"","emissions_effect":"","status":"Done|Under way|Planned"}).' },
@@ -934,7 +953,7 @@ export async function writeDoc(id, kind, lang, by) {
   const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
   if (!llmSetup()) return { error: 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.' };
   try { await checkLimit(); } catch (err) { return { error: err.message }; }
-  const PARTS = kind === 'report' ? REPORT : STATEMENT, F = facts(e), PG = await progress(e).catch(() => null);
+  const PARTS = (kind === 'report' ? REPORT : STATEMENT).map((p) => (govCodeFor(e) ? p : { ...p, ask: p.ask.replace(GOVCODE_ASK, '') })), F = facts(e), PG = await progress(e).catch(() => null);
   F.results.progress_vs_previous_year = PG && (PG.prev || PG.items.length) ? { previous_year: PG.prev || 'from the Achievements register only', this_year: PG.now, improved: PG.improved, worse: PG.worse, esg_progress_index: PG.index, index_change_pct: PG.indexYoy, target_path: PG.target || undefined, measures: PG.items.map((x) => ({ measure: x.label, pillar: x.pillar, unit: x.unit, previous: x.prev, now: x.now, change: x.change == null ? null : x.change + (x.kind === 'points' ? ' points' : '%'), result: x.better })) } : 'No previous year to compare with yet';
   const budget = cap(kind), inTok = Math.ceil(JSON.stringify(F).length / 3.6) + 900;
   const perOut0 = Math.floor((budget - PARTS.length * inTok) / PARTS.length), perOut = Math.max(3000, Math.min(8000, Math.floor((budget - PARTS.length * inTok) / PARTS.length)));
@@ -1254,6 +1273,24 @@ export async function matFill(id, keys, by) {
   const out = {}; arr((r.data || {}).topics, 40).forEach((x) => { if (!x || !keys.includes(x.id)) return;
     out[x.id] = { kind: arr(x.kind, 6).map(String).filter((v) => IRO_KINDS.includes(v)), horizon: HORIZONS.includes(x.horizon) ? x.horizon : '', who: str(x.who, 200), note: str(x.why, 300), action: str(x.response, 300) }; });
   return Object.keys(out).length ? { topics: out, tokens: r.used || 0, by: str(by, 60) } : { error: 'The AI wrote nothing. Try again.' };
+}
+// ⚖️ the governance code register drafted from the report's own data (nothing saved until the user takes it): only what the data shows,
+// "[to confirm: ...]" where it does not, and the status left for the user where the data cannot decide it
+export async function govFill(id, keys, by) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
+  const gc = govCodeFor(e); if (!gc) return { error: 'Tick a governance code under Standards first.' };
+  const no = await aiReady(); if (no) return { error: no };
+  keys = (keys ? arr(keys, 12).map(String) : GOV_THEMES.map((t) => t[0])).filter((k) => GOV_THEMES.some((t) => t[0] === k));
+  const F = facts(e), themes = keys.map((k) => { const t = GOV_THEMES.find((x) => x[0] === k), cur = (e.govreg || {})[k] || {}; return { id: k, theme: t[1], covers: t[2], already: { status: cur.st || undefined, how: cur.how || undefined } }; });
+  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'You draft the corporate governance code register of this organisation: for each governance theme, how it applies ' + gc.name + ' (' + gc.regime + '). ' +
+      'Use ONLY the organisation data (board, ethics, risk and certification fields, policies, stakeholders, the report so far). Never invent a committee, policy, charter, percentage or practice: where the data does not show how a theme is applied, write the gap as "[to confirm: what is needed]" and set status to "". ' +
+      'Write in the organisation\'s voice (we), plain and specific, 50 to 110 words per theme. Never quote the code. Return JSON only.' },
+    { role: 'user', content: JSON.stringify({ task: 'For each theme give {"id":"","status":"' + GOV_STATUS.join('|') + '| (empty when the data cannot tell)","how":"how we apply it, or the departure and our alternative","evidence":"where it is shown: the policy, report section or document named in the data, else empty"}. Keep anything in "already" and do not contradict it. Keys: "themes": [...]', code: { name: gc.name, how_it_works: gc.regime, structure: gc.structure, what_it_asks: gc.asks }, themes, organisation_data: { organisation: F.organisation, data: F.data, standards_chosen: F.standards_chosen, assurance: F.results.assurance } }) }],
+    { maxTokens: 5000, timeoutMs: 300000, temperature: 0.2 }).catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  await usage(1, r.used || 0);
+  const out = {}; arr((r.data || {}).themes, 12).forEach((x) => { if (!x || !keys.includes(x.id)) return; out[x.id] = { st: GOV_STATUS.includes(x.status) ? x.status : '', how: str(x.how, 1200), ev: str(x.evidence, 300) }; });
+  return Object.keys(out).length ? { themes: out, code: gc.short, tokens: r.used || 0, by: str(by, 60) } : { error: 'The AI wrote nothing. Try again.' };
 }
 /* ---------------- 📘 the lessons-learned report of an ESG report: 4 illustrated pages and a 90-second video (the same shape as a project's) ---------------- */
 const LL_ICONS = ['calendar', 'money', 'warning', 'people', 'up', 'down', 'check', 'idea', 'puzzle', 'handshake', 'rocket', 'flag', 'gear', 'document', 'clock', 'target'];
