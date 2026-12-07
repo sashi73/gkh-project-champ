@@ -14,42 +14,57 @@ const cnt = (o, ks) => ks.filter((k) => has((o || {})[k])).length;
 const lvl = (n, full, part) => (n >= full ? 1 : n >= part ? 0.5 : 0);
 const text = (doc) => (doc && doc.sections ? Object.values(doc.sections).filter((v) => typeof v === 'string').join('\n') : '');
 
-// [id, area, practice, what the AI looks for in a benchmark report, how Champ's own report is scored, a writing practice (true) or a data one]
-export const AREAS = ['Completeness', 'Quantification', 'Targets and progress', 'Comparability and method', 'Balance and credibility', 'Governance link'];
+// the eight weighted categories of a 100-point report-quality assessment (the weights add to 100); the target is 85 and above
+export const CATS = [['Strategy and materiality', 15], ['Governance and accountability', 10], ['Climate strategy and transition', 20], ['Environmental performance', 10], ['Social performance', 15], ['Metrics and data quality', 15], ['Independent assurance', 10], ['Presentation and design', 5]];
+export const AREAS = CATS.map((c) => c[0]);
+export const TARGET = 85;
+const words = (doc) => text(doc).split(/(?<=[.!?])\s+/).filter((t) => t.length > 30);
+// [id, category, practice, what the AI looks for in a benchmark report, how Champ's own report is scored, a writing practice (true) or a data one]
 export const CRIT = [
-  ['c1', 0, 'Standards named and applied', 'names the reporting standards or frameworks it reports against (e.g. GRI, IFRS S1/S2, ESRS, TCFD) and says how it applies them', (x) => lvl((x.e.std || []).length, 2, 1)],
-  ['c2', 0, 'Content index for each standard', 'has a content index (GRI index or similar) mapping each disclosure to where it is reported', (x) => { const v = Object.values(x.cover || {}); const a = v.length ? v.reduce((s, n) => s + n, 0) / v.length : 0; return a >= 80 ? 1 : a >= 50 ? 0.5 : 0; }],
-  ['c3', 0, 'Material topics from a double materiality assessment', 'explains how material topics were chosen, with impact and financial materiality, and lists them', (x) => { const m = Object.values(x.e.mat || {}).filter((t) => t && (t.imp || t.fin)); return lvl(m.length, 5, 1); }],
-  ['c4', 0, 'Boundary and period stated', 'states the reporting period and the boundary (which entities, consolidation approach)', (x) => lvl(cnt(x.e.org, ['boundary', 'from', 'to']), 3, 1)],
-  ['c5', 0, 'Scope 3 screened, exclusions explained', 'reports Scope 3 by category and explains any category left out', (x) => lvl((x.calc.em.s3t ? 1 : 0) + (has((x.e.scope3 || {}).excluded) ? 1 : 0), 2, 1)],
-  ['q1', 1, 'Claims backed by figures', 'most statements of performance carry a number with its unit and year rather than a general claim', (x) => { const S = text(x.doc).split(/(?<=[.!?])\s+/).filter((t) => t.length > 30); if (!S.length) return 0; const r = S.filter((t) => /\d/.test(t)).length / S.length; return r >= 0.35 ? 1 : r >= 0.2 ? 0.5 : 0; }, true],
-  ['q2', 1, 'Scope 1, 2 (both methods) and 3 reported', 'reports Scope 1, Scope 2 location- and market-based, and Scope 3 emissions in tCO2e', (x) => { const m = x.calc.em; return lvl((m.s1t != null ? 1 : 0) + (m.s2loc != null ? 1 : 0) + (m.s2mkt != null ? 1 : 0) + (m.s3t ? 1 : 0), 4, 2); }],
-  ['q3', 1, 'Intensity measures', 'reports emissions intensity (per revenue, unit of output or employee)', (x) => (x.calc.em.intensity != null || x.calc.em.perFte != null ? 1 : 0)],
-  ['q4', 1, 'Energy, water and waste quantified', 'gives energy use, water withdrawal and waste quantities', (x) => lvl(cnt(x.e.resources, ['energyMWh', 'waterWd', 'wasteT']), 3, 1)],
-  ['q5', 1, 'Safety and people figures', 'gives safety rates (e.g. LTIFR), workforce diversity and training figures', (x) => lvl(cnt(x.e.workforce, ['ltifr', 'women', 'trainHrs', 'womenMgmt']), 3, 1)],
+  ['c1', 0, 'Standards named and applied', 'names the reporting standards or frameworks it reports against (e.g. GRI, IFRS S1/S2, ESRS, TCFD, SASB) and says how it applies them', (x) => lvl((x.e.std || []).length, 2, 1)],
+  ['c3', 0, 'A completed double materiality assessment', 'presents the outcome of a double materiality assessment (impact and financial ratings per topic), not only the process or a future update', (x) => { const m = Object.values(x.e.mat || {}).filter((t) => t && t.imp && t.fin); return lvl(m.length, 5, 1); }],
+  ['c4', 0, 'Boundary and data period stated', 'states the boundary and the period the performance data covers, including where it differs from the year in the title', (x) => lvl(cnt(x.e.org, ['boundary', 'from', 'to']), 3, 1)],
+  ['st1', 0, 'ESG tied to the business strategy and financial planning', 'links sustainability to the business model, strategy, capital spending and financial planning rather than presenting it as a separate activity', (x) => lvl((String(((x.doc || {}).sections || {}).strategy || '').length > 400 ? 1 : 0) + (has((x.e.climate || {}).finEffects) ? 1 : 0), 2, 1)],
+  ['g1', 1, 'Board oversight of sustainability', 'names the board committees that oversee sustainability and climate, and the management council or officer accountable', (x) => lvl(cnt(x.e.board, ['susCommittee']) + cnt(x.e.climate, ['boardClimate']), 2, 1)],
+  ['g2', 1, 'Pay linked to sustainability targets', 'links executive pay or performance objectives to sustainability or climate targets and says how', (x) => lvl(cnt(x.e.climate, ['climatePay']) + cnt(x.e.board, ['execEsg']), 1, 1)],
+  ['g3', 1, 'Board composition disclosed', 'gives board size, independence and gender diversity', (x) => lvl(cnt(x.e.board, ['boardSize', 'indepPct', 'boardWomen']), 3, 1)],
+  ['g4', 1, 'Governance code applied, with explanations', 'reports how it applies its national corporate governance code, with explanations for any departure', (x) => { const r = Object.values(x.e.govreg || {}).filter((t) => t && t.st && (t.how || t.st === 'Not applicable')).length; return r >= 10 ? 1 : r >= 4 ? 0.5 : 0; }],
+  ['g5', 1, 'Ethics: code, anti-corruption, whistleblowing, risk management', 'has a code of conduct, anti-corruption policy, whistleblowing channel and an enterprise risk framework, and reports on them', (x) => lvl(cnt(x.e.ethics, ['code', 'antiCorrupt', 'gWhistle', 'erm']), 3, 1)],
   ['t1', 2, 'Quantified emissions target with a base year', 'sets an emissions reduction target with a percentage, target year and base year (ideally science-based)', (x) => lvl(cnt(x.e.climate, ['tgtPct', 'tgtYear']) + (has((x.e.carbon || {}).baseYear) ? 1 : 0), 3, 1)],
-  ['t2', 2, 'Net-zero pathway with interim milestones', 'states a net-zero or long-term goal and the interim milestones on the way', (x) => lvl(cnt(x.e.climate, ['netZero', 'tgtYear', 'tgtS3Pct']), 2, 1)],
-  ['t3', 2, 'Progress against last year', 'shows this year against previous years for its key measures', (x) => (x.prog && x.prog.prev && (x.prog.items || []).filter((i) => i.prev != null).length >= 3 ? 1 : x.prog && x.prog.prev ? 0.5 : 0)],
-  ['t4', 2, 'Says plainly where it is off track', 'names measures that worsened or targets that are behind, and why', (x) => { const worse = x.prog ? x.prog.worse || 0 : 0; if (!worse) return 1; return /(increase[ds]?|rose|worse|behind|did not|missed|off track|fell short|higher than)/i.test(text(x.doc)) ? 1 : 0; }, true],
+  ['t2', 2, 'A pathway with interim milestones', 'states a net-zero or long-term goal and a quantified pathway with interim (ideally annual) milestones to 2030', (x) => lvl(cnt(x.e.climate, ['netZero', 'tgtYear', 'tgtS3Pct']), 2, 1)],
   ['t5', 2, 'A transition plan', 'describes a climate transition plan: the actions, investment and timeline to meet its targets', (x) => (has((x.e.climate || {}).transition) ? 1 : 0)],
-  ['m1', 3, 'Base year and recalculation policy', 'states the base year, the base-year emissions and when it recalculates them', (x) => lvl(cnt(x.e.carbon, ['baseYear', 'baseT', 'baseBasis']), 3, 1)],
-  ['m2', 3, 'Methods and emission factors named', 'explains the calculation methods and names the emission factor sources', (x) => (Object.keys(x.e.efsrc || {}).length >= 2 ? 1 : has((x.e.carbon || {}).fset) ? 0.5 : 0)],
-  ['m3', 3, 'Prior-year comparatives in the data tables', 'its data tables show at least two years side by side', (x) => (x.prog && (x.prog.items || []).filter((i) => i.prev != null).length >= 5 ? 1 : x.prog && x.prog.prev ? 0.5 : 0)],
-  ['m4', 3, 'Estimates and data limitations disclosed', 'says which figures are estimated and the limits of its data', (x) => (/(estimat|limitation|data gap|assum)/i.test(text(x.doc)) ? 1 : 0), true],
-  ['b1', 4, 'Assurance level and scope stated', 'states whether the figures are externally assured, by whom, at what level and over what scope', (x) => lvl(cnt(x.e.org, ['assurance', 'assureStatus', 'assurer']), 2, 1)],
+  ['cl1', 2, 'Sector decarbonisation levers quantified', 'quantifies the main levers of its sector with targets and progress: e.g. for aviation the share of sustainable fuel, fleet renewal and fuel efficiency; for logistics the electric or alternative-fuel fleet', (x) => { const t = String((x.e.climate || {}).transition || ''); return /\d/.test(t) && t.length > 120 ? 1 : has(t) ? 0.5 : 0; }],
+  ['b5', 2, 'Climate risks and opportunities with financial effects', 'describes climate risks and opportunities and their (expected) financial effects', (x) => lvl(cnt(x.e.climate, ['risks', 'opps', 'finEffects']), 3, 1)],
+  ['b6', 2, 'Climate scenario analysis', 'reports climate scenario analysis (e.g. 1.5°C and a higher-warming scenario) and its results', (x) => (has((x.e.climate || {}).scenario) ? 1 : 0)],
+  ['q2', 3, 'Scope 1, 2 (both methods) and 3 reported', 'reports Scope 1, Scope 2 location- and market-based, and Scope 3 emissions in tCO2e', (x) => { const m = x.calc.em; return lvl((m.s1t != null ? 1 : 0) + (m.s2loc != null ? 1 : 0) + (m.s2mkt != null ? 1 : 0) + (m.s3t ? 1 : 0), 4, 2); }],
+  ['q3', 3, 'Intensity measures', 'reports emissions intensity (per revenue, unit of output or employee)', (x) => (x.calc.em.intensity != null || x.calc.em.perFte != null ? 1 : 0)],
+  ['q4', 3, 'Energy, water and waste quantified', 'gives energy use by source, water withdrawal and waste quantities', (x) => lvl(cnt(x.e.resources, ['energyMWh', 'waterWd', 'wasteT']), 3, 1)],
+  ['c5', 3, 'Scope 3 by category, with methods and exclusions', 'reports Scope 3 by category, the estimation methods, and why any category is left out', (x) => lvl((x.calc.em.s3t ? 1 : 0) + (has((x.e.scope3 || {}).excluded) ? 1 : 0), 2, 1)],
+  ['q5', 4, 'Safety and people figures', 'gives safety rates (e.g. LTIFR) over several years, workforce diversity and training figures', (x) => lvl(cnt(x.e.workforce, ['ltifr', 'women', 'trainHrs', 'womenMgmt']), 3, 1)],
+  ['so1', 4, 'Human rights and the supply chain', 'covers human rights, modern slavery and child labour, a supplier code and supplier audits', (x) => lvl(cnt(x.e.rights, ['hrPolicy', 'modernSlavery', 'childLabour']) + cnt(x.e.community, ['supCode', 'supAudit']), 4, 2)],
+  ['so2', 4, 'Community investment and development quantified', 'quantifies community investment, volunteering and people development (e.g. tuition or training spend)', (x) => lvl(cnt(x.e.community, ['invest', 'volHrs']) + cnt(x.e.workforce, ['trainHrs']), 2, 1)],
   ['b2', 4, 'Negative events disclosed', 'discloses fines, incidents, breaches, corruption cases or fatalities, even when the count is zero', (x) => lvl(cnt(x.e.ethics, ['corruptCases', 'breaches']) + cnt(x.e.resources, ['envFines']) + cnt(x.e.workforce, ['incidents', 'deaths']), 3, 1)],
-  ['b3', 4, 'No unsupported claims', 'makes no performance claim without evidence nearby (no vague "leading", "world-class" without data)', (x) => { const n = ((x.doc || {}).checks || []).length; return !x.doc ? 0 : n === 0 ? 1 : n <= 5 ? 0.5 : 0; }, true],
-  ['b4', 4, 'Nothing left unconfirmed', 'a finished document: no placeholders or missing figures', (x) => { const n = (x.doc || {}).toConfirm; return !x.doc ? 0 : n === 0 ? 1 : n <= 5 ? 0.5 : 0; }],
-  ['b5', 4, 'Climate risks and opportunities with financial effects', 'describes climate risks and opportunities and their (expected) financial effects', (x) => lvl(cnt(x.e.climate, ['risks', 'opps', 'finEffects']), 3, 1)],
-  ['b6', 4, 'Climate scenario analysis', 'reports climate scenario analysis (e.g. 1.5°C and a higher-warming scenario) and its results', (x) => (has((x.e.climate || {}).scenario) ? 1 : 0)],
-  ['g1', 5, 'Board oversight of sustainability', 'names the board or committee that oversees sustainability and climate, and how often it meets on it', (x) => lvl(cnt(x.e.board, ['susCommittee']) + cnt(x.e.climate, ['boardClimate']), 2, 1)],
-  ['g2', 5, 'Pay linked to sustainability targets', 'links executive pay to sustainability or climate targets and says how', (x) => lvl(cnt(x.e.climate, ['climatePay']) + cnt(x.e.board, ['execEsg']), 1, 1)],
-  ['g3', 5, 'Board composition disclosed', 'gives board size, independence and gender diversity', (x) => lvl(cnt(x.e.board, ['boardSize', 'indepPct', 'boardWomen']), 3, 1)],
-  ['g4', 5, 'Governance code applied, with explanations', 'reports how it applies its national corporate governance code, with explanations for any departure', (x) => { const r = Object.values(x.e.govreg || {}).filter((t) => t && t.st && (t.how || t.st === 'Not applicable')).length; return r >= 10 ? 1 : r >= 4 ? 0.5 : 0; }],
-  ['g5', 5, 'Ethics: code, anti-corruption, whistleblowing', 'has a code of conduct, an anti-corruption policy and a whistleblowing channel, and reports on them', (x) => lvl(cnt(x.e.ethics, ['code', 'antiCorrupt', 'gWhistle']), 3, 1)]
+  ['q1', 5, 'Claims backed by figures', 'most statements of performance carry a number with its unit and year rather than a general claim', (x) => { const S = words(x.doc); if (!S.length) return 0; const r = S.filter((t) => /\d/.test(t)).length / S.length; return r >= 0.35 ? 1 : r >= 0.2 ? 0.5 : 0; }, true],
+  ['m5', 5, 'Achievements kept apart from plans', 'separates what was actually achieved from initiatives that are planned or proposed, and labels each', (x) => { const S = words(x.doc); if (!S.length) return 0; const r = S.filter((t) => /\b(will|plans? to|aims? to|intends? to|proposed|going to)\b/i.test(t)).length / S.length; return r < 0.2 ? 1 : r < 0.35 ? 0.5 : 0; }, true],
+  ['t3', 5, 'Progress against last year', 'shows this year against previous years for its key measures', (x) => (x.prog && x.prog.prev && (x.prog.items || []).filter((i) => i.prev != null).length >= 3 ? 1 : x.prog && x.prog.prev ? 0.5 : 0)],
+  ['m3', 5, 'Three years of data side by side', 'its data tables or appendix show at least three years side by side for energy, emissions and safety', (x) => (x.prog && (x.prog.items || []).filter((i) => i.prev != null).length >= 5 ? 1 : x.prog && x.prog.prev ? 0.5 : 0)],
+  ['t4', 5, 'Says plainly where it is off track', 'names measures that worsened or targets that are behind, and why', (x) => { const worse = x.prog ? x.prog.worse || 0 : 0; if (!worse) return 1; return /(increase[ds]?|rose|worse|behind|did not|missed|off track|fell short|higher than)/i.test(text(x.doc)) ? 1 : 0; }, true],
+  ['m1', 5, 'Base year and recalculation policy', 'states the base year, the base-year emissions and when it recalculates them', (x) => lvl(cnt(x.e.carbon, ['baseYear', 'baseT', 'baseBasis']), 3, 1)],
+  ['m2', 5, 'Methods and emission factors named', 'explains the calculation methods and names the emission factor sources', (x) => (Object.keys(x.e.efsrc || {}).length >= 2 ? 1 : has((x.e.carbon || {}).fset) ? 0.5 : 0)],
+  ['m4', 5, 'Estimates, offsets and data limitations disclosed', 'says which figures are estimated, how much relies on offsets, and the limits of its data', (x) => (/(estimat|limitation|data gap|assum|offset)/i.test(text(x.doc)) ? 1 : 0), true],
+  ['b3', 5, 'No unsupported claims', 'makes no performance claim without evidence nearby (no vague "leading" or "world-class" without data)', (x) => { const n = ((x.doc || {}).checks || []).length; return !x.doc ? 0 : n === 0 ? 1 : n <= 5 ? 0.5 : 0; }, true],
+  ['b4', 5, 'Nothing left unconfirmed', 'a finished document: no placeholders or missing figures', (x) => { const n = (x.doc || {}).toConfirm; return !x.doc ? 0 : n === 0 ? 1 : n <= 5 ? 0.5 : 0; }],
+  ['b1', 6, 'Assurance level, provider and standard stated', 'states whether the figures are externally assured, by whom, at what level (limited or reasonable) and to which standard', (x) => lvl(cnt(x.e.org, ['assurance', 'assureStatus', 'assurer']), 3, 1)],
+  ['a2', 6, 'Assurance covers the core figures, scope stated precisely', 'says exactly which figures the assurance covers (at least Scope 1 and 2), and which it does not', (x) => (has((x.e.org || {}).assureStatus) && /(scope [123]|isae|aa1000|limited assurance|reasonable assurance)/i.test(text(x.doc)) ? 1 : has((x.e.org || {}).assureStatus) ? 0.5 : 0)],
+  ['p1', 7, 'Key figures and highlights up front', 'opens with the year\'s key figures and highlights, so a reader sees the results first', (x) => (x.doc ? 1 : 0)],
+  ['p2', 7, 'Concise and easy to navigate', 'is concise (around 100 pages or fewer), with contents, clear chapters, charts and a data appendix', (x) => (x.doc ? 1 : 0)]
 ];
 export const WRITING = new Set(CRIT.filter((c) => c[5]).map((c) => c[0]));
-const total = (s) => Math.round((100 * CRIT.reduce((a, c) => a + (Number((s || {})[c[0]]) || 0), 0)) / CRIT.length);
+// the weighted 100-point score: each category's share of its weight, from the practices in it
+const inCat = (k) => CRIT.filter((c) => c[1] === k);
+export function catScores(s) { return CATS.map(([name, w], k) => { const L = inCat(k), v = L.length ? L.reduce((a, c) => a + (Number((s || {})[c[0]]) || 0), 0) / L.length : 0; return { name, weight: w, points: Math.round(w * v * 10) / 10 }; }); }
+const total = (s) => Math.round(catScores(s).reduce((a, c) => a + c.points, 0));
+const gain = (c, v) => (CATS[c[1]][1] / inCat(c[1]).length) * (1 - (v || 0));   // the points a practice adds when it is fully shown
 
 // 🏅 Champ's own report on the scorecard (no AI): x = { e, calc, cover, doc, prog }
 export function scoreOwn(x) { const s = {}; CRIT.forEach((c) => { let v = 0; try { v = c[4](x); } catch { v = 0; } s[c[0]] = v; }); return { scores: s, total: total(s) }; }
@@ -74,6 +89,13 @@ export const STARTERS = [
   ['Tenaga Nasional', 'Utilities', 'Malaysia', 'https://www.tnb.com.my'],
   ['Unilever', 'Consumer Goods', 'United Kingdom', 'https://www.unilever.com/sustainability/']
 ];
+// reports added to the suggestions after the first seeding (each once, by company)
+const LATER = [['FedEx', 'Logistics & Warehousing', 'United States', 'https://images.fedex.com/content/dam/fedex/us-united-states/sustainability/gcrs/FedEx_2024_ESG_Report.pdf', '2024 ESG Report', 'FY2023 data (year to 31 May 2023)']];
+export async function topUp(by) {
+  if (envNow()) return; const L = await library(), have = new Set(L.map((b) => norm(b.company)));
+  const miss = LATER.filter((x) => !have.has(norm(x[0]))); if (!miss.length) return;
+  await libSave((list) => { miss.forEach(([company, sector, country, url, title, year]) => list.push({ id: bid(), company, title, year, sector, country, url, status: 'suggested', at: Date.now(), by: clip(by, 60), source: 'Champ suggested' })); });
+}
 export async function seed(by) {
   const L = await library(); if (L.length) return L;
   return libSave((list) => { STARTERS.forEach(([company, sector, country, url]) => list.push({ id: bid(), company, title: 'Latest sustainability report', year: '', sector, country, url, status: 'suggested', at: Date.now(), by: clip(by, 60), source: 'Champ suggested' })); });
@@ -106,12 +128,12 @@ export async function edit(f) {
 export async function scoreReport(id, textIn, file, ask, by, more = {}) {
   const L = await library(), b = id ? L.find((x) => x.id === id) : null;
   const t = String(textIn || ''); if (t.length < 2000) return { error: 'Too little text could be read from this file: is it a scanned PDF?' };
-  const r = await ask({ system: 'You assess a published ESG or sustainability report against a scorecard of 30 reporting practices, as evidence for benchmarking. For each practice decide: 1 (clearly shown), 0.5 (partly) or 0 (not found in the text given). ' +
+  const r = await ask({ system: 'You assess a published ESG or sustainability report against a scorecard of reporting practices, as evidence for benchmarking. For each practice decide: 1 (clearly shown), 0.5 (partly) or 0 (not found in the text given). ' +
       'Judge only from the text given. The note says, in your own words, what was found and where (a section or page), under 140 characters; never copy sentences from the report. Return JSON only.',
     user: { task: 'Return {"company":"","title":"","year":"the reporting year, e.g. 2025 or FY2025","sector":"","country":"the main country","scores":[{"id":"","v":1,"note":""}]} for every practice id.', practices: CRIT.map((c) => ({ id: c[0], practice: c[2], what_to_look_for: c[3] })), file: clip(file, 160), report_text: t.slice(0, 110000) } });
   if (!r || r.error) return { error: (r && r.error) || 'The AI could not read the report.' };
   const s = {}, notes = {}; (Array.isArray(r.scores) ? r.scores : []).forEach((x) => { if (!x || !CRIT.some((c) => c[0] === x.id)) return; const v = Number(x.v); s[x.id] = v >= 1 ? 1 : v >= 0.5 ? 0.5 : 0; notes[x.id] = clip(x.note, 160); });
-  if (Object.keys(s).length < 20) return { error: 'The AI scored too few practices. Try again.' };
+  if (Object.keys(s).length < CRIT.length - 8) return { error: 'The AI scored too few practices. Try again.' };
   const rec = { company: clip(r.company || (b && b.company), 120) || clip(file, 80), title: clip(r.title, 160) || (b && b.title) || 'Sustainability report', year: clip(r.year, 12), sector: (b && b.sector) || clip(r.sector, 80), country: (b && b.country) || clip(r.country, 60), scores: s, notes, total: total(s), status: 'scored', scoredAt: Date.now(), file: clip(file, 160), approved: true, own: !!more.own, ...(more.r2 && /^bench\/[\w.-]+$/.test(more.r2) ? { r2: more.r2, size: Number(more.size) || 0 } : {}) };
   const list = await libSave((list) => { const i = b ? list.findIndex((x) => x.id === b.id) : -1; if (i >= 0) Object.assign(list[i], rec); else list.unshift({ id: bid(), url: '', at: Date.now(), by: clip(by, 60), source: 'Added by hand', ...rec }); });
   const report = list.find((x) => x.company === rec.company && x.scoredAt === rec.scoredAt);
@@ -137,9 +159,12 @@ export async function compare(own, sector, country) {
   const prevalence = Object.fromEntries(CRIT.map((c) => [c[0], P.list.length ? P.list.filter((b) => (b.scores || {})[c[0]] === 1).length / P.list.length : null]));
   const gaps = CRIT.filter((c) => (own.scores[c[0]] || 0) < 1).map((c) => ({ id: c[0], area: AREAS[c[1]], practice: c[2], ours: own.scores[c[0]] || 0, leaders: prevalence[c[0]] == null ? null : Math.round(100 * prevalence[c[0]]), writing: !!c[5] }))
     .sort((a, b) => ((b.leaders == null ? 50 : b.leaders) - (a.leaders == null ? 50 : a.leaders)) || (a.ours - b.ours));
-  return { score: own.total, scores: own.scores, peers: P.list.length, group: P.group, median: pct(T, 0.5), top: pct(T, 0.75), gaps };
+  gaps.forEach((g) => { g.pts = Math.round(10 * gain(CRIT.find((c) => c[0] === g.id), g.ours)) / 10; });
+  // the road to the target: the gaps worth the most points first, until the score reaches 85
+  const road = []; let at = own.total; gaps.slice().sort((a, b) => b.pts - a.pts).forEach((g) => { if (at >= TARGET) return; road.push(g); at += g.pts; });
+  return { score: own.total, target: TARGET, cats: catScores(own.scores), scores: own.scores, peers: P.list.length, group: P.group, median: pct(T, 0.5), top: pct(T, 0.75), gaps, road: road.map((g) => g.id), reach: Math.round(at) };
 }
 export async function summary() {
   const L = await library(), S = L.filter((b) => b.status === 'scored'), T = S.map((b) => b.total);
-  return { list: L, scored: S.length, median: pct(T, 0.5), top: pct(T, 0.75), crit: CRIT.map((c) => ({ id: c[0], area: AREAS[c[1]], practice: c[2], leaders: S.length ? Math.round((100 * S.filter((b) => (b.scores || {})[c[0]] === 1).length) / S.length) : null })), areas: AREAS };
+  return { list: L, scored: S.length, target: TARGET, cats: CATS.map((c) => ({ name: c[0], weight: c[1] })), median: pct(T, 0.5), top: pct(T, 0.75), crit: CRIT.map((c) => ({ id: c[0], area: AREAS[c[1]], practice: c[2], leaders: S.length ? Math.round((100 * S.filter((b) => (b.scores || {})[c[0]] === 1).length) / S.length) : null })), areas: AREAS };
 }
