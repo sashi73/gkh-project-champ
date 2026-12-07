@@ -55,7 +55,7 @@ export async function policy(slot) {
   const text = (best[2] ? ' Writing approach: ' + best[2] : '') + (pick.length ? ' Lessons learned from earlier reviews of this work (follow them; they never override the data or the accuracy rules): ' + pick.map((r, i) => (i + 1) + '. ' + r.rule).join(' ') : '');
   return { slot, v: best[0], vName: best[1], rules: pick.map((r) => r.id), text };
 }
-const score = (r) => (r.n ? r.sum / r.n : 0.6) + (r.by === 'person' ? 0.05 : 0);
+const score = (r) => (r.n ? r.sum / r.n : 0.6) + (r.by === 'person' || r.by === 'review' ? 0.05 : 0);
 
 // the automatic reward of a document: fewer gaps, flags, rule fixes and missing parts earn more
 export function docReward(rec) {
@@ -81,7 +81,7 @@ async function credit(ids, r, nAdd, rOld) {
   const all = (await eps()).filter((e) => e.r != null), base = mean(all.map((e) => e.r)) || 0.6;
   await kv.update('learn:rules', (x) => { x = x || { list: [] }; (x.list || []).forEach((rule) => { if (!ids.includes(rule.id)) return;
     rule.n = (rule.n || 0) + nAdd; rule.sum = (rule.sum || 0) + r - (rOld || 0);
-    if (rule.on && rule.by !== 'person' && rule.n >= 6 && rule.sum / rule.n < base - 0.1) { rule.on = false; rule.offWhy = 'Switched off by Champ: episodes that followed it scored ' + Math.round(100 * rule.sum / rule.n) + ' against ' + Math.round(100 * base) + ' on average'; } }); return x; }, () => ({ list: [] }));
+    if (rule.on && rule.by !== 'person' && rule.by !== 'review' && rule.n >= 6 && rule.sum / rule.n < base - 0.1) { rule.on = false; rule.offWhy = 'Switched off by Champ: episodes that followed it scored ' + Math.round(100 * rule.sum / rule.n) + ' against ' + Math.round(100 * base) + ' on average'; } }); return x; }, () => ({ list: [] }));
 }
 // the person's feedback: a draft taken (share of it), or 👍 / 👎 with a reason on a document (or one of its parts)
 export async function feedback(f, by) {
@@ -121,14 +121,32 @@ export async function distill(ask, extra) {
   return { added };
 }
 // rules from elsewhere (a GKH sample report read in): the same checks as learned ones (no near-duplicates, the cap)
-export async function addRules(list, from, by) {
-  const out = (list || []).filter((x) => x && typeof x.rule === 'string' && x.rule.length > 12 && x.rule.length < 260).slice(0, 6), rules = await rulesOf();
+export async function addRules(list, from, by, max) {
+  const out = (list || []).filter((x) => x && typeof x.rule === 'string' && x.rule.length > 12 && x.rule.length < 260).slice(0, max || 6), rules = await rulesOf();
   const words = (t) => t.toLowerCase().replace(/[^a-z ]/g, '').split(' ').filter((w) => w.length > 3), near = (a, b) => { const A = new Set(words(a)), B = words(b); return B.filter((w) => A.has(w)).length >= Math.max(4, 0.7 * B.length); };
   let added = 0;
   await kv.update('learn:rules', (x) => { x = x || { list: [] }; x.list = x.list || []; added = 0;
-    out.forEach((n) => { if (x.list.some((r0) => near(r0.rule, n.rule))) return; x.list.unshift({ id: uid(), rule: n.rule.trim(), slot: ['docs', 'govFill', 'matFill'].includes(n.slot) ? n.slot : 'docs', on: true, by: 'sample', from: String(from || '').slice(0, 120), who: String(by || '').slice(0, 60), at: Date.now(), n: 0, sum: 0 }); added++; });
+    out.forEach((n) => { if (x.list.some((r0) => near(r0.rule, n.rule))) return; x.list.unshift({ id: uid(), rule: n.rule.trim(), slot: ['docs', 'govFill', 'matFill'].includes(n.slot) ? n.slot : 'docs', on: true, by: /^Expert review/.test(String(from || '')) ? 'review' : 'sample', from: String(from || '').slice(0, 120), who: String(by || '').slice(0, 60), at: Date.now(), n: 0, sum: 0 }); added++; });
     x.list = x.list.slice(0, RULE_MAX); return x; }, () => ({ list: [] }));
   return added;
+}
+// 🎓 lessons from an expert review of four reports (a benchmark of FedEx, Maybank and two GKH airline reports, December 2026): added once, as GKH's rules
+export const REVIEW_RULES = [
+  'Separate what was actually achieved this year from initiatives that are planned or proposed, and label each plainly.',
+  'Give every emissions target its base year, target year and interim milestones (ideally annual) to 2030.',
+  'State the period the performance data covers wherever it differs from the year in the report title.',
+  'Show at least three years of data side by side for energy, emissions and safety, in the text and the data appendix.',
+  'Name exactly what external assurance covers (which scopes and indicators), the provider, the level and the standard used.',
+  'Explain which Scope 3 categories are included, how each is estimated, and why the others are left out.',
+  'Link the climate strategy to financial planning, capital spending and board accountability, not only to commitments.',
+  'For transport and aviation, quantify the main decarbonisation levers (alternative fuel share, fleet renewal, fuel efficiency) with targets and progress.',
+  'Present the outcome of the double materiality assessment, with impact and financial ratings per topic, not only the process.',
+  'Say plainly how much of any reduction relies on offsets or estimates.'
+];
+export async function seedReview() {
+  if (envNow()) return 0; const flag = await kv.get('learn:seeded:review').catch(() => null); if (flag) return 0;
+  const n = await addRules(REVIEW_RULES.map((rule) => ({ rule, slot: 'docs' })), 'Expert review of four reports (Dec 2026)', 'GKH', REVIEW_RULES.length);
+  await kv.set('learn:seeded:review', { at: Date.now(), n }); return n;
 }
 // the person's own rules, switching a rule on or off, and removing one
 export async function ruleSave(f, by) {

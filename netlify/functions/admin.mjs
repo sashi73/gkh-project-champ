@@ -448,13 +448,13 @@ async function handle(req, context) {
       }
       // 🧠 Champ's learning: feedback on a piece of writing (anyone working on ESG), the trajectory and the rules (the super user or the EPSU)
       case 'esgLearnFeedback': { const LR = await import('../lib/learn.mjs'); const r = await LR.feedback({ ep: body.ep, took: body.took, of: body.of, thumb: Number(body.thumb) || 0, part: body.part, why: body.why, text: body.text }, who); if (r.error) return bad(r.error, 404); return out(200, r); }
-      case 'esgLearn': { if (!ctx.owner) return bad('Only the super user sees Champ\'s learning.', 403); const LR = await import('../lib/learn.mjs'); return out(200, await LR.overview()); }
+      case 'esgLearn': { if (!ctx.owner) return bad('Only the super user sees Champ\'s learning.', 403); const LR = await import('../lib/learn.mjs'); if (!ctx.env) await LR.seedReview().catch(() => 0); return out(200, await LR.overview()); }
       case 'esgLearnRule': { if (!ctx.owner) return bad('Only the super user changes Champ\'s rules.', 403); const LR = await import('../lib/learn.mjs'); const r = await LR.ruleSave(body, who); await A.audit(who, 'Champ\'s learning: ' + (body.del ? 'rule removed' : body.id ? (body.on === false ? 'rule switched off' : body.on === true ? 'rule switched on' : 'rule edited') : 'rule added')); return out(200, r); }
       case 'esgLearnPairs': { if (!ctx.owner) return bad('Only the super user exports the training pairs.', 403); const LR = await import('../lib/learn.mjs'); return out(200, { jsonl: await LR.pairsJsonl() }); }
       // 📚 benchmarking: a report against the best published reports, and the library (kept by GKH's super user)
       case 'esgBench': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
         const doc = (await E.lastDoc(e.id, 'report')) || (await E.lastDoc(e.id, 'statement')); return out(200, { bench: await E.benchOf(e, doc) }); }
-      case 'esgBenchLib': { if (!ctx.owner) return bad('Only the super user looks after the benchmark library.', 403); const B = await import('../lib/bench.mjs'); if (!ctx.env) await B.seed(who); return out(200, await B.summary()); }
+      case 'esgBenchLib': { if (!ctx.owner) return bad('Only the super user looks after the benchmark library.', 403); const B = await import('../lib/bench.mjs'); if (!ctx.env) { await B.seed(who); await B.topUp(who); } return out(200, await B.summary()); }
       case 'esgBenchUpload': case 'esgBenchFile': { if (!ctx.owner || ctx.env) return bad('The benchmark library is kept by GKH\'s super user.', 403); const B = await import('../lib/bench.mjs');
         const r = action === 'esgBenchUpload' ? await B.uploadUrl(String(body.name || 'report.pdf')) : await B.fileUrl(String(body.id || '')); if (r.error) return bad(r.error, 400); return out(200, r); }
       case 'esgBenchAdd': case 'esgBenchEdit': { if (!ctx.owner || ctx.env) return bad('The benchmark library is kept by GKH\'s super user.', 403); const B = await import('../lib/bench.mjs');
