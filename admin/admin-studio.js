@@ -448,15 +448,16 @@
   /* ---------- Word ---------- */
   function docx(D) {
     return libsDocx().then(function () { return prep(D); }).then(function () {
-      var X = window.docx, FN = 'Poppins', TW = 9638;   // A4 with 2 cm margins, in twips
-      var T = function (t, o) { return new X.TextRun(Object.assign({ text: clean(t), font: FN, size: 18, color: HEX(C.text) }, o || {})); };
-      var P = function (r, o) { return new X.Paragraph(Object.assign({ spacing: { after: 80, line: 290 }, children: Array.isArray(r) ? r : [r] }, o || {})); };
+      var X = window.docx, FN = 'Poppins', TW = 9638, RTL = !!(window.ChampI18n && window.ChampI18n.rtl && window.ChampI18n.rtl(D.lang));   // Arabic, Persian, Urdu: right to left
+      var XP = function (o) { return new X.Paragraph(RTL && typeof o === 'object' && !o.bidirectional ? Object.assign({ bidirectional: true }, o) : o); };   // A4 with 2 cm margins, in twips
+      var T = function (t, o) { return new X.TextRun(Object.assign({ text: clean(t), font: FN, size: 18, color: HEX(C.text) }, RTL ? { rightToLeft: true } : {}, o || {})); };
+      var P = function (r, o) { return new XP(Object.assign({ spacing: { after: 80, line: 290 }, children: Array.isArray(r) ? r : [r] }, RTL ? { bidirectional: true, alignment: X.AlignmentType.RIGHT } : {}, o || {})); };
       var NB = { style: X.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, NOB = { top: NB, bottom: NB, left: NB, right: NB, insideHorizontal: NB, insideVertical: NB };
       var LB = { style: X.BorderStyle.SINGLE, size: 4, color: HEX(C.line) };
       var shade = function (c) { return { type: X.ShadingType.CLEAR, color: 'auto', fill: HEX(c) }; };
       var img = function (im, wpx, type) { var h = Math.round(wpx * im.h / im.w); return new X.ImageRun({ type: type || 'jpg', data: u8(type === 'png' ? im.png : im.url), transformation: { width: wpx, height: h } }); };
       var rich = function (t, o) { return runs(t).map(function (r) { return T(r.t, Object.assign({}, o || {}, r.b ? { bold: true, color: HEX(C.ink) } : {})); }); };
-      var box = function (children, fillC, o) { o = o || {}; return new X.Table({ width: { size: TW, type: X.WidthType.DXA }, columnWidths: [TW], borders: NOB, rows: [new X.TableRow({ children: [new X.TableCell({ width: { size: TW, type: X.WidthType.DXA }, shading: shade(fillC),
+      var box = function (children, fillC, o) { o = o || {}; return new X.Table({ visuallyRightToLeft: RTL,  width: { size: TW, type: X.WidthType.DXA }, columnWidths: [TW], borders: NOB, rows: [new X.TableRow({ children: [new X.TableCell({ width: { size: TW, type: X.WidthType.DXA }, shading: shade(fillC),
         borders: { top: NB, bottom: NB, right: NB, left: o.bar ? { style: X.BorderStyle.SINGLE, size: 24, color: HEX(C.gold) } : NB }, margins: { top: o.pad || 160, bottom: o.pad || 160, left: 240, right: 240 }, children: children })] })] }); };
       var kids = [];
       var gap = function (n) { kids.push(P(T(''), { spacing: { after: n || 60 } })); };
@@ -470,45 +471,45 @@
           P(T(D.title, { bold: true, color: 'FFFFFF', size: 60 }), { spacing: { after: 160, line: 260 } }), P(T(D.subtitle || '', { color: HEX(C.onDark), size: 22 }), { spacing: { after: 400 } })]
           .concat((D.meta || []).map(function (m) { return P([T(m[0].toUpperCase() + '   ', { bold: true, color: HEX(C.gold2), size: 15 }), T(m[1], { color: 'FFFFFF', size: 19 })], { spacing: { after: 60 } }); })), C.ink, { pad: 400 }));
         gap(160); if (D.stats) kids.push(statTable(D.stats));
-        kids.push(new X.Paragraph({ children: [new X.PageBreak()] }));
+        kids.push(new XP({ children: [new X.PageBreak()] }));
       }
       function statTable(items) { var n = items.length, w = Math.floor(TW / n), ws = items.map(function (s, i) { return i === n - 1 ? TW - w * (n - 1) : w; });
-        return new X.Table({ width: { size: TW, type: X.WidthType.DXA }, columnWidths: ws, borders: NOB, rows: [new X.TableRow({ children: items.map(function (s, i) { return new X.TableCell({ width: { size: ws[i], type: X.WidthType.DXA }, shading: shade(i === 0 ? C.ink : C.cream), borders: { top: NB, bottom: NB, left: { style: X.BorderStyle.SINGLE, size: 12, color: 'FFFFFF' }, right: { style: X.BorderStyle.SINGLE, size: 12, color: 'FFFFFF' } }, margins: { top: 140, bottom: 140, left: 160, right: 120 },
+        return new X.Table({ visuallyRightToLeft: RTL,  width: { size: TW, type: X.WidthType.DXA }, columnWidths: ws, borders: NOB, rows: [new X.TableRow({ children: items.map(function (s, i) { return new X.TableCell({ width: { size: ws[i], type: X.WidthType.DXA }, shading: shade(i === 0 ? C.ink : C.cream), borders: { top: NB, bottom: NB, left: { style: X.BorderStyle.SINGLE, size: 12, color: 'FFFFFF' }, right: { style: X.BorderStyle.SINGLE, size: 12, color: 'FFFFFF' } }, margins: { top: 140, bottom: 140, left: 160, right: 120 },
           children: [P(T(s.v, { bold: true, size: 30, color: HEX(i === 0 ? C.gold2 : C.ink) }), { spacing: { after: 20 } }), P(T(String(s.l).toUpperCase(), { bold: true, size: 13, color: i === 0 ? HEX(C.onDark2) : HEX(C.muted) }), { spacing: { after: 0 } })] }); }) })] }); }
       // contents (no page numbers in Word: Word numbers pages itself)
       if (D.toc) {
         kids.push(box([P(T(WD('inside').toUpperCase(), { bold: true, color: HEX(C.gold), size: 15 })), P(T(WD('contents'), { bold: true, color: 'FFFFFF', size: 44 }))], C.ink, { pad: 260 })); gap(160);
         (D.chapters || []).forEach(function (ch) { if (ch.part) kids.push(P(T(ch.part.toUpperCase(), { bold: true, color: HEX(C.goldD), size: 15 }), { spacing: { before: 160, after: 60 } })); if (ch.divider) return;
           kids.push(P([T(String(ch.no || '') + '   ', { bold: true, color: HEX(C.gold), size: 21 }), T(ch.title, { bold: true, size: 21, color: HEX(C.ink) })].concat(ch.blurb ? [new X.TextRun({ break: 1 }), T('      ' + ch.blurb, { size: 15, color: HEX(C.muted) })] : []), { spacing: { after: 110 } })); });
-        kids.push(new X.Paragraph({ children: [new X.PageBreak()] }));
+        kids.push(new XP({ children: [new X.PageBreak()] }));
       }
       var first = true;
       (D.chapters || []).forEach(function (ch) {
         if (ch.divider) {
-          if (!first) kids.push(new X.Paragraph({ children: [new X.PageBreak()] }));
+          if (!first) kids.push(new XP({ children: [new X.PageBreak()] }));
           kids.push(box([P(T((ch.part || '').toUpperCase(), { bold: true, color: HEX(C.gold), size: 18 }), { spacing: { before: 1400 } }), P(T(ch.title, { bold: true, color: 'FFFFFF', size: 64 }), { spacing: { after: 200 } }), P(T(ch.blurb || '', { color: HEX(C.onDark), size: 22 }), { spacing: { after: 300 } })]
             .concat((ch.list || []).map(function (t) { return P([T(t[0] + '   ', { bold: true, color: HEX(C.gold2), size: 20 }), T(t[1], { color: 'FFFFFF', size: 20 })]); })).concat([P(T(''), { spacing: { after: 1600 } })]), C.ink, { pad: 400 }));
-          kids.push(new X.Paragraph({ children: [new X.PageBreak()] })); first = true; return;
+          kids.push(new XP({ children: [new X.PageBreak()] })); first = true; return;
         }
-        if (!first && !ch.sameP && !D.flow) kids.push(new X.Paragraph({ children: [new X.PageBreak()] })); first = false;
+        if (!first && !ch.sameP && !D.flow) kids.push(new XP({ children: [new X.PageBreak()] })); first = false;
         kids.push(box([P(T(((ch.kicker || D.short || '') + '').toUpperCase(), { bold: true, color: HEX(C.gold), size: 15 })), P([T((ch.no ? ch.no + '   ' : ''), { bold: true, color: HEX(C.gold2), size: 40 }), T(ch.title, { bold: true, color: 'FFFFFF', size: 40 })], { spacing: { after: 0 } })], C.ink, { pad: 220 }));
         gap(140);
         if (ch.lead) kids.push(P(T(ch.lead, { size: 21, color: HEX(C.text) }), { spacing: { after: 160, line: 300 } }));
         (ch.blocks || []).forEach(function (b) { wblock(b); });
       });
-      function H3(t) { kids.push(new X.Paragraph({ spacing: { before: 220, after: 100 }, border: { bottom: { style: X.BorderStyle.SINGLE, size: 10, color: HEX(C.gold), space: 3 } }, children: [T(t, { bold: true, size: 24, color: HEX(C.ink) })] })); }
+      function H3(t) { kids.push(new XP({ spacing: { before: 220, after: 100 }, border: { bottom: { style: X.BorderStyle.SINGLE, size: 10, color: HEX(C.gold), space: 3 } }, children: [T(t, { bold: true, size: 24, color: HEX(C.ink) })] })); }
       function wtable(b) {
         if (!b.rows || !b.rows.length) { if (b.empty) kids.push(box([P(T(b.empty, { italics: true, color: HEX(C.muted) }))], C.tint, { bar: 1, pad: 100 })); return; }
         var ws = b.widths || b.head.map(function () { return 1; }), sum = ws.reduce(function (a, v) { return a + v; }, 0); ws = ws.map(function (v) { return Math.floor(v * TW / sum); }); ws[ws.length - 1] += TW - ws.reduce(function (a, v) { return a + v; }, 0);
         var cell = function (c0, w, o) { var c = cellOf(c0); o = o || {}; var f = c.rag ? RAG[c.rag] : c.fill || (c.total ? C.tint : o.fill); return new X.TableCell({ width: { size: w, type: X.WidthType.DXA }, shading: f ? shade(f) : undefined, borders: { top: NB, left: NB, right: NB, bottom: LB }, margins: { top: 70, bottom: 70, left: 100, right: 100 }, verticalAlign: X.VerticalAlign.CENTER,
           children: (c.img ? [P(new X.ImageRun({ type: 'jpg', data: u8(c.img), transformation: { width: Math.round((c.imgH || 12) * 3.2), height: Math.round((c.imgH || 12) * 3.2) } }), { spacing: { after: 40 } })] : []).concat([P(T(c.t == null ? '' : c.t, { bold: !!(c.b || c.rag || c.total || o.head), color: o.head ? HEX(C.gold2) : c.rag ? 'FFFFFF' : HEX(C.text), size: o.head ? 15 : 16 }), { spacing: { after: 0, line: 250 }, alignment: c.rag || c.center ? X.AlignmentType.CENTER : c.right ? X.AlignmentType.RIGHT : X.AlignmentType.LEFT })]) }); };
-        kids.push(new X.Table({ width: { size: TW, type: X.WidthType.DXA }, columnWidths: ws, borders: NOB, rows: [new X.TableRow({ tableHeader: true, children: b.head.map(function (h, i) { return cell(h, ws[i], { head: 1, fill: C.ink }); }) })]
+        kids.push(new X.Table({ visuallyRightToLeft: RTL,  width: { size: TW, type: X.WidthType.DXA }, columnWidths: ws, borders: NOB, rows: [new X.TableRow({ tableHeader: true, children: b.head.map(function (h, i) { return cell(h, ws[i], { head: 1, fill: C.ink }); }) })]
           .concat(b.rows.map(function (r, ri) { return new X.TableRow({ cantSplit: true, children: r.map(function (c, i) { return cell(c, ws[i], { fill: ri % 2 ? C.cream : null }); }) }); })) }));
         if (b.note) kids.push(P(T(b.note, { size: 14, color: HEX(C.muted), italics: true }), { spacing: { before: 60 } })); gap(80);
       }
       function wblock(b) {
         if (b.t === 'p') { paras(b.text).forEach(function (p) { if (p.k === 'h') { kids.push(P(T(p.t, { bold: true, size: 22, color: HEX(C.ink) }), { spacing: { before: 160, after: 80 } })); return; }
-            if (p.k === 'li') { kids.push(new X.Paragraph({ numbering: { reference: 'champdots', level: 0 }, spacing: { after: 50, line: 280 }, children: rich(p.t) })); return; }
+            if (p.k === 'li') { kids.push(new XP({ numbering: { reference: 'champdots', level: 0 }, spacing: { after: 50, line: 280 }, children: rich(p.t) })); return; }
             if (p.k === 'ol') { kids.push(P([T(p.n + '.  ', { bold: true, color: HEX(C.goldD) })].concat(rich(p.t)), { indent: { left: 300, hanging: 300 } })); return; }
             kids.push(P(rich(p.t), { spacing: { after: 110, line: 290 } })); }); return; }
         if (b.t === 'h') return H3(b.text);
@@ -517,33 +518,33 @@
           for (var i = 0; i < b.items.length; i += n) rows.push(new X.TableRow({ cantSplit: true, children: ws.map(function (wd, k) { var c = b.items[i + k]; return new X.TableCell({ width: { size: wd, type: X.WidthType.DXA }, shading: c ? shade(c.dark ? C.ink : C.cream) : undefined,
             borders: { top: { style: X.BorderStyle.SINGLE, size: 24, color: 'FFFFFF' }, bottom: { style: X.BorderStyle.SINGLE, size: 24, color: 'FFFFFF' }, right: { style: X.BorderStyle.SINGLE, size: 24, color: 'FFFFFF' }, left: c ? { style: X.BorderStyle.SINGLE, size: 24, color: HEX(C.gold) } : NB }, margins: { top: 120, bottom: 120, left: 180, right: 140 },
             children: c ? [P([T(c.title, { bold: true, size: 20, color: HEX(c.dark ? C.gold2 : C.ink) })].concat(c.tag ? [T('   ' + c.tag.toUpperCase(), { bold: true, size: 13, color: HEX(C.goldD) })] : []), { spacing: { after: 60 } }), P(rich(c.text || '', { size: 17, color: c.dark ? HEX(C.onDark) : HEX(C.text) }), { spacing: { after: 0, line: 270 } })] : [P(T(''))] }); }) }));
-          kids.push(new X.Table({ width: { size: TW, type: X.WidthType.DXA }, columnWidths: ws, borders: NOB, rows: rows })); gap(120); return; }
+          kids.push(new X.Table({ visuallyRightToLeft: RTL,  width: { size: TW, type: X.WidthType.DXA }, columnWidths: ws, borders: NOB, rows: rows })); gap(120); return; }
         if (b.t === 'callout') { kids.push(box([].concat(b.title ? [P(T(b.title, { bold: true, size: 20, color: HEX(b.dark ? C.gold2 : C.goldD) }))] : []).concat([P(rich(b.text || '', { size: 18, color: b.dark ? HEX(C.onDark) : HEX(C.text) }), { spacing: { after: 0, line: 280 } })]), b.dark ? C.ink : C.tint, { bar: 1, pad: 140 })); gap(140); return; }
         if (b.t === 'table') { if (b.title) H3(b.title); return wtable(b); }
         if (b.t === 'kv') { if (b.title) H3(b.title); return wtable({ head: b.head || ['Item', 'Detail'], rows: b.rows.map(function (r) { return [{ t: r[0], b: true }, r[1]]; }), widths: b.widths || [1, 2.4] }); }
         if (b.t === 'chart' || b.t === 'image') { if (!b._img) return; if (b.title) kids.push(P(T(b.title.toUpperCase(), { bold: true, size: 15, color: HEX(C.muted) }), { spacing: { before: 120 } })); kids.push(P(img(b._img, Math.min(640, b.wpx || 640), b._img.png ? 'png' : 'jpg'), { alignment: X.AlignmentType.CENTER })); gap(80); return; }
         if (b.t === 'sign') { if (b.title) H3(b.title); if (b.intro) kids.push(P(T(b.intro, { color: HEX(C.muted), size: 17 })));
-          var sw = [2800, 2800, 2600, 1438]; kids.push(new X.Table({ width: { size: TW, type: X.WidthType.DXA }, columnWidths: sw, borders: NOB, rows: [new X.TableRow({ tableHeader: true, children: [WD('role'), WD('name'), WD('signature'), WD('date')].map(function (h, i) { return new X.TableCell({ width: { size: sw[i], type: X.WidthType.DXA }, shading: shade(C.ink), borders: NOB, margins: { top: 80, bottom: 80, left: 100, right: 100 }, children: [P(T(h, { bold: true, color: HEX(C.gold2), size: 15 }), { spacing: { after: 0 } })] }); }) })]
+          var sw = [2800, 2800, 2600, 1438]; kids.push(new X.Table({ visuallyRightToLeft: RTL,  width: { size: TW, type: X.WidthType.DXA }, columnWidths: sw, borders: NOB, rows: [new X.TableRow({ tableHeader: true, children: [WD('role'), WD('name'), WD('signature'), WD('date')].map(function (h, i) { return new X.TableCell({ width: { size: sw[i], type: X.WidthType.DXA }, shading: shade(C.ink), borders: NOB, margins: { top: 80, bottom: 80, left: 100, right: 100 }, children: [P(T(h, { bold: true, color: HEX(C.gold2), size: 15 }), { spacing: { after: 0 } })] }); }) })]
             .concat((b.rows || []).map(function (r) { return new X.TableRow({ height: { value: 760, rule: X.HeightRule.ATLEAST }, cantSplit: true, children: [r.role, r.name || '', '', ''].map(function (t, i) { return new X.TableCell({ width: { size: sw[i], type: X.WidthType.DXA }, borders: { top: NB, left: NB, right: NB, bottom: LB }, shading: i === 0 ? shade(C.cream) : undefined, margins: { top: 80, bottom: 80, left: 100, right: 100 }, verticalAlign: X.VerticalAlign.CENTER, children: [P(T(t, { bold: i === 0, size: 17 }), { spacing: { after: 0 } })] }); }) }); })) })); gap(); return; }
-        if (b.t === 'break') kids.push(new X.Paragraph({ children: [new X.PageBreak()] }));
+        if (b.t === 'break') kids.push(new XP({ children: [new X.PageBreak()] }));
       }
       // ⚖ the closing pages: the disclaimer, then the back cover
       var CL = D.closing;
       if (CL && CL.disclaimer) { var dd = CL.disclaimer, ink = String(dd.ink || '#0C3A2C').replace('#', '');
-        kids.push(new X.Paragraph({ children: [new X.PageBreak()] }));
+        kids.push(new XP({ children: [new X.PageBreak()] }));
         kids.push(P(T(dd.title, { size: 56, color: ink }), { spacing: { after: 160 } }));
         dd.paras.forEach(function (t) { kids.push(P(T(t, { size: 17 }), { alignment: X.AlignmentType.JUSTIFIED, spacing: { after: 140 } })); });
         kids.push(P(T(dd.thanks, { size: 38, color: ink }), { spacing: { before: 240, after: 360 } }));
         kids.push(box([P(T('CONTACT', { bold: true, size: 24, color: 'FFFFFF' }), { spacing: { after: 120 } }), P(T(dd.contact.org, { bold: true, size: 17, color: 'FFFFFF' }))]
           .concat((dd.contact.left || []).concat(dd.contact.right || []).map(function (t) { return P(T(t, { size: 17, color: 'FFFFFF' })); }))
           .concat([P(T('Designed and developed by Global Knowledge House', { size: 13, color: 'DDDDDD' }), { spacing: { before: 200 } })]), [parseInt(ink.slice(0, 2), 16), parseInt(ink.slice(2, 4), 16), parseInt(ink.slice(4, 6), 16)], { pad: 300 })); }
-      if (CL && CL.back && CL.back.url) { kids.push(new X.Paragraph({ children: [new X.PageBreak()] })); kids.push(P(img({ url: CL.back.url, w: CL.back.w, h: CL.back.h }, 640, 'jpg'), { alignment: X.AlignmentType.CENTER })); }
+      if (CL && CL.back && CL.back.url) { kids.push(new XP({ children: [new X.PageBreak()] })); kids.push(P(img({ url: CL.back.url, w: CL.back.w, h: CL.back.h }, 640, 'jpg'), { alignment: X.AlignmentType.CENTER })); }
       var doc = new X.Document({ creator: 'GKH Project Champ', title: D.title, description: D.subtitle || '',
         styles: { default: { document: { run: { font: FN, size: 18 } } } },
         numbering: { config: [{ reference: 'champdots', levels: [{ level: 0, format: X.LevelFormat.BULLET, text: '•', alignment: X.AlignmentType.LEFT, style: { run: { color: HEX(C.gold) }, paragraph: { indent: { left: 360, hanging: 240 } } } }] }] },
         sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134, header: 500, footer: 500 } } },
-          headers: { default: new X.Header({ children: [new X.Paragraph({ alignment: X.AlignmentType.RIGHT, children: [T((D.short || D.title).toUpperCase(), { bold: true, size: 13, color: HEX(C.goldD) })] })] }) },
-          footers: { default: new X.Footer({ children: [new X.Paragraph({ border: { top: { style: X.BorderStyle.SINGLE, size: 4, color: HEX(C.line), space: 4 } }, tabStops: [{ type: X.TabStopType.RIGHT, position: TW }], children: [T(D.footer || D.title, { size: 14, color: HEX(C.muted) }), T('\t'), new X.TextRun({ children: [X.PageNumber.CURRENT], font: FN, bold: true, size: 15, color: HEX(C.goldD) })] })] }) },
+          headers: { default: new X.Header({ children: [new XP({ alignment: X.AlignmentType.RIGHT, children: [T((D.short || D.title).toUpperCase(), { bold: true, size: 13, color: HEX(C.goldD) })] })] }) },
+          footers: { default: new X.Footer({ children: [new XP({ border: { top: { style: X.BorderStyle.SINGLE, size: 4, color: HEX(C.line), space: 4 } }, tabStops: [{ type: X.TabStopType.RIGHT, position: TW }], children: [T(D.footer || D.title, { size: 14, color: HEX(C.muted) }), T('\t'), new X.TextRun({ children: [X.PageNumber.CURRENT], font: FN, bold: true, size: 15, color: HEX(C.goldD) })] })] }) },
           children: kids }] });
       return X.Packer.toBlob(doc).then(function (blob) { return { blob: blob, name: (D.fileBase || 'Document') + '.docx' }; });
     });
@@ -552,7 +553,7 @@
   /* ---------- language: the whole document in the chosen language ---------- */
   // Latin-script languages are drawn by the PDF fonts; others (Tamil, Chinese, Hindi, Arabic, Thai, Vietnamese ...) are printed from the browser, which shapes them properly
   var LATIN = { en: 1, ms: 1, id: 1, tl: 1, es: 1, fr: 1, de: 1, pt: 1, sw: 1, rw: 1 };
-  function visit(D, fn) {   // fn(text, set) for every piece of text in the document
+  function visit(D, fn, all) {   // fn(text, set) for every piece of text in the document (all: also the text already in the document's language)
     var f = function (o, k) { if (o && typeof o[k] === 'string' && o[k]) fn(o[k], function (v) { o[k] = v; }); };
     ['title', 'subtitle', 'kicker', 'short', 'footer', 'coverNote', 'brand'].forEach(function (k) { if (k !== 'brand') f(D, k); });
     D.words = D.words || JSON.parse(JSON.stringify(WORDS)); Object.keys(D.words).forEach(function (k) { f(D.words, k); });
@@ -560,7 +561,7 @@
     (D.chapters || []).forEach(function (ch) {
       ['title', 'kicker', 'lead', 'blurb', 'part'].forEach(function (k) { f(ch, k); }); (ch.list || []).forEach(function (x) { f(x, 1); });
       (ch.blocks || []).forEach(function (b) {
-        if (b.noTr) { f(b, 'title'); if (b.head) b.head.forEach(function (h, i) { f(b.head, i); }); return; }   // already written in this language (the AI narrative)
+        if (b.noTr && !all) { f(b, 'title'); if (b.head) b.head.forEach(function (h, i) { f(b.head, i); }); return; }   // already written in this language (the AI narrative)
         ['text', 'title', 'intro', 'empty', 'note'].forEach(function (k) { f(b, k); });
         (b.items || []).forEach(function (x) { ['title', 'text', 'tag', 'l', 'v'].forEach(function (k) { f(x, k); }); });
         if (b.head) b.head.forEach(function (h, i) { f(b.head, i); });
@@ -582,19 +583,50 @@
     });
     return out;
   }
+  // English left behind in a document in another language: fixed values the AI copied as they were (High, In place, Transition policy…)
+  var EN_FIXED = /^(?:(?:transition|physical)\b.*|(?:short|medium|long)(?:[\s-]term)?|in place|in progress|planned|achieved|on track|behind|off track|not started|completed|delivered|reported|partly|partly applied|applied|explained|measured|excluded|estimated|not applicable|not rated|very high|high|medium|low|yes|no|in development|under review|draft|approved)$/i;
+  function latinOnly(t) { return /\p{L}/u.test(t) && !/[^\p{Script=Latin}\p{N}\p{P}\p{S}\p{Z}\s]/u.test(t); }
+  function looksEnglish(t, lang) { var I = window.ChampI18n, k = String(t || '').trim(); if (!k || k.length > 90 || (I.keepEn && I.keepEn(k))) return false;
+    if (EN_FIXED.test(k) || (I.term && I.term(k, lang))) return true;
+    return !LATIN[lang] && latinOnly(k) && /\b[a-z]{3,}\b/.test(k); }   // a lowercase English word in a cell of a non-Latin document
+  // every lowercase English word still in the document (names and acronyms are capitalised and stay), for the final check
+  function englishLeft(D) { var out = {}; if (LATIN[D.lang] || D.lang === 'en') return []; visit({ title: D.title, subtitle: D.subtitle, stats: D.stats, chapters: D.chapters, words: {} }, function (t) { (String(t).match(/(?:^|[^\p{L}])([a-z]{3,}(?:[\s-][a-z]{2,})*)/gu) || []).forEach(function (w) { w = w.replace(/^[^\p{L}]+/u, ''); if (!/^(?:http|www|com|org|pdf)/.test(w)) out[w] = 1; }); }, true); return Object.keys(out); }
+  var TOCONF = /\[(to confirm|to be confirmed|tbc|to check)\s*:\s*([^\]]+)\]/gi;
   function translate(D) {
     use(D);
-    if (!D.lang || D.lang === 'en' || D._tr === D.lang || !window.ChampI18n || !window.ChampI18n.strings) return Promise.resolve();
-    var jobs = [], list = [];
-    visit(D, function (t, set) { if (!t || !/\p{L}/u.test(t)) return; var P = pieces(t); P.forEach(function (x) { x.parts.forEach(function (q) { if (/\p{L}/u.test(q)) list.push(q.trim()); }); }); jobs.push([P, set]); });
-    return window.ChampI18n.strings(list, D.lang).then(function (map) {   // anything the translator skipped is asked for again, once
+    var I = window.ChampI18n; if (!I || !I.strings || !D.lang || D._tr === D.lang) return Promise.resolve();
+    var toEn = D.lang === 'en';
+    if (toEn && !(D.srcLang && D.srcLang !== 'en')) return Promise.resolve();   // English, written in English: nothing to do
+    var jobs = [], list = [], add = function (t, set) { if (!t || !/\p{L}/u.test(t)) return; var P = pieces(t); P.forEach(function (x) { x.parts.forEach(function (q) { if (/\p{L}/u.test(q)) list.push(q.trim()); }); }); jobs.push([P, set]); };
+    if (toEn) visit(D, add, true);   // the narrative was written in another language: everything into English
+    else {
+      visit(D, add);
+      // text already in this language (the AI's narrative): only the English left in it, the fixed values in its tables and the notes still to confirm
+      visitNoTr(D, function (t, set, cell) {
+        if (cell && looksEnglish(t, D.lang)) return add(t, set);
+        if (TOCONF.test(t)) { TOCONF.lastIndex = 0; var segs = []; String(t).replace(TOCONF, function (m, a, b) { segs.push(b.trim()); list.push('To confirm', b.trim()); return m; });
+          jobs.push([null, function (map) { set(String(t).replace(TOCONF, function (m, a, b) { return '[' + (map['To confirm'] || 'To confirm') + ': ' + (map[b.trim()] || b.trim()) + ']'; })); }]); }
+        TOCONF.lastIndex = 0;
+      });
+    }
+    var tr = function (L) { return toEn ? I.strings(L, 'en', true) : I.strings(L, D.lang); };
+    return tr(list).then(function (map) {   // anything the translator skipped is asked for again, once
       var gap = list.filter(function (k) { return map[k] == null; });
-      return gap.length ? window.ChampI18n.strings(gap, D.lang).then(function (m2) { Object.keys(m2).forEach(function (k) { map[k] = m2[k]; }); return map; }, function () { return map; }) : map;
+      return gap.length ? tr(gap).then(function (m2) { Object.keys(m2).forEach(function (k) { map[k] = m2[k]; }); return map; }, function () { return map; }) : map;
     }).then(function (map) {
       var miss = 0;
-      jobs.forEach(function (j) { j[1](j[0].map(function (x) { return x.pre + x.parts.map(function (q) { var k = q.trim(); if (!/\p{L}/u.test(k)) return q; if (map[k] == null) { miss++; return q; } return map[k]; }).join(' '); }).join('')); });
-      D._tr = D.lang; D._miss = miss; CURW = D.words;
+      jobs.forEach(function (j) { if (!j[0]) return j[1](map); j[1](j[0].map(function (x) { return x.pre + x.parts.map(function (q) { var k = q.trim(); if (!/\p{L}/u.test(k)) return q; if (map[k] == null) { miss++; return q; } return map[k]; }).join(' '); }).join('')); });
+      D._tr = D.lang; D._miss = miss; D._english = englishLeft(D); CURW = D.words;
+      if (D._english.length && window.MBS && window.MBS.toast) window.MBS.toast('Check before sending: ' + D._english.length + ' English word' + (D._english.length === 1 ? '' : 's') + ' left in the ' + (I.name ? I.name(D.lang) : D.lang) + ' text: ' + D._english.slice(0, 8).join(', ') + (D._english.length > 8 ? '…' : ''), true);
     });
+  }
+  // the text of blocks already written in the document's language (cells flagged so fixed values in them can be found)
+  function visitNoTr(D, fn) {
+    (D.chapters || []).forEach(function (ch) { (ch.blocks || []).forEach(function (b) { if (!b || !b.noTr) return;
+      ['text', 'intro', 'note'].forEach(function (k) { if (typeof b[k] === 'string' && b[k]) fn(b[k], function (v) { b[k] = v; }, false); });
+      (b.items || []).forEach(function (x) { ['title', 'text', 'tag'].forEach(function (k) { if (typeof x[k] === 'string' && x[k]) fn(x[k], function (v) { x[k] = v; }, false); }); });
+      (b.rows || []).forEach(function (r) { if (Array.isArray(r)) r.forEach(function (c, i) { if (typeof c === 'string' && c) fn(c, function (v) { r[i] = v; }, true); else if (c && typeof c.t === 'string' && c.t) fn(c.t, function (v) { c.t = v; }, true); }); });
+    }); });
   }
   function needsPrint(D) { return D.lang && !LATIN[D.lang]; }
 
@@ -649,7 +681,12 @@
         o.push('<div class="pg"><div class="band" style="background-image:url(' + A.band.url + ')"><span class="pill">' + esc(ch.kicker || D.short || '') + '</span><h2>' + esc(ch.title) + '</h2><span class="no">' + esc(String(ch.no || '').padStart(2, '0')) + '</span></div><div class="body">' + (ch.lead ? '<p class="lead">' + esc(ch.lead) + '</p>' : '') + (ch.blocks || []).map(blk).join('') + '</div></div>');
       });
     }
-    return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(D.title) + '</title><style>' + css + '</style></head><body>' + o.join('') + closingHtml(D) + '</body></html>';
+    var RTL = !!(window.ChampI18n && window.ChampI18n.rtl && window.ChampI18n.rtl(D.lang)), body = o.join('') + closingHtml(D);
+    if (RTL) {   // Arabic, Persian, Urdu: the page reads right to left, tables mirrored, and English terms (CBAM, Scope 1, tCO2e) kept whole so punctuation lands in the right place
+      css += 'body{direction:rtl;text-align:right}th,td{text-align:right}ul{padding-left:0;padding-right:5mm}.band .no{right:auto;left:17mm}.card{border-left:0;border-right:1.6mm solid #C9A227}.call{border-left:0;border-right:1.6mm solid #C9A227}.sg{border-left:0;border-right:1.6mm solid #C9A227}.tag{float:left}bdi{unicode-bidi:isolate}'.replace(/#C9A227/g, '#' + HEX(C.gold));
+      body = body.replace(/>([^<]+)</g, function (m, t) { return '>' + t.replace(/&[a-z#0-9]+;|[A-Za-z][A-Za-z0-9]*(?:[ .\-\/:+()%][A-Za-z0-9()%]+)*/g, function (w) { return w.charAt(0) === '&' ? w : '<bdi>' + w + '</bdi>'; }) + '<'; });
+    }
+    return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"' + (RTL ? ' dir="rtl"' : '') + '><head><meta charset="utf-8"><title>' + esc(D.title) + '</title><style>' + css + '</style></head><body>' + body + '</body></html>';
   }
   // ⚖ the disclaimer and the back cover as A4 pages (the print view and the magazine)
   function closingHtml(D) {

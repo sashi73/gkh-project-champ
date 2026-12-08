@@ -1364,7 +1364,13 @@
   function themeOf() { return ((M.studio && M.studio.themes && M.studio.themes()) || []).filter(function (t) { return t.id === THEME; })[0] || { ink: '#0C3A2C', accent: '#4CA860', light: '#A8DC7C', second: '#2563EB', paper: '#F0F7F1' }; }
   var bar = function (title, L, unit, maxH) { L = L.filter(function (x) { return x[1] != null && x[1] !== 0; }); return L.length ? { t: 'chart', kind: 'bar', title: title, data: { items: L.map(function (x) { return { l: x[0], v: Math.max(0, x[1]), t: nf(x[1], x[1] < 10 ? 1 : 0) + (unit || '') }; }) }, maxH: maxH || 50 } : null; };
   var donut = function (title, L, center, label, maxH) { L = L.filter(function (x) { return x[1] > 0; }); return L.length > 1 ? { t: 'chart', kind: 'donut', title: title, data: { items: L.map(function (x) { return { l: x[0], v: x[1], t: nf(x[1], x[1] < 10 ? 1 : 0) }; }), center: center, centerLabel: label }, maxH: maxH || 58 } : null; };
-  function canvas(w, h) { var cv = document.createElement('canvas'); cv.width = w; cv.height = h; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); return { cv: cv, g: g }; }
+  // 🌐 the document's language for the charts drawn as pictures: their words are translated as they are drawn (asked for once, before the document is built)
+  var DL = 'en', WANT = null, DONE = {};
+  function TRL(t) { t = String(t == null ? '' : t); var I = window.ChampI18n; if (DL === 'en' || !I || !/\p{L}/u.test(t) || DONE[t] || /…$/.test(t)) return t;
+    var v = I.cached(t.trim(), DL); if (v == null) { if (WANT) WANT[t.trim()] = 1; return t; } DONE[v] = 1; return v; }
+  function canvas(w, h) { var cv = document.createElement('canvas'); cv.width = w; cv.height = h; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    if (DL !== 'en') { var ft = g.fillText.bind(g), mt = g.measureText.bind(g); g.fillText = function (t, x, y, mw) { return mw == null ? ft(TRL(t), x, y) : ft(TRL(t), x, y, mw); }; g.measureText = function (t) { return mt(TRL(t)); }; }
+    return { cv: cv, g: g }; }
   var font = function (g, px, wt) { g.font = (wt || 500) + ' ' + px + 'px Poppins, Arial, sans-serif'; };
   // a line chart with labelled points; series: [{ name, pts: [[label, value]], color, dash }]
   function lineImg(title, series, opts) {
@@ -1392,7 +1398,7 @@
     font(g, 20); ['Not rated', 'Low', 'Medium', 'High', 'Very high'].forEach(function (lb, i) { g.fillStyle = i ? '#475569' : '#94A3B8'; g.fillText(lb, x(i), H - b + 34); g.textAlign = 'right'; g.fillText(lb, l - 12, y(i) + 7); g.textAlign = 'center'; }); g.fillStyle = '#475569';
     var pos = {}; X.mat.forEach(function (m, i) { var k = m.m.fin + 'x' + m.m.imp, n = pos[k] = (pos[k] || 0) + 1, px = x(m.m.fin) + ((n - 1) % 3) * 34 - 34, py = y(m.m.imp) + Math.floor((n - 1) / 3) * 34 - 10;
       g.fillStyle = PC[m.tp[2]] || '#64748B'; g.beginPath(); g.arc(px, py, 15, 0, 7); g.fill(); font(g, 16, 700); g.fillStyle = '#fff'; g.fillText(String(i + 1), px, py + 6); });
-    font(g, 19); g.textAlign = 'left'; X.mat.slice(0, 26).forEach(function (m, i) { var yy = t + 10 + i * 31; g.fillStyle = PC[m.tp[2]] || '#64748B'; g.beginPath(); g.arc(W - r + 40, yy, 11, 0, 7); g.fill(); g.fillStyle = '#fff'; font(g, 13, 700); g.textAlign = 'center'; g.fillText(String(i + 1), W - r + 40, yy + 5); g.textAlign = 'left'; font(g, 19); g.fillStyle = '#334155'; var lb = m.tp[1]; while (g.measureText(lb).width > r - 70 && lb.length > 4) lb = lb.slice(0, -2); g.fillText(lb + (lb !== m.tp[1] ? '…' : ''), W - r + 60, yy + 7); });
+    font(g, 19); g.textAlign = 'left'; X.mat.slice(0, 26).forEach(function (m, i) { var yy = t + 10 + i * 31; g.fillStyle = PC[m.tp[2]] || '#64748B'; g.beginPath(); g.arc(W - r + 40, yy, 11, 0, 7); g.fill(); g.fillStyle = '#fff'; font(g, 13, 700); g.textAlign = 'center'; g.fillText(String(i + 1), W - r + 40, yy + 5); g.textAlign = 'left'; font(g, 19); g.fillStyle = '#334155'; var lb0 = TRL(m.tp[1]), lb = lb0; while (g.measureText(lb).width > r - 70 && lb.length > 4) lb = lb.slice(0, -2); g.fillText(lb + (lb !== lb0 ? '…' : ''), W - r + 60, yy + 7); });
     return { t: 'image', title: 'Double materiality matrix', url: C.cv.toDataURL('image/jpeg', 0.92), iw: W, ih: H };
   }
   // the governance maturity radar, as a picture
@@ -1499,9 +1505,11 @@
     var snap = { e: V.e, docs: V.docs, N: V.docs[kind], org: JSON.parse(JSON.stringify(V.e.org || {})), id: V.e.id },   // the organisation as it was when the document started: filing never reads a later edit
       same = function () { if (V.e !== snap.e) throw new Error('Another report was opened while this one was being prepared. Go back to it and make the document again.'); };
     var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }).slice(0, kind === 'report' && lim >= 3 ? 0 : kind === 'report' && lim >= 2 ? 4 : 99); D0.closing = CLOSE[snap.id] || null; var PS = photoSet(snap.id); D0.photoSets = { gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return enrich(D0, kind); };
-    say('Gathering the figures…');
+    say('Gathering the figures…'); DL = lang || 'en'; DONE = {};
+    var words = function () { if (DL === 'en' || !window.ChampI18n) return null; WANT = {}; try { build(0); } catch (x) { /* the real build reports it */ } var L = Object.keys(WANT); WANT = null;   // the words of the charts, asked for once
+      return L.length ? window.ChampI18n.strings(L.concat(SC.sdgs || []), DL).catch(function () { return null; }) : null; };
     return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), loadPhotos(snap.id).then(function () { return closingPrep(snap); }), achCollages({ id: snap.id, achieve: (snap.e || {}).achieve })])
-      .then(function () { return makeDoc2(kind, fmt, lang, build, say, snap, win); }).catch(function (e) { say(''); if (win) win.close(); fail(e); });
+      .then(words).then(function () { return makeDoc2(kind, fmt, lang, build, say, snap, win); }).then(function (r) { DL = 'en'; return r; }, function (e) { DL = 'en'; say(''); if (win) win.close(); fail(e); });
   }
   function makeDoc2(kind, fmt, lang, build, say, snap, win) {
     if (fmt === 'mag') { var Dm = build(0); Dm.industry = snap.org.industry || ''; Dm.country = snap.org.country || '';   // 📰 printed from its own tab; not filed (the vault keeps the PDF and Word)
@@ -1580,7 +1588,7 @@
   // 🇺🇳 the UN SDG icons (assets/sdg/sdg-01.png … sdg-17.png), loaded once before a document is made
   var SDGI = null, SDGJ = {};
   // one goal's icon as a small JPEG, for a table cell (none until the icons have loaded)
-  function sdgIcon(n) { if (!SDGI) return undefined; if (SDGJ[n]) return SDGJ[n]; var cv = document.createElement('canvas'); cv.width = cv.height = 128; cv.getContext('2d').drawImage(SDGI[n - 1], 0, 0, 128, 128); return (SDGJ[n] = cv.toDataURL('image/jpeg', 0.9)); }
+  function sdgIcon(n) { if (!SDGI || DL !== 'en') return undefined; if (SDGJ[n]) return SDGJ[n]; var cv = document.createElement('canvas'); cv.width = cv.height = 128; cv.getContext('2d').drawImage(SDGI[n - 1], 0, 0, 128, 128); return (SDGJ[n] = cv.toDataURL('image/jpeg', 0.9)); }
   function loadSdg() { if (SDGI) return loadWheel().then(function () { return SDGI; });   /* the wheel is tried again if it failed before */ return Promise.all(Array.from({ length: 17 }, function (x, i) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-' + ('0' + (i + 1)).slice(-2) + '.png?v=3'; }); }).concat([loadWheel()]))
     .then(function (L) { L = L.slice(0, 17); if (L.every(Boolean)) SDGI = L; return SDGI; }); }
   // 🎡 the 17 goals as one wheel, the picture that opens the SDG chapter of the report (assets/sdg/sdg-wheel.jpg)
@@ -1588,7 +1596,7 @@
   function loadWheel() { if (SDGW) return Promise.resolve(SDGW); return new Promise(function (res) { var im = new Image(); im.onload = function () { SDGWI = im; var cv = document.createElement('canvas'); cv.width = cv.height = 1400; cv.getContext('2d').drawImage(im, 0, 0, 1400, 1400); SDGW = { t: 'image', title: 'The 17 UN Sustainable Development Goals', url: cv.toDataURL('image/png'), iw: 1400, ih: 1400, maxH: 110, bare: true }; res(SDGW); }; im.onerror = function () { res(null); }; im.src = '/assets/sdg/sdg-wheel.png?v=2'; }); }   /* transparent PNG and no frame: it sits on the page colour of any style */
   // the icons of the goals a chapter contributes to, in a row
   function sdgStrip(goals, title) {
-    if (!SDGI || !goals || !goals.length) return null; var n = goals.length, s0 = 256, gap = 22, W = n * s0 + (n - 1) * gap, H = s0, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    if (!SDGI || DL !== 'en' || !goals || !goals.length) return null; var n = goals.length, s0 = 256, gap = 22, W = n * s0 + (n - 1) * gap, H = s0, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
     goals.forEach(function (k, i) { g.drawImage(SDGI[k - 1], i * (s0 + gap), 0, s0, s0); });
     return { t: 'image', title: title || 'Sustainable Development Goals this section contributes to', url: cv.toDataURL('image/jpeg', 0.92), iw: W, ih: H, maxH: 20 };
   }
@@ -1603,7 +1611,7 @@
     return { t: 'image', title: 'The 17 Sustainable Development Goals: how they relate to us', url: cv.toDataURL('image/jpeg', 0.92), iw: W, ih: H };
   }
   function sdgMap(rows, theme, small) {
-    if (SDGI) return sdgMapIcons(rows, small);
+    if (SDGI && DL === 'en') return sdgMapIcons(rows, small);   // the UN's own icons carry English words: in another language the tiles are drawn, with the goal's name in that language
     var T0 = ((M.studio && M.studio.themes && M.studio.themes()) || []).filter(function (t) { return t.id === theme; })[0] || { ink: '#0C3A2C', accent: '#4CA860', light: '#A8DC7C', paper: '#F0F7F1' };
     var cols = 6, tw = 300, th = small ? 150 : 200, gap = 14, W = cols * tw + (cols - 1) * gap, H = 3 * th + 2 * gap, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
@@ -1616,8 +1624,8 @@
       var L = lvl(r), un = L < 0; if (un) L = 0; rr(x, y, tw, th, 14); g.fillStyle = un ? '#ffffff' : bgc[L]; g.fill(); if (L === 0) { g.strokeStyle = T0.light; g.lineWidth = 2; if (un) g.setLineDash([10, 7]); g.stroke(); g.setLineDash([]); }
       g.fillStyle = fgc[L]; g.font = '700 54px Poppins, Arial, sans-serif'; g.fillText(String(r.n), x + 16, y + 60);
       g.save(); g.translate(x + tw - 16 - (small ? 64 : 84), y + 14); g.scale(small ? 64 / 24 : 84 / 24, small ? 64 / 24 : 84 / 24); g.strokeStyle = fgc[L]; g.lineWidth = 1.6; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(SDG_ICON[r.n - 1])); g.restore();
-      g.font = '600 ' + (small ? 21 : 23) + 'px Poppins, Arial, sans-serif'; var words = (SC.sdgs[r.n - 1] || '').split(' '), line = '', ly = y + (small ? 104 : 124);
-      words.forEach(function (w0) { var t2 = line ? line + ' ' + w0 : w0; if (g.measureText(t2).width > tw - 32) { g.fillText(line, x + 16, ly); ly += small ? 25 : 28; line = w0; } else line = t2; }); g.fillText(line, x + 16, ly);
+      g.font = '600 ' + (small ? 21 : 23) + 'px Poppins, Arial, sans-serif'; var nm0 = TRL(SC.sdgs[r.n - 1] || ''), words = /\s/.test(nm0) ? nm0.split(' ') : (nm0.match(/.{1,6}/gu) || ['']), line = '', ly = y + (small ? 104 : 124);
+      var sp = /\s/.test(nm0) ? ' ' : ''; words.forEach(function (w0) { var t2 = line ? line + sp + w0 : w0; if (g.measureText(t2).width > tw - 32) { g.fillText(line, x + 16, ly); ly += small ? 25 : 28; line = w0; } else line = t2; }); g.fillText(line, x + 16, ly);
     });
     return { t: 'image', title: 'The 17 Sustainable Development Goals: how they relate to us', url: cv.toDataURL('image/jpeg', 0.92), iw: W, ih: H };
   }
@@ -1655,7 +1663,7 @@
       (function () { var K = conclusionOf(X, S); return ch('Conclusion', 'Conclusion', [T(S.conclusion, K.conclusion), { t: 'callout', title: 'Looking Ahead', text: K.ahead, big: true, noTr: !!S.looking_ahead && nl }]); })(),
       ch('Content index', 'Standards', [lim < 2 && X.idx.length ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7 } : { t: 'table', head: ['Standard', 'Coverage'], rows: (X.e.std || []).map(function (s) { return [(SC.std[s] || {}).name || s, { t: (X.c.coverage[s] || 0) + '%', right: true }]; }), widths: [4, 1] }])
     ];
-    return { lang: lang, flow: true, cover: 'band', kicker: 'Sustainability statement', title: X.o.name || 'Sustainability statement', subtitle: [X.o.year, X.o.industry].filter(Boolean).join(' · '), short: 'Sustainability statement',
+    return { lang: lang, srcLang: (N && N.lang) || 'en', flow: true, cover: 'band', kicker: 'Sustainability statement', title: X.o.name || 'Sustainability statement', subtitle: [X.o.year, X.o.industry].filter(Boolean).join(' · '), short: 'Sustainability statement',
       headRight: [(X.o.year || '') + draftMark(N), 'Issued ' + dt(today)], footer: 'Sustainability statement · ' + (X.o.name || '').slice(0, 70),
       stats: [{ v: nf(X.em.s12), l: 'tCO2e Scope 1 and 2 (location-based)' }, { v: nf(X.em.total), l: 'tCO2e Scope 1, 2 and 3' }, { v: X.c.soc.womenPct != null ? X.c.soc.womenPct + '%' : '–', l: 'Women in workforce' }, { v: X.c.readiness + '%', l: 'Report readiness' }],
       chapters: C, fileBase: docName(X.o, 'Sustainability Statement', lang) };
@@ -1669,7 +1677,7 @@
     var part = function (no, title, blurb, list2) { return { divider: true, part: 'Part ' + no, partNo: no, title: title, blurb: blurb, list: list2 }; };
     var tbl = function (k, head, cols, widths, title) { var L = S[k] || []; return L.length ? { t: 'table', title: title, head: head, rows: L.map(function (x) { return cols.map(function (col, i) { var v = x[col] || ''; return i === 0 ? { t: v, b: true } : v; }); }), widths: widths, noTr: nl } : null; };
     var nn = function () { return ('0' + (n + 1)).slice(-2); };
-    var D = { lang: lang, toc: true, kicker: 'ESG report', title: X.o.name || 'ESG report', short: 'ESG report', subtitle: (X.o.year ? X.o.year + ' · ' : '') + 'Environmental, social and governance report', coverNote: 'Prepared with GKH Project Champ · ' + dt(today),
+    var D = { lang: lang, srcLang: (N && N.lang) || 'en', toc: true, kicker: 'ESG report', title: X.o.name || 'ESG report', short: 'ESG report', subtitle: (X.o.year ? X.o.year + ' · ' : '') + 'Environmental, social and governance report', coverNote: 'Prepared with GKH Project Champ · ' + dt(today),
       headRight: [(X.o.year || '') + draftMark(N), X.o.reg || ''], footer: 'ESG report ' + (X.o.year || '') + ' · ' + (X.o.name || '').slice(0, 70),
       meta: [['Organisation', X.o.name || ''], ['Reporting period', X.o.from && X.o.to ? dt(X.o.from) + ' to ' + dt(X.o.to) : X.o.year || ''], ['Industry', X.o.industry || ''], ['Boundary', X.o.boundary || ''], ['Assurance', X.asText], ['Standards', (X.e.std || []).map(stdShort).join(', ')]],
       stats: [{ v: nf(em.s12), l: 'tCO2e Scope 1 and 2 (location-based)' }, { v: nf(em.total), l: 'tCO2e Scope 1, 2 and 3' }, { v: c.soc.womenPct != null ? c.soc.womenPct + '%' : '–', l: 'Women in the workforce' }, { v: (X.e.workforce || {}).ltifr != null ? String(X.e.workforce.ltifr) : '–', l: 'Lost time injury frequency rate' }], chapters: [],

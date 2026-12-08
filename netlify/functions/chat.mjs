@@ -209,6 +209,7 @@ Return JSON only: {"t": [ ... ]} with exactly one translation per input string, 
 - Natural, professional ${LANGS[code]}, as a local software product would say it. Keep short UI labels short.
 - Keep unchanged: product and brand names (GKH, Global Knowledge House, Project Champ, Champ), PMBOK, PRINCE2, Scrum, Kanban, Gantt, RACI, RAID, BOM, SWMS, SPI, CPI, EAC, BAC, emoji, numbers, money, dates, email addresses, phone numbers and URLs.
 - Keep placeholders in curly braces, such as {name} and {email}, exactly as they are.
+- Keep sustainability acronyms, standard names and units in English: CBAM, GHG, SAF, ESG, SDG, GRI 305-1, ISO 14001, IFRS S1/S2, ESRS, TCFD, NSRF, Scope 1/2/3, tCO2e, MWh, GJ. Translate everything else, including short values such as High, Medium, Short term or In place.
 - Keep people's names, company names, project and document codes (such as P-261114-000001, PG-002, CR-001, Q-1043) and file names as they are.
 - Translate units and short labels the way local software shows them (e.g. 'each', 'set', 'pack', 'day').
 - Never add notes, quotes or explanations.${nameRule(code) ? '\n- ' + nameRule(code) : ''}`;
