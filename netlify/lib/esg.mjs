@@ -565,7 +565,7 @@ const uniqIds = (L) => { const seen = new Set(L.map((x) => x.id).filter(Boolean)
 export function clean(e) {
   e = e && typeof e === 'object' ? e : {};
   const br = (e && e.brand) || {};
-  const out = { brand: { logo: str(br.logo, 24).replace(/[^A-Za-z0-9]/g, '') }, std: arr(e.std, 80).map(String).filter((s) => STD_IDS.has(s)), matx: cleanMatx(e.matx), mat: cleanMat(keepRatings(e), cleanMatx(e.matx)), avoid: uniqIds(cleanAvoid(e.avoid)), achieve: uniqIds(cleanAchieve(e.achieve)), credits: uniqIds(cleanCredits(e.credits)), pricing: (() => { const P = cleanPricing(e.pricing); uniqIds(P.cbam); uniqIds(P.exp); return P; })(), bills: cleanBills(e.bills), efsrc: cleanEfSrc(e.efsrc) };
+  const out = { brand: { logo: str(br.logo, 24).replace(/[^A-Za-z0-9]/g, ''), mag: cleanMagStyle(br.mag) }, std: arr(e.std, 80).map(String).filter((s) => STD_IDS.has(s)), matx: cleanMatx(e.matx), mat: cleanMat(keepRatings(e), cleanMatx(e.matx)), avoid: uniqIds(cleanAvoid(e.avoid)), achieve: uniqIds(cleanAchieve(e.achieve)), credits: uniqIds(cleanCredits(e.credits)), pricing: (() => { const P = cleanPricing(e.pricing); uniqIds(P.cbam); uniqIds(P.exp); return P; })(), bills: cleanBills(e.bills), efsrc: cleanEfSrc(e.efsrc) };
   SECTIONS.forEach((s) => { out[s.id] = cleanSection(s.id, e[s.id]); });
   out.govreg = cleanGovReg(e.govreg);   // ⚖️ how the organisation applies its governance code, theme by theme
   // a source record only stands while the field still holds its value (an import or a typed value replaces it)
@@ -748,7 +748,7 @@ export async function save(id, body, by) {
     if (nsrfOnce(x)) changed.push('Standards: NSRF added, as the main country of operation is Malaysia');
     { const gc = codeOnce(x); if (gc) changed.push('Standards: ' + gc.short + ' added, the governance code of the main country of operation'); }
     if (JSON.stringify(x.govreg || {}) !== JSON.stringify(nx.govreg)) changed.push('Governance code register: ' + GOV_THEMES.filter(([k]) => JSON.stringify((x.govreg || {})[k]) !== JSON.stringify(nx.govreg[k])).map((t) => t[1]).join(', ')); x.govreg = nx.govreg;
-    if (JSON.stringify(x.brand || {}) !== JSON.stringify(nx.brand)) changed.push('Logo'); x.brand = nx.brand;
+    if ((x.brand || {}).logo !== nx.brand.logo) changed.push('Logo'); if (JSON.stringify((x.brand || {}).mag || null) !== JSON.stringify(nx.brand.mag || null)) changed.push('Magazine style'); x.brand = nx.brand;
     if (JSON.stringify(x.matx || []) !== JSON.stringify(nx.matx)) changed.push('Own material topics: ' + nx.matx.map((t) => t.name).join(', ')); x.matx = nx.matx;
     if (JSON.stringify(x.mat || {}) !== JSON.stringify(nx.mat)) changed.push('Materiality ratings'); x.mat = nx.mat;
     if (JSON.stringify(x.avoid || []) !== JSON.stringify(nx.avoid)) changed.push('Carbon avoidance: ' + nx.avoid.length + ' item' + (nx.avoid.length === 1 ? '' : 's')); x.avoid = nx.avoid;
@@ -771,7 +771,7 @@ export async function save(id, body, by) {
   return { entity: e, calc: c, cover: coverage(e).by };
 }
 // the notes and Control registers go first: if one fails the report is still there, so deleting it again finishes the job
-export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); if ((e.brand || {}).logo) await kv.del('esgimg:' + e.id + ':' + e.brand.logo).catch(() => {}); await (await import('./esg-ask.mjs')).remove(e.id).catch(() => {}); for (const a of e.achieve || []) for (const p of a.photos || []) await kv.del('esgimg:' + e.id + ':' + p.id).catch(() => {}); await kv.del('esg-lessons-report:' + e.id).catch(() => {}); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
+export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); if ((e.brand || {}).logo) await kv.del('esgimg:' + e.id + ':' + e.brand.logo).catch(() => {}); for (const f of [((e.brand || {}).mag || {}).fontH, ((e.brand || {}).mag || {}).fontB].filter(Boolean)) await kv.del('esgfont:' + e.id + ':' + f).catch(() => {}); await (await import('./esg-ask.mjs')).remove(e.id).catch(() => {}); for (const a of e.achieve || []) for (const p of a.photos || []) await kv.del('esgimg:' + e.id + ':' + p.id).catch(() => {}); await kv.del('esg-lessons-report:' + e.id).catch(() => {}); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
 export async function lastDoc(id, kind) { return kv.get('esgdoc:' + String(id).replace(/[^A-Z0-9]/gi, '') + ':' + (kind === 'report' ? 'report' : 'statement')); }
 
 // 🧪 a worked example: the three GKH tools' sample data brought together and brought up to date
@@ -1258,6 +1258,24 @@ export async function suggest(id, what, by) {
 }
 /* ---------------- 🏁 achievement photos (up to three each, for the report) and ✨ the AI helping to write the result ---------------- */
 const IMG_MAX = 1600000;
+// 🎨 the client's own magazine style, studied from their template in the browser: colours, fonts (a name, or their own font file) and layout
+const HEX6 = /^#[0-9a-f]{6}$/i;
+export function cleanMagStyle(m) {
+  if (!m || typeof m !== 'object' || !m.vars) return null;
+  const v = {}; for (const k of ['ink', 'a1', 'a2', 'a3', 'a4', 'paper', 'tint']) { const c = String(m.vars[k] || ''); if (HEX6.test(c)) v[k] = c.toLowerCase(); }
+  if (!v.a1 || !v.ink || !v.paper) return null;
+  const font = (x) => String(x || '').replace(/[^A-Za-z0-9 \-]/g, '').trim().slice(0, 60), fid = (x) => String(x || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
+  return { name: String(m.name || 'Our style').replace(/[<>]/g, '').slice(0, 60), from: String(m.from || '').replace(/[<>]/g, '').slice(0, 120), at: Number(m.at) || Date.now(),
+    layout: ['photo', 'block', 'paper'].includes(m.layout) ? m.layout : 'photo', shape: m.shape === 'square' ? 'square' : 'round', caps: !!m.caps, vars: v, head: font(m.head), body: font(m.body), fontH: fid(m.fontH), fontB: fid(m.fontB) };
+}
+// the client's own font files for their magazine style (a font they are licensed to use), kept like the pictures
+export async function fontPut(id, data) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found', code: 404 };
+  const u = String(data || ''); if (!/^data:(font\/(ttf|otf|woff2?|sfnt)|application\/(x-font-ttf|x-font-otf|font-woff2?|font-sfnt|vnd\.ms-opentype|octet-stream));base64,[A-Za-z0-9+/=]+$/.test(u)) return { error: 'That is not a font file (TTF, OTF, WOFF or WOFF2).', code: 400 };
+  if (u.length > IMG_MAX) return { error: 'That font file is too large (up to about 1 MB).', code: 413 };
+  const font = 'F' + uid(); await kv.set('esgfont:' + e.id + ':' + font, { u, at: Date.now() }); return { font };
+}
+export async function fontGet(id, font) { const x = await kv.get('esgfont:' + String(id || '').replace(/[^A-Z0-9]/gi, '') + ':' + String(font || '').replace(/[^A-Za-z0-9]/g, '')).catch(() => null); return x ? { url: x.u } : { error: 'That font is not there any more.', code: 404 }; }
 export async function imgPut(id, data) {
   const e = await get(id); if (!e) return { error: 'This reporting entity was not found', code: 404 };
   const u = String(data || ''); if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u)) return { error: 'That is not a JPG, PNG or WebP picture.', code: 400 };
