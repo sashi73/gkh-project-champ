@@ -20,10 +20,33 @@
     signal: ['Signal', 'Swiss poster: a full-page photo cover, huge type, one yellow', { ink: '#000000', a1: '#000000', a2: '#ffd400', a3: '#000000', a4: '#ffe980', paper: '#ffffff', tint: '#f4f4f4', grad: 'linear-gradient(90deg,#000,#000)', head: "'Poppins',sans-serif", body: "'Poppins',sans-serif" }]
   };
 
+  // 🎨 the client's own style, studied from their template (admin-magstyle.js): their colours, fonts and complete logo on a layout made of variables
+  var BRAND = null;
+  function setBrand(b) {
+    if (!b || !b.vars) { BRAND = null; delete STYLES.brand; return; }
+    var v = b.vars, fam = function (n, fb) { return n ? "'" + String(n).replace(/'/g, '') + "'," + fb : fb; }, serif = function (n) { return /serif|times|georgia|garamond|minion|caslon|baskerville|playfair|merriweather|lora|cambria|didot|bodoni|libre/i.test(n || '') && !/sans/i.test(n || ''); };
+    BRAND = b; STYLES.brand = [b.name || 'Your style', 'Studied from ' + (b.from || 'your template') + ': your colours, fonts and logo', { ink: v.ink, a1: v.a1, a2: v.a2, a3: v.a3 || v.a2, a4: v.a4 || v.tint, paper: v.paper, tint: v.tint, grad: 'linear-gradient(120deg,' + v.a1 + ',' + (v.a3 || v.a2) + ')', head: fam(b.head, serif(b.head) ? "Georgia,serif" : "'Poppins',sans-serif"), body: fam(b.body, serif(b.body) ? "Georgia,serif" : "'Poppins',sans-serif"), dark: false }];
+  }
+  function brandCss() {
+    var b = BRAND || {}, fonts = '', gf = [];
+    [['head', b.fontH], ['body', b.fontB]].forEach(function (x) { var n = b[x[0]]; if (!n) return; if (x[1]) fonts += '@font-face{font-family:\'' + n.replace(/'/g, '') + '\';src:url(' + x[1] + ')}'; else if (gf.indexOf(n) < 0) gf.push(n); });
+    var imp = gf.length ? '@import url(https://fonts.googleapis.com/css2?' + gf.map(function (n) { return 'family=' + encodeURIComponent(n).replace(/%20/g, '+') + ':wght@300;400;600;800'; }).join('&') + '&display=swap);' : '';
+    var R = b.shape === 'square' ? '0' : '4mm', up = b.caps ? 'text-transform:uppercase;letter-spacing:-.01em;' : '', L = b.layout || 'photo';
+    return { imp: imp, css: fonts + ':root{--rad:' + R + '}.st,.card,.call,.sg,.inph,.fig img{border-radius:var(--rad)}.card{border-top-color:var(--a2)}.call{border-left-color:var(--a2)}.body h3{color:var(--a1)}th{background:var(--a1)}' +
+      '.lg{position:absolute;left:14mm;top:13mm;z-index:4;display:inline-block;padding:3mm 4mm;background:#fff;border-radius:calc(var(--rad) / 1.5)}.lg img{display:block;max-height:20mm;max-width:72mm}.lg.bare{background:none;padding:0}' +
+      '.cv h1,.op h2,.ch .tab h2,.tc h2{' + up + '}' +
+      (L === 'paper' ? '.cv{background:var(--paper)}.cv .ph{top:46mm;bottom:96mm;left:14mm;right:14mm;border-radius:var(--rad)}.cv h1{position:absolute;left:14mm;right:14mm;bottom:52mm;color:var(--a1);font-size:40pt;font-weight:800;line-height:1}.cv .yr{color:var(--a2)}.cv .sub{position:absolute;left:14mm;right:14mm;bottom:36mm;color:var(--ink);font-size:11pt;border-top:1.2mm solid var(--a2);padding-top:3mm}.cv .org{position:absolute;right:14mm;top:18mm;font-weight:700;color:var(--a1);font-size:9pt}'
+       : L === 'block' ? '.cv{background:var(--a1);color:#fff}.cv .ph{top:auto;height:120mm;left:14mm;right:14mm;bottom:14mm;border-radius:var(--rad)}.cv h1{position:absolute;left:14mm;right:14mm;top:60mm;color:#fff;font-size:42pt;font-weight:800;line-height:1}.cv .yr{color:var(--a2)}.cv .sub{position:absolute;left:14mm;right:14mm;top:108mm;color:#fff;opacity:.88;font-size:11pt}.cv .org{position:absolute;right:14mm;top:18mm;font-weight:700;color:#fff;font-size:9pt}'
+       : '.cv .sh{position:absolute;inset:0;background:linear-gradient(0deg,var(--a1) 0 30%,rgba(0,0,0,0) 72%)}.cv h1{position:absolute;left:14mm;right:14mm;bottom:50mm;color:#fff;font-size:44pt;font-weight:800;line-height:1;text-shadow:0 1mm 4mm rgba(0,0,0,.25)}.cv .yr{color:var(--a2)}.cv .sub{position:absolute;left:14mm;right:14mm;bottom:30mm;color:#fff;font-size:11pt;border-left:1.2mm solid var(--a2);padding-left:4mm}.cv .org{position:absolute;right:14mm;top:18mm;font-weight:700;color:#fff;font-size:9pt;text-shadow:0 .4mm 1.5mm rgba(0,0,0,.5)}') +
+      '.tc .panel{padding:22mm 14mm}.tc h2{font-size:28pt;font-weight:800;color:var(--a1);margin-bottom:6mm}.tc li b{color:var(--a2)}' +
+      '.op .sh{position:absolute;inset:0;background:linear-gradient(90deg,var(--a1) 0 38%,rgba(0,0,0,0) 85%)}.op .hl{position:absolute;left:14mm;top:110mm;background:var(--a2);color:#fff;font-weight:700;font-size:8pt;padding:1mm 3mm;border-radius:calc(var(--rad) / 2)}.op h2{position:absolute;left:14mm;top:122mm;width:120mm;color:#fff;font-size:36pt;font-weight:800;line-height:1.02}.op .bl{position:absolute;left:14mm;width:110mm;top:200mm;color:#fff;font-size:10pt}' +
+      '.ch .tab{position:relative;background:var(--a1);color:#fff;padding:15mm 14mm 8mm;border-radius:0 0 var(--rad) 0;margin-right:16mm}.ch .tab h2{font-size:22pt;font-weight:800;line-height:1.1;padding-right:30mm}.ch .tab small{display:inline-block;color:var(--a1);background:var(--a4);font-weight:700;font-size:7pt;padding:.5mm 2mm;border-radius:calc(var(--rad) / 2);margin-bottom:2mm}.ch .tab .tl{position:absolute;right:6mm;top:6mm;background:#fff;padding:1.5mm 2mm;border-radius:calc(var(--rad) / 2)}.ch .tab .tl img{display:block;max-height:8mm;max-width:28mm}' +
+      '.ft img{height:4mm;vertical-align:middle;margin-right:2mm}' };
+  }
   function css(st) {
-    var v = STYLES[st][2], dark = !!v.dark, F = window.CHAMP_FONTS || {};
+    var v = STYLES[st][2], dark = !!v.dark, F = window.CHAMP_FONTS || {}, BC = st === 'brand' ? brandCss() : null;
     var fonts = ['Regular:400', 'SemiBold:600', 'ExtraBold:800', 'Light:300'].map(function (x) { var k = x.split(':'); return F['Poppins-' + k[0]] ? '@font-face{font-family:Poppins;font-weight:' + k[1] + ';src:url(data:font/ttf;base64,' + F['Poppins-' + k[0]] + ') format("truetype")}' : ''; }).join('');
-    var c = fonts + ':root{--ink:' + v.ink + ';--a1:' + v.a1 + ';--a2:' + v.a2 + ';--a3:' + v.a3 + ';--a4:' + v.a4 + ';--paper:' + v.paper + ';--tint:' + v.tint + ';--grad:' + v.grad + ';--hf:' + v.head + ';--bf:' + v.body + '}' +
+    var c = (BC ? BC.imp : '') + fonts + ':root{--ink:' + v.ink + ';--a1:' + v.a1 + ';--a2:' + v.a2 + ';--a3:' + v.a3 + ';--a4:' + v.a4 + ';--paper:' + v.paper + ';--tint:' + v.tint + ';--grad:' + v.grad + ';--hf:' + v.head + ';--bf:' + v.body + '}' +
       '@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:var(--bf);color:var(--ink);background:var(--paper);font-size:9.2pt;line-height:1.6}' +
       '.pg{width:210mm;min-height:297mm;position:relative;overflow:hidden;page-break-after:always;break-after:page;background:var(--paper)}.pg:last-child{page-break-after:auto}.pg.flow{min-height:0;page-break-after:auto;break-after:auto;padding-bottom:4mm}.pg.flow .ft{display:none}.op,.cv,.tc{break-before:page}' +
       '.toc.long{columns:2;column-gap:8mm}.toc.long li{font-size:8.2pt;padding:1.3mm 0;break-inside:avoid}.tc.long .panel{left:12mm;width:auto}' +
@@ -80,6 +103,7 @@
       '.mono{filter:saturate(1.08) contrast(1.03)}.cv .pic{position:absolute;inset:0;width:auto;height:auto;background-size:cover;background-position:center}.cv .pic.art{background:radial-gradient(60% 9% at 30% 46%,rgba(255,255,255,.75),rgba(255,255,255,0) 70%),radial-gradient(48% 7% at 72% 38%,rgba(255,255,255,.6),rgba(255,255,255,0) 70%),radial-gradient(70% 10% at 55% 58%,rgba(255,255,255,.55),rgba(255,255,255,0) 70%),radial-gradient(40% 6% at 20% 28%,rgba(255,255,255,.45),rgba(255,255,255,0) 70%),linear-gradient(180deg,#06337f 0,#0f5bc4 30%,#3f8ee0 55%,#8fbbe6 78%,#c9dcee 100%)}.cv:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.42) 0,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 42%,rgba(0,0,0,.55) 64%,rgba(0,0,0,.86) 100%);z-index:1}.cv>*:not(.pic){z-index:2}.cv h1{position:absolute;left:12mm;right:12mm;bottom:74mm;font-size:78pt;font-weight:900;line-height:.86;text-transform:uppercase;letter-spacing:-.05em;color:#fff;margin:0;text-shadow:0 .6mm 3mm rgba(0,0,0,.35)}.cv .yr{position:absolute;left:12mm;top:12mm;background:#ffd400;color:#000;font-size:34pt;font-weight:900;line-height:.85;padding:3mm 4.5mm 1.6mm;letter-spacing:-.04em}.cv .yr:empty{display:none}.cv .sub{position:absolute;left:12mm;bottom:22mm;width:130mm;border-top:1.6mm solid #ffd400;padding-top:3.5mm;font-weight:600;font-size:11.5pt;color:#fff;line-height:1.35}.cv .org{position:absolute;left:12mm;right:12mm;bottom:50mm;font-weight:800;font-size:17pt;color:#fff;letter-spacing:-.01em;line-height:1.15}' +
       '.tc .panel{padding:14mm 10mm}.tc h2{font-size:52pt;font-weight:900;text-transform:uppercase;letter-spacing:-.04em;margin-bottom:6mm}.tc li{border-top:.4mm solid #000;border-bottom:0}.tc li b{font-weight:900}.op .pic{position:absolute;left:0;right:0;top:0;height:170mm;background-size:cover;background-position:center}.op h2{position:absolute;left:10mm;top:180mm;font-size:44pt;font-weight:900;text-transform:uppercase;letter-spacing:-.04em;line-height:.9;width:185mm}.op .hl{position:absolute;left:10mm;top:166mm;background:#ffd400;font-weight:800;padding:1mm 3mm;font-size:9pt}.op .bl{position:absolute;left:10mm;top:250mm;width:150mm;font-weight:600}' +
       '.ch .tab{padding:14mm 10mm 4mm;border-bottom:1.4mm solid #000;margin:0 10mm;padding-left:0}.ch .tab h2{font-size:30pt;font-weight:900;text-transform:uppercase;letter-spacing:-.03em;line-height:.95}.ch .tab small{display:inline-block;background:#ffd400;font-weight:800;font-size:7.5pt;padding:.5mm 2mm;margin-bottom:2mm}.body{padding-left:10mm;padding-right:10mm}';
+    if (BC) c += BC.css;
     if (dark) c += '.pg{background:#0a1020}';
     // the contents link to their pages; the report's name in the footer sits left, the page number (paginate) right, bigger and bold
     c += '.toc li>a{display:flex;align-items:baseline;gap:3mm;flex:1;min-width:0;color:inherit;text-decoration:none}.toc li.pt>a{display:block}.ft{right:auto;left:14mm}' +
@@ -112,12 +136,14 @@
   function build(D, st, P, md, WD) {
     P = P || { ch: {} }; var o = [], fill = function (u) { return u ? 'background-image:url(' + u + ')' : 'background:var(--grad)'; }, ART = D._art || {};
     var cover = P.cover || (ART.cover && ART.cover.url) || '', yr = (String(D.subtitle || '').match(/(FY)?\d{4}/) || [''])[0], name = D.title || '';
-    var foot = function () { return D.footer ? '<div class="ft">' + esc(D.footer) + '</div>' : ''; };   // the page number is on every page (paginate)
+    var LG = st === 'brand' && BRAND && BRAND.logoUrl ? BRAND.logoUrl : '';   // the client's complete logo
+    var foot = function () { return D.footer ? '<div class="ft">' + (LG ? '<img src="' + LG + '" alt="">' : '') + esc(D.footer) + '</div>' : ''; };   // the page number is on every page (paginate)
     if (st === 'national') o.push('<section class="pg cv"><div class="ph" style="' + fill(cover) + '"></div><div class="band"></div><div class="org">' + esc(name) + '</div><h1>' + esc(D.kicker || 'Sustainability Report') + (yr ? '<br>' + esc(yr) : '') + '</h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
     else if (st === 'horizon') o.push('<section class="pg cv"><div class="ph" style="' + fill(cover) + '"></div><div class="diag"></div><div class="org">' + esc(name) + '</div><h1>' + esc(D.kicker || 'ESG Report') + (yr ? '<br>' + esc(yr) : '') + '</h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
     else if (st === 'canopy') o.push('<section class="pg cv"><div class="arch" style="' + fill(cover) + '"></div><div class="org">' + esc(name) + '</div><h1>' + esc(D.kicker || 'ESG Report') + (yr ? ' ' + esc(yr) : '') + '</h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
     else if (st === 'atlas') o.push('<section class="pg cv"><div class="ph" style="' + fill(cover) + '"></div><div class="sh"></div><div class="org">' + esc(name) + '</div><h1>' + esc(D.kicker || 'ESG Report') + (yr ? '<br><em>' + esc(yr) + '</em>' : '') + '</h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
     else if (st === 'aurora') o.push('<section class="pg cv">' + (cover ? '<div class="ph" style="' + fill(cover) + '"></div>' : '<div class="ph night"></div>') + '<div class="aur"></div><div class="org">' + esc(name) + '</div><h1><span>' + esc(D.kicker || 'ESG Report') + '</span><b>' + esc(yr) + '</b></h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
+    else if (st === 'brand') o.push('<section class="pg cv"><div class="ph" style="' + fill(cover) + '"></div>' + ((BRAND || {}).layout === 'photo' || !(BRAND || {}).layout ? '<div class="sh"></div>' : '') + (LG ? '<div class="lg' + ((BRAND || {}).layout === 'paper' ? ' bare' : '') + '"><img src="' + LG + '" alt="' + esc(name) + '"></div>' : '') + '<div class="org">' + esc(LG ? '' : name) + '</div><h1>' + esc(D.kicker || 'ESG Report') + (yr ? ' <span class="yr">' + esc(yr) + '</span>' : '') + '</h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
     else o.push('<section class="pg cv"><div class="pic mono' + (cover ? '' : ' art') + '"' + (cover ? ' style="' + fill(cover) + '"' : '') + '></div><h1>' + esc(D.kicker || 'ESG Report') + '</h1><div class="yr">' + esc(yr || '') + '</div><div class="org">' + esc(name) + '</div><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
     var cvExtra = (D.coverNote ? '<div class="cvnote">' + esc(D.coverNote) + '</div>' : '') + ((D.headRight || []).filter(Boolean).length ? '<div class="cvhead">' + (D.headRight || []).filter(Boolean).map(esc).join('<br>') + '</div>' : '');
     o[0] = o[0].replace(/<\/section>$/, cvExtra + '</section>');   // the cover keeps its notes (draft, narrative version)
@@ -133,17 +159,18 @@
       var ph = P.ch[i] || '';
       if (ch.divider) { pi++;
         var lst = (ch.list || []).length ? '<div class="bl">' + (ch.list || []).map(function (x) { return esc(Array.isArray(x) ? x.filter(Boolean).join(' ') : x); }).join(' · ') + '</div>' : ch.blurb ? '<div class="bl">' + esc(ch.blurb) + '</div>' : '';
-        var bg = st === 'canopy' ? '<div class="arch" style="' + fill(ph) + '"></div>' : st === 'aurora' ? (ph ? '<div class="ph" style="' + fill(ph) + '"></div>' : '<div class="ph night"></div>') + '<div class="aur"></div>' : st === 'signal' ? '<div class="pic mono" style="' + fill(ph) + '"></div>' : '<div class="ph" style="' + fill(ph) + '"></div>' + (st === 'horizon' ? '<div class="diag"></div>' : st === 'atlas' ? '<div class="sh"></div>' : '');
+        var bg = st === 'canopy' ? '<div class="arch" style="' + fill(ph) + '"></div>' : st === 'aurora' ? (ph ? '<div class="ph" style="' + fill(ph) + '"></div>' : '<div class="ph night"></div>') + '<div class="aur"></div>' : st === 'signal' ? '<div class="pic mono" style="' + fill(ph) + '"></div>' : '<div class="ph" style="' + fill(ph) + '"></div>' + (st === 'horizon' ? '<div class="diag"></div>' : st === 'atlas' || st === 'brand' ? '<div class="sh"></div>' : '');
         o.push('<section class="pg op" id="mgc-' + i + '">' + bg + '<div class="hl">' + esc(ch.part || '') + '</div><h2>' + esc(ch.title) + '</h2>' + lst + '</section>'); return; }
       var tabStyle = st === 'national' ? 'background:' + tabColour[pi % 4] : (st === 'horizon' || st === 'atlas') && ph ? 'background-image:url(' + ph + ')' : '';
-      var tab = '<div class="tab' + ((st === 'horizon' || st === 'atlas') && !ph ? ' nophoto' : '') + '" style="' + tabStyle + '"><small>' + esc(ch.kicker || D.short || '') + '</small><h2>' + esc(ch.title) + '</h2></div>';
+      var tab = '<div class="tab' + ((st === 'horizon' || st === 'atlas') && !ph ? ' nophoto' : '') + '" style="' + tabStyle + '">' + (LG ? '<span class="tl"><img src="' + LG + '" alt=""></span>' : '') + '<small>' + esc(ch.kicker || D.short || '') + '</small><h2>' + esc(ch.title) + '</h2></div>';
       var inner = (ch.lead ? '<p class="lead">' + esc(ch.lead) + '</p>' : '') + blocks(D, ch, md, WD);
-      var photoIn = ph && (st === 'national') ? '<div class="strip" style="background-image:url(' + ph + ')"></div>' : ph && (st === 'canopy' || st === 'aurora' || st === 'signal') ? '<div class="inph' + (st === 'signal' ? ' mono' : '') + '" style="background-image:url(' + ph + ')"></div>' : '';
+      var photoIn = ph && (st === 'national') ? '<div class="strip" style="background-image:url(' + ph + ')"></div>' : ph && (st === 'canopy' || st === 'aurora' || st === 'signal' || st === 'brand') ? '<div class="inph' + (st === 'signal' ? ' mono' : '') + '" style="background-image:url(' + ph + ')"></div>' : '';
       // a short chapter (little text, no table or figure) lets the next one follow on the same page: no near-empty pages
       var next = chs[i + 1], short = !(photoIn && st !== 'national') && inner.replace(/data:[^"')]+/g, '').length < 1600 && !/<table|class="fig[" ]|class="cards"/.test(inner) && next && !next.divider;
-      o.push('<section class="pg ch' + (short ? ' flow' : '') + (st === 'national' && i % 3 === 1 ? ' alt' : '') + '" id="mgc-' + i + '">' + tab + '<div class="body">' + (st === 'canopy' || st === 'aurora' || st === 'signal' ? photoIn : '') + inner + (st === 'national' ? photoIn : '') + '</div>' + foot() + '</section>');
+      o.push('<section class="pg ch' + (short ? ' flow' : '') + (st === 'national' && i % 3 === 1 ? ' alt' : '') + '" id="mgc-' + i + '">' + tab + '<div class="body">' + (st === 'canopy' || st === 'aurora' || st === 'signal' || st === 'brand' ? photoIn : '') + inner + (st === 'national' ? photoIn : '') + '</div>' + foot() + '</section>');
     });
-    return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(fileTitle(D)) + '</title><style>' + css(st) + '</style></head><body>' + o.join('') + (M.studio && M.studio._ && M.studio._.closingHtml ? M.studio._.closingHtml(D) : '') + '</body></html>';
+    var RTL = !!(window.ChampI18n && window.ChampI18n.rtl && window.ChampI18n.rtl(D.lang || 'en'));
+    return '<!DOCTYPE html><html lang="' + esc(D.lang || 'en') + '"' + (RTL ? ' dir="rtl"' : '') + '><head><meta charset="utf-8"><title>' + esc(fileTitle(D)) + '</title><style>' + css(st) + (RTL ? '.body,.toc,.cards,.call,.stats{direction:rtl;text-align:right}th,td{text-align:right}ul{padding-left:0;padding-right:5mm}' : '') + '</style></head><body>' + o.join('') + (M.studio && M.studio._ && M.studio._.closingHtml ? M.studio._.closingHtml(D) : '') + '</body></html>';
   }
 
   // ---- 🖼 the photos: the user's first, then what the AI's plan asks for (each fetched once, made smaller in the browser)
@@ -333,7 +360,7 @@
   // 📰 make it: the same document, prepared as for the PDF (charts drawn), photos found, then printed from a new tab
   function make(D, win, st, say) {
     (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); });   // decided in English, before the text is translated
-    st = STYLES[st] ? st : 'national'; var S = M.studio._;
+    st = STYLES[st] ? st : 'national'; var S = M.studio._;   // 'brand' is there only once the client's style is set (setBrand)
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       win.document.open();
       var keys = Object.keys(P.ch || {}), src = [P.cover].concat(keys.map(function (k) { return P.ch[k]; }));
@@ -350,11 +377,12 @@
     });
   }
   // 👁 a style's first pages with sample text and drawn artwork (no photos, no AI): for the style picker
-  function preview(st, pages) {
+  function preview(st, pages, brand) {
+    if (brand) setBrand(brand);
     var S = M.studio._, D = { title: 'Example Holdings', kicker: 'ESG Report', subtitle: 'FY2026 · Environmental, social and governance report', short: 'ESG report', footer: 'ESG report FY2026 · Example Holdings', toc: false,
       chapters: [{ no: 1, title: 'Message from the CEO', kicker: 'Leadership', blocks: [{ t: 'stats', items: [{ v: '71', l: 'ESG score out of 100' }, { v: '12,400', l: 'tCO2e footprint' }, { v: '−8%', l: 'against last year' }] }, { t: 'p', text: 'This year we cut our emissions for the first time while the business grew. Our people made it happen: new equipment, better habits and a plan everyone could follow.' }, { t: 'callout', title: 'What we did', text: 'Solar on three sites, an electric fleet pilot and our first supplier ESG survey.' }] }] };
     var h = build(D, STYLES[st] ? st : 'national', { ch: {} }, S.md, S.WD); if (pages === 1) h = h.replace(/<section class="pg ch[\s\S]*<\/section>/, '');
     return h;
   }
-  M.mag = { _lighten: lighten, _lightList: lightList, _fileTitle: fileTitle, paginate: paginate, styles: function () { return Object.keys(STYLES).map(function (k) { return { id: k, name: STYLES[k][0], about: STYLES[k][1] }; }); }, make: make, preview: preview, build: build, canvaBar: canvaBar };
+  M.mag = { setBrand: setBrand, brand: function () { return BRAND; }, _lighten: lighten, _lightList: lightList, _fileTitle: fileTitle, paginate: paginate, styles: function () { return Object.keys(STYLES).map(function (k) { return { id: k, name: STYLES[k][0], about: STYLES[k][1] }; }); }, make: make, preview: preview, build: build, canvaBar: canvaBar };
 })();

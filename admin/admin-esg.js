@@ -175,7 +175,7 @@
       }).catch(function (er) { go.disabled = false; go.textContent = 'Set up the project'; fail(er); });
     };
   }
-  function load(id) { return api('esgGet', { id: id }).then(function (d) { V.id = d.entity.id; V.e = d.entity; V.calc = d.calc; V.cover = d.cover; V.docs = DOCS[d.entity.id] = d.docs || {}; V.project = d.project || null; }); }
+  function load(id) { return api('esgGet', { id: id }).then(function (d) { V.id = d.entity.id; V.e = d.entity; V.calc = d.calc; V.cover = d.cover; V.docs = DOCS[d.entity.id] = d.docs || {}; V.project = d.project || null; return brandPrep(V.e).catch(function () { /* the magazine falls back to a GKH style */ }); }); }
   // after an AI job: copy the server's document history, log and insights onto the report object the form uses (never replace it)
   function mergeMeta(ent) { return api('esgGet', { id: ent.id }).then(function (d) { ent.docs = d.entity.docs; ent.log = d.entity.log; ent.insights = d.entity.insights; DOCS[ent.id] = Object.assign(DOCS[ent.id] || {}, d.docs || {}); }); }
   function entityPage(id, tab) {
@@ -1188,13 +1188,41 @@
   /* ---------- 📄 the Sustainability Statement and the ESG Report ---------- */
   var THEME = 'forest', PHOTOS = {}, MAGST = (function () { try { return localStorage.getItem('champ-mag-style') || 'national'; } catch (e) { return 'national'; } })();
   // 📰 the magazine styles, each shown as its cover and a chapter page (sample text, drawn artwork) before anyone chooses
+  // 🎨 the client's own style (studied from their template): its logo and font files loaded, then given to the magazine
+  function brandPrep(e) { e = e || V.e; var m = ((e || {}).brand || {}).mag, lg = ((e || {}).brand || {}).logo;
+    if (!M.mag) return Promise.resolve(); if (!m) { M.mag.setBrand(null); return Promise.resolve(); }
+    var font = function (f) { return f ? api('esgFontGet', { id: e.id, font: f }).then(function (r) { return r.url; }, function () { return null; }) : Promise.resolve(null); };
+    return Promise.all([lg ? imgLoad(e.id, lg) : null, font(m.fontH), font(m.fontB)]).then(function (x) { M.mag.setBrand(Object.assign({}, m, { logoUrl: x[0] || '', fontH: x[1] || '', fontB: x[2] || '' })); }); }
+  function brandStudio() {
+    var e = V.e, id = e.id, m = (e.brand || {}).mag || null, lg = (e.brand || {}).logo;
+    var font = function (f) { return f ? api('esgFontGet', { id: id, font: f }).then(function (r) { return r.url; }, function () { return null; }) : Promise.resolve(null); };
+    Promise.all([lg ? imgLoad(id, lg) : null, font(m && m.fontH), font(m && m.fontB)]).then(function (x) {
+      M.magStyle.open({ name: (e.org || {}).name || '', current: m, logoUrl: x[0] || '', fontHUrl: x[1], fontBUrl: x[2],
+        onRemove: function () { V.e.brand = Object.assign({}, V.e.brand, { mag: null }); touch('brand'); M.mag.setBrand(null); if (MAGST === 'brand') { MAGST = 'national'; try { localStorage.setItem('champ-mag-style', MAGST); } catch (x2) { /* this page only */ } } toast('Your style was removed: the logo stays for the back cover'); body(); },
+        onSave: function (r) {
+          var put = function (k) { var f = r.fonts[k]; if (!f) return Promise.resolve(''); if (f.id && !f.file) return Promise.resolve(f.id); return api('esgFontPut', { id: id, data: f.url }).then(function (x2) { return x2.font; }); };
+          var old = (V.e.brand || {}).logo;
+          return Promise.all([r.logo ? api('esgImgPut', { id: id, data: r.logo }).then(function (x2) { IMGC[x2.img] = r.logo; return x2.img; }) : Promise.resolve(old || ''), put('H'), put('B')]).then(function (x2) {
+            if (V.e.id !== id) return;
+            V.e.brand = Object.assign({}, V.e.brand, { logo: x2[0], mag: Object.assign({}, r.style, { fontH: x2[1], fontB: x2[2] }) }); touch('brand');
+            if (r.logo && old && old !== x2[0]) flush().then(function () { return api('esgImgDel', { id: id, img: old }); }).catch(function () { /* deleted with the report */ });
+            MAGST = 'brand'; try { localStorage.setItem('champ-mag-style', MAGST); } catch (x3) { /* this page only */ }
+            return brandPrep(V.e).then(function () { toast('“' + (r.style.name || 'Your style') + '” saved and chosen for the Magazine PDF'); body(); });
+          });
+        } });
+    });
+  }
   function magBox() {
     if (!M.mag) return '';
+    var bm = ((V.e || {}).brand || {}).mag;
+    if (!bm && MAGST === 'brand') MAGST = 'national';
     return '<details class="card mag-box" id="dMagBox"><summary><b>📰 Magazine styles</b> <span class="muted" style="font-size:12.5px">for the Magazine PDF · chosen: <b id="dMagName">' + esc((M.mag.styles().filter(function (x) { return x.id === MAGST; })[0] || {}).name || '') + '</b> · the AI picks the photos (up to 20, free to use) unless you add your own</span></summary>' +
+      '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn btn-sm btn-gold" id="dMagOwn">🎨 ' + (bm ? 'Change your own style' : 'Your own style from a template') + '</button><span class="muted" style="font-size:12.5px">' + (bm ? '“' + esc(bm.name) + '”, studied from ' + esc(bm.from || 'your template') : 'Upload a past report or brand template: Champ uses its colours, fonts and your complete logo.') + '</span></div>' +
       '<div class="mag-grid">' + M.mag.styles().map(function (x) { return '<button type="button" class="mag-pick' + (x.id === MAGST ? ' on' : '') + '" data-mag="' + x.id + '" aria-pressed="' + (x.id === MAGST) + '"><span class="mag-thumbs"><iframe tabindex="-1" aria-hidden="true" loading="lazy" data-magprev="' + x.id + '"></iframe></span><b>' + esc(x.name) + '</b><small>' + esc(x.about) + '</small></button>'; }).join('') + '</div></details>';
   }
   function wireMag() {
     var box = $('#dMagBox'); if (!box) return;
+    if ($('#dMagOwn')) $('#dMagOwn').onclick = function (ev) { ev.preventDefault(); if (!M.magStyle) return toast('The style studio did not load: reload the page.', true); brandStudio(); };
     var fillPrev = function () { box.querySelectorAll('[data-magprev]').forEach(function (f) { if (f.getAttribute('data-done')) return; f.setAttribute('data-done', '1'); try { f.srcdoc = M.mag.preview(f.getAttribute('data-magprev'), 2).replace('</style>', '.pg{margin:0 6px 0 0!important;display:inline-block;vertical-align:top;box-shadow:none!important;white-space:normal}body{background:transparent!important;white-space:nowrap}</style>'); } catch (e) { /* no preview */ } }); };
     box.addEventListener('toggle', function () { if (box.open) M.studio._.fonts().then(fillPrev, function () { toast('The report fonts did not load: the samples use the browser\'s fonts.'); fillPrev(); }); });
     box.querySelectorAll('[data-mag]').forEach(function (b) { b.onclick = function () { MAGST = b.getAttribute('data-mag'); try { localStorage.setItem('champ-mag-style', MAGST); } catch (e) { /* kept for this page only */ }
@@ -1514,7 +1542,7 @@
   function makeDoc2(kind, fmt, lang, build, say, snap, win) {
     if (fmt === 'mag') { var Dm = build(0); Dm.industry = snap.org.industry || ''; Dm.country = snap.org.country || '';   // 📰 printed from its own tab; not filed (the vault keeps the PDF and Word)
       if (!win) return fail(new Error('Allow pop-ups for this site to open the magazine edition.'));
-      say('Designing the magazine edition…'); return M.mag.make(Dm, win, MAGST, say).then(function (r) { say(''); toast('Magazine edition open in a new tab, ' + r.photos + ' photo' + (r.photos === 1 ? '' : 's') + ': choose “Save as PDF”'); }); }
+      say('Designing the magazine edition…'); return brandPrep(V.e).catch(function () {}).then(function () { return M.mag.make(Dm, win, MAGST, say); }).then(function (r) { say(''); toast('Magazine edition open in a new tab, ' + r.photos + ' photo' + (r.photos === 1 ? '' : 's') + ': choose “Save as PDF”'); }); }
     if (fmt === 'preview') { var Dp = build(0); say('Laying out the first pages…');   // 👁 the first two pages in the chosen colour scheme, in a window here
       return M.studio._.fonts().then(function () { return M.studio.translate(Dp); }).then(function () { return M.studio._.prep(Dp); }).then(function () { say('');
         var h = M.studio.html(Dp), pages = h.split('<div class="pg'), two = (pages.slice(0, 3).join('<div class="pg') + '</body></html>').replace('</style>', '.pg{max-height:297mm}</style>');   // two pages at most, also for a statement that flows on one long page

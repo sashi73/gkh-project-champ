@@ -1943,3 +1943,13 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 @media (min-width:701px){body.in-env .env-chip{display:none!important}}   /* the banner shows it on a computer; the chip stays for phones */
 
 .esg-f[hidden]{display:none!important}   /* 🌏 a field for another country's rules */
+/* 🎨 the magazine style studio (admin-magstyle.js) */
+.modal-card:has(.mst){max-width:1180px;width:96vw}
+.mst-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px}@media (max-width:900px){.mst-grid{grid-template-columns:1fr}}
+.mst-pages{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.mst-pg{height:210px;width:auto;border:1px solid var(--line,#ddd);border-radius:4px;cursor:crosshair;touch-action:none;flex:none}
+.mst-chip{display:inline-block;width:22px;height:22px;border-radius:5px;border:1px solid rgba(0,0,0,.15)}
+.mst-form{display:grid;gap:8px}.mst-form label{display:grid;gap:3px;font-size:13px}.mst-form input:not([type=checkbox]):not([type=color]),.mst-form select{width:100%}
+.mst-sw{display:flex!important;align-items:center;gap:5px;grid-template-columns:none!important;font-size:12px!important}.mst-sw input{width:34px;height:28px;padding:0;border:1px solid var(--line,#ccc);border-radius:6px;background:none}
+.mst-fnote{font-size:12px;margin-top:-4px}.mst-logo img{max-height:46px;max-width:170px;display:block;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/12px 12px;padding:4px;border-radius:6px}
+.mst-lc{border:1px solid var(--line,#ccc);border-radius:6px;padding:3px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/10px 10px;cursor:pointer}.mst-lc img{max-height:34px;max-width:90px;display:block}
+.mst-prev{width:100%;height:390px;border:1px solid var(--line,#ddd);border-radius:8px;background:#f4f4f4}
