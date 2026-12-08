@@ -996,7 +996,7 @@
   var D_LIM = 0;
   function yearReview(kind) {
     var P = (PROG[V.e.id] || {}).progress, S = ((V.docs[kind] || {}).sections) || {}, nl = false, small = kind !== 'report', A = (V.e.achieve || []).filter(function (x) { return x.what; });
-    var B = [S.year_in_review ? { t: 'p', text: S.year_in_review, noTr: true } : null];
+    var B = [S.year_in_review ? { t: 'p', text: S.year_in_review, noTr: (((V.docs[kind] || {}).lang) || 'en') === DL } : null];   // already in the document's language only when the narrative was written in it
     if (PROG[V.e.id] && PROG[V.e.id].failed) B.push({ t: 'callout', title: 'Comparison not available', text: 'The comparison with the previous year could not be loaded when this document was made. Make the document again to include it.' });
     else if (P && (P.prev || P.items.length)) {
       var pv = P.prev || 'Last year';
