@@ -1020,6 +1020,17 @@ export async function benchOf(e, doc, prog) {
   const c = compute(e), own = BENCH.scoreOwn({ e, calc: c, cover: c.coverage, doc, prog: prog === undefined ? await progress(e).catch(() => null) : prog });
   return BENCH.compare(own, (e.org || {}).industry, (e.org || {}).country);
 }
+// 📈 every report's score on the 100-point scorecard, and its history (one point per report per day), for the road-to-85 chart
+export async function benchAll() {
+  const ents = await list(), day = new Date().toISOString().slice(0, 10), rows = [];
+  for (const x of ents.slice(0, 40)) { const e = await get(x.id); if (!e) continue;
+    const doc = (await lastDoc(e.id, 'report').catch(() => null)) || (await lastDoc(e.id, 'statement').catch(() => null));
+    const b = await benchOf(e, doc).catch(() => null); if (!b) continue;
+    rows.push({ id: e.id, name: (e.org || {}).name || x.name || e.id, year: (e.org || {}).year || '', score: b.score, cats: b.cats, reach: b.reach, road: (b.road || []).length }); }
+  const H = await kv.update('bench:hist', (h) => { h = h || {}; rows.forEach((r) => { const L = (h[r.id] = h[r.id] || []); const last = L[L.length - 1]; if (last && last.d === day) last.s = r.score; else L.push({ d: day, s: r.score }); h[r.id] = L.slice(-120); }); return h; }, () => ({})).catch(() => ({}));
+  rows.forEach((r) => { r.hist = (H || {})[r.id] || [{ d: day, s: r.score }]; });
+  return rows.sort((a, b) => b.score - a.score);
+}
 export async function benchRead(id, text, file, by, more) {
   const no = await aiReady(); if (no) return { error: no };
   return BENCH.scoreReport(id, text, file, async (q) => { const r = await llmJson([{ role: 'system', content: q.system }, { role: 'user', content: JSON.stringify(q.user) }], { maxTokens: 4500, timeoutMs: 300000, temperature: 0.1 }).catch((err) => ({ error: err.message })); if (r.error) return { error: r.error }; await usage(1, r.used || 0); return { ...(r.data || {}), _used: r.used || 0 }; }, by, more);

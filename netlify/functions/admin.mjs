@@ -454,6 +454,7 @@ async function handle(req, context) {
       // 📚 benchmarking: a report against the best published reports, and the library (kept by GKH's super user)
       case 'esgBench': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
         const doc = (await E.lastDoc(e.id, 'report')) || (await E.lastDoc(e.id, 'statement')); return out(200, { bench: await E.benchOf(e, doc) }); }
+      case 'esgBenchAll': { const E = await import('../lib/esg.mjs'); return out(200, { reports: await E.benchAll() }); }
       case 'esgBenchLib': { if (!ctx.owner) return bad('Only the super user looks after the benchmark library.', 403); const B = await import('../lib/bench.mjs'); if (!ctx.env) { await B.seed(who); await B.topUp(who); } return out(200, await B.summary()); }
       case 'esgBenchUpload': case 'esgBenchFile': { if (!ctx.owner || ctx.env) return bad('The benchmark library is kept by GKH\'s super user.', 403); const B = await import('../lib/bench.mjs');
         const r = action === 'esgBenchUpload' ? await B.uploadUrl(String(body.name || 'report.pdf')) : await B.fileUrl(String(body.id || '')); if (r.error) return bad(r.error, 400); return out(200, r); }
