@@ -1953,3 +1953,4 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 .mst-fnote{font-size:12px;margin-top:-4px}.mst-logo img{max-height:46px;max-width:170px;display:block;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/12px 12px;padding:4px;border-radius:6px}
 .mst-lc{border:1px solid var(--line,#ccc);border-radius:6px;padding:3px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/10px 10px;cursor:pointer}.mst-lc img{max-height:34px;max-width:90px;display:block}
 .mst-prev{width:100%;height:390px;border:1px solid var(--line,#ddd);border-radius:8px;background:#f4f4f4}
+.bk-sort{all:unset;cursor:pointer;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit;display:inline-flex;gap:4px;align-items:center}.bk-sort:hover{color:var(--gold,#C9A227)}.bk-sort:focus-visible{outline:2px solid var(--gold,#C9A227);outline-offset:2px;border-radius:3px}.bk-sort span{font-size:.85em;opacity:.7}
