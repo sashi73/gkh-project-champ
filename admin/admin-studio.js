@@ -599,11 +599,13 @@
     if (toEn && !(D.srcLang && D.srcLang !== 'en')) return Promise.resolve();   // English, written in English: nothing to do
     var jobs = [], list = [], add = function (t, set) { if (!t || !/\p{L}/u.test(t)) return; var P = pieces(t); P.forEach(function (x) { x.parts.forEach(function (q) { if (/\p{L}/u.test(q)) list.push(q.trim()); }); }); jobs.push([P, set]); };
     if (toEn) visit(D, add, true);   // the narrative was written in another language: everything into English
+    else if (D.srcLang && D.srcLang !== D.lang) visit(D, add, true);   // the narrative is in another language: nothing in the document is in this one yet
     else {
       visit(D, add);
       // text already in this language (the AI's narrative): only the English left in it, the fixed values in its tables and the notes still to confirm
       visitNoTr(D, function (t, set, cell) {
         if (cell && looksEnglish(t, D.lang)) return add(t, set);
+        if (!cell && !LATIN[D.lang] && latinOnly(t) && /\b[a-z]{3,}\b/.test(t)) return add(t, set);   // a whole passage left in English in a document in another script
         if (TOCONF.test(t)) { TOCONF.lastIndex = 0; var segs = []; String(t).replace(TOCONF, function (m, a, b) { segs.push(b.trim()); list.push('To confirm', b.trim()); return m; });
           jobs.push([null, function (map) { set(String(t).replace(TOCONF, function (m, a, b) { return '[' + (map['To confirm'] || 'To confirm') + ': ' + (map[b.trim()] || b.trim()) + ']'; })); }]); }
         TOCONF.lastIndex = 0;
