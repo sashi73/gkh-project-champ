@@ -817,7 +817,7 @@ async function handle(req, context) {
         }
         const kbHits = await KB.search(q, 2500).catch(() => []), course_notes = kbHits.length ? KB.forPrompt(kbHits) : undefined;
         // 🧮 the published ESG report formula (every environment): what it is, so Champ explains a report's score with its working
-        const esg_formula = /formula|neuro|symbolic|quality score|report score|integrity|gates?\b|coverage|\b85\b|why .*score|score .*report|how .*scor/i.test(q) ? (await import('../lib/nesy.mjs')).EXPLAIN : undefined;
+        const esg_formula = /formula|neuro|symbolic|quality score|report score|integrity|gates?\b|coverage|\b85\b|why .*score|score .*report|how .*scor|small compan|sme\\b|vsme|sedg|pathway|starter|journey|size band/i.test(q) ? (await import('../lib/nesy.mjs')).EXPLAIN : undefined;
         // ❓ the help centre (assets/help/articles.js): the official how-to, so Champ's steps match the help word for word
         const HC = await import('../../assets/help/articles.js'), hHits = HC.search(q, 4), hSeen = {};
         const help_articles = hHits.filter((h) => !hSeen[h.id + h.sub] && (hSeen[h.id + h.sub] = 1)).map((h) => ({ id: h.id + '#' + h.sub, text: HC.asText(HC.byId(h.id), h.sub) }));

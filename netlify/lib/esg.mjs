@@ -1,3 +1,4 @@
+import * as SIZE from './sizeband.mjs';
 import * as NESY from './nesy.mjs';
 import { COUNTRIES, CURRENCIES, COUNTRY_STD, GLOBAL_STD, OWN_ISSB_CODES, countryOf, stdFor, rightsScope } from './countries.mjs';
 // 🇲🇾 Malaysia's NSRF: who reports from when
@@ -117,7 +118,7 @@ export const SECTIONS = [
   { id: 'org', g: 'rep', title: 'Organisation and report', fields: [
     ['name', 'Organisation name', 't'], ['reg', 'Registration number', 't'], ['industry', 'Industry sector', 's', INDUSTRIES], ['country', 'Main country of operation', 't'],
     ['year', 'Reporting year', 't', null, 'e.g. FY2026'], ['from', 'Period start', 'd'], ['to', 'Period end', 'd'], ['currency', 'Currency', 's', CURRENCIES],
-    ['revenue', 'Revenue (millions)', 'n', 'M', 'For emissions intensity'], ['employees', 'Employees (headcount)', 'n'], ['listing', 'Listing', 's', ['Not listed', 'ASX', 'Bursa Malaysia Main Market', 'Bursa Malaysia ACE Market', 'SGX', 'NZX', 'EU regulated market', 'Other']], ['nsrfGroup', 'NSRF group (Malaysia)', 's', NSRF_GROUPS, 'Decides when the ISSB standards apply under the National Sustainability Reporting Framework, and which transition reliefs are open'], ['nsrfRelief', 'NSRF transition reliefs used', 'l', '', 'For example: climate only for the first two years; Scope 3 from the third year; data from the last reporting period'],
+    ['revenue', 'Revenue (millions)', 'n', 'M', 'For emissions intensity'], ['employees', 'Employees (headcount)', 'n'], ['sizeBand', 'Size band', 's', ['Auto (from the data)', 'Micro', 'Small', 'Medium', 'Large'], 'Sets the reporting pathway: small companies are scored on what fits their size (VSME, SEDG)'], ['listing', 'Listing', 's', ['Not listed', 'ASX', 'Bursa Malaysia Main Market', 'Bursa Malaysia ACE Market', 'SGX', 'NZX', 'EU regulated market', 'Other']], ['nsrfGroup', 'NSRF group (Malaysia)', 's', NSRF_GROUPS, 'Decides when the ISSB standards apply under the National Sustainability Reporting Framework, and which transition reliefs are open'], ['nsrfRelief', 'NSRF transition reliefs used', 'l', '', 'For example: climate only for the first two years; Scope 3 from the third year; data from the last reporting period'],
     ['boundary', 'Consolidation approach', 's', ['Operational control', 'Financial control', 'Equity share']], ['entities', 'Entities and sites included', 'l'], ['assurance', 'External assurance', 's', ['None yet', 'Limited assurance', 'Reasonable assurance']],
     ['assureStatus', 'Assurance status', 's', ['Not started', 'Planned (provider to be appointed)', 'Under way', 'Completed (statement issued)']], ['assurer', 'Assurance provider', 't'], ['contact', 'Contact person', 't', null, 'Added to the stakeholder list as the Sponsor'], ['contactRole', 'Contact job title', 't'], ['contactEmail', 'Contact email', 't'], ['contactPhone', 'Contact phone', 't'], ['phone', 'Main phone', 't'], ['website', 'Website', 't'], ['address', 'Address', 'l', null, 'For the contact panel on the disclaimer page'], ['tagline', 'Tagline', 't', null, 'A short line for the back cover'], ['about', 'What the organisation does', 'l', null, 'Two or three sentences: products, services, markets']] },
   { id: 'carbon', g: 'env', title: 'Scope 1 and 2 emissions', fields: [
@@ -701,7 +702,7 @@ export function compute(e) {
   const em = emissions(e), E = envScore(e, em), S = socScore(e), G = govScore(e), cv = coverage(e), chosen = (e.std || []).length ? e.std : ['IFRS_S2', 'GRI'];
   const readiness = Math.round(chosen.reduce((a, s) => a + (cv.pct[s] || 0), 0) / chosen.length);
   const filled = SECTIONS.filter((s) => s.id !== 'org').map((s) => ({ id: s.id, pillar: PILLAR_OF[s.id], n: s.fields.filter((f) => has((e[s.id] || {})[f[0]])).length, of: s.fields.length }));
-  return { method: METHOD, em, env: E, soc: S, gov: G, esg: Math.round((E.score + S.score + G.score) / 3), coverage: cv.pct, readiness, filled, avoid: avoided(e), price: pricing(e, em), bills: billsSum(e), kf: keyFigures(em, e), assurance: assuranceOf(e.org || {}), s3screen: scope3Screen(e, em) };
+  return { size: SIZE.bandOf(e), method: METHOD, em, env: E, soc: S, gov: G, esg: Math.round((E.score + S.score + G.score) / 3), coverage: cv.pct, readiness, filled, avoid: avoided(e), price: pricing(e, em), bills: billsSum(e), kf: keyFigures(em, e), assurance: assuranceOf(e.org || {}), s3screen: scope3Screen(e, em) };
 }
 
 /* ---------------- 📂 storage ---------------- */
@@ -843,7 +844,8 @@ function facts(e) {
     listed: (o.listing || '') || '[to confirm: whether the organisation is listed]',
     register: GOV_THEMES.map(([k, title]) => { const x = reg[k] || {}; return { theme: title, status: x.st || 'Not yet recorded', how_applied: x.how || undefined, evidence: x.ev || undefined }; }),
     rules: 'Describe the code only as given here, in your own words; never quote the code. Say the organisation applies a principle only where the register says so; for a theme "Not yet recorded" write "[to confirm: how we apply ' + gc.short + ' on this]". Name departures and the alternative plainly (' + gc.regime + '). Where the organisation is not listed, say it follows the code voluntarily.' } : undefined;
-  return { organisation: o, standards_chosen: std, governance_code, data, jurisdiction: { main_country_of_operation: rs.country || o.country || '', indigenous_peoples_items: rs.indigenous ? 'apply' : 'not applicable in this jurisdiction: do not report them as a gap or a weakness', modern_slavery_statement: rs.msNote || 'good practice' }, results: { emissions_tCO2e: { scope1: c.em.s1t, scope1_by_source: c.em.s1, scope2_location: c.em.s2loc, scope2_market: c.em.s2mkt, scope3: c.em.s3t, scope3_by_category: c.em.s3, total: c.em.total,
+  const sz = SIZE.bandOf(e), reporting_pathway = { size_band: sz.label, pathway: sz.pathway, from: sz.signs.join(', '), how_to_write: sz.sme ? 'A ' + sz.label.toLowerCase() + ' company: write in proportion to its size, plainly and briefly (about 10 to 15 pages for a report). Cover what the ' + sz.pathway + ' pathway asks: energy and emissions (Scope 1 and 2), water, waste, people, health and safety, conduct and anti-corruption, and who is responsible for sustainability. Do not write about board committees, board independence, executive pay links, scenario analysis or external assurance as gaps: they do not apply at this size. Present what the company does now and its next steps on the journey, never as failings.' : undefined };
+  return { organisation: o, reporting_pathway, standards_chosen: std, governance_code, data, jurisdiction: { main_country_of_operation: rs.country || o.country || '', indigenous_peoples_items: rs.indigenous ? 'apply' : 'not applicable in this jurisdiction: do not report them as a gap or a weakness', modern_slavery_statement: rs.msNote || 'good practice' }, results: { emissions_tCO2e: { scope1: c.em.s1t, scope1_by_source: c.em.s1, scope2_location: c.em.s2loc, scope2_market: c.em.s2mkt, scope3: c.em.s3t, scope3_by_category: c.em.s3, total: c.em.total,
     intensity_per_million_revenue: c.em.intensity, sector_intensity_indicative: c.em.bench, vs_sector_pct: c.em.vsBench, per_employee: c.em.perFte, intensity_basis: c.em.intensityBasis, energy_MWh: c.em.energy, factor_set: c.em.setLabel,
     electricity_by_country: c.em.elecSites.map((x) => ({ country: x.country, MWh: x.mwh, renewable_MWh: x.green, grid_factor_tCO2e_per_MWh: x.factor, scope2_location: x.loc, scope2_market: x.mkt })) },
     // ⚖️ the only totals the narrative may use, each with its exact label: never call a total that includes Scope 3 "Scope 1 and 2"
@@ -1026,8 +1028,8 @@ export async function nesyOf(e, doc) {
   return NESY.evaluate({ e, calc: compute(e), F: facts(e), prog: PG, doc, C: b ? b.score : 0 });
 }
 export async function benchOf(e, doc, prog) {
-  const c = compute(e), own = BENCH.scoreOwn({ e, calc: c, cover: c.coverage, doc, prog: prog === undefined ? await progress(e).catch(() => null) : prog });
-  return BENCH.compare(own, (e.org || {}).industry, (e.org || {}).country);
+  const c = compute(e), size = SIZE.bandOf(e), own = BENCH.scoreOwn({ e, calc: c, cover: c.coverage, doc, prog: prog === undefined ? await progress(e).catch(() => null) : prog, na: SIZE.naFor(e) });
+  return BENCH.compare(own, (e.org || {}).industry, (e.org || {}).country, size);
 }
 // 📈 every report's score on the 100-point scorecard, and its history (one point per report per day), for the road-to-85 chart
 export async function benchAll() {
@@ -1035,8 +1037,9 @@ export async function benchAll() {
   for (const x of ents.slice(0, 40)) { const e = await get(x.id); if (!e) continue;
     const doc = (await lastDoc(e.id, 'report').catch(() => null)) || (await lastDoc(e.id, 'statement').catch(() => null));
     const b = await benchOf(e, doc).catch(() => null); if (!b) continue;
-    const n = (doc && doc.nesy && doc.nesy.C === b.score) ? doc.nesy : NESY.evaluate({ e, calc: compute(e), F: facts(e), prog: await progress(e).catch(() => null), doc, C: b.score });
-    rows.push({ id: e.id, name: (e.org || {}).name || x.name || e.id, year: (e.org || {}).year || '', score: b.score, cats: b.cats, reach: b.reach, road: (b.road || []).length, nesy: { C: n.C, I: n.I, G: n.G, Q: n.Q, working: n.working, claims: n.claims, verified: n.verified, broken: (n.gates || []).filter((g) => !g.ok).length } }); }
+    const n = (doc && doc.nesy && doc.nesy.C === b.score && doc.nesy.size) ? doc.nesy : NESY.evaluate({ e, calc: compute(e), F: facts(e), prog: await progress(e).catch(() => null), doc, C: b.score });
+    const sz = SIZE.bandOf(e), stg = SIZE.stageOf(n.Q);
+    rows.push({ id: e.id, name: (e.org || {}).name || x.name || e.id, year: (e.org || {}).year || '', score: b.score, cats: b.cats, reach: b.reach, road: (b.road || []).length, size: { band: sz.band, label: sz.label, sme: sz.sme, pathway: sz.pathway }, stage: stg, nesy: { C: n.C, I: n.I, G: n.G, Q: n.Q, working: n.working, claims: n.claims, verified: n.verified, broken: (n.gates || []).filter((g) => !g.ok).length } }); }
   const H = await kv.update('bench:hist', (h) => { h = h || {}; rows.forEach((r) => { const L = (h[r.id] = h[r.id] || []); const last = L[L.length - 1]; if (last && last.d === day) last.s = r.score; else L.push({ d: day, s: r.score }); h[r.id] = L.slice(-120); }); return h; }, () => ({})).catch(() => ({}));
   rows.forEach((r) => { r.hist = (H || {})[r.id] || [{ d: day, s: r.score }]; });
   return rows.sort((a, b) => b.score - a.score);
@@ -1455,6 +1458,6 @@ export async function cso(year) {
 export async function champFacts(openId) {
   const L = (await list()).slice(0, 12), open = openId ? await get(openId) : null;
   let formula = null; if (open) { const d = (await lastDoc(open.id, 'report').catch(() => null)) || (await lastDoc(open.id, 'statement').catch(() => null)); const n = d && d.nesy ? d.nesy : await nesyOf(open, d).catch(() => null);
-    if (n) formula = { working: n.working, C_coverage: n.C, I_integrity: n.I, G_gates: n.G, Q_quality: n.Q, target: n.target, claims: n.claims, verified: n.verified, unproven_examples: (n.flagged || []).slice(0, 5).map((c) => ({ sentence: c.s, figures_not_in_data: c.miss })), broken_rules: (n.gates || []).filter((g) => !g.ok).map((g) => g.rule + ' (−' + Math.round(g.pen * 100) + ')') }; }
+    if (n) formula = { size_band: n.size && n.size.label, pathway: n.size && n.size.pathway, stage: n.stage && (n.stage.icon + ' ' + n.stage.name + (n.stage.next ? ' (' + n.stage.next.togo + ' points to ' + n.stage.next.name + ')' : '')), working: n.working, C_coverage: n.C, I_integrity: n.I, G_gates: n.G, Q_quality: n.Q, target: n.target, claims: n.claims, verified: n.verified, unproven_examples: (n.flagged || []).slice(0, 5).map((c) => ({ sentence: c.s, figures_not_in_data: c.miss })), broken_rules: (n.gates || []).filter((g) => !g.ok).map((g) => g.rule + ' (−' + Math.round(g.pen * 100) + ')') }; }
   return { entities: L.map((x) => ({ name: x.name, year: x.year, industry: x.industry, esg_score: x.esg, total_tCO2e: x.total, standards: x.std })), open: open ? Object.assign(facts(open), { formula }) : null };
 }
