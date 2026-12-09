@@ -1,0 +1,105 @@
+{
+ "source": "IFRS Sustainability Disclosure Taxonomy 2024-04-26 (element names and types only, checked against the IFRS Foundation repository issb-taxonomy)",
+ "entry": "https://xbrl.ifrs.org/taxonomy/ifrs_sds/2024-04-26/ifrs_sds_2024-04-26.xsd",
+ "ns": "https://xbrl.ifrs.org/taxonomy/2024-04-26/ifrs-sds",
+ "concepts": {
+  "ifrs-sds:IdentityOfGovernanceBodysOrIndividualsResponsibleForOversightOfRisksAndOpportunitiesExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:ClimaterelatedPerformanceMetricsAreIncludedInRemunerationPolicies": {
+   "type": "booleanItemType"
+  },
+  "ifrs-sds:DescriptionOfRiskOrOpportunityExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:EntityHasClimaterelatedTransitionPlan": {
+   "type": "booleanItemType"
+  },
+  "ifrs-sds:ClimaterelatedTransitionPlanExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:OtherDisclosuresAboutCurrentAndAnticipatedFinancialEffectsOfRisksAndOpportunitiesExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:EntityUsesClimaterelatedScenarioAnalysisToInformIdentificationOfClimaterelatedRisks": {
+   "type": "booleanItemType"
+  },
+  "ifrs-sds:HowAndWhenClimaterelatedScenarioAnalysisWasCarriedOutExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:ProcessesAndRelatedPoliciesToIdentifyAssessPrioritiseAndMonitorRisksExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:AbsoluteGrossScope1GHGEmissions": {
+   "type": "ghgEmissionsItemType"
+  },
+  "ifrs-sds:AbsoluteGrossLocationbasedScope2GHGEmissions": {
+   "type": "ghgEmissionsItemType"
+  },
+  "ifrs-sds:AbsoluteGrossMarketbasedScope2GHGEmissions": {
+   "type": "ghgEmissionsItemType"
+  },
+  "ifrs-sds:AbsoluteGrossScope3GHGEmissions": {
+   "type": "ghgEmissionsItemType"
+  },
+  "ifrs-sds:AbsoluteGrossScope1And2GHGEmissions": {
+   "type": "ghgEmissionsItemType"
+  },
+  "ifrs-sds:AbsoluteGrossScope12And3GHGEmissions": {
+   "type": "ghgEmissionsItemType"
+  },
+  "ifrs-sds:MeasurementApproachUsedInCalculatingGHGEmissionsIfMeasuredInAccordanceWithGHGProtocol": {
+   "type": "enumerationItemType"
+  },
+  "ifrs-sds:CategoriesIncludedWithinMeasureOfScope3GHGEmissions": {
+   "type": "enumerationSetItemType"
+  },
+  "ifrs-sds:ApproachUsedToMeasureGHGEmissionsExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:EmissionFactorsUsedInCalculatingGHGEmissionsExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:EntityAppliesCarbonPriceInDecisionmaking": {
+   "type": "booleanItemType"
+  },
+  "ifrs-sds:PriceForEachMetricTonneOfGHGEmissionsUsedToAssessCostsOfGHGEmissions": {
+   "type": "monetaryItemType"
+  },
+  "ifrs-sds:DescriptionOfSpecificQuantitativeOrQualitativeTargetSetOrRequiredToMeetExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:BasePeriodFromWhichProgressForTargetIsMeasured": {
+   "type": "gYearItemType"
+  },
+  "ifrs-sds:TargetValuePercentage": {
+   "type": "percentItemType"
+  },
+  "ifrs-sds:PeriodOverWhichTargetApplies": {
+   "type": "stringItemType"
+  },
+  "ifrs-sds:DetailsOfInclusionWithinScope3GHGEmissionsExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:ExtentToWhichAndHowAchievingNetGreenhouseEmissionsTargetReliesOnUseOfCarbonCreditsExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:AssessmentOfClimateResilienceExplanatory": {
+   "type": "textBlockItemType"
+  },
+  "ifrs-sds:ExplanationOfWhetherAndHowCarbonPriceIsAppliedInDecisionmakingExplanatory": {
+   "type": "textBlockItemType"
+  }
+ },
+ "members": {
+  "ifrs-sds:ControlApproachMember": 1,
+  "ifrs-sds:EquityShareApproachMember": 1,
+  "ifrs-sds:Category1PurchasedGoodsAndServicesMember": 1,
+  "ifrs-sds:Category2CapitalGoodsMember": 1,
+  "ifrs-sds:Category3FuelAndEnergyrelatedActivitiesNotIncludedInScope1OrScope2Member": 1,
+  "ifrs-sds:Category4UpstreamTransportationAndDistributionMember": 1,
+  "ifrs-sds:Category5WasteGeneratedInOperationsMember": 1,
+  "ifrs-sds:Category6BusinessTravelMember": 1,
+  "ifrs-sds:Category7EmployeeCommutingMember": 1
+ }
+}
