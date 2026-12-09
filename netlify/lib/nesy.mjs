@@ -15,6 +15,7 @@
 // claims checked against them, and the gates. They never guess: a broken rule is shown with the fact behind it and where
 // to fix it. The weights and penalties are expert judgement (adjustable), not a law of nature.
 import { llmJson } from './ai.mjs';
+import { bandOf, stageOf } from './sizeband.mjs';
 
 export const FORMULA = 'Q = C × (0.6 + 0.4 × I) × G';
 export const TARGET = 85;
@@ -101,7 +102,8 @@ export function score(C, I, G) { return Math.round(Math.max(0, Math.min(100, (C 
 export function evaluate({ e, calc, F, prog, doc, C }) {
   const sections = (doc && doc.sections) || {}, facts = factBase(F, prog), In = doc ? integrity(sections, facts) : { claims: 0, verified: 0, I: null, flagged: [] };
   const Gt = gates({ e, calc, F, doc, text: doc ? textOf(sections) : '' }), Q = score(C, In.I, Gt.G);
-  return { formula: FORMULA, target: TARGET, C, I: In.I, G: Gt.G, Q, claims: In.claims, verified: In.verified, flagged: In.flagged.slice(0, 40), gates: Gt.list, facts: facts.length, at: Date.now(),
+  const size = bandOf(e), stage = stageOf(Q);   // 🌱 the company's size, its pathway and its stage on the journey
+  return { formula: FORMULA, target: TARGET, C, I: In.I, G: Gt.G, Q, size: { band: size.band, label: size.label, sme: size.sme, pathway: size.pathway, basis: size.basis, signs: size.signs }, stage, claims: In.claims, verified: In.verified, flagged: In.flagged.slice(0, 40), gates: Gt.list, facts: facts.length, at: Date.now(),
     working: 'Q = ' + C + ' × (0.6 + 0.4 × ' + (In.I == null ? '1 (no figures to check yet)' : In.I.toFixed(2)) + ') × ' + Gt.G.toFixed(2) + ' = ' + Q };
 }
 
@@ -122,4 +124,4 @@ export const EXPLAIN = 'Champ scores an ESG report with a neurosymbolic formula:
   'C is Coverage (0-100), the benchmark scorecard: 8 weighted categories (Strategy and materiality 15, Governance and accountability 10, Climate strategy and transition 20, Environmental performance 10, Social performance 15, Metrics and data quality 15, Independent assurance 10, Presentation and design 5), 37 practices. ' +
   'I is Integrity (0-1): each sentence with a figure is a claim; it is verified when every figure is a fact in the data, or worked out from it, at the precision shown. I = verified claims ÷ claims; unproven claims cost up to 40%. ' +
   'G is Gates (0.5-1): logical rules, e.g. a target needs a base year, base-year emissions and a target year; net zero needs Scope 3 covered or explained; assurance needs provider, status and level; the text may only say "assured" once a statement is issued; "Scope 1 and 2" never includes Scope 3; Scope 2 figures say location- or market-based; "on track" only when the trajectory says so; high-impact topics are reported; the period is stated; the data is consistent; nothing is left to confirm. Each broken rule costs 2-6 points (G = 1 − penalties, at least 0.5). ' +
-  'Neural: the AI writes the report and rewrites any sentence whose figures do not check out. Symbolic: the facts, the claim checks and the gates, which never guess. The weights and penalties are expert judgement and can be adjusted. Each report shows its own working, e.g. Q = 80 × (0.6 + 0.4 × 0.90) × 0.94 = 72, with the unproven claims and broken rules to fix. Designed for GKH Project Champ by Sashi Sivam.';
+  'Neural: the AI writes the report and rewrites any sentence whose figures do not check out. Symbolic: the facts, the claim checks and the gates, which never guess. The weights and penalties are expert judgement and can be adjusted. Each report shows its own working, e.g. Q = 80 × (0.6 + 0.4 × 0.90) × 0.94 = 72, with the unproven claims and broken rules to fix. Small companies are scored in proportion: Champ finds the size band (Micro, Small, Medium, Large) from employees, revenue and the board (Malaysia\'s SME definition for Malaysian companies, the EU\'s SME bands elsewhere; listed companies are Large), sets the pathway (VSME Basic, VSME Comprehensive, SEDG or ASEDG), marks the practices that do not fit the size as not applicable (board committees, independence, pay links, scenario analysis, external assurance…) and moves their weight to what the company can do; it is compared with companies of its size. Every report shows its stage on the journey: 🌱 Starter (0-39), 🌿 Committed (40-59), 🌳 Established (60-84), 🏆 Leader (85+). The honesty rules (Integrity and Gates) are the same for every size. Designed for GKH Project Champ by Sashi Sivam.';

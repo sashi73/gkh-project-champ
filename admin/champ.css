@@ -1959,3 +1959,8 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 .nesy-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.nesy-t{border:1px solid var(--line,#ddd);border-radius:10px;padding:8px 10px;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline}
 .nesy-t b{font-size:18px;color:var(--gold,#C9A227);grid-row:span 2}.nesy-t span{font-size:20px;font-weight:800}.nesy-t small{grid-column:2;font-weight:600}.nesy-t i{grid-column:1/-1;font-style:normal;font-size:11.5px;opacity:.7}
 @media (max-width:640px){.nesy-tiles{grid-template-columns:1fr}}
+/* 🌱 the pathway and the journey (Starter → Committed → Established → Leader) */
+.jy{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:8px 0 2px;font-size:12.5px}
+.jy-path{padding:2px 9px;border-radius:999px;border:1px solid var(--line,#ccc);font-weight:600}.jy-path.sme{border-color:#2E8B6E;color:#2E8B6E}
+.jy-steps{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}.jy-steps i{font-style:normal;opacity:.45}
+.jy-s{padding:2px 8px;border-radius:999px;opacity:.5}.jy-s.done{opacity:.8}.jy-s.on{opacity:1;font-weight:800;background:rgba(46,139,110,.14);outline:1.5px solid #2E8B6E}

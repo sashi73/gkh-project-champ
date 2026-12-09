@@ -62,12 +62,16 @@ export const CRIT = [
 export const WRITING = new Set(CRIT.filter((c) => c[5]).map((c) => c[0]));
 // the weighted 100-point score: each category's share of its weight, from the practices in it
 const inCat = (k) => CRIT.filter((c) => c[1] === k);
-export function catScores(s) { return CATS.map(([name, w], k) => { const L = inCat(k), v = L.length ? L.reduce((a, c) => a + (Number((s || {})[c[0]]) || 0), 0) / L.length : 0; return { name, weight: w, points: Math.round(w * v * 10) / 10 }; }); }
+// a practice scored null does not apply at the company's size (sizeband.mjs): it leaves its category, and a category with
+// nothing left gives its weight to the others, so the weights still add up to 100
+const applies = (s, c) => (s || {})[c[0]] !== null;
+function weights(s) { const live = CATS.map((c, k) => inCat(k).some((x) => applies(s, x))), sum = CATS.reduce((a, c, k) => a + (live[k] ? c[1] : 0), 0) || 100; return CATS.map((c, k) => (live[k] ? (c[1] * 100) / sum : 0)); }
+export function catScores(s) { const W = weights(s); return CATS.map(([name, w0], k) => { const L = inCat(k).filter((c) => applies(s, c)), v = L.length ? L.reduce((a, c) => a + (Number((s || {})[c[0]]) || 0), 0) / L.length : 0, w = Math.round(W[k] * 10) / 10; return { name, weight: w, base: w0, points: Math.round(W[k] * v * 10) / 10, na: !L.length }; }); }
 const total = (s) => Math.round(catScores(s).reduce((a, c) => a + c.points, 0));
-const gain = (c, v) => (CATS[c[1]][1] / inCat(c[1]).length) * (1 - (v || 0));   // the points a practice adds when it is fully shown
+const gain = (c, v, s) => { if (s && !applies(s, c)) return 0; const W = weights(s), L = inCat(c[1]).filter((x) => applies(s, x)); return L.length ? (W[c[1]] / L.length) * (1 - (v || 0)) : 0; };   // the points a practice adds when it is fully shown
 
 // 🏅 Champ's own report on the scorecard (no AI): x = { e, calc, cover, doc, prog }
-export function scoreOwn(x) { const s = {}; CRIT.forEach((c) => { let v = 0; try { v = c[4](x); } catch { v = 0; } s[c[0]] = v; }); return { scores: s, total: total(s) }; }
+export function scoreOwn(x) { const na = new Set(x.na || []), s = {}; CRIT.forEach((c) => { if (na.has(c[0])) { s[c[0]] = null; return; } let v = 0; try { v = c[4](x); } catch { v = 0; } s[c[0]] = v; }); return { scores: s, total: total(s), na: [...na] }; }
 
 // the library (GKH's own store; read from an environment, never written there)
 const fromGkh = (fn) => (envNow() ? runIn('', fn) : fn());
@@ -160,15 +164,16 @@ export function peersOf(L, sector, country) {
 }
 const pct = (a, p) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return Math.round(s[lo] + (s[hi] - s[lo]) * (i - lo)); };
 // this report against its peers: the score, the median and top quarter, and the gaps that most leaders do not have
-export async function compare(own, sector, country) {
-  const P = peersOf(await library(), sector, country), T = P.list.map((b) => b.total);
+export async function compare(own, sector, country, size) {
+  // a small company is compared with reports of its own size only (the library's leading reports are large companies' reports)
+  const sme = size && size.sme, P = sme ? { group: (size.label || '') + ' companies', list: (await library()).filter((b) => b.status === 'scored' && b.size === size.band) } : peersOf(await library(), sector, country), T = P.list.length >= 3 ? P.list.map((b) => b.total) : sme ? [] : P.list.map((b) => b.total);
   const prevalence = Object.fromEntries(CRIT.map((c) => [c[0], P.list.length ? P.list.filter((b) => (b.scores || {})[c[0]] === 1).length / P.list.length : null]));
-  const gaps = CRIT.filter((c) => (own.scores[c[0]] || 0) < 1).map((c) => ({ id: c[0], area: AREAS[c[1]], practice: c[2], ours: own.scores[c[0]] || 0, leaders: prevalence[c[0]] == null ? null : Math.round(100 * prevalence[c[0]]), writing: !!c[5] }))
+  const gaps = CRIT.filter((c) => own.scores[c[0]] !== null && (own.scores[c[0]] || 0) < 1).map((c) => ({ id: c[0], area: AREAS[c[1]], practice: c[2], ours: own.scores[c[0]] || 0, leaders: prevalence[c[0]] == null ? null : Math.round(100 * prevalence[c[0]]), writing: !!c[5] }))
     .sort((a, b) => ((b.leaders == null ? 50 : b.leaders) - (a.leaders == null ? 50 : a.leaders)) || (a.ours - b.ours));
-  gaps.forEach((g) => { g.pts = Math.round(10 * gain(CRIT.find((c) => c[0] === g.id), g.ours)) / 10; });
+  gaps.forEach((g) => { g.pts = Math.round(10 * gain(CRIT.find((c) => c[0] === g.id), g.ours, own.scores)) / 10; });
   // the road to the target: the gaps worth the most points first, until the score reaches 85
   const road = []; let at = own.total; gaps.slice().sort((a, b) => b.pts - a.pts).forEach((g) => { if (at >= TARGET) return; road.push(g); at += g.pts; });
-  return { score: own.total, target: TARGET, cats: catScores(own.scores), scores: own.scores, peers: P.list.length, group: P.group, median: pct(T, 0.5), top: pct(T, 0.75), gaps, road: road.map((g) => g.id), reach: Math.round(at) };
+  return { score: own.total, target: TARGET, cats: catScores(own.scores), scores: own.scores, na: own.na || [], size: size || null, peers: T.length ? P.list.length : 0, group: P.group, median: pct(T, 0.5), top: pct(T, 0.75), gaps, road: road.map((g) => g.id), reach: Math.round(at) };
 }
 export async function summary() {
   const L = await library(), S = L.filter((b) => b.status === 'scored'), T = S.map((b) => b.total);
