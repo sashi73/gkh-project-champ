@@ -1,0 +1,9 @@
+GKH Project Champ PC 1.0 (2026-11-12), built from the MBS test console v109
+The project element of the MBS console packaged as its own product:
+- Public site: Home, Features, Agile & Waterfall, Who it's for, Contact (+ Login, Privacy, 404), on the MBS site template, Unsplash photos.
+- Login page: built-in owner login (sashi73) or Netlify ADMIN_USERNAME / ADMIN_PASSWORD; session key random per site (or ADMIN_SESSION_SECRET).
+- Sign in with Google when GOOGLE_CLIENT_ID is set (view only until upgraded in Users & access).
+- Console: Portfolio (Summary + Pipeline board by PMBOK phase: Initiation, Planning, Execution, Monitoring & Evaluation, Closing),
+  All projects, New project (no CRM job needed), every plan tab from the test site, Users & access, Activity log.
+- Skins: Black & Gold, White, GKH Navy, Emerald, Slate & Copper; density, width and menu layout (🎨 button).
+- AI: same backend as the test site (LLM_API_KEY / LLM_BASE_URL / LLM_MODEL, e.g. DeepSeek).
