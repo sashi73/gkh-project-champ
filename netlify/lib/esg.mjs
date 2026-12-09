@@ -1035,7 +1035,8 @@ export async function benchAll() {
   for (const x of ents.slice(0, 40)) { const e = await get(x.id); if (!e) continue;
     const doc = (await lastDoc(e.id, 'report').catch(() => null)) || (await lastDoc(e.id, 'statement').catch(() => null));
     const b = await benchOf(e, doc).catch(() => null); if (!b) continue;
-    rows.push({ id: e.id, name: (e.org || {}).name || x.name || e.id, year: (e.org || {}).year || '', score: b.score, cats: b.cats, reach: b.reach, road: (b.road || []).length }); }
+    const n = (doc && doc.nesy && doc.nesy.C === b.score) ? doc.nesy : NESY.evaluate({ e, calc: compute(e), F: facts(e), prog: await progress(e).catch(() => null), doc, C: b.score });
+    rows.push({ id: e.id, name: (e.org || {}).name || x.name || e.id, year: (e.org || {}).year || '', score: b.score, cats: b.cats, reach: b.reach, road: (b.road || []).length, nesy: { C: n.C, I: n.I, G: n.G, Q: n.Q, working: n.working, claims: n.claims, verified: n.verified, broken: (n.gates || []).filter((g) => !g.ok).length } }); }
   const H = await kv.update('bench:hist', (h) => { h = h || {}; rows.forEach((r) => { const L = (h[r.id] = h[r.id] || []); const last = L[L.length - 1]; if (last && last.d === day) last.s = r.score; else L.push({ d: day, s: r.score }); h[r.id] = L.slice(-120); }); return h; }, () => ({})).catch(() => ({}));
   rows.forEach((r) => { r.hist = (H || {})[r.id] || [{ d: day, s: r.score }]; });
   return rows.sort((a, b) => b.score - a.score);
