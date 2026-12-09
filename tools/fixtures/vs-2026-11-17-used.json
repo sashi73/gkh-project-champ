@@ -8,19 +8,11 @@
  "concepts": {
   "vs:BasisForPreparation": {
    "type": "enumerationItemType",
-   "period": "duration",
-   "members": [
-    "vs:OptionABasicModuleOnlyMember",
-    "vs:OptionBBasicModuleAndComprehensiveModuleMember"
-   ]
+   "period": "duration"
   },
   "vs:BasisForReporting": {
    "type": "enumerationItemType",
-   "period": "duration",
-   "members": [
-    "vs:ConsolidatedMember",
-    "vs:IndividualMember"
-   ]
+   "period": "duration"
   },
   "vs:Turnover": {
    "type": "monetaryItemType",
@@ -32,19 +24,11 @@
   },
   "vs:TypeOfNumberOfEmployees": {
    "type": "enumerationItemType",
-   "period": "duration",
-   "members": [
-    "vs:HeadcountMember",
-    "vs:Full-TimeEquivalentFTEMember"
-   ]
+   "period": "duration"
   },
   "vs:EmployeeCountingMethodology": {
    "type": "enumerationItemType",
-   "period": "duration",
-   "members": [
-    "vs:AtTheEndOfTheReportingPeriodMember",
-    "vs:AverageDuringTheReportingPeriodMember"
-   ]
+   "period": "duration"
   },
   "vs:CountryOfPrimaryOperationsAndLocationOfSignificantAssets": {
    "type": "enumerationItemType",
@@ -145,9 +129,104 @@
   "vs:AverageNumberOfAnnualTrainingHoursPerEmployee": {
    "type": "decimalItemType",
    "period": "duration"
+  },
+  "vs:RateOfRecordableWorkRelatedAccidentsInTheReportingPeriod": {
+   "type": "decimalItemType",
+   "period": "duration"
+  },
+  "vs:TotalNumberOfConvictionsForTheViolationOfAntiCorruptionAndAntiBriberyLaws": {
+   "type": "decimalItemType",
+   "period": "duration"
+  },
+  "vs:TotalAmountOfFinesForTheViolationOfAnticorruptionAndAntibriberyLaws": {
+   "type": "monetaryItemType",
+   "period": "duration"
+  },
+  "vs:OverallPercentageOfWasteDivertedToRecyclingMass": {
+   "type": "percentItemType",
+   "period": "duration"
+  },
+  "vs:OverallPercentageOfWasteDivertedToPreparationForReuseMass": {
+   "type": "percentItemType",
+   "period": "duration"
+  },
+  "vs:DescriptionOfSignificantGroupsOfProductsAndOrServicesOffered": {
+   "type": "textBlockItemType",
+   "period": "duration"
+  },
+  "vs:DescriptionOfKeyElementsOfStrategyThatRelatesToOrAffectsSustainabilityIssues": {
+   "type": "textBlockItemType",
+   "period": "duration"
+  },
+  "vs:DescriptionOfPracticesPoliciesAndOrFutureInitiatives": {
+   "type": "textBlockItemType",
+   "period": "duration"
+  },
+  "vs:GreenhouseGasEmissionReductionTargetBaseYear": {
+   "type": "gYearItemType",
+   "period": "duration"
+  },
+  "vs:GreenhouseGasEmissionReductionTargetYear": {
+   "type": "gYearItemType",
+   "period": "duration"
+  },
+  "vs:DisclosureOfListOfMainActionsTheEntitySeeksInOrderToAchieveItsTargets": {
+   "type": "textBlockItemType",
+   "period": "duration"
+  },
+  "vs:StatusOfImplementationOfATransitionPlanInRelationToClimateChangeMitigation": {
+   "type": "enumerationItemType",
+   "period": "duration"
+  },
+  "vs:DescriptionOfATransitionPlanForClimateChangeMitigationIncludingAnExplanationOfHowItIsContributingToReduceGhgEmissions": {
+   "type": "textBlockItemType",
+   "period": "duration"
+  },
+  "vs:DescriptionOfClimateRelatedHazardsAndClimateRelatedTransitionEvents": {
+   "type": "textBlockItemType",
+   "period": "duration"
+  },
+  "vs:PotentialAdverseEffectsOfClimateRisksThatMayAffectItsFinancialPerformanceOrBusinessOperationsInTheShortMediumOrLongTermIndicatingWhetherItAssessesTheRisksToBeHighMediumOrLow": {
+   "type": "textBlockItemType",
+   "period": "duration"
+  },
+  "vs:EmployeeTurnoverRate": {
+   "type": "percentItemType",
+   "period": "duration"
+  },
+  "vs:FemaleToMaleRatioAtManagementLevelForTheReportingPeriod": {
+   "type": "decimalItemType",
+   "period": "duration"
+  },
+  "vs:UndertakingHasACodeOfConductOrHumanRightsPolicyForItsOwnWorkforce": {
+   "type": "booleanItemType",
+   "period": "duration"
+  },
+  "vs:UndertakingHasAComplaintHandlingMechanismForItsOwnWorkforce": {
+   "type": "booleanItemType",
+   "period": "duration"
+  },
+  "vs:GenderDiversityRatioInGovernanceBody": {
+   "type": "decimalItemType",
+   "period": "duration"
+  },
+  "vs:OnlyFemaleMembersInGovernanceBody": {
+   "type": "booleanItemType",
+   "period": "duration"
+  },
+  "vs:OnlyFemaleMembersInManagement": {
+   "type": "booleanItemType",
+   "period": "duration"
   }
  },
  "members": {
+  "vs:OptionBBasicModuleAndComprehensiveModuleMember": 1,
+  "vs:BaselineYearMember": 1,
+  "vs:TargetYearMember": 1,
+  "vs:ReportingScopesAxis": 1,
+  "vs:ATransitionPlanHasAlreadyBeenAdoptedMember": 1,
+  "vs:AdoptionOfATransitionPlanIsPlannedInTheFutureMember": 1,
+  "vs:ATransitionPlanIsNotInPlaceAndItIsNotPlannedToBeAdoptedMember": 1,
   "vs:OptionABasicModuleOnlyMember": 1,
   "vs:IndividualMember": 1,
   "vs:ConsolidatedMember": 1,

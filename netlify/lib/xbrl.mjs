@@ -16,9 +16,18 @@ export const CONCEPTS = {
   TotalGrossLocationBasedGHGEmissions: 'ghgEmissionsItemType', TotalGrossMarketBasedGHGEmissions: 'ghgEmissionsItemType', TotalAmountOfWaterWithdrawnFromAllSites: 'volumeItemType',
   TotalHazardousWasteGeneratedMass: 'massItemType', TotalNonHazardousWasteGeneratedMass: 'massItemType', TotalWasteGeneratedMass: 'massItemType', NumberOfFemaleEmployees: 'decimalItemType', NumberOfMaleEmployees: 'decimalItemType',
   NumberOfRecordableWorkRelatedAccidentsInTheReportingPeriod: 'decimalItemType', SumOfFatalitiesAsAResultOfRecordableWorkRelatedAccidentsAndRecordableWorkRelatedIllHealth: 'decimalItemType',
-  PercentageGapInPayBetweenFemaleAndMaleEmployees: 'percentItemType', PercentageOfEmployeesCoveredByCollectiveBargainingAgreements: 'percentItemType', AverageNumberOfAnnualTrainingHoursPerEmployee: 'decimalItemType'
+  PercentageGapInPayBetweenFemaleAndMaleEmployees: 'percentItemType', PercentageOfEmployeesCoveredByCollectiveBargainingAgreements: 'percentItemType', AverageNumberOfAnnualTrainingHoursPerEmployee: 'decimalItemType',
+  RateOfRecordableWorkRelatedAccidentsInTheReportingPeriod: 'decimalItemType', TotalNumberOfConvictionsForTheViolationOfAntiCorruptionAndAntiBriberyLaws: 'decimalItemType', TotalAmountOfFinesForTheViolationOfAnticorruptionAndAntibriberyLaws: 'monetaryItemType',
+  OverallPercentageOfWasteDivertedToRecyclingMass: 'percentItemType', OverallPercentageOfWasteDivertedToPreparationForReuseMass: 'percentItemType',
+  // the Comprehensive Module (C1 to C9)
+  DescriptionOfSignificantGroupsOfProductsAndOrServicesOffered: 'textBlockItemType', DescriptionOfKeyElementsOfStrategyThatRelatesToOrAffectsSustainabilityIssues: 'textBlockItemType', DescriptionOfPracticesPoliciesAndOrFutureInitiatives: 'textBlockItemType',
+  GreenhouseGasEmissionReductionTargetBaseYear: 'gYearItemType', GreenhouseGasEmissionReductionTargetYear: 'gYearItemType', DisclosureOfListOfMainActionsTheEntitySeeksInOrderToAchieveItsTargets: 'textBlockItemType',
+  StatusOfImplementationOfATransitionPlanInRelationToClimateChangeMitigation: 'enumerationItemType', DescriptionOfATransitionPlanForClimateChangeMitigationIncludingAnExplanationOfHowItIsContributingToReduceGhgEmissions: 'textBlockItemType',
+  DescriptionOfClimateRelatedHazardsAndClimateRelatedTransitionEvents: 'textBlockItemType', PotentialAdverseEffectsOfClimateRisksThatMayAffectItsFinancialPerformanceOrBusinessOperationsInTheShortMediumOrLongTermIndicatingWhetherItAssessesTheRisksToBeHighMediumOrLow: 'textBlockItemType',
+  EmployeeTurnoverRate: 'percentItemType', FemaleToMaleRatioAtManagementLevelForTheReportingPeriod: 'decimalItemType', UndertakingHasACodeOfConductOrHumanRightsPolicyForItsOwnWorkforce: 'booleanItemType', UndertakingHasAComplaintHandlingMechanismForItsOwnWorkforce: 'booleanItemType',
+  GenderDiversityRatioInGovernanceBody: 'decimalItemType', OnlyFemaleMembersInGovernanceBody: 'booleanItemType', OnlyFemaleMembersInManagement: 'booleanItemType'
 };
-export const MEMBERS = ['OptionABasicModuleOnlyMember', 'IndividualMember', 'ConsolidatedMember', 'HeadcountMember', 'Full-TimeEquivalentFTEMember', 'AtTheEndOfTheReportingPeriodMember', 'RenewableEnergyMember', 'NonRenewableEnergyMember', 'BreakdownOfEnergyConsumptionAxis'];
+export const MEMBERS = ['OptionBBasicModuleAndComprehensiveModuleMember', 'BaselineYearMember', 'TargetYearMember', 'ReportingScopesAxis', 'ATransitionPlanHasAlreadyBeenAdoptedMember', 'AdoptionOfATransitionPlanIsPlannedInTheFutureMember', 'ATransitionPlanIsNotInPlaceAndItIsNotPlannedToBeAdoptedMember', 'OptionABasicModuleOnlyMember', 'IndividualMember', 'ConsolidatedMember', 'HeadcountMember', 'Full-TimeEquivalentFTEMember', 'AtTheEndOfTheReportingPeriodMember', 'RenewableEnergyMember', 'NonRenewableEnergyMember', 'BreakdownOfEnergyConsumptionAxis'];
 const UNIT_OF = { energyItemType: 'MWh', ghgEmissionsItemType: 'tCO2e', volumeItemType: 'm3', massItemType: 't', decimalItemType: 'pure', percentItemType: 'pure' };
 const UTR = { MWh: 'utr:MWh', tCO2e: 'utr:tCO2e', m3: 'utr:m3', t: 'utr:t', pure: 'xbrli:pure' };
 
@@ -64,14 +73,14 @@ function writer(STD, { e, countries }) {
   const W0 = { o, from, to, cur, country, N, T, E, B, Y, page, missing, facts, lang: 'en' }; return W0;
 }
 
-const VS = { prefix: 'vs', name: TAXONOMY.name, version: TAXONOMY.version, entry: TAXONOMY.entry, ns: TAXONOMY.ns, concepts: CONCEPTS, dims: { ren: ['vs:BreakdownOfEnergyConsumptionAxis', 'vs:RenewableEnergyMember'], non: ['vs:BreakdownOfEnergyConsumptionAxis', 'vs:NonRenewableEnergyMember'] } };
+const VS = { prefix: 'vs', name: TAXONOMY.name, version: TAXONOMY.version, entry: TAXONOMY.entry, ns: TAXONOMY.ns, concepts: CONCEPTS, dims: { ren: ['vs:BreakdownOfEnergyConsumptionAxis', 'vs:RenewableEnergyMember'], non: ['vs:BreakdownOfEnergyConsumptionAxis', 'vs:NonRenewableEnergyMember'], base: ['vs:ReportingScopesAxis', 'vs:BaselineYearMember'], tgt: ['vs:ReportingScopesAxis', 'vs:TargetYearMember'] } };
 const r_ = (v, d) => (v == null ? null : Math.round(v * Math.pow(10, d)) / Math.pow(10, d));
-export function build({ e, calc, countries }) {
-  const W = writer(VS, { e, countries }), { o, from, to, cur, country, N, T, E } = W, em = (calc && calc.em) || {}, wf = e.workforce || {}, rs = e.resources || {}, cb = e.carbon || {}, missing = W.missing, r = r_;
+export function build({ e, calc, countries, doc, module }) {
+  const comp = module === 'comprehensive', W = writer(VS, { e, countries }), { o, from, to, cur, country, N, T, E, B, Y } = W, em = (calc && calc.em) || {}, wf = e.workforce || {}, rs = e.resources || {}, cb = e.carbon || {}, missing = W.missing, r = r_;
   if (!from || !to) return { error: 'Add the reporting period (start and end dates) in the Organisation tab first: every XBRL figure needs its period.' };
   const many = o.entities && String(o.entities).trim().split(/\n/).length > 1;
   // B1 basis for preparation
-  E('BasisForPreparation', 'OptionABasicModuleOnlyMember', 'Basis for preparation', 'Basic Module only', 'B1');
+  E('BasisForPreparation', comp ? 'OptionBBasicModuleAndComprehensiveModuleMember' : 'OptionABasicModuleOnlyMember', 'Basis for preparation', comp ? 'Basic Module and Comprehensive Module' : 'Basic Module only', 'B1');
   E('BasisForReporting', many ? 'ConsolidatedMember' : 'IndividualMember', 'Basis for reporting', many ? 'Consolidated' : 'Individual', 'B1');
   if (country) E('CountryOfPrimaryOperationsAndLocationOfSignificantAssets', country[1], 'Country of primary operations', country[0], 'B1', TAXONOMY.country); else missing.push({ sect: 'B1', label: 'Country of primary operations', why: 'country not recognised' });
   const empN = num(o.employees), fte = num(wf.fte);
@@ -97,20 +106,68 @@ export function build({ e, calc, countries }) {
   const waste = num(rs.wasteT), haz = num(rs.hazT);
   N('TotalWasteGeneratedMass', r(waste, 2), 'Total waste generated', { dp: 2, sect: 'B7' });
   if (haz != null) { N('TotalHazardousWasteGeneratedMass', r(haz, 2), 'Hazardous waste', { dp: 2, sect: 'B7' }); if (waste != null) N('TotalNonHazardousWasteGeneratedMass', r(Math.max(0, waste - haz), 2), 'Non-hazardous waste', { dp: 2, sect: 'B7' }); }
-  if (num(rs.divertPct) != null) missing.push({ sect: 'B7', label: 'Waste diverted from landfill', why: 'VS asks for recycling and reuse separately; Champ holds the combined share' });
+  if (num(rs.recyclePct) != null || num(rs.reusePct) != null) { N('OverallPercentageOfWasteDivertedToRecyclingMass', num(rs.recyclePct), 'Waste diverted to recycling (by mass)', { dp: 1, pct: true, sect: 'B7' }); N('OverallPercentageOfWasteDivertedToPreparationForReuseMass', num(rs.reusePct), 'Waste prepared for reuse (by mass)', { dp: 1, pct: true, sect: 'B7' }); }
+  else if (num(rs.divertPct) != null) missing.push({ sect: 'B7', label: 'Waste diverted to recycling and to reuse', why: 'add the recycling and reuse shares in Resources (Champ holds only the combined share)' });
   // B8 workforce, B9 health and safety, B10 pay and training
   const women = num(wf.women);
   N('NumberOfFemaleEmployees', women, 'Number of female employees', { sect: 'B8' });
   if (women != null && empN != null && empN >= women) N('NumberOfMaleEmployees', empN - women, 'Number of male employees', { sect: 'B8' });
   N('NumberOfRecordableWorkRelatedAccidentsInTheReportingPeriod', num(wf.injuries), 'Recordable work-related accidents', { sect: 'B9' });
   N('SumOfFatalitiesAsAResultOfRecordableWorkRelatedAccidentsAndRecordableWorkRelatedIllHealth', num(wf.deaths), 'Fatalities', { sect: 'B9' });
-  if (num(wf.ltifr) != null) missing.push({ sect: 'B9', label: 'Rate of recordable work-related accidents', why: 'Champ holds the lost-time injury rate, which counts only lost-time injuries' });
+  // the VS rate: recordable accidents per 200,000 hours worked (about 100 full-time workers a year)
+  const inj = num(wf.injuries), hrs = num(wf.hours);
+  if (inj != null && hrs) N('RateOfRecordableWorkRelatedAccidentsInTheReportingPeriod', r((inj / hrs) * 200000, 2), 'Rate of recordable work-related accidents (per 200,000 hours worked)', { dp: 2, sect: 'B9' });
+  else missing.push({ sect: 'B9', label: 'Rate of recordable work-related accidents', why: 'add the hours worked in Workforce: the rate is accidents per 200,000 hours' });
   N('PercentageGapInPayBetweenFemaleAndMaleEmployees', num(wf.payGap), 'Gender pay gap', { dp: 1, pct: true, sect: 'B10' });
   N('PercentageOfEmployeesCoveredByCollectiveBargainingAgreements', num(wf.bargain), 'Covered by collective bargaining', { dp: 1, pct: true, sect: 'B10' });
   N('AverageNumberOfAnnualTrainingHoursPerEmployee', num(wf.trainHrs), 'Average annual training hours per employee', { dp: 1, sect: 'B10' });
-  missing.push({ sect: 'B11', label: 'Convictions and fines for corruption and bribery', why: 'Champ records confirmed incidents, not convictions and fines: add them to tag B11' });
-  return W.page((o.name || 'Report') + ': sustainability report, Voluntary Standard (VS) Basic Module, ' + from + ' to ' + to, 'Sustainability report on the Voluntary Standard (VS) for SMEs, Basic Module',
-    { B1: 'B1 · Basis for preparation', B3: 'B3 · Energy and greenhouse gas emissions', B6: 'B6 · Water', B7: 'B7 · Resource use, circular economy and waste', B8: 'B8 · Workforce: general characteristics', B9: 'B9 · Workforce: health and safety', B10: 'B10 · Workforce: remuneration, collective bargaining and training', B11: 'B11 · Convictions and fines for corruption and bribery' }, 'VS-Basic');
+  const eth = e.ethics || {};
+  N('TotalNumberOfConvictionsForTheViolationOfAntiCorruptionAndAntiBriberyLaws', num(eth.convictions), 'Convictions for corruption or bribery', { sect: 'B11' });
+  if (num(eth.corruptFines) != null) { if (/^[A-Z]{3}$/.test(cur)) N('TotalAmountOfFinesForTheViolationOfAnticorruptionAndAntibriberyLaws', num(eth.corruptFines), 'Fines for corruption or bribery', { dp: 0, money: true, sect: 'B11' }); else missing.push({ sect: 'B11', label: 'Fines for corruption or bribery', why: 'no currency' }); }
+  else missing.push({ sect: 'B11', label: 'Fines for corruption or bribery', why: 'add the fines (0 if none) in Ethics' });
+  if (comp) comprehensive(W, { e, em, doc });
+  const mod = comp ? 'Basic and Comprehensive Modules' : 'Basic Module';
+  return W.page((o.name || 'Report') + ': sustainability report, Voluntary Standard (VS) ' + mod + ', ' + from + ' to ' + to, 'Sustainability report on the Voluntary Standard (VS) for SMEs, ' + mod,
+    Object.assign({ B1: 'B1 · Basis for preparation', B3: 'B3 · Energy and greenhouse gas emissions', B6: 'B6 · Water', B7: 'B7 · Resource use, circular economy and waste', B8: 'B8 · Workforce: general characteristics', B9: 'B9 · Workforce: health and safety', B10: 'B10 · Workforce: remuneration, collective bargaining and training', B11: 'B11 · Convictions and fines for corruption and bribery' },
+      comp ? { C1: 'C1 · Strategy: business model and sustainability initiatives', C2: 'C2 · Practices, policies and future initiatives', C3: 'C3 · GHG reduction targets and climate transition', C4: 'C4 · Climate risks', C5: 'C5 · Additional workforce characteristics', C6: 'C6 · Human rights policies and processes', C8: 'C8 · Revenues from certain sectors', C9: 'C9 · Gender diversity in the governance body' } : {}), comp ? 'VS-Comprehensive' : 'VS-Basic');
+}
+
+// ---------- the Comprehensive Module (C1 to C9): figures from the data, the descriptions from the written report
+function comprehensive(W, { e, em, doc }) {
+  const { o, N, T, E, B, Y, missing } = W, cl = e.climate || {}, cb = e.carbon || {}, wf = e.workforce || {}, bd = e.board || {}, eth = e.ethics || {}, rt = e.rights || {}, D = doc && doc.sections ? doc : null, r = r_;
+  // C1, C2
+  T('DescriptionOfSignificantGroupsOfProductsAndOrServicesOffered', o.about, 'Significant groups of products and services', 'C1');
+  T('DescriptionOfKeyElementsOfStrategyThatRelatesToOrAffectsSustainabilityIssues', part(D, 'strategy'), 'Key elements of the strategy that relate to sustainability', 'C1');
+  T('DescriptionOfPracticesPoliciesAndOrFutureInitiatives', part(D, 'policies') || part(D, 'env_initiatives'), 'Practices, policies and future initiatives', 'C2');
+  // C3: base year and target year, base-year and target-year emissions (Scope 1 and 2), the main actions, the transition plan
+  const by = String(cb.baseYear || '').match(/\d{4}/), ty = String(cl.tgtYear || '').match(/\d{4}/), pct = num(cl.tgtPct), bl = num(cb.baseT) ?? (em.baseLoc || null), bm = num(cb.baseTMkt);
+  Y('GreenhouseGasEmissionReductionTargetBaseYear', by && by[0], 'Base year', 'C3'); Y('GreenhouseGasEmissionReductionTargetYear', ty && ty[0], 'Target year', 'C3');
+  if (bl != null) { N('TotalGrossLocationBasedScope1AndScope2GHGEmissions', r(bl, 1), 'Base-year Scope 1 and 2 emissions (location-based)', { dp: 1, ctxId: 'base', sect: 'C3' }); if (pct != null) N('TotalGrossLocationBasedScope1AndScope2GHGEmissions', r(bl * (1 - pct / 100), 1), 'Target-year Scope 1 and 2 emissions (location-based): ' + pct + '% below the base year', { dp: 1, ctxId: 'tgt', sect: 'C3' }); }
+  else missing.push({ sect: 'C3', label: 'Base-year emissions', why: 'add the base-year emissions in Carbon' });
+  if (bm != null) { N('TotalGrossMarketBasedScope1AndScope2GHGEmissions', r(bm, 1), 'Base-year Scope 1 and 2 emissions (market-based)', { dp: 1, ctxId: 'base', sect: 'C3' }); if (pct != null) N('TotalGrossMarketBasedScope1AndScope2GHGEmissions', r(bm * (1 - pct / 100), 1), 'Target-year Scope 1 and 2 emissions (market-based)', { dp: 1, ctxId: 'tgt', sect: 'C3' }); }
+  if (pct == null) missing.push({ sect: 'C3', label: 'Emissions reduction target', why: 'add the target in Climate' });
+  T('DisclosureOfListOfMainActionsTheEntitySeeksInOrderToAchieveItsTargets', part(D, 'transition_actions') || part(D, 'roadmap'), 'Main actions to achieve the targets', 'C3');
+  const tp = String(cl.transition || '').trim();
+  if (/^(yes|partly|no)$/i.test(tp)) E('StatusOfImplementationOfATransitionPlanInRelationToClimateChangeMitigation', /^yes$/i.test(tp) ? 'ATransitionPlanHasAlreadyBeenAdoptedMember' : /^partly$/i.test(tp) ? 'AdoptionOfATransitionPlanIsPlannedInTheFutureMember' : 'ATransitionPlanIsNotInPlaceAndItIsNotPlannedToBeAdoptedMember', 'Transition plan', /^yes$/i.test(tp) ? 'Adopted' : /^partly$/i.test(tp) ? 'Adoption planned' : 'Not in place and not planned', 'C3');
+  if (/^(yes|partly)$/i.test(tp)) T('DescriptionOfATransitionPlanForClimateChangeMitigationIncludingAnExplanationOfHowItIsContributingToReduceGhgEmissions', part(D, 'transition_plan'), 'The transition plan and how it reduces emissions', 'C3');
+  // C4
+  T('DescriptionOfClimateRelatedHazardsAndClimateRelatedTransitionEvents', list(cl.risks).join('\n'), 'Climate-related hazards and transition events', 'C4');
+  T('PotentialAdverseEffectsOfClimateRisksThatMayAffectItsFinancialPerformanceOrBusinessOperationsInTheShortMediumOrLongTermIndicatingWhetherItAssessesTheRisksToBeHighMediumOrLow', part(D, 'climate_risks'), 'Potential effects of climate risks (high, medium or low)', 'C4');
+  // C5: turnover and the female-to-male ratio in management
+  const emp = num(o.employees) ?? num(wf.fte), lv = num(wf.leavers);
+  if (lv != null && emp) N('EmployeeTurnoverRate', r((lv / emp) * 100, 1), 'Employee turnover rate (leavers ÷ employees)', { dp: 1, pct: true, sect: 'C5' }); else missing.push({ sect: 'C5', label: 'Employee turnover rate', why: 'add leavers and employees' });
+  const mg = num(wf.mgmt), wm = num(wf.womenMgmt);
+  if (mg != null && wm != null && mg >= wm) { if (mg - wm > 0) N('FemaleToMaleRatioAtManagementLevelForTheReportingPeriod', r(wm / (mg - wm), 2), 'Female-to-male ratio in management', { dp: 2, sect: 'C5' }); else B('OnlyFemaleMembersInManagement', true, 'Management is all women', 'C5'); }
+  else missing.push({ sect: 'C5', label: 'Female-to-male ratio in management', why: 'add people in management and women in management' });
+  // C6
+  const yn = (v) => (/^yes$/i.test(String(v || '').trim()) ? true : /^no$/i.test(String(v || '').trim()) ? false : null);
+  B('UndertakingHasACodeOfConductOrHumanRightsPolicyForItsOwnWorkforce', yn(eth.code) === true || yn(rt.hrPolicy) === true ? true : yn(eth.code) === false && yn(rt.hrPolicy) === false ? false : null, 'Code of conduct or human rights policy for its own workforce', 'C6');
+  B('UndertakingHasAComplaintHandlingMechanismForItsOwnWorkforce', yn(rt.sWhistle) ?? yn(eth.gWhistle), 'Complaint handling mechanism for its own workforce', 'C6');
+  missing.push({ sect: 'C8', label: 'Revenues from fossil fuels, chemicals, tobacco and controversial weapons', why: 'Champ does not hold revenue by sector yet' });
+  // C9: women ÷ men on the board
+  const bs = num(bd.boardSize), bw = num(bd.boardWomen);
+  if (bs != null && bw != null && bs >= bw) { if (bs - bw > 0) N('GenderDiversityRatioInGovernanceBody', r(bw / (bs - bw), 2), 'Gender diversity ratio on the board (women ÷ men)', { dp: 2, sect: 'C9' }); else B('OnlyFemaleMembersInGovernanceBody', true, 'The board is all women', 'C9'); }
+  else missing.push({ sect: 'C9', label: 'Gender diversity ratio on the board', why: 'add board size and women on the board' });
 }
 
 // ---------- 🌍 IFRS S2 (climate), on the IFRS Sustainability Disclosure Taxonomy 2024 (the ISSB's taxonomy, from the IFRS Foundation)
