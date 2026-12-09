@@ -454,8 +454,8 @@ async function handle(req, context) {
       // 📚 benchmarking: a report against the best published reports, and the library (kept by GKH's super user)
       case 'esgBench': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
         const doc = (await E.lastDoc(e.id, 'report')) || (await E.lastDoc(e.id, 'statement')); return out(200, { bench: await E.benchOf(e, doc) }); }
-      case 'esgXbrl': { const E = await import('../lib/esg.mjs'), X = await import('../lib/xbrl.mjs'), C = await import('../lib/countries.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);   // 🏷 the report as Inline XBRL (VS Basic Module)
-        const r = X.build({ e, calc: E.compute(e), countries: C.COUNTRIES, at: new Date().toISOString() }); return r.error ? bad(r.error, 400) : out(200, r); }
+      case 'esgXbrl': { const E = await import('../lib/esg.mjs'), X = await import('../lib/xbrl.mjs'), C = await import('../lib/countries.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);   // 🏷 the report as Inline XBRL: VS Basic Module, or IFRS S2 (std: 's2')
+        const doc = body.std === 's2' ? await E.lastDoc(e.id, 'report').catch(() => null) : null, r = (body.std === 's2' ? X.buildS2 : X.build)({ e, calc: E.compute(e), countries: C.COUNTRIES, doc, at: new Date().toISOString() }); return r.error ? bad(r.error, 400) : out(200, r); }
       case 'esgNesy': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);   // 🧮 the formula for the report as it stands
         const doc = body.kind === 'statement' ? await E.lastDoc(e.id, 'statement') : (await E.lastDoc(e.id, 'report')) || (await E.lastDoc(e.id, 'statement')); return out(200, { nesy: await E.nesyOf(e, doc) }); }
       case 'esgBenchAll': { const E = await import('../lib/esg.mjs'); return out(200, { reports: await E.benchAll() }); }
