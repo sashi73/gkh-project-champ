@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>GKH Project Champ · Console</title>
+<link rel="icon" href="../assets/gkh-champ-favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/gkh-champ-icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GKH Project Champ">
+<meta property="og:title" content="GKH Project Champ · Console">
+<meta property="og:description" content="Sign in to GKH Project Champ: AI-powered project, program and portfolio management by Global Knowledge House.">
+<meta property="og:image" content="https://gkhpmo.com/assets/gkh-champ-share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="champ.css?v=184">
+<link rel="stylesheet" href="champ-mobile.css?v=4">
+<link rel="stylesheet" href="../assets/champ-phone.css?v=18">
+<script src="../assets/champ-phone.js?v=16"></script>
+<link rel="stylesheet" href="../assets/champ-scripts.css?v=1">
+<link rel="stylesheet" href="../assets/champ-theme.css?v=13">
+<script src="../assets/champ-theme.js?v=10"></script>
+<script src="../assets/champ-i18n.js?v=7" defer></script>
+<link rel="stylesheet" href="admin.css?v=115">
+</head>
+<body class="champ-console">
+
+<!-- ============ LOGIN ============ -->
+<section class="login" id="login" hidden>
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <img src="../assets/gkh-globe.webp" alt="Global Knowledge House" class="login-logo gkh-globe" width="112" height="112">
+    <h1>Project Champ</h1>
+    <p class="gkh-tag">GKH · AI-Powered Project Management</p>
+    <label>Username<input name="username" autocomplete="username" required autofocus></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <label id="loginProj" hidden>Project code <small class="muted">(sub-contractors: the code you were given)</small><input name="project" autocomplete="off" placeholder="e.g. J261103-000002"></label>
+    <p class="login-msg" id="loginMsg" role="alert"></p>
+    <button class="btn btn-gold btn-block" type="submit">Sign in</button>
+    <div id="gsiBox" class="gsi-box" hidden><div class="gsi-or"><span>or</span></div><div id="gsiBtn"></div><p class="muted gsi-note">Signing in with Google gives view-only access until an administrator upgrades it.</p></div>
+    <a class="back" href="../index.html">← Back to Project Champ</a>
+  </form>
+</section>
+
+<!-- ============ APP ============ -->
+<div class="app" id="app" hidden>
+  <aside class="side" id="side">
+    <div class="side-top"><a class="side-brand" href="#portfolio"><img src="../assets/gkh-globe.webp" alt="" class="gkh-globe" width="46" height="46"><span>Project Champ<small>by GKH</small></span></a><button class="side-close" id="sideClose" type="button" aria-label="Close menu">✕</button></div>
+    <button class="side-fold" id="sideFold" type="button" aria-label="Hide the menu" title="Hide the menu (or swipe left). Press [ to switch.">‹</button>
+    <nav class="side-nav" aria-label="Console">
+      <a href="#" data-today class="side-today"><i>🎯</i>Today</a>
+      <a href="#pgm" data-nav="pgm" data-pgmv class="side-ceo" hidden><i>🗺</i>Program view</a>
+      <a href="#pmo" data-nav="pmo" data-pmo class="side-ceo" hidden><i>🧭</i>PMO view</a>
+      <a href="#ceo" data-nav="ceo" data-ceo class="side-ceo"><i>👔</i>CEO view</a>
+      <a href="#cso" data-nav="cso" class="side-ceo"><i>🌱</i>CSO view</a>
+      <a href="#finance" data-nav="finance" data-fin class="side-ceo"><i>💵</i>Finance</a>
+      <a href="#vault" data-nav="vault" data-vault class="side-ceo"><i>🔒</i>Finance vault</a>
+      <a href="#archive" data-nav="archive" data-archive class="side-ceo" hidden><i>🗄</i>Archived projects</a>
+      <p class="side-h">Portfolio</p>
+      <a href="#programs" data-nav="programs"><i>🗂</i>Programs</a>
+      <a href="#deps" data-nav="deps"><i>🔗</i>Dependency board</a>
+      <a href="#raid" data-nav="raid"><i>🧩</i>RAID log</a>
+      <a href="#portfolio/summary" data-nav="psummary"><i>📊</i>Summary</a>
+      <a href="#portfolio/board" data-nav="pboard"><i>▦</i>Pipeline board</a>
+      <p class="side-h">Projects</p>
+      <a href="#projects" data-nav="projects"><i>📅</i>All projects</a>
+      <a href="#projects/new" data-nav="projnew"><i>＋</i>New project</a>
+      <p class="side-h">ESG &amp; Sustainability</p>
+      <a href="#esg" data-nav="esg"><i>🌿</i>ESG &amp; Sustainability</a>
+      <a href="#svault" data-nav="svault"><i>🗄</i>Sustainability vault</a>
+      <a href="#esgq/templates" data-nav="esgq"><i><img class="nav-face" src="../assets/team/sashi-navy.webp?v=1" alt="" width="20" height="20"></i>ESG query &amp; reports</a>
+      <a href="#learning" data-nav="learning" data-owner><i>🧠</i>Champ's learning</a>
+      <p class="side-h">People</p>
+      <a href="#people" data-nav="people"><i>👥</i>People</a>
+      <a href="#people/calendar" data-nav="peoplecal"><i>📅</i>Team calendar</a>
+      <a href="#people/workload" data-nav="peoplework"><i>📊</i>Workload</a>
+      <a href="#me" data-nav="me"><i>🙋</i>My profile</a>
+      <p class="side-h">Customers</p>
+      <a href="#enquiries" data-nav="enquiries"><i>📨</i>Enquiries</a>
+      <a href="#visitors" data-nav="visitors"><i>👋</i>Visitors &amp; leads</a>
+      <p class="side-h">Reports</p>
+      <a href="#sql/ask" data-nav="ask"><i>✨</i>Ask AI &amp; reports</a>
+      <p class="side-h">Admin</p>
+      <a href="#users" data-nav="users"><i>🔐</i>Users &amp; access</a>
+      <a href="#knowledge" data-nav="knowledge" data-owner><i>📚</i>Knowledge base</a>
+      <a href="#activity" data-nav="activity" data-owner><i>🕘</i>Activity log</a>
+      <a href="#data" data-nav="data" data-owner><i>🗄</i>Data &amp; backups</a>
+      <a href="#builds" data-nav="builds" data-owner><i>🏷</i>Builds</a>
+      <p class="side-h">Help</p>
+      <a href="#help" data-nav="help"><i>❓</i>Help</a>
+      <p class="side-h" data-envnav hidden>Environments</p>
+      <a href="#envs" data-nav="envs" data-envnav hidden><i>🏢</i>Environments</a>
+    </nav>
+    <div class="side-foot">
+      <span class="who-box"><button class="who link" id="who" type="button"></button><small class="who-role" id="whoRole"></small></span>
+      <small class="ver" title="Project Champ version">PC 1.0</small>
+      <button class="link" id="logout" type="button">Sign out</button>
+    </div>
+  </aside>
+  <div class="backdrop" id="backdrop"></div>
+  <div class="main">
+    <div class="gkh-bar" role="banner"><img src="../assets/gkh-globe.webp" alt="" class="gkh-globe" width="40" height="40"><b>GKH Project Champ</b><span>AI-Powered Project Management</span><small>Powered by Global Knowledge House</small></div>
+    <header class="top">
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Menu">☰</button>
+      <h1 id="title">Portfolio</h1>
+      <form class="top-search" id="topSearch" role="search" hidden><input id="q" placeholder="Search name, phone, suburb or job number…" aria-label="Search jobs"></form>
+    </header>
+    <main class="view" id="view" tabindex="-1"></main>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="modal" hidden><div class="modal-card" role="dialog" aria-modal="true"><div id="modalBody"></div></div></div>
+
+<script src="admin.js?v=150"></script>
+<script src="admin-acct.js?v=109"></script>
+<script src="admin-sql.js?v=124"></script>
+<script src="admin-studio.js?v=13"></script>
+<script src="admin-magazine.js?v=24"></script>
+<script src="admin-magstyle.js?v=2"></script>
+<script src="admin-plan.js?v=272"></script>
+<script src="admin-lessons.js?v=10"></script>
+<script src="admin-pesg.js?v=7"></script>
+<script src="admin-raid.js?v=9"></script>
+<script src="admin-champ.js?v=17"></script>
+<script src="admin-programs.js?v=13"></script>
+<script src="admin-ceo.js?v=15"></script>
+<script src="admin-pmo.js?v=7"></script>
+<script src="admin-finance.js?v=24"></script>
+<script src="admin-vault.js?v=3"></script>
+<script src="admin-archive.js?v=2"></script>
+<script src="admin-inv.js?v=109"></script>
+<script src="admin-board.js?v=110"></script>
+<script src="admin-cust.js?v=109"></script>
+<script src="admin-subs.js?v=109"></script>
+<script src="admin-swms.js?v=109"></script>
+<script src="admin-report.js?v=112"></script>
+<script src="admin-people.js?v=115"></script>
+<script src="admin-users.js?v=134"></script>
+<script src="admin-learn.js?v=9"></script>
+<script src="../assets/champ-voice.js?v=1"></script>
+<script src="../assets/champ-pw-eye.js?v=1"></script>
+<script src="../assets/champ-mic-check.js?v=3"></script>
+<script src="admin-help.js?v=11"></script>
+<script src="admin-tree.js?v=2"></script>
+<script src="admin-treeview.js?v=6"></script>
+<script src="admin-esg.js?v=85"></script>
+<script src="admin-esgnotes.js?v=8"></script>
+<script src="admin-esgctl.js?v=11"></script>
+<script src="admin-esgai.js?v=3"></script>
+<script src="admin-esgask.js?v=4"></script>
+<script src="admin-svault.js?v=18"></script>
+<script src="admin-suppliers.js?v=6"></script>
+<script type="module" src="../assets/note-tags.js?v=2"></script>
+<script src="admin-today.js?v=10"></script>
+<script src="champ-fit.js?v=8"></script>
+<script src="champ-guide.js?v=53"></script>
+<script src="admin-bumi.js?v=11"></script>
+<script src="champ-mobile.js?v=1"></script>
+<script src="champ-phone-app.js?v=6"></script>
+<script src="admin-payroll.js?v=109"></script>
+<script src="admin-leave.js?v=109"></script>
+</body>
+</html>
