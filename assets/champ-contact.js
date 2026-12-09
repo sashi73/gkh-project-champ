@@ -5,6 +5,7 @@
   var f = document.getElementById('enqForm'), done = document.getElementById('enqDone');
   if (!f) return;
   var err = f.querySelector('.c-enq-err'), btn = f.querySelector('button[type=submit]');
+  if (btn && btn.hasAttribute('data-wait')) { btn.disabled = false; btn.removeAttribute('data-wait'); }   // the form only sends once this script is ready, never by a plain page post
   var EMAIL = /^[^\s@<>()",;:]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
   function phoneOk(s) { var t = String(s || '').replace(/[^\d+]/g, ''); if (!t) return ''; if (t.indexOf('00') === 0) t = '+' + t.slice(2); if (t[0] !== '+') return null; var n = t.length - 1; return n >= 8 && n <= 15 ? t : null; }
   function fail(m) { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }

@@ -171,7 +171,7 @@ This follows the WBCSD *Guidance on Avoided Emissions* (2023) and the GHG Protoc
 The **Pricing & CBAM** tab has three sub-tabs.
 
 - **Border adjustments (CBAM)**: lines for EU and UK CBAM goods (tonnes, specific embedded emissions, CBAM benchmark, carbon price paid at origin; default or actual data).
-  - EU estimate = (embedded − tonnes × benchmark × the free allocation still given) × (certificate price − price paid at origin).
+  - EU estimate = (embedded − tonnes × benchmark × the free allocation still given) × certificate price − embedded × price paid at origin (never below zero). The free allocation and the carbon price already paid are two separate deductions (Regulation (EU) 2023/956 Art 9).
   - The EU CBAM factor runs 2.5% (2026), 5%, 10%, 22.5%, 48.5% (2030), 61%, 73.5%, 86%, 100% (2034), from Directive 2003/87/EC Art 10a(1a).
   - UK estimate = embodied direct emissions × UK CBAM rate.
   - Prices are the user's own assumptions.

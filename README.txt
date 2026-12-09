@@ -2,6 +2,8 @@ Modern Building Solutions - website + Mr. Fixit (runs on your computer)
 =======================================================================
 
 YOUR KEYS LIVE IN ONE FILE: .env
+- First time only: make a copy of .env.example in this folder and name the copy .env
+  (Windows: copy .env.example .env   Mac: cp .env.example .env). Never add .env to Git.
 - It is in this folder. Open it with Notepad (Windows) or TextEdit (Mac).
 - Fill in the values after the = signs. No quotes, no spaces.
 - The website never sees these keys. Only the local server reads them.

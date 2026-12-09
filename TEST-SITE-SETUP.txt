@@ -160,7 +160,8 @@ In your browser, open (TEST address, then your NEW webhook secret from the priva
 
 It says "Telegram bot connected", and TestFixIT messages you "MBS job tracker is connected".
 Never open the live address with the test secret, or the test address with the live secret.
-Then delete the private note with the secret.
+Then delete the private note with the secret, and remove this address from your browser history
+(the secret is in it): Ctrl+H (Windows) or Cmd+Y (Mac), find fixittest.netlify.app, delete it. Or use a private window.
 
 
 STEP 7 - Check everything
