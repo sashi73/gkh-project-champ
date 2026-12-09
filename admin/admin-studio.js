@@ -416,9 +416,9 @@
       Dd.paras.forEach(function (t) { var L = doc.splitTextToSize(clean(t), PW - ML - MR); doc.text(L, ML, yy, { align: 'justify', maxWidth: PW - ML - MR, lineHeightFactor: 1.35 }); yy += L.length * 4.3 + 4; });
       yy += 4; fnt('l', 21); col(ink); var TL = doc.splitTextToSize(clean(Dd.thanks), PW - ML - MR - 20); doc.text(TL, ML, yy + 6, { lineHeightFactor: 1.15 }); yy += TL.length * 9 + 10;
       var top = Math.max(yy + 6, 196); fill(ink); doc.roundedRect(-8, top, PW + 16, PH - top + 10, 16, 16, 'F');
-      fnt('b', 12); col([255, 255, 255]); doc.text('CONTACT', ML, top + 24); fnt('b', 8.6); doc.text(clean(Dd.contact.org), ML, top + 36); fnt('r', 8.6);
+      fnt('b', 12); col([255, 255, 255]); doc.text(String(Dd.contactLabel || 'Contact').toUpperCase(), ML, top + 24); fnt('b', 8.6); doc.text(clean(Dd.contact.org), ML, top + 36); fnt('r', 8.6);
       (Dd.contact.left || []).forEach(function (t, i) { doc.text(clean(t), ML, top + 41.5 + i * 5); }); (Dd.contact.right || []).forEach(function (t, i) { doc.text(clean(t), PW / 2 + 6, top + 36 + i * 5); });
-      fnt('r', 7); col(mix(light, [255, 255, 255], 0.3)); doc.text('Designed and developed by Global Knowledge House', ML, PH - 12); }
+      fnt('r', 7); col(mix(light, [255, 255, 255], 0.3)); doc.text(String(Dd.credit || 'Designed and developed by Global Knowledge House'), ML, PH - 12); }
     if (CL && CL.back && CL.back.url) { newPage(false); kinds[pageNo()] = 'cover'; doc.addImage(CL.back.url, 'JPEG', 0, 0, PW, PH); }
     // last pass: pages a long table added get the slim band; every page but the cover and dividers gets the footer
     var total = doc.getNumberOfPages(), cur = null;
@@ -535,9 +535,9 @@
         kids.push(P(T(dd.title, { size: 56, color: ink }), { spacing: { after: 160 } }));
         dd.paras.forEach(function (t) { kids.push(P(T(t, { size: 17 }), { alignment: X.AlignmentType.JUSTIFIED, spacing: { after: 140 } })); });
         kids.push(P(T(dd.thanks, { size: 38, color: ink }), { spacing: { before: 240, after: 360 } }));
-        kids.push(box([P(T('CONTACT', { bold: true, size: 24, color: 'FFFFFF' }), { spacing: { after: 120 } }), P(T(dd.contact.org, { bold: true, size: 17, color: 'FFFFFF' }))]
+        kids.push(box([P(T(String(dd.contactLabel || 'Contact').toUpperCase(), { bold: true, size: 24, color: 'FFFFFF' }), { spacing: { after: 120 } }), P(T(dd.contact.org, { bold: true, size: 17, color: 'FFFFFF' }))]
           .concat((dd.contact.left || []).concat(dd.contact.right || []).map(function (t) { return P(T(t, { size: 17, color: 'FFFFFF' })); }))
-          .concat([P(T('Designed and developed by Global Knowledge House', { size: 13, color: 'DDDDDD' }), { spacing: { before: 200 } })]), [parseInt(ink.slice(0, 2), 16), parseInt(ink.slice(2, 4), 16), parseInt(ink.slice(4, 6), 16)], { pad: 300 })); }
+          .concat([P(T(dd.credit || 'Designed and developed by Global Knowledge House', { size: 13, color: 'DDDDDD' }), { spacing: { before: 200 } })]), [parseInt(ink.slice(0, 2), 16), parseInt(ink.slice(2, 4), 16), parseInt(ink.slice(4, 6), 16)], { pad: 300 })); }
       if (CL && CL.back && CL.back.url) { kids.push(new XP({ children: [new X.PageBreak()] })); kids.push(P(img({ url: CL.back.url, w: CL.back.w, h: CL.back.h }, 640, 'jpg'), { alignment: X.AlignmentType.CENTER })); }
       var doc = new X.Document({ creator: 'GKH Project Champ', title: D.title, description: D.subtitle || '',
         styles: { default: { document: { run: { font: FN, size: 18 } } } },
@@ -558,6 +558,8 @@
     ['title', 'subtitle', 'kicker', 'short', 'footer', 'coverNote', 'brand'].forEach(function (k) { if (k !== 'brand') f(D, k); });
     D.words = D.words || JSON.parse(JSON.stringify(WORDS)); Object.keys(D.words).forEach(function (k) { f(D.words, k); });
     (D.headRight || []).forEach(function (t, i) { f(D.headRight, i); }); (D.meta || []).forEach(function (m) { f(m, 0); f(m, 1); }); (D.stats || []).forEach(function (x) { f(x, 'l'); f(x, 'v'); });
+    var CLd = D.closing && D.closing.disclaimer;   // ⚖ the disclaimer page: its title, paragraphs, thanks and labels (names, addresses and phone numbers stay as they are)
+    if (CLd) { CLd.contactLabel = CLd.contactLabel || 'Contact'; CLd.credit = CLd.credit || 'Designed and developed by Global Knowledge House'; ['title', 'thanks', 'contactLabel', 'credit'].forEach(function (k) { f(CLd, k); }); (CLd.paras || []).forEach(function (t, i) { f(CLd.paras, i); }); }
     (D.chapters || []).forEach(function (ch) {
       ['title', 'kicker', 'lead', 'blurb', 'part'].forEach(function (k) { f(ch, k); }); (ch.list || []).forEach(function (x) { f(x, 1); });
       (ch.blocks || []).forEach(function (b) {
@@ -590,7 +592,7 @@
     if (EN_FIXED.test(k) || (I.term && I.term(k, lang))) return true;
     return !LATIN[lang] && latinOnly(k) && /\b[a-z]{3,}\b/.test(k); }   // a lowercase English word in a cell of a non-Latin document
   // every lowercase English word still in the document (names and acronyms are capitalised and stay), for the final check
-  function englishLeft(D) { var out = {}; if (LATIN[D.lang] || D.lang === 'en') return []; visit({ title: D.title, subtitle: D.subtitle, stats: D.stats, chapters: D.chapters, words: {} }, function (t) { (String(t).match(/(?:^|[^\p{L}])([a-z]{3,}(?:[\s-][a-z]{2,})*)/gu) || []).forEach(function (w) { w = w.replace(/^[^\p{L}]+/u, ''); if (!/^(?:http|www|com|org|pdf)/.test(w)) out[w] = 1; }); }, true); return Object.keys(out); }
+  function englishLeft(D) { var out = {}; if (LATIN[D.lang] || D.lang === 'en') return []; visit({ title: D.title, subtitle: D.subtitle, stats: D.stats, chapters: D.chapters, closing: D.closing, words: {} }, function (t) { (String(t).match(/(?:^|[^\p{L}])([a-z]{3,}(?:[\s-][a-z]{2,})*)/gu) || []).forEach(function (w) { w = w.replace(/^[^\p{L}]+/u, ''); if (!/^(?:http|www|com|org|pdf)/.test(w)) out[w] = 1; }); }, true); return Object.keys(out); }
   var TOCONF = /\[(to confirm|to be confirmed|tbc|to check)\s*:\s*([^\]]+)\]/gi;
   function translate(D) {
     use(D);
@@ -698,8 +700,8 @@
         '<h2 style="font-weight:300;font-size:30pt;margin:0 0 4mm;color:' + esc(d.ink) + '">' + esc(d.title) + '</h2>' + d.paras.map(function (t) { return '<p style="font-size:8.6pt;line-height:1.5;text-align:justify;margin:0 0 3.5mm">' + esc(t) + '</p>'; }).join('') +
         '<p style="font-weight:300;font-size:21pt;line-height:1.2;margin:8mm 20mm 0 0;color:' + esc(d.ink) + '">' + esc(d.thanks) + '</p>' +
         '<div style="position:absolute;left:-4mm;right:-4mm;bottom:-6mm;height:88mm;background:' + esc(d.ink) + ';border-radius:16mm 16mm 0 0;color:#fff;padding:12mm 21mm 0;box-sizing:border-box">' +
-        '<b style="font-size:12pt;letter-spacing:.04em">CONTACT</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:6mm;font-size:8.6pt;line-height:1.55"><div><b>' + esc(d.contact.org) + '</b><br>' + (d.contact.left || []).map(esc).join('<br>') + '</div><div>' + (d.contact.right || []).map(esc).join('<br>') + '</div></div>' +
-        '<small style="position:absolute;left:21mm;bottom:14mm;font-size:7pt;opacity:.75">Designed and developed by Global Knowledge House</small></div></section>'; }
+        '<b style="font-size:12pt;letter-spacing:.04em">' + esc(String(d.contactLabel || 'Contact').toUpperCase()) + '</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:6mm;font-size:8.6pt;line-height:1.55"><div><b>' + esc(d.contact.org) + '</b><br>' + (d.contact.left || []).map(esc).join('<br>') + '</div><div>' + (d.contact.right || []).map(esc).join('<br>') + '</div></div>' +
+        '<small style="position:absolute;left:21mm;bottom:14mm;font-size:7pt;opacity:.75">' + esc(d.credit || 'Designed and developed by Global Knowledge House') + '</small></div></section>'; }
     if (CL.back && CL.back.url) o += '<section class="pg cl-back" style="width:210mm;height:297mm;overflow:hidden;page-break-after:auto"><img src="' + CL.back.url + '" alt="Back cover" style="display:block;width:100%;height:100%;object-fit:cover"></section>';
     return o;
   }
