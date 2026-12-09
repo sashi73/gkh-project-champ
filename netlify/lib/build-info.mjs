@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 428,
+  "build": 429,
   "commit": "",
-  "branch": "data-menu",
+  "branch": "fix/coderabbit-site",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-11-30 15:38",
+  "builtAt": "2026-12-10 09:59",
   "site": ""
 };

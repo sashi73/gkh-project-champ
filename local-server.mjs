@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// The local website runs on Node 20.6+. Netlify itself needs Node 22.12+ for its storage library (see package.json).
 const [maj, min] = process.versions.node.split('.').map(Number);
 if (maj < 20 || (maj === 20 && min < 6)) {
   console.error(`\nNode.js ${process.versions.node} is too old. Please install Node 20.6 or newer from https://nodejs.org\n`);
@@ -181,7 +182,7 @@ function overLimit(name, ip) {
 }
 setInterval(() => {                                  // forget old visitors
   const now = Date.now();
-  for (const [k, list] of hits) if (!list.some((t) => now - t < 3600000)) hits.delete(k);
+  for (const [k, list] of hits) { const win = (LIMITS[k.split('|')[0]] || [0, 3600000])[1]; if (!list.some((t) => now - t < win)) hits.delete(k); }
 }, 600000).unref();
 
 createServer(async (req, res) => {
@@ -223,14 +224,16 @@ createServer(async (req, res) => {
       return;
     }
 
-    // Never serve secrets or server code
-    if (/^\/(\.env|\.git|netlify\/|tools\/|leads\/|data\/|database\/|deploy\/|local-server|package\.json|start-|check-setup|netlify\.toml|README|TELEGRAM-BOT-SETUP)/i.test(url.pathname)) { return notFound(res); }
-
-    // Static files
-    let path = decodeURIComponent(url.pathname);
+    // Static files: decode and normalise first, so %2e or ../ tricks are checked as the real path
+    let path;
+    try { path = decodeURIComponent(url.pathname); } catch { res.writeHead(400).end('Bad request'); return; }
+    if (path.includes('\0')) { res.writeHead(400).end('Bad request'); return; }
     if (path.endsWith('/')) path += 'index.html';
     const file = normalize(join(ROOT, path));
     if (!file.startsWith(ROOT + sep)) { res.writeHead(403).end('Forbidden'); return; }
+    // Never serve secrets or server code (checked on the decoded path, relative to the site folder)
+    const rel = '/' + file.slice(ROOT.length + 1).split(sep).join('/');
+    if (/^\/(\.env|\.git|netlify\/|tools\/|leads\/|data\/|database\/|deploy\/|local-server|package(-lock)?\.json|start-|check-setup|netlify\.toml|README|TELEGRAM-BOT-SETUP)/i.test(rel) || /\/\.(env|git)/i.test(rel)) { return notFound(res); }
     const data = await readFile(file);
     res.writeHead(200, { 'Content-Type': TYPES[extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);

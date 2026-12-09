@@ -5,7 +5,7 @@
   "description": "GKH Project Champ: AI-powered project, program and portfolio management (from the MBS console)",
   "type": "module",
   "engines": {
-    "node": ">=20.6"
+    "node": ">=22.12"
   },
   "scripts": {
     "start": "node --env-file=.env local-server.mjs",

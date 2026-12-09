@@ -68,7 +68,7 @@
     <p class="lead muted rv" style="font-size:17px">Fill in the form and the GKH team will get back to you within one business day, by email or phone, whichever you prefer.</p>
     <ul class="c-enq-list rv"><li>📅 A 30-minute demo on your own project</li><li>🚀 Pilot set-up and onboarding</li><li>🎓 Training and PMO advisory</li><li>🤝 Partnerships across Asia, the Middle East and Africa</li></ul>
   </div>
-  <form class="c-enq-form rv" id="enqForm" novalidate>
+  <form class="c-enq-form rv" id="enqForm" method="post" novalidate>
     <div class="c-enq-2"><label>First name<input name="first" autocomplete="given-name" maxlength="40" required></label><label>Last name<input name="last" autocomplete="family-name" maxlength="40" required></label></div>
     <div class="c-enq-2"><label>Email<input name="email" type="email" autocomplete="email" maxlength="120" required placeholder="you@company.com"></label><label>Phone (with country code)<input name="phone" type="tel" autocomplete="tel" maxlength="22" placeholder="+61 412 345 678" dir="ltr"></label></div>
     <div class="c-enq-2"><label>Organisation<input name="org" autocomplete="organization" maxlength="80"></label><label>Your role<input name="role" autocomplete="organization-title" maxlength="60" placeholder="e.g. PMO lead"></label></div>
@@ -82,7 +82,7 @@
     <label class="c-enq-tick"><input type="checkbox" name="consent" required> I agree to GKH collecting and using my details to respond to this enquiry.</label>
     <label class="c-enq-tick"><input type="checkbox" name="news"> Also send me occasional Project Champ news (optional; unsubscribe any time).</label>
     <p class="c-enq-err" role="alert" hidden></p>
-    <button class="btn btn-gold" type="submit"><span>Send enquiry</span></button>
+    <button class="btn btn-gold" type="submit" disabled data-wait><span>Send enquiry</span></button>
   </form>
   <div class="c-enq-done" id="enqDone" hidden><i>✅</i><h3>Thank you, <span data-first></span>!</h3><p>Your enquiry is with the GKH team (reference <b data-ref></b>). We’ll be in touch within one business day.</p><button type="button" class="btn btn-ghost btn-sm" id="enqAgain"><span>Send another</span></button></div>
 </div></section>
@@ -107,6 +107,6 @@
 <script src="assets/champ-voice.js?v=1" defer></script>
 <script src="assets/champ-mic-check.js?v=3" defer></script>
 <script src="assets/champ-chat.js?v=30" defer></script>
-<script src="assets/champ-contact.js?v=1" defer></script>
+<script src="assets/champ-contact.js?v=2" defer></script>
 </body>
 </html>

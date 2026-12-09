@@ -68,10 +68,10 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], mon = function (p) { return p ? MON[Number(p.slice(5)) - 1] + ' ' + p.slice(0, 4) : ''; };
   var nf = function (v, d) { return v == null ? '–' : Number(v).toLocaleString('en-MY', { maximumFractionDigits: d == null ? 1 : d }); };
-  function call(body) { body.t = t; return fetch('/.netlify/functions/supplier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong'); return j; }); }); }
-  function fail(m) { $('#hT').textContent = 'This form could not open'; $('#hS').textContent = ''; $('#main').innerHTML = '<div class="card"><p class="err">' + esc(m) + '</p><p>If you were sent this link by a customer, ask them to send a new one.</p></div>'; }
+  function call(body) { body.t = t; return fetch('/.netlify/functions/supplier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json().catch(function () { var e = new Error(r.status >= 500 || r.status === 429 ? 'The service is busy right now (' + r.status + '). Your link is still fine: please try again in a minute.' : 'Something went wrong (' + r.status + '). Please try again.'); e.busy = true; throw e; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong'); return j; }); }); }
+  function fail(m, busy) { $('#hT').textContent = 'This form could not open'; $('#hS').textContent = ''; $('#main').innerHTML = '<div class="card"><p class="err">' + esc(m) + '</p><p>' + (busy ? 'Reload this page in a minute to try again.' : 'If you were sent this link by a customer, ask them to send a new one.') + '</p></div>'; }
   if (!t) return fail('The link is missing its code. Open it from the email or message your customer sent.');
-  call({ action: 'get' }).then(draw, function (e) { fail(e.message); });
+  call({ action: 'get' }).then(draw, function (e) { fail(e.message, e.busy); });
 
   function input(q, v) {
     var id = 'q_' + q.id, unit = q.unit === 'money' ? (F.currency || 'in your currency') : q.unit;

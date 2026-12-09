@@ -525,10 +525,11 @@ export function schemeScreen(e, em) {
 export function pricing(e, em) {
   const p = e.pricing || {}, eua = p.euaPrice, uk = p.ukRate;
   const yr0 = Number(String((e.org || {}).year || '').match(/\d{4}/) || 0) || new Date().getFullYear(), fac = yr0 >= 2034 ? 100 : CBAM_FACTOR[yr0] || (yr0 < 2026 ? 0 : 100);
-  // EU: certificates = embedded − the free allocation adjustment (benchmark × the free allocation still given); UK: tax on embedded direct emissions; both less any carbon price paid at origin
+  // EU: certificates = embedded − the free allocation adjustment (benchmark × the free allocation still given); UK: tax on embedded direct emissions;
+  // both less the carbon price paid at origin, deducted on the emissions it was paid on, separately from the free allocation (Reg 2023/956 Art 9)
   const cb = (p.cbam || []).map((x) => { const emb = x.tonnes != null && x.see != null ? x.tonnes * x.see : null, rate = x.market === 'UK' ? uk : eua;
     const adj = x.market === 'EU' && emb != null && x.bench != null ? Math.min(emb, x.tonnes * x.bench * (1 - fac / 100)) : 0, liable = emb == null ? null : emb - adj;
-    const cost = liable != null && rate != null ? liable * Math.max(0, rate - (x.paid || 0)) : null; return { ...x, emb: r2(emb, 1), adj: r2(adj, 1), liable: r2(liable, 1), rate, cost: r2(cost, 0), cur: x.market === 'UK' ? 'GBP' : 'EUR' }; });
+    const cost = liable != null && rate != null ? Math.max(0, liable * rate - emb * (x.paid || 0)) : null; return { ...x, emb: r2(emb, 1), adj: r2(adj, 1), liable: r2(liable, 1), rate, cost: r2(cost, 0), cur: x.market === 'UK' ? 'GBP' : 'EUR' }; });
   const sum = (L, k, f) => r2(L.filter(f || (() => true)).reduce((a, x) => a + (x[k] || 0), 0), 0);
   // one line per scheme and facility (the last entered wins), and credits only up to what the scheme allows (Singapore: 5% of taxable emissions)
   const seen = new Map(); (p.exp || []).forEach((x) => seen.set((x.scheme || '') + '|' + String(x.site || '').trim().toLowerCase(), x));

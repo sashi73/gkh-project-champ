@@ -87,7 +87,7 @@
   if (!t) return fail('The link is missing its code. Open it from the message your consultant sent.');
   call({ action: 'get' }).then(function (d) { F = d; start(); }, function (e) { fail(e.message); });
   // someone else may have answered in the meantime: coming back to the page shows the latest answers (unless this person is mid-change)
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && F && mode === 'form' && !busy && !Object.keys(pend.answers).length && !Object.keys(pend.monthly).length) call({ action: 'get' }).then(function (d) { F = d; draw(); }).catch(function () {}); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && F && mode === 'form' && !busy && !Object.keys(pend.answers).length && !Object.keys(pend.monthly).length) call({ action: 'get' }).then(function (d) { if (mode !== 'form' || busy || Object.keys(pend.answers).length || Object.keys(pend.monthly).length || pend.achieve) return; F = d; draw(); }).catch(function () {}); });
 
   var parts = function () { var L = (F.sections || []).map(function (s) { return { id: s.id, title: s.title }; }); if (F.vault) L.push({ id: 'vault', title: 'Monthly figures' }); if (F.parts.indexOf('achieve') >= 0) L.push({ id: 'achieve', title: 'Achievements' }); if (F.parts.indexOf('docs') >= 0) L.push({ id: 'docs', title: 'Evidence files' }); return L; };
   var val = function (id) { return Object.prototype.hasOwnProperty.call(pend.answers, id) ? pend.answers[id] : F.answers[id] != null ? F.answers[id] : F.current[id]; };
@@ -121,7 +121,7 @@
     $('#main').className = ''; $('#bar').hidden = false;
     $('#main').innerHTML = '<nav aria-label="Parts of the form">' + P.map(function (p) { var d = F.done[p.id]; return '<button type="button" data-tab="' + p.id + '" aria-current="' + (p.id === tab) + '">' + esc(p.title) + '<span class="' + (d ? 'ok' : '') + '">' + (d ? '✓ sent' : count(p.id)) + '</span></button>'; }).join('') + '</nav><div id="pane">' +
       (F.status === 'returned' && F.returnMsg ? '<div class="note"><b>Your consultant reopened this form:</b> ' + esc(F.returnMsg) + '</div>' : '') + '<div id="overw"></div>' + pane() + '</div>';
-    document.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); flush().then(function () { return call({ action: 'get' }); }).then(function (d) { F = d; }, function () {}).then(function () { draw(); window.scrollTo(0, 0); }); }; });
+    document.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { var to = b.getAttribute('data-tab'); flush().then(function () { tab = to; return call({ action: 'get' }).then(function (d) { F = d; }, function () {}).then(function () { draw(); window.scrollTo(0, 0); }); }, function () {}); }; });   // a failed save keeps the person on this part
     bind(); prog();
   }
   var byLine = function (k) { var w = F.whoBy[k]; return w && w.n ? 'Last changed by ' + esc(w.n) + (w.d ? ' (' + esc(w.d) + ')' : '') + ', ' + ago(w.at) : ''; };
@@ -154,7 +154,7 @@
         (m.help ? '<tr id="mh_' + m.id.replace('.', '_') + '" hidden><td colspan="13" class="meta" style="white-space:normal">' + esc(m.help) + '</td></tr>' : ''); }).join('') + '</tbody></table></div>' + doneTick('vault') + '</div>';
   }
   function achPane() {
-    var L = (F.achieve || []).slice(); if (!L.length) L.push({ pillar: 'C', what: '', result: '' });
+    var L = (pend.achieve || F.achieve || []).slice(); if (!L.length) L.push({ pillar: 'C', what: '', result: '' });
     return '<div class="card"><h2>Achievements this year</h2><p class="lead">What your organisation did or achieved this year on climate, environment, people or governance, and the result. For example: "Installed rooftop solar at the roastery", "1.2 MWp, 14% of our electricity".</p><div id="achL">' +
       L.map(function (x, i) { return '<div class="ach"><select data-ach="pillar" data-i="' + i + '" aria-label="Area">' + F.pillars.map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === x.pillar ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select><input data-ach="what" data-i="' + i + '" placeholder="What you did" value="' + esc(x.what) + '" aria-label="What you did"><input data-ach="result" data-i="' + i + '" placeholder="The result" value="' + esc(x.result) + '" aria-label="The result"><button type="button" data-achdel="' + i + '" aria-label="Remove">✕</button></div>'; }).join('') +
       '</div><button type="button" id="achAdd">+ Add an achievement</button><div class="who">' + byLine('achieve') + '</div>' + doneTick('achieve') + '</div>';
@@ -171,30 +171,36 @@
     document.querySelectorAll('[data-mhelp]').forEach(function (b) { b.onclick = function () { var h = document.getElementById('mh_' + b.getAttribute('data-mhelp').replace('.', '_')); h.hidden = !h.hidden; }; });
     document.querySelectorAll('[data-f]').forEach(function (x) { x.oninput = x.onchange = function () { pend.answers[x.getAttribute('data-f')] = x.value.trim(); x.classList.add('chg'); later(); }; });
     document.querySelectorAll('[data-m]').forEach(function (x) { x.oninput = function () { pend.monthly[x.getAttribute('data-m')] = x.value.trim(); x.classList.add('chg'); later(); }; });
-    document.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = function () { flush().then(function () { cat = b.getAttribute('data-cat'); draw(); }); }; });
-    document.querySelectorAll('[data-done]').forEach(function (c) { c.onchange = function () { var o = {}; o[c.getAttribute('data-done')] = c.checked; save({ done: o }).then(draw); }; });
+    document.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = function () { flush().then(function () { cat = b.getAttribute('data-cat'); draw(); }, function () {}); }; });
+    document.querySelectorAll('[data-done]').forEach(function (c) { c.onchange = function () { var o = {}; o[c.getAttribute('data-done')] = c.checked; c.disabled = true; flush().then(function () { return save({ done: o }); }).then(draw, function () { c.checked = !c.checked; c.disabled = false; }); }; });
     var achRead = function () { var L = []; document.querySelectorAll('#achL .ach').forEach(function (r) { L.push({ pillar: r.querySelector('[data-ach=pillar]').value, what: r.querySelector('[data-ach=what]').value.trim(), result: r.querySelector('[data-ach=result]').value.trim() }); }); return L; };
     document.querySelectorAll('[data-ach]').forEach(function (x) { x.oninput = x.onchange = function () { pend.achieve = achRead(); later(); }; });
-    document.querySelectorAll('[data-achdel]').forEach(function (b) { b.onclick = function () { var L = achRead(); L.splice(+b.getAttribute('data-achdel'), 1); pend.achieve = L; flush().then(draw); }; });
+    document.querySelectorAll('[data-achdel]').forEach(function (b) { b.onclick = function () { var L = achRead(); L.splice(+b.getAttribute('data-achdel'), 1); pend.achieve = L; flush().then(draw, function () {}); }; });
     if ($('#achAdd')) $('#achAdd').onclick = function () { F.achieve = achRead().concat([{ pillar: 'C', what: '', result: '' }]); draw(); };
     if ($('#dIn')) $('#dIn').onchange = function () { upload([].slice.call(this.files)); };
-    $('#submit').onclick = function () { flush().then(review); };
+    $('#submit').onclick = function () { flush().then(review, function () {}); };
   }
-  function later() { clearTimeout(timer); $('#msg').textContent = 'Not saved yet…'; timer = setTimeout(flush, 1200); }
+  function later() { clearTimeout(timer); $('#msg').textContent = 'Not saved yet…'; timer = setTimeout(function () { flush().catch(function () {}); }, 1200); }
   function flush() {
-    clearTimeout(timer); var ch = { answers: pend.answers, monthly: pend.monthly }; if (pend.achieve) ch.achieve = pend.achieve.filter(function (x) { return x.what; });
+    clearTimeout(timer); var ch = { answers: pend.answers, monthly: pend.monthly }; if (pend.achieve) { ch.achieve = pend.achieve.filter(function (x) { return x.what; }); ch.achRaw = pend.achieve; }
     if (!Object.keys(ch.answers).length && !Object.keys(ch.monthly).length && !ch.achieve) return Promise.resolve();
-    pend = { answers: {}, monthly: {} }; return save(ch);
+    pend = { answers: {}, monthly: {} }; return save(ch).catch(function (e) {   // keep what was typed: put it back unless a newer edit replaced it
+      Object.keys(ch.answers).forEach(function (k) { if (!(k in pend.answers)) pend.answers[k] = ch.answers[k]; });
+      Object.keys(ch.monthly).forEach(function (k) { if (!(k in pend.monthly)) pend.monthly[k] = ch.monthly[k]; });
+      if (ch.achRaw && !pend.achieve) pend.achieve = ch.achRaw;
+      throw e; });
   }
   function save(ch) {
     busy = true; $('#msg').textContent = 'Saving…'; var w = {}; Object.keys(ch.answers || {}).concat(Object.keys(ch.monthly || {})).forEach(function (k) { w[k] = was[k] == null ? null : was[k]; });
-    return call({ action: 'save', changes: ch, was: w, who: who }).then(function (d) { busy = false; F = d; $('#msg').textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      document.querySelectorAll('.chg').forEach(function (x) { x.classList.remove('chg'); });
+    var sent = Object.assign({}, ch); delete sent.achRaw;
+    return call({ action: 'save', changes: sent, was: w, who: who }).then(function (d) { busy = false; F = d; $('#msg').textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      document.querySelectorAll('.chg').forEach(function (x) { var k = x.getAttribute('data-f') || x.getAttribute('data-m'); if (!(k in pend.answers) && !(k in pend.monthly)) x.classList.remove('chg'); });   // newer edits stay marked
+      if (Object.keys(pend.answers).length || Object.keys(pend.monthly).length || pend.achieve) $('#msg').textContent = 'Not saved yet…';
       Object.keys(ch.answers || {}).forEach(function (k) { was[k] = F.answers[k] != null ? F.answers[k] : null; var el = document.getElementById('w_' + k); if (el) el.innerHTML = byLine(k); });
       Object.keys(ch.monthly || {}).forEach(function (k) { was[k] = F.monthly[k] != null ? F.monthly[k] : null; });
       if ((d.overwrote || []).length && $('#overw')) $('#overw').innerHTML = '<div class="note">' + d.overwrote.map(function (o) { return esc(o.by) + ' had changed <b>' + esc(label(o.id)) + '</b> to “' + esc(o.theirs) + '” after you opened the form. Your answer is the one kept now: check with them if that is not right.'; }).join('<br>') + '</div>';
       prog(); document.querySelectorAll('[data-tab]').forEach(function (b) { var p = b.getAttribute('data-tab'), d2 = F.done[p], sp = b.querySelector('span'); sp.className = d2 ? 'ok' : ''; sp.textContent = d2 ? '✓ sent' : count(p); });
-    }, function (e) { busy = false; $('#msg').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; if (/submitted|withdrawn|not valid/.test(e.message)) call({ action: 'get' }).then(function (d) { F = d; if (mode === 'form') draw(); }).catch(function () {}); });
+    }, function (e) { busy = false; $('#msg').innerHTML = '<span class="err">' + esc(e.message) + '</span>'; if (/submitted|withdrawn|not valid/.test(e.message)) call({ action: 'get' }).then(function (d) { F = d; if (mode === 'form') draw(); }).catch(function () {}); throw e; });
   }
   function label(id) { var L = ''; (F.sections || []).forEach(function (s) { s.fields.forEach(function (f) { if (f.id === id) L = f.label; }); }); if (!L && F.vault) F.vault.metrics.forEach(function (m) { if (id.indexOf(m.id + '|') === 0) L = m.label + ', ' + mon(id.split('|')[1]); }); return L || id; }
   function prog() { var P = parts(), d = P.filter(function (p) { return F.done[p.id]; }).length, n = Object.keys(F.answers).length; $('#prog').innerHTML = '<b>' + d + ' of ' + P.length + '</b> parts sent to GKH · ' + n + ' answers · ' + Object.keys(F.monthly).length + ' monthly figures' + (Object.keys(F.people || {}).length > 1 ? ' · filled in by ' + esc(Object.keys(F.people).join(', ')) : ''); }
@@ -204,7 +210,8 @@
       var send = function (extra) { return call(Object.assign({ action: 'upload', name: f.name, type: f.type, size: f.size, folder: fo, period: pe, who: who }, extra)); };
       var p = f.size <= 3.5 * 1024 * 1024 ? new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).replace(/^data:[^,]*,/, '')); }; r.onerror = rej; r.readAsDataURL(f); }).then(function (b) { return send({ file: b }); })
         : call({ action: 'upload', urlOnly: true, name: f.name }).then(function (u) { if (!u || !u.r2) throw new Error(f.name + ' is over 3.5 MB: send a smaller copy, or email it to your consultant.'); return fetch(u.url, { method: 'PUT', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f }).then(function (x) { if (!x.ok) throw new Error('Upload failed (' + x.status + ')'); return send({ r2Key: u.key }); }); });
-      return p.then(function () { return one(i + 1); }, function (e) { sb.disabled = false; m.innerHTML = '<span class="err">' + esc(e.message) + '</span>'; }); };
+      return p.then(function () { return one(i + 1); }, function (e) { sb.disabled = false; m.innerHTML = '<span class="err">' + esc(e.message) + '</span>';   // files that did go up still show in the list
+        return call({ action: 'get' }).then(function (d) { F.docs = d.docs; var keep = m.innerHTML; if (mode === 'form' && tab === 'docs') { draw(); if ($('#dMsg')) $('#dMsg').innerHTML = keep; } }).catch(function () {}); }); };
     one(0);
   }
   function review() {
