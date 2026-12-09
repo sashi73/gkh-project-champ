@@ -1,3 +1,4 @@
+import * as NESY from './nesy.mjs';
 import { COUNTRIES, CURRENCIES, COUNTRY_STD, GLOBAL_STD, OWN_ISSB_CODES, countryOf, stdFor, rightsScope } from './countries.mjs';
 // 🇲🇾 Malaysia's NSRF: who reports from when
 export const NSRF_GROUPS = ['Group 1: Main Market, market cap RM2 billion or more (from 2025)', 'Group 2: other Main Market issuers (from 2026)', 'Group 3: ACE Market, or non-listed with revenue of RM2 billion or more (from 2027)', 'Not in scope (reporting voluntarily)'];
@@ -999,6 +1000,8 @@ export async function writeDoc(id, kind, lang, by) {
   const cut = res.filter((r) => r.cut).length;
   // 🔎 the sources check: statements the data does not back, found before anyone publishes (a rule pass, then the AI reading each part against the data)
   let rec0fix = []; const fixed = tidy(sections, F, e);   // ⚖️ the mistakes a rule can put right (labels, part letters, internal notes), then the ones it can only flag
+  // 🧮 neurosymbolic repair: sentences whose figures the data does not back are rewritten by the AI from the facts (or marked to confirm)
+  let nesyFix = 0; if (840000 - (Date.now() - t0) > 300000) { const fb = NESY.factBase(F, PG), chk = NESY.integrity(sections, fb); if (chk.flagged.length) { const rp = await NESY.repair(sections, chk.flagged, F, PG, L).catch(() => ({ fixed: 0, used: 0 })); nesyFix = rp.fixed; tokens += rp.used || 0; } }
   const checks = await sourceCheck(sections, F, L, t0).catch(() => ({ items: [], used: 0 }));
   tokens += checks.used || 0; checks.items = consistency(sections, F, e).concat(checks.items || []).slice(0, 80); rec0fix = fixed;
   const rec = { at: Date.now(), by: str(by, 60), kind, ver: 0, lang: L, tokens, cap: budget, parts: PARTS.length, checks: checks.items, fixed: rec0fix, toConfirm: Object.values(sections).reduce((a, v) => a + (JSON.stringify(v || '').match(/\[to confirm/gi) || []).length, 0), checkedBy: checks.by, partial: [lost.length ? lost.length + ' of ' + PARTS.length + ' parts could not be written in full: ' + lost.join('; ') : '', kept.length ? 'the AI could not rewrite ' + kept.join(', ') : '', cut ? cut + ' part' + (cut === 1 ? ' was' : 's were') + ' cut short by the token limit' : ''].filter(Boolean).join('; '), method: METHOD, std: e.std || [], rev: keptRev != null && keptRev < e.rev ? keptRev : e.rev, sections };   // text kept from an older version keeps the older data version, so the out-of-date warning shows
@@ -1006,6 +1009,7 @@ export async function writeDoc(id, kind, lang, by) {
   // 📚 the report on the benchmark scorecard, against its peers among the best published reports; it is part of the reward
   const bm = await benchOf(e, rec, PG).catch(() => null);
   if (bm) rec.bench = { score: bm.score, median: bm.median, top: bm.top, group: bm.group, peers: bm.peers, gaps: bm.gaps.slice(0, 10) };
+  rec.sections = rec.sections || sections; rec.nesy = NESY.evaluate({ e, calc: compute(e), F, prog: PG, doc: rec, C: bm ? bm.score : 0 }); rec.nesy.repaired = nesyFix; rec.nesy.flagged = rec.nesy.flagged.slice(0, 20);
   const ep = await LEARN.episode({ slot: kind, v: pol.v, rules: pol.rules, esg: e.id, kind, rev: e.rev, auto: bm ? 0.6 * LEARN.docReward(rec) + 0.4 * bm.score / 100 : LEARN.docReward(rec), checks: (rec.checks || []).length, toConfirm: rec.toConfirm, by }).catch(() => null);
   if (ep) rec.learn = { ep: ep.id, v: pol.vName, rules: pol.rules.length, reward: Math.round(100 * ep.r) };
   // the version is given out atomically, so two people writing at once get v2 and v3, not two v2s
@@ -1015,6 +1019,11 @@ export async function writeDoc(id, kind, lang, by) {
   // 📝 the learning step: reasons given with 👍 / 👎 and findings the checks keep raising become rules for next time
   await learnStep((rec.checks || []).map((c) => c.why || c.what || '').filter(Boolean).concat(((rec.bench || {}).gaps || []).filter((g) => g.writing && (g.leaders == null || g.leaders >= 50)).map((g) => 'Leading published reports show this and this report fell short: ' + g.practice))).catch(() => {});
   return rec;
+}
+// 🧮 the formula for a report as it stands (Coverage from the scorecard, Integrity of its claims, the Gates)
+export async function nesyOf(e, doc) {
+  const PG = await progress(e).catch(() => null), b = await benchOf(e, doc, PG).catch(() => null);
+  return NESY.evaluate({ e, calc: compute(e), F: facts(e), prog: PG, doc, C: b ? b.score : 0 });
 }
 export async function benchOf(e, doc, prog) {
   const c = compute(e), own = BENCH.scoreOwn({ e, calc: c, cover: c.coverage, doc, prog: prog === undefined ? await progress(e).catch(() => null) : prog });
@@ -1444,5 +1453,7 @@ export async function cso(year) {
 // for Champ (Ask Champ): a short view of every reporting entity, and the open one in full
 export async function champFacts(openId) {
   const L = (await list()).slice(0, 12), open = openId ? await get(openId) : null;
-  return { entities: L.map((x) => ({ name: x.name, year: x.year, industry: x.industry, esg_score: x.esg, total_tCO2e: x.total, standards: x.std })), open: open ? facts(open) : null };
+  let formula = null; if (open) { const d = (await lastDoc(open.id, 'report').catch(() => null)) || (await lastDoc(open.id, 'statement').catch(() => null)); const n = d && d.nesy ? d.nesy : await nesyOf(open, d).catch(() => null);
+    if (n) formula = { working: n.working, C_coverage: n.C, I_integrity: n.I, G_gates: n.G, Q_quality: n.Q, target: n.target, claims: n.claims, verified: n.verified, unproven_examples: (n.flagged || []).slice(0, 5).map((c) => ({ sentence: c.s, figures_not_in_data: c.miss })), broken_rules: (n.gates || []).filter((g) => !g.ok).map((g) => g.rule + ' (−' + Math.round(g.pen * 100) + ')') }; }
+  return { entities: L.map((x) => ({ name: x.name, year: x.year, industry: x.industry, esg_score: x.esg, total_tCO2e: x.total, standards: x.std })), open: open ? Object.assign(facts(open), { formula }) : null };
 }

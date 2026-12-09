@@ -91,9 +91,15 @@ export const STARTERS = [
 ];
 // reports added to the suggestions after the first seeding (each once, by company)
 const LATER = [['FedEx', 'Logistics & Warehousing', 'United States', 'https://images.fedex.com/content/dam/fedex/us-united-states/sustainability/gcrs/FedEx_2024_ESG_Report.pdf', '2024 ESG Report', 'FY2023 data (year to 31 May 2023)']];
+// the same company under two names ("FedEx" and "FedEx Corporation", "DHL" and "DHL Group"): the core of the name, without the legal words
+const CORE = (s) => norm(String(s || '').replace(/\b(corporation|corp|group|holdings?|limited|ltd|berhad|bhd|plc|inc|incorporated|company|co|a\/s|ag|sa|nv|se|pte|llc|tbk)\b\.?/gi, ''));
+export const sameCompany = (a, b) => { const x = CORE(a), y = CORE(b); return !!x && !!y && (x === y || (x.length >= 4 && y.startsWith(x)) || (y.length >= 4 && x.startsWith(y))); };
 export async function topUp(by) {
-  if (envNow()) return; const L = await library(), have = new Set(L.map((b) => norm(b.company)));
-  const miss = LATER.filter((x) => !have.has(norm(x[0]))); if (!miss.length) return;
+  if (envNow()) return; const L = await library();
+  // a suggestion Champ added for a company already in the library under another name (scored, or there first) is taken off, unless its file was added
+  const dup = L.filter((b) => b.source === 'Champ suggested' && b.status !== 'scored' && !b.r2 && L.some((o) => o.id !== b.id && sameCompany(o.company, b.company) && (o.status === 'scored' || (o.at || 0) < (b.at || 0))));
+  if (dup.length) await libSave((list) => { for (let i = list.length - 1; i >= 0; i--) if (dup.some((d) => d.id === list[i].id)) list.splice(i, 1); });
+  const L2 = dup.length ? await library() : L, miss = LATER.filter((x) => !L2.some((b) => sameCompany(b.company, x[0]))); if (!miss.length) return;
   await libSave((list) => { miss.forEach(([company, sector, country, url, title, year]) => list.push({ id: bid(), company, title, year, sector, country, url, status: 'suggested', at: Date.now(), by: clip(by, 60), source: 'Champ suggested' })); });
 }
 export async function seed(by) {

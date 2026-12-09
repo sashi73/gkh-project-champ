@@ -273,7 +273,7 @@
     else if (t === 'org') b.innerHTML = formTab(t) + brandCard();
     else if (t === 'board') b.innerHTML = formTab(t) + govCard();
     else b.innerHTML = formTab(t);
-    wire(b); if (t === 'board') wireGov(b); if (t === 'statement' || t === 'report') wireTeach(t);
+    wire(b); if (t === 'board') wireGov(b); if (t === 'statement' || t === 'report') { wireTeach(t); wireNesy(t); }
     if (M.esgNotes && M.esgNotes.fields) M.esgNotes.fields();   // 🗒 the field note buttons after every redraw
     if (t === 'ask') { if (M.esgAsk) M.esgAsk.show($('#esgAskBox'), V.id); else $('#esgAskBox').innerHTML = '<div class="empty">Reload the page to open Ask AI.</div>'; }
     if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
@@ -1297,7 +1297,7 @@
       '<div class="form" style="margin-top:10px"><label>Language<select id="dLang" data-noi18n>' + L.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === l ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>' +
       '<label>Colour scheme<select id="dTheme">' + T.map(function (t) { return '<option value="' + t.id + '"' + (t.id === THEME ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label></div>' + photoBox() +
       '<div class="row" style="gap:6px;margin-top:14px;flex-wrap:wrap"><button class="btn btn-gold" id="dAi" type="button"' + (busy ? ' disabled' : '') + '>' + (busy ? '✨ Writing…' : N ? '✨ Write it again' : '✨ Write with AI') + '</button><button class="btn" id="dPrev" type="button" title="The first two pages in the colour scheme you chose, before you download">👁 Preview 2 pages</button><button class="btn" id="dPdf" type="button">⬇ PDF</button><button class="btn" id="dDocx" type="button">⬇ Word</button><button class="btn" id="dMag" type="button" title="A designed report: full-page photos chosen by the AI, in the magazine style below">📰 Magazine PDF</button><span class="muted" id="dMsg" style="font-size:12.5px">' + (busy ? '<span class="ask-think">✨ Champ is writing…</span>' : '') + '</span></div>' +
-      magBox() + benchBox(N) + teachBox(kind, N) +
+      magBox() + benchBox(N) + nesyBox(N) + teachBox(kind, N) +
       (N && N.rev != null && N.rev < V.e.rev ? '<div class="esg-stale" role="status">⚠ The data has changed since this narrative was written (data version ' + N.rev + ', now ' + V.e.rev + '). The figures, tables and charts use today\'s data, so the text may quote older numbers: <b>write it again</b> before you publish. The documents are marked until you do.</div>' : '') + releaseBox(N) + checksBox(N) + '<div class="esg-dstate">' + (N ? '✓ Narrative v' + N.ver + ' written ' + esc(when(N.at)) + ' by ' + esc(N.by || '') + ' · ' + nf(N.tokens) + ' tokens' + (N.partial ? ' · <span class="t-amber">' + esc(N.partial) + '</span>' : '') + '. Write it again after you change the data.' : 'No narrative yet: the PDF and Word still work, with the data, charts and tables, and a note where the narrative goes.') + '</div></div>' +
       '<div class="card"><h3 style="margin-top:0">Inside</h3><ol class="esg-toc">' + (rep ? REPORT_TOC : STATEMENT_TOC).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div></div>';
   }
@@ -1326,6 +1326,31 @@
       '<div class="form" style="margin-top:8px"><label>Which part<select id="tPart"><option value="">The whole ' + (kind === 'report' ? 'report' : 'statement') + '</option>' + keys.map(function (k) { return '<option value="' + esc(k) + '">' + esc(SECNAME(k)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="full">What should Champ keep doing, or do differently? <small class="muted">(optional; a reason teaches it a rule)</small><textarea id="tWhy" rows="2" maxlength="400" placeholder="e.g. Too many generic claims in the climate part; name the target year every time"></textarea></label></div>' +
       '<div class="row" style="gap:6px;margin-top:8px"><button class="btn" id="tUp" type="button">👍 Good</button><button class="btn" id="tDown" type="button">👎 Needs work</button></div></div>';
+  }
+  // 🧮 the neurosymbolic formula for this report: Q = C × (0.6 + 0.4 × I) × G, with its working, the unproven claims and the broken rules
+  var NESY = {};
+  function nesyHtml(n, kind) {
+    var tabName = function (t) { var nm = ''; GROUPS.forEach(function (g) { g[2].forEach(function (x) { if (x[0] === t) nm = x[1]; }); }); return nm; };
+    var tile = function (k, v, label, sub) { return '<div class="nesy-t"><b>' + k + '</b><span>' + v + '</span><small>' + label + '</small>' + (sub ? '<i>' + sub + '</i>' : '') + '</div>'; };
+    var broken = (n.gates || []).filter(function (g) { return !g.ok; }), okN = (n.gates || []).length - broken.length;
+    return '<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><b>🧮 Report formula</b><code class="nesy-f">' + esc(n.formula) + '</code><a href="#help/esg-formula" style="font-size:12.5px">How it works</a><span class="sp"></span><span style="font-size:22px;font-weight:800">' + n.Q + '<small class="muted" style="font-size:12px">/100</small></span></div>' +
+      '<p style="margin:6px 0 8px;font-size:13px"><span class="muted">The working:</span> <b>' + esc(n.working) + '</b>' + (n.Q >= (n.target || 85) ? ' <span class="good">✓ at the target of ' + (n.target || 85) + '</span>' : ' · <span class="muted">target ' + (n.target || 85) + '</span>') + '</p>' +
+      '<div class="nesy-tiles">' + tile('C', n.C, 'Coverage', 'the 100-point scorecard') + tile('I', n.I == null ? '–' : n.I.toFixed(2), 'Integrity', n.claims ? n.verified + ' of ' + n.claims + ' claims with figures verified' : 'no figures to check yet') + tile('G', (n.G || 1).toFixed(2), 'Gates', okN + ' of ' + (n.gates || []).length + ' rules kept') + '</div>' +
+      (n.repaired ? '<p class="muted" style="font-size:12.5px;margin:6px 0 0">When it wrote this ' + (kind === 'report' ? 'report' : 'statement') + ', the AI rewrote ' + n.repaired + ' sentence' + (n.repaired === 1 ? '' : 's') + ' whose figures were not in the data.</p>' : '') +
+      (broken.length ? '<p style="margin:10px 0 2px;font-size:13px"><b>Rules broken</b></p><ul style="margin:0 0 4px 18px;padding:0;font-size:13px">' + broken.map(function (g) { return '<li>' + esc(g.rule) + ' <b class="bad">−' + Math.round(g.pen * 100) + '</b>' + (g.tab ? ' <a href="#esg/' + esc(V.id) + '/' + g.tab + '">Fix it in ' + esc(tabName(g.tab)) + '</a>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="good" style="margin:8px 0 0;font-size:13px">✓ Every rule kept.</p>') +
+      ((n.flagged || []).length ? '<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px"><b>Claims the data does not back</b> (' + n.flagged.length + (n.claims - n.verified > n.flagged.length ? ' of ' + (n.claims - n.verified) : '') + '): check the figure or add it to the data</summary><ul style="margin:6px 0 0 18px;padding:0;font-size:12.5px">' +
+        n.flagged.map(function (c) { return '<li style="margin:4px 0">“' + esc(c.s) + '” <span class="muted">· not in the data: ' + esc((c.miss || []).join(', ')) + '</span></li>'; }).join('') + '</ul></details>' : '');
+  }
+  function nesyBox(N) {
+    if (!N) return '';
+    var n = NESY[V.id + ':' + (N.kind || '')] || N.nesy;
+    return '<div class="card esg-nesy" id="dNesy" style="margin-top:12px;padding:12px 14px">' + (n ? nesyHtml(n, N.kind) + '<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn btn-sm" type="button" id="dNesyRun">Check again</button></div>'
+      : '<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><b>🧮 Report formula</b><code class="nesy-f">Q = C × (0.6 + 0.4 × I) × G</code><a href="#help/esg-formula" style="font-size:12.5px">How it works</a><span class="sp"></span><button class="btn btn-sm btn-gold" type="button" id="dNesyRun">Work it out</button></div><p class="muted" style="font-size:12.5px;margin:6px 0 0">Coverage of leading practice, the integrity of every figure, and the rules: the score with its working.</p>') + '</div>';
+  }
+  function wireNesy(kind) {
+    var b = $('#dNesyRun'); if (!b) return;
+    b.onclick = function () { b.disabled = true; b.textContent = 'Working it out…';
+      api('esgNesy', { id: V.id, kind: kind }).then(function (r) { NESY[V.id + ':' + kind] = r.nesy; var box = $('#dNesy'); if (box) { box.outerHTML = nesyBox({ kind: kind, nesy: r.nesy }); wireNesy(kind); } }, function (e) { b.disabled = false; b.textContent = 'Check again'; fail(e); }); };
   }
   function wireTeach(kind) {
     var N = V.docs[kind]; if (!N || !N.learn) return;
