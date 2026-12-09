@@ -1,0 +1,179 @@
+# Netlify settings for GKH Project Champ (from the MBS website)
+[build]
+  publish = "."
+  # Does nothing on the live site. On the test site (SITE_ENV = test) it adds the TEST badge and blocks Google.
+  command = "node tools/site-env.mjs"
+  functions = "netlify/functions"
+
+# LLM_MAX_TOKENS is just a number (like 500): it is not a secret, and that number appears all over normal code,
+# so the secrets scanner must not treat it as one (it was blocking every deploy). Same for CHAMP_DB ("postgres" is all over the code).
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "LLM_MAX_TOKENS,LLM_MODEL,LLM_BASE_URL,AZURE_SPEECH_REGION,VOICE_RATE,CHAMP_DB,CHAMP_FILES,CHAMP_DB_POOL"
+
+[functions]
+  node_bundler = "esbuild"
+  # big libraries shipped beside the function and loaded on demand: pdf-lib only when a PDF is made,
+  # the Postgres driver only when CHAMP_DB = postgres (so Blobs mode starts as fast as before)
+  external_node_modules = ["pdf-lib", "pg"]
+
+# Keep server-only files out of the public site
+# ❓ the help centre lives in the console only (❓ Help); the old public page goes to the home page
+[[redirects]]
+  from = "/help.html"
+  to = "/"
+  status = 301
+[[redirects]]
+  from = "/help"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/netlify/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/.env*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/deploy/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/tools/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/database/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/data/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/leads/*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/local-server.mjs"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/package.json"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/package-lock.json"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/README*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/start-*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/check-setup*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/netlify.toml"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/.git*"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/TEST-SITE-SETUP.txt"
+  to = "/404.html"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/TELEGRAM-BOT-SETUP.txt"
+  to = "/404.html"
+  status = 404
+  force = true
+
+# Security headers for every page (added v20h)
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()"
+
+# The admin console is never indexed. Its page is never cached (it shows who is signed in);
+# its scripts, styles and libraries are cached (see "Speed" below).
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+[[headers]]
+  for = "/admin/"
+  [headers.values]
+    Cache-Control = "no-store"
+[[headers]]
+  for = "/admin/index.html"
+  [headers.values]
+    Cache-Control = "no-store"
+
+# Speed: scripts and styles are loaded with a version (?v=123), so the browser keeps them for a year and asks again only
+# when the version changes. RULE: change a .js or .css file -> bump its ?v= wherever it is loaded (admin/index.html,
+# the site pages, admin-help.js / champ-guide.js for assets/help/articles.js). Pictures and fonts: kept a week.
+[[headers]]
+  for = "/admin/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/admin/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/admin/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/assets/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/assets/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/assets/help/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/assets/*.webp"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+[[headers]]
+  for = "/assets/*.png"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+[[headers]]
+  for = "/assets/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

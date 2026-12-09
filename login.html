@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login · GKH Project Champ</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Sign in to GKH Project Champ.">
+<style>html,body{background:#0A0A0A;color:#EDEAE3;margin:0}body{visibility:hidden}</style>
+<script>setTimeout(function(){if(document.body)document.body.style.visibility='visible'},2500)</script>
+<link rel="stylesheet" href="assets/style.css?v=42">
+<link rel="stylesheet" href="assets/champ-site.css?v=12">
+<link rel="stylesheet" href="assets/champ-scripts.css?v=1">
+<link rel="stylesheet" href="assets/champ-theme.css?v=13">
+<link rel="stylesheet" href="assets/champ-phone.css?v=18">
+<script src="assets/champ-phone.js?v=17"></script>
+<script src="assets/champ-theme.js?v=10"></script>
+<script src="assets/champ-i18n.js?v=7" defer></script>
+<link rel="icon" href="assets/gkh-champ-favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/gkh-champ-icon-180.png">
+<link rel="image_src" href="https://gkhpmo.com/assets/gkh-champ-share.jpg">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#0A0A0A">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GKH Project Champ">
+<meta property="og:title" content="Login · GKH Project Champ">
+<meta property="og:description" content="Sign in to GKH Project Champ.">
+<meta property="og:url" content="https://gkhpmo.com/login.html">
+<meta property="og:image" content="https://gkhpmo.com/assets/gkh-champ-share.jpg">
+<meta property="og:image:secure_url" content="https://gkhpmo.com/assets/gkh-champ-share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GKH Project Champ: AI-Powered Project Management, by Global Knowledge House">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Login · GKH Project Champ">
+<meta name="twitter:description" content="Sign in to GKH Project Champ.">
+<meta name="twitter:image" content="https://gkhpmo.com/assets/gkh-champ-share.jpg">
+</head>
+<body>
+<div class="topbar"><a href="contact.html">GKH Project Champ · AI-Powered Project Management · Book a demo</a></div>
+<header class="site" id="top">
+  <div class="nav">
+    <a class="brand champ" href="index.html"><img class="gkh-globe" src="assets/gkh-globe.webp" alt="" width="52" height="52"><span>Project Champ<small>by Global Knowledge House</small></span></a>
+    <nav class="menu" aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="about.html">About</a>
+      <a href="features.html">Features</a><a href="esg.html">ESG</a>
+      <a href="agile.html">Agile &amp; Waterfall</a>
+      <a href="industries.html">Who it’s for</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+    <a class="nav-login" href="login.html" aria-label="Login"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Login</span></a>
+    <a class="btn btn-gold btn-sm" href="contact.html"><span>Book a demo</span></a>
+    <button class="burger" type="button" aria-label="Open menu" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+  </div>
+</header>
+<main>
+<section class="c-login">
+  <form class="c-login-card" id="loginForm" autocomplete="on">
+    <img class="logo gkh-globe" src="assets/gkh-globe.webp" alt="Global Knowledge House" width="104" height="104">
+    <h1>Project Champ</h1>
+    <p class="tag">GKH · AI-Powered Project Management</p>
+    <p class="c-free-login" id="freeNote" hidden>✓ <b>Free to view</b>: sign in with Google below. No payment, no credit card required.</p>
+    <label>Username<input name="username" autocomplete="username" required autofocus></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <label id="loginProj" hidden>Project code <small style="font-weight:400;color:#8A857A">(contractors: the code you were given)</small><input name="project" autocomplete="off"></label>
+    <p class="msg" id="loginMsg" role="alert"></p>
+    <button class="btn btn-gold btn-block" type="submit"><span>Sign in</span></button>
+    <div id="gsiBox" hidden><p class="or">or</p><div class="gsi" id="gsiBtn"></div><p class="note">✓ <b>Free to view:</b> sign in with Google to explore Project Champ in view-only mode. No payment, no credit card required. An administrator can upgrade your access later.</p></div>
+    <a class="back" href="index.html">← Back to Project Champ</a>
+  </form>
+</section>
+<script>
+(function () {
+  var API = '/.netlify/functions/admin', $ = function (s) { return document.querySelector(s); };
+  function api(action, data) {
+    return fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-MBS-Admin': '1' }, body: JSON.stringify(Object.assign({ action: action }, data || {})) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || ('Error ' + r.status)); return j; }); });
+  }
+  var go = function () { location.href = '/admin/#programs'; };
+  api('me').then(go).catch(function () {});   // already signed in: straight to the projects
+  $('#loginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, msg = $('#loginMsg'), btn = f.querySelector('button'), pj = $('#loginProj');
+    msg.textContent = ''; btn.disabled = true; btn.firstChild.textContent = 'Signing in…';
+    api('login', { username: f.username.value, password: f.password.value, project: pj.hidden ? '' : f.project.value.trim() })
+      .then(function (j) {
+        if (j.needProject) { pj.hidden = false; f.project.required = true; msg.textContent = 'Contractor login: enter your project code.'; f.project.focus(); return; }
+        go();
+      })
+      .catch(function (err) { msg.textContent = err.message; f.password.value = ''; f.password.focus(); })
+      .then(function () { btn.disabled = false; btn.firstChild.textContent = 'Sign in'; });
+  });
+  api('loginOptions').then(function (o) {
+    if (!o.google) return;
+    var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = function () {
+      google.accounts.id.initialize({ client_id: o.google, ux_mode: 'popup', callback: function (r) {
+        var msg = $('#loginMsg'); msg.textContent = 'Signing in with Google…';
+        api('loginGoogle', { credential: r.credential }).then(go).catch(function (e) { msg.textContent = e.message; });
+      } });
+      google.accounts.id.renderButton($('#gsiBtn'), { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'pill', width: 300 });
+      $('#gsiBox').hidden = false; var fn = $('#freeNote'); if (fn) fn.hidden = false;
+    };
+    document.head.appendChild(s);
+  }).catch(function () {});
+})();
+</script>
+</main>
+<footer class="site">
+  <div class="fgrid">
+    <div><span class="brand champ"><img class="gkh-globe" src="assets/gkh-globe.webp" alt="" width="52" height="52"><span>Project Champ<small>by Global Knowledge House</small></span></span><p style="margin-top:12px">Plan, run and report every project in one place: Gantt and Kanban, budgets and risks, with AI that does the paperwork.</p></div>
+    <div><h4>Product</h4><a href="features.html">Features</a><a href="esg.html">ESG</a><a href="agile.html">Agile &amp; Waterfall</a><a href="industries.html">Who it’s for</a><a href="login.html">Login</a></div>
+    <div><h4>Company</h4><a href="about.html">About GKH</a><a href="contact.html">Contact &amp; demo</a><a href="privacy.html">Privacy</a><a href="https://gkhconsultancy.com/" target="_blank" rel="noopener">GKH website ↗</a></div>
+    <div><h4>Get in touch</h4><a href="mailto:ceo@gkhconsultancy.com">ceo@gkhconsultancy.com</a><a href="tel:+61493431202">+61 493 431 202</a><p>Sydney · Kuala Lumpur</p></div>
+  </div>
+  <div class="fbar"><span>© <span data-year>2026</span> Global Knowledge House</span><span>Photos: Unsplash</span><span data-build data-noi18n hidden></span><span data-visits hidden></span><a href="index.html?intro=1" class="fbar-intro">▶ Play intro</a><span class="fbar-credit">Designed by © Sashi Kumar Sivam · GKH AI Powered Business Intelligence © · ABN 38 107 769 345</span></div>
+</footer>
+<script src="assets/site.js?v=24"></script>
+<script src="assets/champ-voice.js?v=1" defer></script>
+<script src="assets/champ-pw-eye.js?v=1" defer></script>
+<script src="assets/champ-mic-check.js?v=3" defer></script>
+<script src="assets/champ-chat.js?v=30" defer></script>
+</body>
+</html>
