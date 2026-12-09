@@ -1,0 +1,168 @@
+{
+ "source": "EFRAG VS XBRL taxonomy 2026-11-17 (concept types, from EFRAG Digital-Template-to-XBRL-Converter, MIT licence)",
+ "namespaces": {
+  "vs": "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/vs",
+  "country": "https://xbrl.org/2024/iso3166"
+ },
+ "entry": "https://xbrl.efrag.org/taxonomy/vs/2026-11-17/vs-all.xsd",
+ "concepts": {
+  "vs:BasisForPreparation": {
+   "type": "enumerationItemType",
+   "period": "duration",
+   "members": [
+    "vs:OptionABasicModuleOnlyMember",
+    "vs:OptionBBasicModuleAndComprehensiveModuleMember"
+   ]
+  },
+  "vs:BasisForReporting": {
+   "type": "enumerationItemType",
+   "period": "duration",
+   "members": [
+    "vs:ConsolidatedMember",
+    "vs:IndividualMember"
+   ]
+  },
+  "vs:Turnover": {
+   "type": "monetaryItemType",
+   "period": "duration"
+  },
+  "vs:NumberOfEmployees": {
+   "type": "decimalItemType",
+   "period": "duration"
+  },
+  "vs:TypeOfNumberOfEmployees": {
+   "type": "enumerationItemType",
+   "period": "duration",
+   "members": [
+    "vs:HeadcountMember",
+    "vs:Full-TimeEquivalentFTEMember"
+   ]
+  },
+  "vs:EmployeeCountingMethodology": {
+   "type": "enumerationItemType",
+   "period": "duration",
+   "members": [
+    "vs:AtTheEndOfTheReportingPeriodMember",
+    "vs:AverageDuringTheReportingPeriodMember"
+   ]
+  },
+  "vs:CountryOfPrimaryOperationsAndLocationOfSignificantAssets": {
+   "type": "enumerationItemType",
+   "period": "duration"
+  },
+  "vs:DescriptionOfSustainabilityRelatedCertificationsOrLabels": {
+   "type": "textBlockItemType",
+   "period": "duration"
+  },
+  "vs:IntroductionAndOrEntitySpecificInformation": {
+   "type": "textBlockItemType",
+   "period": "duration"
+  },
+  "vs:TotalEnergyConsumption": {
+   "type": "energyItemType",
+   "period": "duration"
+  },
+  "vs:EnergyConsumptionFromElectricity": {
+   "type": "energyItemType",
+   "period": "duration"
+  },
+  "vs:EnergyConsumptionFromFuels": {
+   "type": "energyItemType",
+   "period": "duration"
+  },
+  "vs:GrossScope1GreenhouseGasEmissions": {
+   "type": "ghgEmissionsItemType",
+   "period": "duration"
+  },
+  "vs:GrossLocationBasedScope2GreenhouseGasEmissions": {
+   "type": "ghgEmissionsItemType",
+   "period": "duration"
+  },
+  "vs:GrossMarketBasedScope2GreenhouseGasEmissions": {
+   "type": "ghgEmissionsItemType",
+   "period": "duration"
+  },
+  "vs:TotalGrossLocationBasedScope1AndScope2GHGEmissions": {
+   "type": "ghgEmissionsItemType",
+   "period": "duration"
+  },
+  "vs:TotalGrossMarketBasedScope1AndScope2GHGEmissions": {
+   "type": "ghgEmissionsItemType",
+   "period": "duration"
+  },
+  "vs:GrossScope3GreenhouseGasEmissions": {
+   "type": "ghgEmissionsItemType",
+   "period": "duration"
+  },
+  "vs:TotalGrossLocationBasedGHGEmissions": {
+   "type": "ghgEmissionsItemType",
+   "period": "duration"
+  },
+  "vs:TotalGrossMarketBasedGHGEmissions": {
+   "type": "ghgEmissionsItemType",
+   "period": "duration"
+  },
+  "vs:TotalAmountOfWaterWithdrawnFromAllSites": {
+   "type": "volumeItemType",
+   "period": "duration"
+  },
+  "vs:TotalHazardousWasteGeneratedMass": {
+   "type": "massItemType",
+   "period": "duration"
+  },
+  "vs:TotalNonHazardousWasteGeneratedMass": {
+   "type": "massItemType",
+   "period": "duration"
+  },
+  "vs:TotalWasteGeneratedMass": {
+   "type": "massItemType",
+   "period": "duration"
+  },
+  "vs:NumberOfFemaleEmployees": {
+   "type": "decimalItemType",
+   "period": "duration"
+  },
+  "vs:NumberOfMaleEmployees": {
+   "type": "decimalItemType",
+   "period": "duration"
+  },
+  "vs:NumberOfRecordableWorkRelatedAccidentsInTheReportingPeriod": {
+   "type": "decimalItemType",
+   "period": "duration"
+  },
+  "vs:SumOfFatalitiesAsAResultOfRecordableWorkRelatedAccidentsAndRecordableWorkRelatedIllHealth": {
+   "type": "decimalItemType",
+   "period": "duration"
+  },
+  "vs:PercentageGapInPayBetweenFemaleAndMaleEmployees": {
+   "type": "percentItemType",
+   "period": "duration"
+  },
+  "vs:PercentageOfEmployeesCoveredByCollectiveBargainingAgreements": {
+   "type": "percentItemType",
+   "period": "duration"
+  },
+  "vs:AverageNumberOfAnnualTrainingHoursPerEmployee": {
+   "type": "decimalItemType",
+   "period": "duration"
+  }
+ },
+ "members": {
+  "vs:OptionABasicModuleOnlyMember": 1,
+  "vs:IndividualMember": 1,
+  "vs:ConsolidatedMember": 1,
+  "vs:HeadcountMember": 1,
+  "vs:Full-TimeEquivalentFTEMember": 1,
+  "vs:AtTheEndOfTheReportingPeriodMember": 1,
+  "vs:RenewableEnergyMember": 1,
+  "vs:NonRenewableEnergyMember": 1,
+  "vs:BreakdownOfEnergyConsumptionAxis": 1
+ },
+ "defaults": {
+  "vs:BreakdownOfEnergyConsumptionAxis": "vs:TotalRenewableAndNonRenewableEnergyMember",
+  "vs:CountryOfEmploymentContractAxis": "country:CountryDomain",
+  "vs:ReportingScopesAxis": "vs:CurrentlyStatedMember",
+  "vs:TypeOfPollutantAxis": "vs:TypeOfPollutantMember"
+ },
+ "countries": 257
+}
