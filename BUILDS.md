@@ -445,4 +445,6 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 434 | 1.0.434| 2026-12-11 00:10| fix/esrs-modal-layout| `ef03426` | Tidy the ESRS topic picker: two clean columns, tick box, code and name on one line (#272) |
 | 435 | 1.0.435| 2026-12-11 00:42| feat/policy-writer| `16f3564` | Policy writer: Champ drafts the organisation's governance policies (#273) |
 | 436 | 1.0.436| 2026-12-11 01:19| feat/gov-code-optional-sme| `baebc3d` | Governance code optional for smaller unlisted companies; policies ranked by fit; SDGs from the project name (#274) |
-| 437 | 1.0.437 | 2026-12-11 01:47 | feat/crosswalk | _this commit_ | _see git log_ |
+| 437 | 1.0.437| 2026-12-11 01:47| feat/crosswalk| `f988318` | ESG crosswalk and knowledge graph (phase 1) (#275) |
+| 438 | 1.0.438| 2026-12-11 09:55| feat/eu-taxonomy-appendix| `f988318` | ESG crosswalk and knowledge graph (phase 1) (#275) |
+| 439 | 1.0.439 | 2026-12-11 09:55 | feat/eu-taxonomy-appendix | _this commit_ | _see git log_ |

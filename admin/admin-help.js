@@ -5,7 +5,7 @@
   'use strict';
   var M = window.MBS; if (!M) return;
   var esc = M.esc, $ = function (s) { return document.querySelector(s); };
-  var H = null, load = function () { if (!H) H = import('../assets/help/articles.js?v=10'); return H; };
+  var H = null, load = function () { if (!H) H = import('../assets/help/articles.js?v=11'); return H; };
 
   // 🌳 the Champ circuit tree: the whole app on one screen, opened full screen (admin-tree.js)
   var TREE = '<div class="card hc-tree"><span class="hc-ti" aria-hidden="true">🌳</span><div><h3>The Champ circuit tree</h3><p>See all of Project Champ on one screen: foundations, the core, every area and feature. Tap a branch to send current through it.</p></div><button class="btn btn-gold" type="button" data-tree>Open full screen</button></div>';

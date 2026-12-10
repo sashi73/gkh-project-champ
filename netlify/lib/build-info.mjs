@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 437,
+  "build": 439,
   "commit": "",
-  "branch": "feat/crosswalk",
+  "branch": "feat/eu-taxonomy-appendix",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-11 01:47",
+  "builtAt": "2026-12-11 09:55",
   "site": ""
 };
