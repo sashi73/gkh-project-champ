@@ -24,6 +24,8 @@
     return loaded;
   }
   function loadData(force) {
+    var who = (M.me && (M.me.uid || M.me.user)) || '', env = (M.me && M.me.env) || '';   // 🔒 another sign-in on this page never sees the last person's data or results
+    if (CACHE._who !== who + '|' + env) { CACHE = { _who: who + '|' + env }; DB = null; SCHEMA = null; S.askLog = []; S.sql = ''; S.cols = []; S.rows = []; }
     var c = CACHE[MODE]; if (c && !force && Date.now() - c.at < 5 * 60000) { DB = c.DB; SCHEMA = c.SCHEMA; DESCRIBE = c.DESCRIBE; KEYS = c.KEYS; loadedAt = c.at; return Promise.resolve(); }
     var mode = MODE;
     return api('sqlData').then(function (d) {

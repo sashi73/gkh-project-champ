@@ -41,7 +41,7 @@
   function readPdf(file) {
     return loadScript('vendor/pdf.min.js?v=3111', function () { return !!window.pdfjsLib; }).then(function () {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js?v=3111';
-      return file.arrayBuffer().then(function (b) { return window.pdfjsLib.getDocument({ data: new Uint8Array(b) }).promise; });
+      return file.arrayBuffer().then(function (b) { return window.pdfjsLib.getDocument({ data: new Uint8Array(b), isEvalSupported: false }).promise; });
     }).then(function (pdf) {
       var N = pdf.numPages, pick = [1, 2, 3, Math.ceil(N / 2), N - 1, N].filter(function (x, i, a) { return x >= 1 && x <= N && a.indexOf(x) === i; }).slice(0, 6), pages = [], fonts = {}, caps = [0, 0];
       return pick.reduce(function (pr, no) { return pr.then(function () { return pdf.getPage(no).then(function (pg) {
@@ -169,7 +169,8 @@
       $('#mstLay').value = st.layout; $('#mstShape').value = st.shape;
       b.querySelectorAll('[data-v]').forEach(function (x) { x.oninput = function () { st.vars[x.getAttribute('data-v')] = x.value; st.vars.tint = hex(mix(rgb(st.vars.a1), rgb(st.vars.paper), 0.9)); prev(); }; });
       $('#mstName').oninput = function () { st.name = this.value; };
-      $('#mstHead').onchange = function () { st.head = this.value.trim(); fonts.H = null; note(); prev(); }; $('#mstBodyF').onchange = function () { st.body = this.value.trim(); fonts.B = null; note(); prev(); };
+      var fn = function (v) { return String(v || '').replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 60); };   // 🔒 a font name is plain letters: never markup
+      $('#mstHead').onchange = function () { st.head = this.value = fn(this.value); fonts.H = null; note(); prev(); }; $('#mstBodyF').onchange = function () { st.body = this.value = fn(this.value); fonts.B = null; note(); prev(); };
       $('#mstLay').onchange = function () { st.layout = this.value; prev(); }; $('#mstShape').onchange = function () { st.shape = this.value; prev(); }; $('#mstCaps').onchange = function () { st.caps = this.checked; prev(); };
       b.querySelectorAll('[data-lc]').forEach(function (x) { x.onclick = function () { logo = R.logos[+x.getAttribute('data-lc')].url; logoNew = true; draw(); }; });
       $('#mstLogo').onchange = function () { var f = this.files && this.files[0]; if (!f) return; toUrl(f, f.type).then(function (u) { logo = u; logoNew = true; draw(); }); };
