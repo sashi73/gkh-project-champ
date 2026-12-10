@@ -1,4 +1,4 @@
-/* GKH Project Champ: 📜 Policies. Under the governance code register of an ESG report: the policies a governance code expects
+/* GKH Project Champ: 📜 Policies. Their own tab in the Governance group of an ESG report: the policies a governance code expects
    (whistleblowing, anti-bribery and corruption, code of conduct and more), what the organisation's data says it has, and a policy
    written for it by Champ on request: formal policy style (numbered clauses, defined terms, plain English), tailored to the
    organisation, laws cited only from Champ's list, gaps left as [placeholders]. Each draft can be edited, moved through
@@ -30,14 +30,14 @@
   var DRAFT_NOTE = 'DRAFT FOR LEGAL REVIEW. Prepared with GKH Project Champ from the organisation\'s data. Complete the [bracketed] items, have it reviewed by a qualified legal adviser in each jurisdiction where it applies, and approve it before use.';
 
   /* ---------- the panel under the governance code register ---------- */
-  function box() { return '<div class="card pol-card" id="polBox" style="margin-top:14px"><p class="muted" style="margin:0">Loading the policies…</p></div>'; }
+  function box() { return '<div class="card pol-card" id="polBox"><p class="muted" style="margin:0">Loading the policies…</p></div>'; }
   function draw() {
     var el = document.getElementById('polBox'); if (!el || !S.d) return; var d = S.d, langs = (window.ChampI18n && window.ChampI18n.langs) || [['en', 'English']];
     var latest = {}; (d.policies || []).forEach(function (p) { if (!latest[p.type] || p.at > latest[p.type].at) latest[p.type] = p; });
     var ORD = { core: 0, good: 1, optional: 2 }, lib = d.library.filter(function (p) { return !p.listedOnly || d.listed; }).sort(function (a, b) { return (ORD[a.tier] || 0) - (ORD[b.tier] || 0); });   // what fits the company first
     var REC = { yes: ['On record', 'pol-ok'], partly: ['Partly in place', 'pol-part'], no: ['Not in place', 'pol-no'], '': ['Not recorded', 'pol-unk'] };
     var need = lib.filter(function (p) { return d.onRecord[p.id] === 'no' && !latest[p.id]; }).length;
-    el.innerHTML = '<div class="row" style="align-items:flex-start;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h3 style="margin:0">📜 Policies</h3><p class="muted" style="margin:4px 0 0;font-size:13px">The policies the governance code expects. Champ writes any of them for this organisation: formal policy style, tailored to its data, laws from its country, ready for legal review and board approval.' + (need ? ' <b>' + need + ' marked as not in place.</b>' : '') + (d.fit && d.fit.level === 'optional' ? ' <span class="muted">Board-level policies are optional for an unlisted company of this size: start with the ones recommended for every company.</span>' : '') + '</p></div>' +
+    el.innerHTML = '<div class="row" style="align-items:flex-start;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h3 style="margin:0">📜 Policies</h3><p class="muted" style="margin:4px 0 0;font-size:13px">The organisation\'s policies, from the code of conduct, whistleblowing and anti-bribery to health and safety, human rights, the environment and privacy, ranked by how much they matter for this organisation. Champ writes any of them: formal policy style, tailored to its data, laws from its country, ready for legal review and board approval.' + (need ? ' <b>' + need + ' marked as not in place.</b>' : '') + (d.fit && d.fit.level === 'optional' ? ' <span class="muted">Board-level policies are optional for an unlisted company of this size: start with the ones recommended for every company.</span>' : '') + '</p></div>' +
       '<label class="pol-lang">Language <select id="polLang" data-noi18n>' + langs.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === S.lang ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label></div>' +
       '<div class="table-wrap" style="margin-top:10px"><table class="tbl pol-tbl"><thead><tr><th>Policy</th><th style="width:15%">Your data says</th><th style="width:22%">Champ\'s draft</th><th style="width:30%"></th></tr></thead><tbody>' +
       lib.map(function (p) { var L = latest[p.id], r = REC[d.onRecord[p.id] || ''] || REC[''], busy = S.busy[p.id];
