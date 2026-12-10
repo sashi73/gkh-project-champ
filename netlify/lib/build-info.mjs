@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 441,
+  "build": 443,
   "commit": "",
-  "branch": "feat/legal-register",
+  "branch": "feat/policies-tab",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-11 10:45",
+  "builtAt": "2026-12-11 10:53",
   "site": ""
 };

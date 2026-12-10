@@ -24,7 +24,7 @@
     ['Setup', 'esetup', [['overview', 'Overview'], ['org', 'Organisation'], ['standards', 'Standards'], ['material', 'Material topics'], ['achieve', 'Achievements']]],
     ['Environment', 'eenv', [['carbon', 'Scope 1 & 2'], ['scope3', 'Scope 3'], ['resources', 'Energy, water & waste'], ['climate', 'Climate risk']]],
     ['Social', 'esoc', [['workforce', 'Workforce & safety'], ['rights', 'Human rights'], ['community', 'Community']]],
-    ['Governance', 'egov', [['board', 'Board'], ['ethics', 'Ethics & risk'], ['certs', 'Certifications']]],
+    ['Governance', 'egov', [['board', 'Board'], ['ethics', 'Ethics & risk'], ['certs', 'Certifications'], ['policies', 'Policies']]],
     ['Carbon avoidance & credits', 'eavoid', [['avoid', 'Avoided emissions'], ['credits', 'Carbon credits'], ['pricing', 'Pricing & CBAM']]],
     ['Control', 'ectl', [['stake', 'Stakeholders'], ['raid', 'RAID log'], ['lessons', 'Lessons learned']]],
     ['Reporting', 'erep', [['statement', 'Statement'], ['report', 'ESG report'], ['records', 'Records'], ['ask', 'Ask AI']]]];
@@ -37,7 +37,7 @@
     resources: '<path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/>', climate: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     workforce: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/>', rights: '<path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/>',
     community: '<path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/>', board: '<rect x="3" y="9" width="18" height="6" rx="1.5"/><path d="M6 15v5M18 15v5M8 9V6M12 9V5M16 9V6"/>',
-    ethics: '<path d="M12 3 4 6v6c0 4.5 3.3 8 8 9 4.7-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>', certs: '<circle cx="12" cy="9" r="6"/><path d="m9 14.5-2 6.5 5-3 5 3-2-6.5"/>',
+    ethics: '<path d="M12 3 4 6v6c0 4.5 3.3 8 8 9 4.7-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>', certs: '<circle cx="12" cy="9" r="6"/><path d="m9 14.5-2 6.5 5-3 5 3-2-6.5"/>', policies: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/><path d="M10 11h6M10 14h6M10 17h4"/>',
     avoid: '<path d="M12 21c-4-3-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-3 8-7 11z"/><path d="M9 11.5c1.5-1 4.5-1 6 0M12 7v8"/>', pricing: '<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/><path d="M18 14.5v3M16.8 16h2.4"/>', credits: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/>',
     statement: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 10h7M9 14h7M9 18h4"/>', report: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h12M9 7h6M9 11h6"/>', records: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>' };
   ICO.ask = '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>';
@@ -263,12 +263,17 @@
     if (!R.length) return null; var ev = R.some(function (r) { return r[3]; });
     var vol = ((V.calc || {}).govFit || {}).level === 'optional';
     return { t: 'table', title: 'How we apply the ' + g.name + (vol ? ' (applied voluntarily)' : ' (' + g.regime.split(' (')[0].toLowerCase() + ')'), head: ev ? ['Theme', 'Status', 'How we apply it', 'Evidence'] : ['Theme', 'Status', 'How we apply it'], rows: ev ? R : R.map(function (r) { return r.slice(0, 3); }), widths: ev ? [1.5, 1, 3.6, 1.3] : [1.6, 1, 4.2], size: 7.4 }; }
+  function polPointer() { return '<div class="card pol-move" style="margin-top:14px"><div><b>📜 Policies</b> <span class="muted">Code of conduct, whistleblowing, anti-bribery, health and safety, human rights and more: Champ drafts them for this organisation, ready for legal review and board approval.</span></div><a class="btn btn-sm btn-gold" href="#esg/' + esc(V.id) + '/policies">Open Policies</a></div>'; }
+  function wirePol(b) {   // 📜 an approved policy is added to the Evidence of the governance code themes it supports
+    if (M.policies && b.querySelector('#polBox')) M.policies.wire(V.id, V.e, function (themes, line) { V.e.govreg = V.e.govreg || {};
+      (themes || []).forEach(function (k) { var x = V.e.govreg[k] = V.e.govreg[k] || {}, ev = String(x.ev || ''); if (ev.indexOf(line.split(' (v')[0]) < 0) x.ev = (ev ? ev.replace(/[;\s]+$/, '') + '; ' : '') + line; });
+      touch('govreg'); }); }
   function govCard() {
     var g = govOf(V.e), TH = SC.govThemes || [], ST = SC.govStatus || [], reg = V.e.govreg || {};
     // ⚖️ who the code is for: expected of a listed company, recommended for a large one, voluntary for a small or medium unlisted company
     var fit = (V.calc || {}).govFit || {}, own = ownCode(V.e), FITL = { expected: ['Expected: listed company', 'pol-ok'], recommended: ['Recommended: large company', 'pol-dr'], optional: ['Voluntary for this company', 'pol-unk'] }, fl = FITL[fit.level];
     if (!g) return '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">⚖️ Governance code' + (fl ? ' <span class="pol-pill ' + fl[1] + '" style="vertical-align:middle">' + fl[0] + '</span>' : '') + '</h3>' +
-      (own && fit.level ? '<p style="margin:4px 0 8px;font-size:13.5px">' + esc(fit.why) + '</p><button type="button" class="btn btn-sm' + (fit.level === 'optional' ? '' : ' btn-gold') + '" id="govUse" data-code="' + esc(own.id) + '">' + (fit.level === 'optional' ? 'Use ' + esc(own.short) + ' voluntarily' : 'Apply ' + esc(own.short)) + '</button>' : '<p class="muted" style="margin:0">No corporate governance code is ticked. Tick one under <b>Standards › Governance codes</b> if you want to report against it' + (own ? '' : ' (Champ ticks the main country\'s code for a listed company)') + '.</p>') + '</div>' + (M.policies ? M.policies.box() : '');   // 📜 the policies do not need a code to be ticked
+      (own && fit.level ? '<p style="margin:4px 0 8px;font-size:13.5px">' + esc(fit.why) + '</p><button type="button" class="btn btn-sm' + (fit.level === 'optional' ? '' : ' btn-gold') + '" id="govUse" data-code="' + esc(own.id) + '">' + (fit.level === 'optional' ? 'Use ' + esc(own.short) + ' voluntarily' : 'Apply ' + esc(own.short)) + '</button>' : '<p class="muted" style="margin:0">No corporate governance code is ticked. Tick one under <b>Standards › Governance codes</b> if you want to report against it' + (own ? '' : ' (Champ ticks the main country\'s code for a listed company)') + '.</p>') + '</div>' + polPointer();   // 📜 the policies do not need a code to be ticked
     var done = TH.filter(function (t) { var x = reg[t[0]]; return x && x.st && (x.how || x.st === 'Not applicable'); }).length;
     return '<div class="card esg-gov" style="margin-top:14px"><div class="row" style="align-items:flex-start;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h3 style="margin:0">⚖️ ' + esc(g.name) + '</h3><p class="muted" style="margin:4px 0 0;font-size:13px">' + esc(g.issuer) + ' · <b>' + esc(g.regime) + '</b></p></div>' +
       (fl ? '<span class="pol-pill ' + fl[1] + '" title="' + esc(fit.why || '') + '">' + fl[0] + '</span>' : '') + '<span class="pill">' + done + ' of ' + TH.length + ' themes recorded</span><button type="button" class="btn btn-sm btn-gold" id="govFill">✨ Draft from this report</button>' + (Object.keys(reg).length ? '<button type="button" class="btn btn-sm" id="govClr" title="Clear every theme: status, how we apply it and evidence, including what the AI drafted">🗑 Clear the register</button>' : '') + '</div>' +
@@ -279,7 +284,7 @@
       '<div class="table-wrap"><table class="tbl esg-tbl"><thead><tr><th style="width:24%">Theme</th><th style="width:17%">Status</th><th>How we apply it (or the departure and our alternative)</th><th style="width:20%">Evidence</th></tr></thead><tbody>' +
       TH.map(function (t) { var x = reg[t[0]] || {};
         return '<tr><td><b>' + esc(t[1]) + '</b><br><small class="muted">' + esc(t[2]) + '</small></td><td><select data-gov="' + t[0] + '" data-gk="st"><option value="">Not yet recorded</option>' + ST.map(function (s0) { return '<option' + (x.st === s0 ? ' selected' : '') + '>' + esc(s0) + '</option>'; }).join('') + '</select>' + (x.ai ? '<br><small class="muted">✨ drafted: check it</small>' : '') + (x.st || x.how || x.ev ? '<br><button type="button" class="linkbtn" data-govclr="' + t[0] + '" title="Clear this theme">Clear</button>' : '') + '</td>' +
-          '<td><textarea data-gov="' + t[0] + '" data-gk="how" rows="3" maxlength="2400" placeholder="How we apply this">' + esc(x.how || '') + '</textarea></td><td><textarea data-gov="' + t[0] + '" data-gk="ev" rows="3" maxlength="600" placeholder="e.g. Board charter, Integrated report p.42">' + esc(x.ev || '') + '</textarea></td></tr>'; }).join('') + '</tbody></table></div></div>' + (M.policies ? M.policies.box() : '');
+          '<td><textarea data-gov="' + t[0] + '" data-gk="how" rows="3" maxlength="2400" placeholder="How we apply this">' + esc(x.how || '') + '</textarea></td><td><textarea data-gov="' + t[0] + '" data-gk="ev" rows="3" maxlength="600" placeholder="e.g. Board charter, Integrated report p.42">' + esc(x.ev || '') + '</textarea></td></tr>'; }).join('') + '</tbody></table></div></div>' + polPointer();
   }
   function wireGov(b) {
     b.querySelectorAll('[data-gov]').forEach(function (el) { el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () {
@@ -289,10 +294,6 @@
     b.querySelectorAll('[data-govclr]').forEach(function (el) { el.onclick = function () { var k = el.getAttribute('data-govclr'); if (V.e.govreg) delete V.e.govreg[k]; touch('govreg'); body(); }; });
     var gs = $('#govStop'); if (gs) gs.onclick = function () { var id = gs.getAttribute('data-code'), ent = V.e; M.confirmBox('Stop using this code?', 'It is unticked in the Standards tab and left out of the report. What you recorded in the register is kept, in case you use it again.', 'Stop using it', true).then(function (ok) { if (!ok || V.e !== ent) return; V.e.std = (V.e.std || []).filter(function (x) { return x !== id; }); touch('std'); body(); }); };
     var gu = $('#govUse'); if (gu) gu.onclick = function () { var id = gu.getAttribute('data-code'); V.e.std = (V.e.std || []).filter(function (x) { return x !== id; }).concat(id); touch('std'); body(); };
-    // 📜 the policies under the register; an approved one is added to the Evidence of the themes it supports
-    if (M.policies && $('#polBox')) M.policies.wire(V.id, V.e, function (themes, line) { V.e.govreg = V.e.govreg || {};
-      (themes || []).forEach(function (k) { var x = V.e.govreg[k] = V.e.govreg[k] || {}, ev = String(x.ev || ''); if (ev.indexOf(line.split(' (v')[0]) < 0) x.ev = (ev ? ev.replace(/[;\s]+$/, '') + '; ' : '') + line; var ta = document.querySelector('[data-gov="' + k + '"][data-gk="ev"]'); if (ta) ta.value = x.ev; });
-      touch('govreg'); });
   }
   function govFillRun() {
     var ent = V.e, g = govOf(ent), G0 = {}; if (!g) return;
@@ -325,8 +326,9 @@
     else if (t === 'ask') b.innerHTML = '<div id="esgAskBox"></div>';
     else if (t === 'org') b.innerHTML = formTab(t) + brandCard();
     else if (t === 'board') b.innerHTML = formTab(t) + govCard();
+    else if (t === 'policies') b.innerHTML = M.policies ? M.policies.box() : '<div class="empty">Reload the page to see the policies.</div>';
     else b.innerHTML = formTab(t);
-    wire(b); if (t === 'board') wireGov(b); if (t === 'statement' || t === 'report') { wireTeach(t); wireNesy(t); }
+    wire(b); if (t === 'board') wireGov(b); if (t === 'policies') wirePol(b); if (t === 'statement' || t === 'report') { wireTeach(t); wireNesy(t); }
     if (M.esgNotes && M.esgNotes.fields) M.esgNotes.fields();   // 🗒 the field note buttons after every redraw
     if (t === 'ask') { if (M.esgAsk) M.esgAsk.show($('#esgAskBox'), V.id); else $('#esgAskBox').innerHTML = '<div class="empty">Reload the page to open Ask AI.</div>'; }
     if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
