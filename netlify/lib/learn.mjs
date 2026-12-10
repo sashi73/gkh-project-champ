@@ -153,7 +153,7 @@ export async function ruleSave(f, by) {
   const id = String(f.id || ''), text = String(f.rule || '').trim().slice(0, 260);
   const x = await kv.update('learn:rules', (x) => { x = x || { list: [] }; x.list = x.list || []; const r = id && x.list.find((y) => y.id === id);
     if (f.del && r) x.list = x.list.filter((y) => y.id !== id);
-    else if (r) { if (f.on != null) { r.on = !!f.on; if (r.on) delete r.offWhy; } if (text) r.rule = text; }
+    else if (r) { if (f.on != null) { r.on = !!f.on; if (r.on) delete r.offWhy; } if (text && text !== r.rule) { r.rule = text; r.edited = Date.now(); r.editedBy = String(by || '').slice(0, 60); } if (f.slot != null && ['', 'docs', 'govFill', 'matFill'].includes(f.slot)) r.slot = f.slot; }
     else if (text) x.list.unshift({ id: uid(), rule: text, slot: ['docs', 'govFill', 'matFill'].includes(f.slot) ? f.slot : '', on: true, by: 'person', who: String(by || '').slice(0, 60), from: 'added by hand', at: Date.now(), n: 0, sum: 0 });
     return x; }, () => ({ list: [] }));
   return { rules: x.list };

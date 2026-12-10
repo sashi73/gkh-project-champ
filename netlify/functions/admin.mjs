@@ -467,6 +467,12 @@ async function handle(req, context) {
         const r = body.std === 'esrs' ? X.buildESRS({ e, calc: E.compute(e), countries: C.COUNTRIES, doc, topics: Array.isArray(body.topics) ? body.topics.map(String).slice(0, 10) : [], complies: body.complies === true })
           : (body.std === 's2' ? X.buildS2 : X.build)({ e, calc: E.compute(e), countries: C.COUNTRIES, doc, module: body.module === 'comprehensive' ? 'comprehensive' : 'basic', at: new Date().toISOString() }); return r.error ? bad(r.error, 400) : out(200, r); }
       // 📜 the organisation's policies: the library (what its data says it has), the drafts Champ wrote, their approval, and adding one to the governance register as evidence
+      case 'esgLawReview': { const E = await import('../lib/esg.mjs'), LR = await import('../lib/lawreg.mjs'), kvm = await import('../lib/kv.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);   // ⚖ legal counsel has checked the AI's entries (or they are removed)
+        if (!e.lawai) return bad('There are no AI entries to review');
+        const who = String(body.by || session.u || '').slice(0, 80), on = new Date().toISOString().slice(0, 10);
+        await kvm.update('esg:' + e.id, (x) => { if (!x) return x; if (body.clear) delete x.lawai; else if (x.lawai) { x.lawai.reviewed = !!body.reviewed; x.lawai.reviewedBy = body.reviewed ? who : ''; x.lawai.reviewedOn = body.reviewed ? on : ''; }
+          x.log = [{ at: Date.now(), by: String(session.u || '').slice(0, 60), what: body.clear ? 'Legal register: AI entries removed' : body.reviewed ? 'Legal register: AI entries marked as checked by legal counsel (' + who + ')' : 'Legal register: AI entries marked as not yet checked' }].concat(x.log || []).slice(0, 200); return x; }, () => null);
+        const e2 = await E.get(e.id); return out(200, { ok: true, laws: LR.register(e2) }); }
       case 'esgPolicyList': { const E = await import('../lib/esg.mjs'), PL = await import('../lib/policies.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
         const o = e.org || {}, listed = !!String(o.listing || '').trim() && !/^(no|not listed|private|unlisted)/i.test(String(o.listing));
         const fit = E.govApplies(e), my = /^malaysia$/i.test(String(o.country || '').trim());
