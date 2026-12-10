@@ -24,12 +24,12 @@
   var BRAND = null;
   function setBrand(b) {
     if (!b || !b.vars) { BRAND = null; delete STYLES.brand; return; }
-    var v = b.vars, fam = function (n, fb) { return n ? "'" + String(n).replace(/'/g, '') + "'," + fb : fb; }, serif = function (n) { return /serif|times|georgia|garamond|minion|caslon|baskerville|playfair|merriweather|lora|cambria|didot|bodoni|libre/i.test(n || '') && !/sans/i.test(n || ''); };
+    var v = b.vars, fam = function (n, fb) { n = String(n || '').replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 60); return n ? "'" + n + "'," + fb : fb; }, serif = function (n) { return /serif|times|georgia|garamond|minion|caslon|baskerville|playfair|merriweather|lora|cambria|didot|bodoni|libre/i.test(n || '') && !/sans/i.test(n || ''); };
     BRAND = b; STYLES.brand = [b.name || 'Your style', 'Studied from ' + (b.from || 'your template') + ': your colours, fonts and logo', { ink: v.ink, a1: v.a1, a2: v.a2, a3: v.a3 || v.a2, a4: v.a4 || v.tint, paper: v.paper, tint: v.tint, grad: 'linear-gradient(120deg,' + v.a1 + ',' + (v.a3 || v.a2) + ')', head: fam(b.head, serif(b.head) ? "Georgia,serif" : "'Poppins',sans-serif"), body: fam(b.body, serif(b.body) ? "Georgia,serif" : "'Poppins',sans-serif"), dark: false }];
   }
   function brandCss() {
     var b = BRAND || {}, fonts = '', gf = [];
-    [['head', b.fontH], ['body', b.fontB]].forEach(function (x) { var n = b[x[0]]; if (!n) return; if (x[1]) fonts += '@font-face{font-family:\'' + n.replace(/'/g, '') + '\';src:url(' + x[1] + ')}'; else if (gf.indexOf(n) < 0) gf.push(n); });
+    [['head', b.fontH], ['body', b.fontB]].forEach(function (x) { var n = String(b[x[0]] || '').replace(/[^A-Za-z0-9 _.-]/g, '').trim(); if (!n) return; if (x[1] && /^data:font\/[a-z0-9]+;base64,[A-Za-z0-9+/=]+$/.test(x[1])) fonts += '@font-face{font-family:\'' + n + '\';src:url(' + x[1] + ')}'; else if (gf.indexOf(n) < 0) gf.push(n); });
     var imp = gf.length ? '@import url(https://fonts.googleapis.com/css2?' + gf.map(function (n) { return 'family=' + encodeURIComponent(n).replace(/%20/g, '+') + ':wght@300;400;600;800'; }).join('&') + '&display=swap);' : '';
     var R = b.shape === 'square' ? '0' : '4mm', up = b.caps ? 'text-transform:uppercase;letter-spacing:-.01em;' : '', L = b.layout || 'photo';
     return { imp: imp, css: fonts + ':root{--rad:' + R + '}.st,.card,.call,.sg,.inph,.fig img{border-radius:var(--rad)}.card{border-top-color:var(--a2)}.call{border-left-color:var(--a2)}.body h3{color:var(--a1)}th{background:var(--a1)}' +

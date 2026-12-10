@@ -326,8 +326,9 @@
     };
   }
   function accounts(args) {
-    var P = presets(), key = args[0] || 'quarter', basis = args[1] === 'accrual' ? 'accrual' : 'cash';
-    var range = key === 'custom' ? { from: args[2] || P.quarter.from, to: args[3] || P.quarter.to, name: 'Custom' } : (P[key] || P.quarter);
+    var P = presets(), key = args[0] || 'quarter', basis = args[1] === 'accrual' ? 'accrual' : 'cash', ymd = function (v, d) { return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : d; };
+    if (key !== 'custom' && !Object.prototype.hasOwnProperty.call(P, key)) key = 'quarter';   // 🔒 only the known periods from the address (nothing else reaches the page)
+    var range = key === 'custom' ? { from: ymd(args[2], P.quarter.from), to: ymd(args[3], P.quarter.to), name: 'Custom' } : P[key];
     return api('acctReport', { from: range.from, to: range.to, basis: basis }).then(function (d) {
       var pl = d.pnl, b = d.bas, rcv = d.receivables;
       var cats = Object.keys(pl.byCategory).sort(function (x, y) { return pl.byCategory[y] - pl.byCategory[x]; });

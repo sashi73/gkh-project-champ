@@ -100,7 +100,7 @@
     };
     V().querySelectorAll('tr[data-rule]').forEach(function (tr) { var id = tr.getAttribute('data-rule'), r = d.rules.filter(function (x) { return x.id === id; })[0];
       tr.querySelector('[data-ron]').onclick = function () { api('esgLearnRule', { id: id, on: !r.on }).then(page).catch(fail); };
-      tr.querySelector('[data-rdel]').onclick = function () { M.confirmBox('Remove this rule?', r.rule, 'Remove').then(function (ok) { if (ok) api('esgLearnRule', { id: id, del: true }).then(page).catch(fail); }); }; });
+      tr.querySelector('[data-rdel]').onclick = function () { M.confirmBox('Remove this rule?', esc(r.rule), 'Remove').then(function (ok) { if (ok) api('esgLearnRule', { id: id, del: true }).then(page).catch(fail); }); }; });
     var pb = $('#lrPairs'); if (pb) pb.onclick = function () { api('esgLearnPairs').then(function (r) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.jsonl], { type: 'application/jsonl' })); a.download = 'champ-training-pairs.jsonl'; document.body.appendChild(a); a.click(); a.remove(); }).catch(fail); };
   }
   /* ---------- 📚 the benchmark library: the best published reports, scored on the same 30-practice scorecard as Champ's ---------- */

@@ -444,7 +444,7 @@
     var L = $('#cgLog'); if (L && again) L.innerHTML = ''; reply(GREET);
   }
   // closing Champ clears the conversation: it opens clean next time (in a project, with its view of the project again)
-  function closePanel() { var p = $('#cgPanel'); if (!p) return; p.hidden = true; hush(); var L = $('#cgLog'); if (L) L.innerHTML = ''; var m = $('#cgMenu'); if (m) m.hidden = true; W.told = {}; lastBot = ''; }
+  function closePanel() { var p = $('#cgPanel'); if (!p) return; p.hidden = true; hush(); micStop(); var L = $('#cgLog'); if (L) L.innerHTML = ''; var m = $('#cgMenu'); if (m) m.hidden = true; W.told = {}; lastBot = ''; }
   function say(who, text) { var L = $('#cgLog'); if (!L) return; var d = document.createElement('div'); d.className = 'cgp-m cgp-' + who; d.textContent = text; L.appendChild(d); L.scrollTop = L.scrollHeight; return d; }
   var lastBot = '';
   function reply(text, quiet) { var p = $('#cgPanel'); if (!p || p.hidden) { if (p) p.hidden = false; else openPanel(); } tr([text]).then(function (x) { say('bot', x[0]); lastBot = x[0]; if (!quiet) speak(x[0]); }); }
@@ -536,9 +536,11 @@
   var rec = null;
   // the browser's own speech recognition first (Chrome, Edge, Safari: instant, many languages); Azure when the browser has none
   var SRL = { en: 'en-AU', ms: 'ms-MY', id: 'id-ID', ta: 'ta-IN', zh: 'zh-CN', hi: 'hi-IN', ar: 'ar-AE', fa: 'fa-IR', vi: 'vi-VN', th: 'th-TH', tl: 'fil-PH', ja: 'ja-JP', ko: 'ko-KR', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', pt: 'pt-BR', sw: 'sw-KE', km: 'km-KH' };
-  var sr = null;
+  var sr = null, micGen = 0;
+  // 🎙 closing Champ stops the microphone and drops anything it was still hearing or sending
+  function micStop() { micGen++; var x = sr; sr = null; mic.finish = null; if (x) { try { x.abort(); } catch (e) {} } if (rec && rec.state === 'recording') { rec.silent = true; try { rec.stop(); } catch (e) {} } var m = $('#cgMic'); if (m) m.classList.remove('rec', 'busy'); }
   function mic() {
-    var m = $('#cgMic'), SR = window.SpeechRecognition || window.webkitSpeechRecognition; hush();
+    var m = $('#cgMic'), SR = window.SpeechRecognition || window.webkitSpeechRecognition, gen = micGen; hush();
     if (sr) { if (mic.finish) mic.finish(); else { try { sr.stop(); } catch (e) {} } return; }   // tap again: done talking
     if (NOVOICE[lang()]) return reply('Voice isn’t available in Kinyarwanda yet. Please type your question and I’ll answer in writing.', true);
     if (SR && !mic.azure) {
@@ -553,7 +555,8 @@
       r = new SR(); r.lang = SRL[lang()] || 'en-AU'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = true;
       r.onresult = function (e) { interim = ''; for (var k = e.resultIndex; k < e.results.length; k++) { var tx = e.results[k][0].transcript; if (e.results[k].isFinal) finals += ' ' + tx; else interim += ' ' + tx; } $('#cgQ').value = text(); if (text()) arm(GAP); };
         r.onerror = function (e) { if (e.error === 'no-speech' || e.error === 'aborted') return; failed = true; if (e.error === 'not-allowed') reply('The microphone is blocked. Allow it in the browser (the 🔒 next to the address), or type your question.'); else if (e.error === 'network' || e.error === 'language-not-supported' || e.error === 'service-not-allowed' || e.error === 'audio-capture') { mic.azure = true; } else if (e.error === 'no-speech' || e.error === 'aborted') failed = false; };
-      r.onend = function () { if (interim) { finals += ' ' + interim; interim = ''; } if (!done && !failed) { try { listen(); return; } catch (e) {} } clearTimeout(timer); sr = null; mic.finish = null; m.classList.remove('rec'); var q = text(); $('#cgQ').value = ''; if (NOVOICE[lang()]) return;   /* switched to Kinyarwanda meanwhile: text only, drop it */ if (q) ask(q); else if (mic.azure && failed) mic(); else if (!failed) reply('I did not catch that. Tap the microphone and ask again, or type it.', true); };
+      r.onend = function () { if (gen !== micGen) return;   // Champ was closed
+        if (interim) { finals += ' ' + interim; interim = ''; } if (!done && !failed) { try { listen(); return; } catch (e) {} } clearTimeout(timer); sr = null; mic.finish = null; m.classList.remove('rec'); var q = text(); $('#cgQ').value = ''; if (NOVOICE[lang()]) return;   /* switched to Kinyarwanda meanwhile: text only, drop it */ if (q) ask(q); else if (mic.azure && failed) mic(); else if (!failed) reply('I did not catch that. Tap the microphone and ask again, or type it.', true); };
       sr = r; r.start(); };
       mic.finish = finish;
       try { listen(); arm(8000); m.classList.add('rec');
@@ -573,7 +576,7 @@
         if (blob.size < 1200) { m.classList.remove('busy'); return reply('I did not hear anything. Tap the microphone and ask again.'); }
         fetch('/.netlify/functions/stt?langs=' + encodeURIComponent(langs) + '&prefer=' + encodeURIComponent(l), { method: 'POST', headers: { 'Content-Type': type }, body: blob })
           .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Voice input is not available right now. Type your question instead.'); return j; }); })
-          .then(function (j) { m.classList.remove('busy'); if (j.text) ask(j.text); else reply('I did not catch that. Tap the microphone and ask again, or type it.'); })
+          .then(function (j) { m.classList.remove('busy'); if (gen !== micGen) return; if (j.text) ask(j.text); else reply('I did not catch that. Tap the microphone and ask again, or type it.'); })
           .catch(function (e) { m.classList.remove('busy'); reply(e.message); });
       };
       rec.start();
