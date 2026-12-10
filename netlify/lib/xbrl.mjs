@@ -31,6 +31,7 @@ export const MEMBERS = ['OptionBBasicModuleAndComprehensiveModuleMember', 'Basel
 const UNIT_OF = { energyItemType: 'MWh', ghgEmissionsItemType: 'tCO2e', volumeItemType: 'm3', massItemType: 't', decimalItemType: 'pure', integerItemType: 'pure', percentItemType: 'pure' };
 const UTR = { MWh: 'utr:MWh', tCO2e: 'utr:tCO2e', m3: 'utr:m3', t: 'utr:t', pure: 'xbrli:pure' };
 
+import * as CW from './crosswalk.mjs';   // 🔗 the XBRL names of shared data points come from the crosswalk
 const x = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const num = (v) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
 const iso = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? String(d) : null);
@@ -84,7 +85,7 @@ export function build({ e, calc, countries, doc, module }) {
   E('BasisForReporting', many ? 'ConsolidatedMember' : 'IndividualMember', 'Basis for reporting', many ? 'Consolidated' : 'Individual', 'B1');
   if (country) E('CountryOfPrimaryOperationsAndLocationOfSignificantAssets', country[1], 'Country of primary operations', country[0], 'B1', TAXONOMY.country); else missing.push({ sect: 'B1', label: 'Country of primary operations', why: 'country not recognised' });
   const empN = num(o.employees), fte = num(wf.fte);
-  if (empN != null || fte != null) { N('NumberOfEmployees', empN != null ? empN : fte, 'Number of employees', { dp: empN != null ? 0 : 1, sect: 'B1' }); E('TypeOfNumberOfEmployees', empN != null ? 'HeadcountMember' : 'Full-TimeEquivalentFTEMember', 'Type of number of employees', empN != null ? 'Headcount' : 'Full-time equivalent (FTE)', 'B1'); E('EmployeeCountingMethodology', 'AtTheEndOfTheReportingPeriodMember', 'Employee counting methodology', 'At the end of the reporting period', 'B1'); }
+  if (empN != null || fte != null) { N(CW.concept('people.employees', 'vs'), empN != null ? empN : fte, 'Number of employees', { dp: empN != null ? 0 : 1, sect: 'B1' }); E('TypeOfNumberOfEmployees', empN != null ? 'HeadcountMember' : 'Full-TimeEquivalentFTEMember', 'Type of number of employees', empN != null ? 'Headcount' : 'Full-time equivalent (FTE)', 'B1'); E('EmployeeCountingMethodology', 'AtTheEndOfTheReportingPeriodMember', 'Employee counting methodology', 'At the end of the reporting period', 'B1'); }
   else missing.push({ sect: 'B1', label: 'Number of employees', why: 'no figure in the data' });
   if (/^[A-Z]{3}$/.test(cur)) N('Turnover', num(o.revenue), 'Turnover', { dp: num(o.revenue) != null && num(o.revenue) < 10 ? 2 : 1, money: true, millions: true, sect: 'B1' }); else missing.push({ sect: 'B1', label: 'Turnover', why: 'no currency' });
   T('IntroductionAndOrEntitySpecificInformation', o.about, 'About the undertaking', 'B1');
@@ -92,38 +93,38 @@ export function build({ e, calc, countries, doc, module }) {
   if (certs.length) T('DescriptionOfSustainabilityRelatedCertificationsOrLabels', 'The undertaking holds: ' + certs.join('; ') + '.', 'Certifications and labels', 'B1');
   // B3 energy and greenhouse gas emissions (Champ's calculation; the default reporting scope: as currently stated)
   const energy = num(rs.energyMWh) ?? (em.energy != null ? em.energy : null), elec = (em.elecSites || []).reduce((a, s) => a + (s.mwh || 0), 0) || num(cb.elec), green = (em.elecSites || []).reduce((a, s) => a + (s.green || 0), 0) || num(cb.green) || 0;
-  N('TotalEnergyConsumption', r(energy, 1), 'Total energy consumption', { dp: 1, sect: 'B3' });
+  N(CW.concept('energy.total', 'vs'), r(energy, 1), 'Total energy consumption', { dp: 1, sect: 'B3' });
   if (elec) { N('EnergyConsumptionFromElectricity', r(elec, 1), 'Energy consumption from electricity (total)', { dp: 1, sect: 'B3' }); if (green) { N('EnergyConsumptionFromElectricity', r(green, 1), 'of which renewable', { dp: 1, ctxId: 'ren', sect: 'B3' }); N('EnergyConsumptionFromElectricity', r(Math.max(0, elec - green), 1), 'of which non-renewable', { dp: 1, ctxId: 'non', sect: 'B3' }); } }
   if (energy != null && elec) N('EnergyConsumptionFromFuels', r(Math.max(0, energy - elec), 1), 'Energy consumption from fuels', { dp: 1, sect: 'B3' });
-  N('GrossScope1GreenhouseGasEmissions', r(em.s1t, 1), 'Gross Scope 1 GHG emissions', { dp: 1, sect: 'B3' });
-  N('GrossLocationBasedScope2GreenhouseGasEmissions', r(em.s2loc, 1), 'Gross location-based Scope 2 GHG emissions', { dp: 1, sect: 'B3' });
-  N('GrossMarketBasedScope2GreenhouseGasEmissions', r(em.s2mkt, 1), 'Gross market-based Scope 2 GHG emissions', { dp: 1, sect: 'B3' });
+  N(CW.concept('ghg.scope1', 'vs'), r(em.s1t, 1), 'Gross Scope 1 GHG emissions', { dp: 1, sect: 'B3' });
+  N(CW.concept('ghg.scope2loc', 'vs'), r(em.s2loc, 1), 'Gross location-based Scope 2 GHG emissions', { dp: 1, sect: 'B3' });
+  N(CW.concept('ghg.scope2mkt', 'vs'), r(em.s2mkt, 1), 'Gross market-based Scope 2 GHG emissions', { dp: 1, sect: 'B3' });
   N('TotalGrossLocationBasedScope1AndScope2GHGEmissions', r(em.s12, 1), 'Total location-based Scope 1 and 2 GHG emissions', { dp: 1, sect: 'B3' });
   N('TotalGrossMarketBasedScope1AndScope2GHGEmissions', r(em.s12mkt, 1), 'Total market-based Scope 1 and 2 GHG emissions', { dp: 1, sect: 'B3' });
-  if (em.s3t) { N('GrossScope3GreenhouseGasEmissions', r(em.s3t, 1), 'Gross Scope 3 GHG emissions', { dp: 1, sect: 'B3' }); N('TotalGrossLocationBasedGHGEmissions', r(em.total, 1), 'Total location-based GHG emissions', { dp: 1, sect: 'B3' }); N('TotalGrossMarketBasedGHGEmissions', r(em.totalMkt, 1), 'Total market-based GHG emissions', { dp: 1, sect: 'B3' }); }
+  if (em.s3t) { N(CW.concept('ghg.scope3', 'vs'), r(em.s3t, 1), 'Gross Scope 3 GHG emissions', { dp: 1, sect: 'B3' }); N('TotalGrossLocationBasedGHGEmissions', r(em.total, 1), 'Total location-based GHG emissions', { dp: 1, sect: 'B3' }); N('TotalGrossMarketBasedGHGEmissions', r(em.totalMkt, 1), 'Total market-based GHG emissions', { dp: 1, sect: 'B3' }); }
   // B6 water, B7 waste
-  N('TotalAmountOfWaterWithdrawnFromAllSites', r(num(rs.waterWd), 1), 'Total water withdrawn', { dp: 1, sect: 'B6' });
+  N(CW.concept('water.withdrawn', 'vs'), r(num(rs.waterWd), 1), 'Total water withdrawn', { dp: 1, sect: 'B6' });
   const waste = num(rs.wasteT), haz = num(rs.hazT);
-  N('TotalWasteGeneratedMass', r(waste, 2), 'Total waste generated', { dp: 2, sect: 'B7' });
+  N(CW.concept('waste.total', 'vs'), r(waste, 2), 'Total waste generated', { dp: 2, sect: 'B7' });
   if (haz != null) { N('TotalHazardousWasteGeneratedMass', r(haz, 2), 'Hazardous waste', { dp: 2, sect: 'B7' }); if (waste != null) N('TotalNonHazardousWasteGeneratedMass', r(Math.max(0, waste - haz), 2), 'Non-hazardous waste', { dp: 2, sect: 'B7' }); }
   if (num(rs.recyclePct) != null || num(rs.reusePct) != null) { N('OverallPercentageOfWasteDivertedToRecyclingMass', num(rs.recyclePct), 'Waste diverted to recycling (by mass)', { dp: 1, pct: true, sect: 'B7' }); N('OverallPercentageOfWasteDivertedToPreparationForReuseMass', num(rs.reusePct), 'Waste prepared for reuse (by mass)', { dp: 1, pct: true, sect: 'B7' }); }
   else if (num(rs.divertPct) != null) missing.push({ sect: 'B7', label: 'Waste diverted to recycling and to reuse', why: 'add the recycling and reuse shares in Resources (Champ holds only the combined share)' });
   // B8 workforce, B9 health and safety, B10 pay and training
   const women = num(wf.women);
-  N('NumberOfFemaleEmployees', women, 'Number of female employees', { sect: 'B8' });
+  N(CW.concept('people.women', 'vs'), women, 'Number of female employees', { sect: 'B8' });
   if (women != null && empN != null && empN >= women) N('NumberOfMaleEmployees', empN - women, 'Number of male employees', { sect: 'B8' });
-  N('NumberOfRecordableWorkRelatedAccidentsInTheReportingPeriod', num(wf.injuries), 'Recordable work-related accidents', { sect: 'B9' });
-  N('SumOfFatalitiesAsAResultOfRecordableWorkRelatedAccidentsAndRecordableWorkRelatedIllHealth', num(wf.deaths), 'Fatalities', { sect: 'B9' });
+  N(CW.concept('safety.accidents', 'vs'), num(wf.injuries), 'Recordable work-related accidents', { sect: 'B9' });
+  N(CW.concept('safety.fatalities', 'vs'), num(wf.deaths), 'Fatalities', { sect: 'B9' });
   // the VS rate: recordable accidents per 200,000 hours worked (about 100 full-time workers a year)
   const inj = num(wf.injuries), hrs = num(wf.hours);
   if (inj != null && hrs) N('RateOfRecordableWorkRelatedAccidentsInTheReportingPeriod', r((inj / hrs) * 200000, 2), 'Rate of recordable work-related accidents (per 200,000 hours worked)', { dp: 2, sect: 'B9' });
   else missing.push({ sect: 'B9', label: 'Rate of recordable work-related accidents', why: 'add the hours worked in Workforce: the rate is accidents per 200,000 hours' });
-  N('PercentageGapInPayBetweenFemaleAndMaleEmployees', num(wf.payGap), 'Gender pay gap', { dp: 1, pct: true, sect: 'B10' });
-  N('PercentageOfEmployeesCoveredByCollectiveBargainingAgreements', num(wf.bargain), 'Covered by collective bargaining', { dp: 1, pct: true, sect: 'B10' });
-  N('AverageNumberOfAnnualTrainingHoursPerEmployee', num(wf.trainHrs), 'Average annual training hours per employee', { dp: 1, sect: 'B10' });
+  N(CW.concept('people.paygap', 'vs'), num(wf.payGap), 'Gender pay gap', { dp: 1, pct: true, sect: 'B10' });
+  N(CW.concept('people.bargaining', 'vs'), num(wf.bargain), 'Covered by collective bargaining', { dp: 1, pct: true, sect: 'B10' });
+  N(CW.concept('people.training', 'vs'), num(wf.trainHrs), 'Average annual training hours per employee', { dp: 1, sect: 'B10' });
   const eth = e.ethics || {};
-  N('TotalNumberOfConvictionsForTheViolationOfAntiCorruptionAndAntiBriberyLaws', num(eth.convictions), 'Convictions for corruption or bribery', { sect: 'B11' });
-  if (num(eth.corruptFines) != null) { if (/^[A-Z]{3}$/.test(cur)) N('TotalAmountOfFinesForTheViolationOfAnticorruptionAndAntibriberyLaws', num(eth.corruptFines), 'Fines for corruption or bribery', { dp: 0, money: true, sect: 'B11' }); else missing.push({ sect: 'B11', label: 'Fines for corruption or bribery', why: 'no currency' }); }
+  N(CW.concept('conduct.convictions', 'vs'), num(eth.convictions), 'Convictions for corruption or bribery', { sect: 'B11' });
+  if (num(eth.corruptFines) != null) { if (/^[A-Z]{3}$/.test(cur)) N(CW.concept('conduct.fines', 'vs'), num(eth.corruptFines), 'Fines for corruption or bribery', { dp: 0, money: true, sect: 'B11' }); else missing.push({ sect: 'B11', label: 'Fines for corruption or bribery', why: 'no currency' }); }
   else missing.push({ sect: 'B11', label: 'Fines for corruption or bribery', why: 'add the fines (0 if none) in Ethics' });
   if (comp) comprehensive(W, { e, em, doc });
   const mod = comp ? 'Basic and Comprehensive Modules' : 'Basic Module';
@@ -202,11 +203,11 @@ export function buildS2({ e, calc, countries, doc }) {
   // Risk management
   T('ProcessesAndRelatedPoliciesToIdentifyAssessPrioritiseAndMonitorRisksExplanatory', part(D, 'climate_risk_management') || part(D, 'risk_management'), 'Processes to identify, assess, prioritise and monitor climate-related risks', 'risk');
   // Metrics: GHG emissions (Champ's calculation, GHG Protocol)
-  N('AbsoluteGrossScope1GHGEmissions', r(em.s1t, 1), 'Gross Scope 1 GHG emissions', { dp: 1, sect: 'met' });
-  N('AbsoluteGrossLocationbasedScope2GHGEmissions', r(em.s2loc, 1), 'Gross location-based Scope 2 GHG emissions', { dp: 1, sect: 'met' });
-  N('AbsoluteGrossMarketbasedScope2GHGEmissions', r(em.s2mkt, 1), 'Gross market-based Scope 2 GHG emissions', { dp: 1, sect: 'met' });
+  N(CW.concept('ghg.scope1', 's2'), r(em.s1t, 1), 'Gross Scope 1 GHG emissions', { dp: 1, sect: 'met' });
+  N(CW.concept('ghg.scope2loc', 's2'), r(em.s2loc, 1), 'Gross location-based Scope 2 GHG emissions', { dp: 1, sect: 'met' });
+  N(CW.concept('ghg.scope2mkt', 's2'), r(em.s2mkt, 1), 'Gross market-based Scope 2 GHG emissions', { dp: 1, sect: 'met' });
   N('AbsoluteGrossScope1And2GHGEmissions', r(em.s12, 1), 'Gross Scope 1 and 2 GHG emissions (location-based)', { dp: 1, sect: 'met' });
-  if (em.s3t) { N('AbsoluteGrossScope3GHGEmissions', r(em.s3t, 1), 'Gross Scope 3 GHG emissions', { dp: 1, sect: 'met' }); N('AbsoluteGrossScope12And3GHGEmissions', r(em.total, 1), 'Gross Scope 1, 2 and 3 GHG emissions (location-based)', { dp: 1, sect: 'met' }); }
+  if (em.s3t) { N(CW.concept('ghg.scope3', 's2'), r(em.s3t, 1), 'Gross Scope 3 GHG emissions', { dp: 1, sect: 'met' }); N('AbsoluteGrossScope12And3GHGEmissions', r(em.total, 1), 'Gross Scope 1, 2 and 3 GHG emissions (location-based)', { dp: 1, sect: 'met' }); }
   else missing.push({ sect: 'met', label: 'Gross Scope 3 GHG emissions', why: 'no Scope 3 in the data' });
   const cats = [...new Set(Object.entries(em.s3 || {}).filter(([k, v]) => v > 0 && S3CAT[k]).map(([k]) => S3CAT[k]))].sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
   if (cats.length) E('CategoriesIncludedWithinMeasureOfScope3GHGEmissions', cats, 'Scope 3 categories included', cats.map(S3NAME).join('; '), 'met');
@@ -221,12 +222,12 @@ export function buildS2({ e, calc, countries, doc }) {
   const icp = num(cl.carbonPrice);
   B('EntityAppliesCarbonPriceInDecisionmaking', icp != null && icp > 0 ? true : said(cl.carbonPrice) || icp === 0 ? false : null, 'The entity applies a carbon price in decision-making', 'met');
   if (part(D, 'carbon_pricing')) T('ExplanationOfWhetherAndHowCarbonPriceIsAppliedInDecisionmakingExplanatory', part(D, 'carbon_pricing'), 'How the carbon price is applied', 'met');
-  if (icp != null && icp > 0) { if (/^[A-Z]{3}$/.test(cur)) N('PriceForEachMetricTonneOfGHGEmissionsUsedToAssessCostsOfGHGEmissions', icp, 'Carbon price per tonne of CO2e', { dp: 2, money: true, sect: 'met' }); else missing.push({ sect: 'met', label: 'Carbon price', why: 'no currency' }); }
+  if (icp != null && icp > 0) { if (/^[A-Z]{3}$/.test(cur)) N(CW.concept('climate.carbonPrice', 's2'), icp, 'Carbon price per tonne of CO2e', { dp: 2, money: true, sect: 'met' }); else missing.push({ sect: 'met', label: 'Carbon price', why: 'no currency' }); }
   // Targets
   const tgt = num(cl.tgtPct), by = String((e.carbon || {}).baseYear || '').match(/\d{4}/), ty = String(cl.tgtYear || '').match(/\d{4}/);
   if (tgt != null) {
     T('DescriptionOfSpecificQuantitativeOrQualitativeTargetSetOrRequiredToMeetExplanatory', 'Reduce gross Scope 1 and 2 GHG emissions by ' + tgt + '%' + (ty ? ' by ' + ty[0] : '') + (by ? ' against a ' + by[0] + ' base year' : '') + '.' + (num(cl.tgtS3Pct) != null ? ' Scope 3: reduce by ' + num(cl.tgtS3Pct) + '%' + (String(cl.tgtS3Year || '').match(/\d{4}/) ? ' by ' + String(cl.tgtS3Year).match(/\d{4}/)[0] : '') + '.' : '') + (said(cl.netZero) ? ' Net zero: ' + said(cl.netZero) + '.' : '') + (said(cl.sbti) ? ' Science Based Targets initiative: ' + said(cl.sbti) + '.' : ''), 'Climate-related targets', 'tgt');
-    N('TargetValuePercentage', tgt, 'Target value (reduction)', { dp: 1, pct: true, sect: 'tgt' });
+    N(CW.concept('climate.target', 's2'), tgt, 'Target value (reduction)', { dp: 1, pct: true, sect: 'tgt' });
     Y('BasePeriodFromWhichProgressForTargetIsMeasured', by && by[0], 'Base period', 'tgt');
     if (by || ty) facts2(W, 'PeriodOverWhichTargetApplies', (by ? by[0] : from.slice(0, 4)) + ' to ' + (ty ? ty[0] : ''), 'Period over which the target applies', 'tgt');
   } else missing.push({ sect: 'tgt', label: 'Climate-related targets', why: 'no target in the data' });
@@ -283,7 +284,7 @@ export function buildESRS({ e, calc, countries, doc, topics, complies }) {
   E('SustainabilityStatementHasBeenPreparedInAccordanceWithEsrsAndVersionOfEsrsWithWhichTheSustainabilityStatementComplies', complies ? 'RevisedEsrsCommissionDelegatedRegulationEuOf3July2026AmendingDelegatedRegulationEu2023Or2772AsRegardsTheEsrsSimplificationMember' : 'NotFullyCompliantToAnyAdoptedVersionOfEsrsOrVoluntaryUseOfEsrsMember', 'Version of ESRS the statement complies with', complies ? 'Revised ESRS (Commission Delegated Regulation of 3 July 2026)' : 'Not fully compliant with an adopted version of ESRS / voluntary use of ESRS', 'G');
   T('BasisForPreparationOfTheSustainabilityStatementTextBlock', P('basis_of_preparation', 'about_report'), 'Basis for preparation', 'G');
   T('TheRoleOfTheAdministrativeManagementAndSupervisoryBodiesInRelationToSustainabilityTextBlock', P('governance_structure', 'board_oversight', 'sustainability_committee', 'governance'), 'Role of the board and management in sustainability', 'G');
-  N('PercentageOfIndependentBoardMembers', num(bd.indepPct), 'Independent board members', { dp: 1, pct: true, sect: 'G' });
+  N(CW.concept('board.independent', 'esrs'), num(bd.indepPct), 'Independent board members', { dp: 1, pct: true, sect: 'G' });
   const bs = num(bd.boardSize), bw = num(bd.boardWomen);
   if (bs != null && bw != null && bs > bw) N('PercentageOfMembersOfAdministrativeManagementAndSupervisoryBoardAsAverageRatioOfFemaleToMaleBoardMembers', r((bw / (bs - bw)) * 100, 1), 'Board gender diversity: women to men (as a percentage)', { dp: 1, pct: true, sect: 'G' });
   else missing.push({ sect: 'G', label: 'Board gender diversity', why: bs != null && bw != null && bs === bw ? 'the board is all women: a ratio of women to men cannot be expressed' : 'add board size and women on the board' });
@@ -301,46 +302,46 @@ export function buildESRS({ e, calc, countries, doc, topics, complies }) {
     T('ActionsAndResourcesInRelationToClimateChangeMitigationAndAdaptationTextBlock', P('transition_actions', 'roadmap'), 'Actions and resources for climate mitigation and adaptation', 'E1');
     T('TargetsRelatedToClimateChangeTextBlock', P('targets', 'metrics_targets'), 'Targets related to climate change', 'E1');
     if (P('energy')) T('EnergyConsumptionAndMixTextBlock', P('energy'), 'Energy consumption and mix', 'E1');
-    N('TotalEnergyConsumptionRelatedToTheUndertakingSOwnOperations', r(num(rs.energyMWh) ?? (em.energy != null ? em.energy : null), 1), 'Total energy consumption from own operations', { dp: 1, sect: 'E1' });
+    N(CW.concept('energy.total', 'esrs'), r(num(rs.energyMWh) ?? (em.energy != null ? em.energy : null), 1), 'Total energy consumption from own operations', { dp: 1, sect: 'E1' });
     missing.push({ sect: 'E1', label: 'Energy from fossil, nuclear and renewable sources', why: 'Champ does not split grid electricity by source yet (the three must be reported together, as they add up to the total)' });
-    N('AbsoluteGrossScope1GhgEmissionsGeneratedDuringTheReportingPeriod', r(em.s1t, 1), 'Gross Scope 1 GHG emissions', { dp: 1, sect: 'E1' });
-    N('AbsoluteGrossLocationBasedScope2GhgEmissionsGeneratedDuringTheReportingPeriod', r(em.s2loc, 1), 'Gross location-based Scope 2 GHG emissions', { dp: 1, sect: 'E1' });
-    N('AbsoluteGrossMarketBasedScope2GhgEmissionsGeneratedDuringTheReportingPeriod', r(em.s2mkt, 1), 'Gross market-based Scope 2 GHG emissions', { dp: 1, sect: 'E1' });
-    if (em.s3t) N('AbsoluteSignificantGrossScope3GhgEmissionsGeneratedDuringTheReportingPeriod', r(em.s3t, 1), 'Significant gross Scope 3 GHG emissions', { dp: 1, sect: 'E1' }); else missing.push({ sect: 'E1', label: 'Significant gross Scope 3 GHG emissions', why: 'no Scope 3 in the data' });
+    N(CW.concept('ghg.scope1', 'esrs'), r(em.s1t, 1), 'Gross Scope 1 GHG emissions', { dp: 1, sect: 'E1' });
+    N(CW.concept('ghg.scope2loc', 'esrs'), r(em.s2loc, 1), 'Gross location-based Scope 2 GHG emissions', { dp: 1, sect: 'E1' });
+    N(CW.concept('ghg.scope2mkt', 'esrs'), r(em.s2mkt, 1), 'Gross market-based Scope 2 GHG emissions', { dp: 1, sect: 'E1' });
+    if (em.s3t) N(CW.concept('ghg.scope3', 'esrs'), r(em.s3t, 1), 'Significant gross Scope 3 GHG emissions', { dp: 1, sect: 'E1' }); else missing.push({ sect: 'E1', label: 'Significant gross Scope 3 GHG emissions', why: 'no Scope 3 in the data' });
     if (P('emissions_performance', 'ghg_methodology')) T('GrossScope1And2GhgEmissionsTextBlock', P('emissions_performance', 'ghg_methodology'), 'Gross Scope 1 and 2 GHG emissions', 'E1');
     if (P('scope3')) T('GrossScope3GhgEmissionsTextBlock', P('scope3'), 'Gross Scope 3 GHG emissions', 'E1');
     if (P('carbon_pricing')) T('InternalCarbonPricingTextBlock', P('carbon_pricing'), 'Internal carbon pricing', 'E1');
   }
   // E3 · water
-  if (mat.has('E3')) N('TotalWaterWithdrawals', r(num(rs.waterWd), 1), 'Total water withdrawals', { dp: 1, sect: 'E3' });
+  if (mat.has('E3')) N(CW.concept('water.withdrawn', 'esrs'), r(num(rs.waterWd), 1), 'Total water withdrawals', { dp: 1, sect: 'E3' });
   // E5 · resource outflows (waste)
   if (mat.has('E5')) {
-    N('TotalWeightOfWasteGenerated', r(num(rs.wasteT), 2), 'Total weight of waste generated', { dp: 2, sect: 'E5' });
-    N('ProportionOfWasteDivertedFromDisposalPercentageOfTotalWasteGenerated', num(rs.divertPct), 'Waste diverted from disposal (share of the total)', { dp: 1, pct: true, sect: 'E5' });
+    N(CW.concept('waste.total', 'esrs'), r(num(rs.wasteT), 2), 'Total weight of waste generated', { dp: 2, sect: 'E5' });
+    N(CW.concept('waste.diverted', 'esrs'), num(rs.divertPct), 'Waste diverted from disposal (share of the total)', { dp: 1, pct: true, sect: 'E5' });
     if (P('waste')) T('ResourceOutflowsTextBlock', P('waste'), 'Resource outflows', 'E5');
   }
   // S1 · own workforce
   if (mat.has('S1')) {
     const emp = num(o.employees), women = num(wf.women);
-    N('TotalNumberOfEmployeesHeadCountAtTheEndOfThePeriod', emp, 'Total number of employees (head count, end of period)', { sect: 'S1' });
-    if (women != null && emp != null && emp >= women) { N('TotalNumberOfEmployeesHeadCountAtTheEndOfThePeriod', women, 'of which women', { ctxId: 'fem', sect: 'S1' }); N('TotalNumberOfEmployeesHeadCountAtTheEndOfThePeriod', emp - women, 'of which men', { ctxId: 'mal', sect: 'S1' }); }
+    N(CW.concept('people.employees', 'esrs'), emp, 'Total number of employees (head count, end of period)', { sect: 'S1' });
+    if (women != null && emp != null && emp >= women) { N(CW.concept('people.employees', 'esrs'), women, 'of which women', { ctxId: 'fem', sect: 'S1' }); N(CW.concept('people.employees', 'esrs'), emp - women, 'of which men', { ctxId: 'mal', sect: 'S1' }); }
     if (P('workforce_profile')) T('CharacteristicsOfTheUndertakingSEmployeesTextBlock', P('workforce_profile'), "Characteristics of the undertaking's employees", 'S1');
     missing.push({ sect: 'S1', label: 'Rate of turnover of permanent employees', why: 'Champ counts all leavers, not permanent employees only' });
-    N('PercentageOfItsTotalEmployeesCoveredByCollectiveBargainingAgreements', num(wf.bargain), 'Employees covered by collective bargaining', { dp: 1, pct: true, sect: 'S1' });
+    N(CW.concept('people.bargaining', 'esrs'), num(wf.bargain), 'Employees covered by collective bargaining', { dp: 1, pct: true, sect: 'S1' });
     if (P('dei')) T('DiversityMetricsTextBlock', P('dei'), 'Diversity metrics', 'S1');
-    N('AverageNumberOfTrainingHoursPerEmployee', num(wf.trainHrs), 'Average training hours per employee', { dp: 1, sect: 'S1' });
+    N(CW.concept('people.training', 'esrs'), num(wf.trainHrs), 'Average training hours per employee', { dp: 1, sect: 'S1' });
     if (P('training_development')) T('TrainingAndSkillsDevelopmentMetricsTextBlock', P('training_development'), 'Training and skills development', 'S1');
-    N('NumberOfRecordableWorkRelatedAccidentsAmongOwnWorkforce', num(wf.injuries), 'Recordable work-related accidents', { sect: 'S1' });
-    N('NumberOfFatalitiesFromWorkRelatedAccidentsSubjectToLegalRestrictions', num(wf.deaths), 'Fatalities from work-related accidents', { sect: 'S1' });
+    N(CW.concept('safety.accidents', 'esrs'), num(wf.injuries), 'Recordable work-related accidents', { sect: 'S1' });
+    N(CW.concept('safety.fatalities', 'esrs'), num(wf.deaths), 'Fatalities from work-related accidents', { sect: 'S1' });
     missing.push({ sect: 'S1', label: 'Rate of recordable work-related accidents', why: 'the draft taxonomy gives this rate as a percentage; Champ works it out per 200,000 hours, so it stays untagged until the final taxonomy settles how it is expressed' });
     if (P('health_safety')) T('HealthAndSafetyMetricsTextBlock', P('health_safety'), 'Health and safety', 'S1');
-    N('GenderPayGap', num(wf.payGap), 'Gender pay gap', { dp: 1, pct: true, sect: 'S1' });
+    N(CW.concept('people.paygap', 'esrs'), num(wf.payGap), 'Gender pay gap', { dp: 1, pct: true, sect: 'S1' });
   }
   // G1 · business conduct
   if (mat.has('G1')) {
     if (P('ethics_conduct', 'governance_code')) T('PoliciesRelatedToBusinessConductTextBlock', P('ethics_conduct', 'governance_code'), 'Policies on business conduct', 'G1');
-    N('NumberOfConvictionsAndSanctionsForViolationOfAntiCorruptionAndAntiBriberyLaws', num(eth.convictions), 'Convictions and sanctions for corruption or bribery', { sect: 'G1' });
-    if (num(eth.corruptFines) != null) { if (/^[A-Z]{3}$/.test(cur)) N('AmountOfFinesForViolationOfAntiCorruptionAndAntiBriberyLaws', num(eth.corruptFines), 'Fines for corruption or bribery', { dp: 0, money: true, sect: 'G1' }); else missing.push({ sect: 'G1', label: 'Fines for corruption or bribery', why: 'no currency' }); }
+    N(CW.concept('conduct.convictions', 'esrs'), num(eth.convictions), 'Convictions and sanctions for corruption or bribery', { sect: 'G1' });
+    if (num(eth.corruptFines) != null) { if (/^[A-Z]{3}$/.test(cur)) N(CW.concept('conduct.fines', 'esrs'), num(eth.corruptFines), 'Fines for corruption or bribery', { dp: 0, money: true, sect: 'G1' }); else missing.push({ sect: 'G1', label: 'Fines for corruption or bribery', why: 'no currency' }); }
     else missing.push({ sect: 'G1', label: 'Fines for corruption or bribery', why: 'add the fines (0 if none) in Ethics' });
     if (P('anti_corruption')) T('MetricsRelatedToCorruptionOrBriberyTextBlock', P('anti_corruption'), 'Corruption and bribery', 'G1');
   }

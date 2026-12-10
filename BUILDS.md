@@ -444,4 +444,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 433 | 1.0.433| 2026-12-10 23:55| feat/xbrl-esrs| `a0b28ed` | XBRL export on the revised ESRS (EFRAG draft taxonomy 2026-08-30) (#271) |
 | 434 | 1.0.434| 2026-12-11 00:10| fix/esrs-modal-layout| `ef03426` | Tidy the ESRS topic picker: two clean columns, tick box, code and name on one line (#272) |
 | 435 | 1.0.435| 2026-12-11 00:42| feat/policy-writer| `16f3564` | Policy writer: Champ drafts the organisation's governance policies (#273) |
-| 436 | 1.0.436 | 2026-12-11 01:19 | feat/gov-code-optional-sme | _this commit_ | _see git log_ |
+| 436 | 1.0.436| 2026-12-11 01:19| feat/gov-code-optional-sme| `baebc3d` | Governance code optional for smaller unlisted companies; policies ranked by fit; SDGs from the project name (#274) |
+| 437 | 1.0.437 | 2026-12-11 01:47 | feat/crosswalk | _this commit_ | _see git log_ |

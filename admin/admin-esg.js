@@ -228,6 +228,17 @@
   function sdgFor(name, cat) { var n = String(name || ''), got = []; if (!n.trim() || /^new project or solution$/i.test(n.trim())) return ''; SDG_RULES.forEach(function (r) { if (r[0].test(n)) got = got.concat(r[1]); }); if (!got.length) got = SDG_CAT[cat] || [13];
     var u = got.filter(function (v, i) { return got.indexOf(v) === i; }).sort(function (a, b) { return a - b; }).slice(0, 3); return u.map(function (v) { return 'SDG ' + v; }).join(', '); }
   M.esgSdgFor = sdgFor;
+  // 🔗 the crosswalk: each figure entered once, and everywhere it is reported and tagged
+  function crosswalk() { var id = V.id, FW = ['GRI', 'ESRS', 'ISSB', 'VS', 'BURSA'], FWN = { GRI: 'GRI', ESRS: 'ESRS (revised)', ISSB: 'IFRS S2', VS: 'VS', BURSA: 'Bursa' };
+    api('esgCrosswalk', { id: id }).then(function (d) { var el = $('#cwBox'); if (!el || V.id !== id) return; var fmt = function (r) { return r.value == null ? '<span class="muted">not in the data</span>' : '<b>' + Number(r.value).toLocaleString('en-US') + '</b> ' + esc(r.unit === '%' ? '%' : r.unit); };
+      el.innerHTML = '<details' + (V.cwOpen ? ' open' : '') + ' id="cwD"><summary style="cursor:pointer"><b>🔗 Crosswalk: enter once, report everywhere</b> <span class="muted" style="font-size:13px">' + d.filled + ' of ' + d.total + ' data points filled, reported in ' + d.uses + ' places across GRI, the revised ESRS, IFRS S2, the Voluntary Standard, Bursa and their XBRL taxonomies</span></summary>' +
+        '<div class="table-wrap" style="margin-top:8px"><table class="tbl cw-tbl"><thead><tr><th>Data point</th><th>Value</th>' + FW.map(function (k) { return '<th>' + FWN[k] + '</th>'; }).join('') + '<th>XBRL</th></tr></thead><tbody>' +
+        d.rows.map(function (r) { return '<tr' + (r.value == null ? ' class="cw-empty"' : '') + '><td><b>' + esc(r.label) + '</b><br><small class="muted">' + esc(r.from) + '</small></td><td>' + fmt(r) + '</td>' + FW.map(function (k) { return '<td>' + (r.refs[k] ? esc(r.refs[k]) : '<span class="muted">·</span>') + '</td>'; }).join('') +
+          '<td><small>' + Object.keys(r.xbrl).map(function (k) { return '<span title="' + esc(r.xbrl[k]) + '" class="cw-x">' + esc(k.toUpperCase()) + '</span>'; }).join(' ') + '</small></td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px"><small class="muted">ESRS IDs are EFRAG\'s datapoint IDs for the revised ESRS. Hover an XBRL badge for the concept name. The three XBRL downloads take their names from this table.</small><button type="button" class="btn btn-sm" id="cwGraph" title="This report as a knowledge graph (JSON-LD): the organisation, the period, each data point and value, and where each is reported and tagged">🕸 Knowledge graph (JSON-LD)</button></div></details>';
+      $('#cwD').ontoggle = function () { V.cwOpen = this.open; };
+      $('#cwGraph').onclick = function () { api('esgGraph', { id: id }).then(function (g) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(g.graph, null, 2)], { type: 'application/ld+json' })); a.download = g.file; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast('🕸 Knowledge graph downloaded'); }, fail); };
+    }).catch(function (e) { var el = $('#cwBox'); if (el) el.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }); }
   function ownCode(e) { var cn = String(((e && e.org) || {}).country || '').toLowerCase(), c = (SC.countries || []).filter(function (x) { return x[0].toLowerCase() === cn; })[0]; return c ? (SC.govCodes || []).filter(function (g) { return g.iso === c[1]; })[0] || null : null; }
   function govTable(e) { var g = govOf(e), reg = (e && e.govreg) || {}; if (!g) return null;
     var R = (SC.govThemes || []).filter(function (t) { var x = reg[t[0]]; return x && (x.how || x.st === 'Not applicable'); }).map(function (t) { var x = reg[t[0]]; return [{ t: t[1], b: true }, x.st || '', x.how || '', x.ev || '']; });
@@ -279,7 +290,7 @@
   function body() {
     var t = V.tab, b = $('#esgBody');
     if (t === 'overview') b.innerHTML = overview();
-    else if (t === 'standards') b.innerHTML = standardsTab();
+    else if (t === 'standards') { b.innerHTML = '<div class="card cw-card" id="cwBox" style="margin-bottom:14px"><p class="muted" style="margin:0">Loading the crosswalk…</p></div>' + standardsTab(); crosswalk(); }
     else if (t === 'material') b.innerHTML = materialTab();
     else if (t === 'achieve') { b.innerHTML = achieveTab(); if (!PROG[V.e.id]) loadProg(V.e.id).then(function () { if (V.tab === 'achieve') { var y = scrollY; body(); scrollTo(0, y); } }); }
     else if (t === 'avoid') b.innerHTML = avoidTab();

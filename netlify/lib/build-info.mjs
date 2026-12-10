@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 436,
+  "build": 437,
   "commit": "",
-  "branch": "feat/gov-code-optional-sme",
+  "branch": "feat/crosswalk",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-11 01:19",
+  "builtAt": "2026-12-11 01:47",
   "site": ""
 };
