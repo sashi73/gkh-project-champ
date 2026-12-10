@@ -1993,3 +1993,7 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 /* 🔗 the crosswalk */
 .cw-tbl td,.cw-tbl th{font-size:12.5px;vertical-align:top}.cw-tbl td:first-child{min-width:200px}.cw-empty td{opacity:.65}
 .cw-x{display:inline-block;font-size:10px;font-weight:700;border:1px solid #cbd5e1;border-radius:4px;padding:0 4px;margin:0 2px 2px 0;color:#334155;cursor:help}
+
+.lr-tbl td{vertical-align:top}.lr-tbl small{line-height:1.45}.lr-ai{color:#b45309;font-weight:700;cursor:help}
+.gov-vol{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0 4px;padding:10px 14px;border:1px solid #f59e0b;border-left:5px solid #f59e0b;border-radius:8px;background:#fffbeb;font-size:13.5px;line-height:1.5}.gov-vol b{flex-basis:100%;font-size:14.5px;color:#92400e}.gov-vol span{flex:1;min-width:240px}.gov-vol.rec{border-color:#60a5fa;background:#eff6ff}.gov-vol.rec b{color:#1e40af}
+.esg-gov .linkbtn{background:none;border:0;padding:0;margin-top:4px;color:#b45309;text-decoration:underline;cursor:pointer;font-size:12px}

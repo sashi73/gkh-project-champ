@@ -117,6 +117,14 @@ async function run(req) {
       if (!r.error) await A.audit(session.u, `ESG: AI wrote the ${r.policy.title} v${r.policy.version} (${r.tokens} tokens)`).catch(() => {});
       return ok();
     }
+    if (body.mode === 'esgLawMap') {   // ⚖ the legal register: laws for the countries outside Champ's library, and how each topic applies (marked for legal review)
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const E = await import('../lib/esg.mjs'), LR = await import('../lib/lawreg.mjs'), AI = await import('../lib/ai.mjs'), e = await E.get(String(body.esg || '').slice(0, 24));
+      const r = !e ? { error: 'This reporting entity was not found' } : await LR.aiMap(e, E.factsOf(e), `Admin (${session.u})`, { llmJson: AI.llmJson, usage: AI.usage, checkLimit: AI.checkLimit, llmSetup: AI.llmSetup, kv }).catch((err) => ({ error: err.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : { lawai: r.lawai }, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      if (!r.error) await A.audit(session.u, `ESG: AI mapped the legal register (${r.tokens} tokens)`).catch(() => {});
+      return ok();
+    }
     if (body.mode === 'esgAchWrite') {   // ✨ the AI helps write one achievement's result and story (nothing saved until the user takes it)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs'), r = await E.achWrite(String(body.esg || '').slice(0, 24), body.ach, `Admin (${session.u})`).catch((e) => ({ error: e.message }));

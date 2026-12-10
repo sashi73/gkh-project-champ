@@ -14,6 +14,7 @@ export const NSRF_GROUPS = ['Group 1: Main Market, market cap RM2 billion or mor
 // The design, the scoring rules, the standards list and the iteration log are kept in docs/ESG-REGISTRY.md.
 import * as kv from './kv.mjs';
 import * as EUT from './eutax.mjs';
+import * as LR from './lawreg.mjs';
 import * as LEARN from './learn.mjs';
 import * as BENCH from './bench.mjs';
 import { GOV_STANDARDS, GOV_DISC, GOV_THEMES, GOV_STATUS, GOV_CODES, GOV_BY_ISO, cleanGovReg, govPart, govCode } from './govcodes.mjs';
@@ -708,7 +709,7 @@ export function compute(e) {
   const em = emissions(e), E = envScore(e, em), S = socScore(e), G = govScore(e), cv = coverage(e), chosen = (e.std || []).length ? e.std : ['IFRS_S2', 'GRI'];
   const readiness = Math.round(chosen.reduce((a, s) => a + (cv.pct[s] || 0), 0) / chosen.length);
   const filled = SECTIONS.filter((s) => s.id !== 'org').map((s) => ({ id: s.id, pillar: PILLAR_OF[s.id], n: s.fields.filter((f) => has((e[s.id] || {})[f[0]])).length, of: s.fields.length }));
-  return { size: SIZE.bandOf(e), govFit: govApplies(e), method: METHOD, em, env: E, soc: S, gov: G, esg: Math.round((E.score + S.score + G.score) / 3), coverage: cv.pct, readiness, filled, avoid: avoided(e), price: pricing(e, em), bills: billsSum(e), kf: keyFigures(em, e), eu: EUT.forReport(e, em, (INDUSTRY_GROUPS.find((g) => g[1].includes((e.org || {}).industry)) || [''])[0]), assurance: assuranceOf(e.org || {}), s3screen: scope3Screen(e, em) };
+  return { size: SIZE.bandOf(e), govFit: govApplies(e), method: METHOD, em, env: E, soc: S, gov: G, esg: Math.round((E.score + S.score + G.score) / 3), coverage: cv.pct, readiness, filled, avoid: avoided(e), price: pricing(e, em), bills: billsSum(e), kf: keyFigures(em, e), laws: LR.register(e), eu: EUT.forReport(e, em, (INDUSTRY_GROUPS.find((g) => g[1].includes((e.org || {}).industry)) || [''])[0]), assurance: assuranceOf(e.org || {}), s3screen: scope3Screen(e, em) };
 }
 
 /* ---------------- 📂 storage ---------------- */
