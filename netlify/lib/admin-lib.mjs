@@ -32,7 +32,8 @@ export async function ensureSecret() {
   if (secret) return secret;
   const e = env('ADMIN_SESSION_SECRET').trim(); if (e) return (secret = e);
   const s = await store(ADMIN); let v = await s.get('session-key', { type: 'json' });
-  if (!v || !v.k) { v = { k: randomBytes(32).toString('hex'), at: Date.now() }; await s.setJSON('session-key', v); v = (await s.get('session-key', { type: 'json' })) || v; }
+  // two cold servers at once: only the first key is kept (onlyIfNew), and both use whichever key is stored
+  if (!v || !v.k) { const mine = { k: randomBytes(32).toString('hex'), at: Date.now() }; await s.setJSON('session-key', mine, { onlyIfNew: true }); v = await s.get('session-key', { type: 'json' }); if (!v || !v.k) throw new Error('The session key could not be saved. Please try again.'); }
   return (secret = v.k);
 }
 export function adminReady() { return !!secret; }
@@ -92,13 +93,17 @@ export async function loginCheck(ip, now = Date.now()) {
   return { wait: r && r.until > now ? Math.ceil((r.until - now) / 60000) : 0, had: !!r };
 }
 export async function noteFailure(ip, now = Date.now()) {
-  const s = await store(ADMIN);
-  const r = (await s.get('fail:' + ip, { type: 'json' })) || { n: 0, first: now };
-  if (now - r.first > LOCK_MIN * 60000) { r.n = 0; r.first = now; }
-  r.n += 1;
-  if (r.n >= MAX_TRIES) r.until = now + LOCK_MIN * 60000;
-  await s.setJSON('fail:' + ip, r);
-  return Math.max(0, MAX_TRIES - r.n);
+  const s = await store(ADMIN), key = 'fail:' + ip;
+  // counted with a conditional save, so two wrong passwords at the same moment count as two (the lockout is not delayed)
+  for (let t = 0; t < 6; t++) {
+    const g = await s.getWithMetadata(key, { type: 'json' }).catch(() => null), r = (g && g.data) || { n: 0, first: now };
+    if (now - r.first > LOCK_MIN * 60000) { r.n = 0; r.first = now; delete r.until; }
+    r.n += 1;
+    if (r.n >= MAX_TRIES) r.until = now + LOCK_MIN * 60000;
+    const w = await s.setJSON(key, r, g && g.etag ? { onlyIfMatch: g.etag } : { onlyIfNew: true }).catch(() => null);
+    if (!w || w.modified !== false) return Math.max(0, MAX_TRIES - r.n);
+  }
+  return 0;   // still racing after six tries: treat it as the last try
 }
 export async function clearFailures(ip) { const s = await store(ADMIN); await s.delete('fail:' + ip); }
 

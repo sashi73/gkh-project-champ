@@ -236,7 +236,8 @@ export function csv(jobs) {
   const cols = ['ref', 'stage', 'name', 'phone', 'suburb', 'service', 'created', 'called_at', 'quoted_at', 'quote_inc_gst', 'quote_gst',
     'won_at', 'completed_at', 'invoiced_at', 'invoice_inc_gst', 'invoice_gst', 'invoice_ex_gst', 'paid_at', 'lost_at'];
   const d = (t) => (t ? new Date(t).toLocaleString('en-AU', { timeZone: 'Australia/Sydney' }) : '');
-  const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  // 🔒 text that a spreadsheet would run as a formula (=, +, -, @, tab, return at the start) is kept as text; numbers stay numbers
+  const cell = (v) => { let s = String(v ?? ''); if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const rows = jobs.map((j) => [j.ref, LABEL[j.stage], j.name, j.phone, j.suburb, j.service, d(j.created), d(j.called_at), d(j.quoted_at),
     j.quote ? j.quote.amount : '', j.quote ? gstOf(j.quote.amount) : '', d(j.won_at), d(j.completed_at), d(j.invoiced_at),
     j.invoice ? j.invoice.amount : '', j.invoice ? gstOf(j.invoice.amount) : '', j.invoice ? Math.round((j.invoice.amount - gstOf(j.invoice.amount)) * 100) / 100 : '',

@@ -113,7 +113,7 @@ export function need(action) {
   else if (/^(sql[A-Z]|data[A-Z]|stores$|rebuildIndex$|log$|aiPing$)/.test(a)) mod = 'data';
   else mod = 'users';   // anything not listed: administrators only
   if (a === 'planQuoteInfo') mod = 'projects';
-  if (a === 'planMyDaySeen') return { mod: 'projects', level: 'view' };   // 👁 marking something you were sent as viewed: looking, not changing the plan
+  if (a === 'planMyDaySeen' || a === 'watchBoard') return { mod: 'projects', level: 'view' };   // 🩺 the watch board is a read of the projects   // 👁 marking something you were sent as viewed: looking, not changing the plan
   return { mod, level: READ.test(a) && !/^(planQuote|quoteStart)$/.test(a) ? 'view' : 'edit' };
 }
 // reads other modules need to work (the plan page shows subbies, stock, people and the job's quote / invoice)
@@ -137,6 +137,7 @@ export const MONEY_ROLES = ['CEO', 'CFO', 'PMO Director', 'Finance personnel', '
 export function seesMoney(ctx) { return !!ctx && (!ctx.scope || !!(ctx.pgm && ctx.pgm.kind === 'project')) && (!!ctx.owner || MONEY_ROLES.includes(ctx.role)); }   // a Project manager keeps money on their own projects
 export function allowsBg(ctx, mode) {
   if (!ctx) return false; if (ctx.owner) return true;
+  if (ctx.scope && (/^(esg|sv)[A-Z]/.test(mode) || mode === 'watchAll')) return false;   // 🌿 organisation-wide work (every ESG mode, the sweep of every project): never a login limited to some projects
   if (mode === 'esgDoc' || mode === 'esgInsight' || mode === 'esgAsk' || mode === 'esgSuggest' || mode === 'esgLessonsReport' || mode === 'esgAchWrite' || mode === 'esgBill' || mode === 'esgMap' || mode === 'svBill') return !ctx.scope;   // 🌿 ESG: staff logins only (contractors and program logins are kept out)   // 🌿 ESG: anyone signed in
   const lv = LV[(ctx.mods || {}).projects] || 0;
   return mode === 'vaultRedact' || mode === 'ceoBrief' || mode === 'ceoAsk' || mode === 'intel' || mode === 'watch' || mode === 'docAnalyse' || mode === 'docReview' || mode === 'lessonsReport' ? lv >= 1 : lv >= 2;
@@ -194,6 +195,8 @@ export function scopeCheck(ctx, action, body) {
   const a = String(action || ''), no = { ok: false, error: ctx.pgm && ctx.pgm.kind === 'program' ? 'This login can only work on the programs it was given.' : 'This login can only work on the projects it was given.' };
   if (ctx.pgm && PGM_OK.has(a)) { const core = body && (body.core || (body.plan && body.plan.core)); return !core || ctx.scope.includes(String(core)) ? { ok: true } : no; }
   if (SCOPE_DENY.has(a)) return no;
+  // 🔒 site-wide registers that do not belong to a project: naming one of their projects in the request does not open them
+  if (/^prl[A-Z]/.test(a) || /^lv(?!Mine$|Request$|Cancel$)[A-Z]/.test(a) || a === 'pplExport') return { ok: false, error: 'Payroll, leave management and the People export are site-wide: this login can only work on the projects it was given.' };
   if (/^esg[A-Z]/.test(a)) return { ok: false, error: 'ESG & Sustainability is for staff logins: this login can only work on the projects it was given.' };   // 🌿 contractor and program logins do not reach the ESG reports or the Sustainability vault
   const core = body && (body.core || (body.plan && body.plan.core));
   if (core) return ctx.scope.includes(String(core)) ? { ok: true } : no;

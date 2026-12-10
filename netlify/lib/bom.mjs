@@ -68,7 +68,7 @@ export async function draft({ core, note, only }, by) {
     (take ? 'model_quantities is the quantity take-off measured from the project\'s BIM model (IFC), by element type with materials, counts, areas, volumes and lengths: base the quantities of the materials it covers on it (convert to what is bought, e.g. concrete m3, plasterboard sheets from wall areas both sides, studs from wall lengths, paint litres from areas; add waste), put "from the model: <type>" in the note, and add the materials the model does not show (fixings, sealants, consumables) as usual. ' : '') +
     'Plain words, no em dashes. ' + (note ? 'The estimator also says: ' + str(note, 300) + '. ' : '') +
     'JSON only: {"build_starts":1,"lines":[{"name":"","qty":0,"unit":"each","item":"","price":0,"lead_days":0,"note":""}],"caveat":"one sentence: what to double-check"}';
-  const user = { project: P.privateOut(str(plan.name, 120), job), work: P.privateOut(str(job.service, 120), job), description: P.privateOut(P.jobScope(job), 1500),
+  const user = { project: P.privateOut(str(plan.name, 120), job), work: P.privateOut(str(job.service, 120), job), description: P.privateOut(P.jobScope(job), job).slice(0, 1500),
     in_scope: P.privateOut(str((plan.charter || {}).inScope, 2000), job), tasks, model_quantities: take || undefined };
   let o, used;
   try { ({ data: o, used } = await llmJson([{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(user) }], { maxTokens: 6000, timeoutMs: 300000, temperature: 0.2 })); }

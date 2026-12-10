@@ -70,7 +70,7 @@ export async function pmoView(day, opt = {}) {
 
   // 3. 🔴 projects in trouble or at risk
   const watch = live.filter((r) => r.health === 'red' || r.health === 'amber').sort((a, b) => RANK[b.health] - RANK[a.health] || (a.SPI || 9) - (b.SPI || 9))
-    .map((r) => ({ core: r.core, name: r.name, program: r.program, health: r.health, why: r.why, pct: r.pct, SPI: r.SPI, CPI: r.CPI, slip: r.slip, forecast: r.forecast, pm: pmOf(r.core), trend: r.trend }));
+    .map((r) => ({ core: r.core, name: r.name, program: r.program, health: r.health, why: G ? (Array.isArray(r.why) ? r.why : [r.why]).filter((t) => t && !/cost|budget|cpi|\$|spend|spent|price|invoice|bill|overrun|over budget/i.test(String(t))) : r.why, pct: r.pct, SPI: r.SPI, CPI: r.CPI, slip: r.slip, forecast: r.forecast, pm: pmOf(r.core), trend: r.trend }));
 
   // 6. 👥 the team: project managers (from the plans), and the consultants and contractors (the People register, with their work on the plans)
   const pms = {};

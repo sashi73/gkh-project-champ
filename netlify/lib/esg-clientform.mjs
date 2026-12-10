@@ -50,7 +50,7 @@ export async function create(eid, body, by) {
   if (!parts.length) return { error: 'Choose at least one part for the client to fill in.', code: 400 };
   const yr = Number(String(body.fy || (e.org || {}).year || '').replace(/\D/g, '').slice(0, 4)) || new Date().getFullYear(), id = uid(), { t, h } = await newToken(eid, id);
   const due = /^\d{4}-\d{2}-\d{2}$/.test(String(body.due || '')) ? body.due : '';
-  const r = { id, label, email: str(body.email, 300), due, parts, fy: yr, note: str(body.note, 800), status: 'sent', created: Date.now(), by: str(by, 80), tok: h, answers: {}, monthly: {}, achieve: [], docs: [] };
+  const r = { id, label, email: str(body.email, 300), due, parts, fy: yr, note: str(body.note, 800), status: 'sent', created: Date.now(), by: str(by, 80), tok: h, vk: SV.keyOf((e.org || {}).name), answers: {}, monthly: {}, achieve: [], docs: [] };
   let err = null;
   await kv.update('cform:' + eid, (x) => { x = x || { list: [] }; if (x.list.length >= 30) { err = { error: 'This report has 30 client links: delete old ones first.', code: 400 }; return x; } x.list.unshift(r); return x; }, { list: [] });
   if (err) { await kv.del('cftok:' + h).catch(() => {}); return err; }
@@ -127,8 +127,9 @@ async function byToken(t) {
   const h = hash(t), ix = await kv.get('cftok:' + h); if (!ix) return null;
   const L = await listOf(ix.eid), r = L.list.find((y) => y.id === ix.id && y.tok === h); return r ? { eid: ix.eid, r } : null;
 }
+const vkOf = (r, o) => r.vk || SV.keyOf((o || {}).name);   // 🔒 the vault a link reaches: fixed when staff made the link
 async function view(eid, r) {
-  const e = (await E.get(eid)) || {}, o = e.org || {}, key = SV.keyOf(o.name), v = key ? await SV.get(key) : null, fyStart = (v && v.fyStart) || (o.from ? Number(o.from.slice(5, 7)) || 1 : 1), months = monthsOf(r.fy, fyStart);
+  const e = (await E.get(eid)) || {}, o = e.org || {}, key = vkOf(r, o), v = key ? await SV.get(key) : null, fyStart = (v && v.fyStart) || (o.from ? Number(o.from.slice(5, 7)) || 1 : 1), months = monthsOf(r.fy, fyStart);
   const Q = questions(r.parts), cur = {}; Q.forEach((s) => s.fields.forEach((f) => { const [sec, k] = f.id.split('.'), val = (e[sec] || {})[k]; if (!empty(val)) cur[f.id] = val; }));
   const recs = {}; ((v && v.records) || []).forEach((x) => { if (months.includes(x.period)) recs[x.metric + '|' + x.period] = x.value; });
   return { org: o.name || '', consultant: 'GKH Global Knowledge House', label: r.label, note: r.note || '', status: r.status, returnMsg: r.status === 'returned' ? r.returnMsg : '', fy: r.fy, parts: r.parts,
@@ -149,7 +150,7 @@ export async function formSave(t, body) {
   if (submit && body.confirm !== true) return { error: 'Please tick the box to confirm the information is correct.', code: 422 };
   const F = FIELDS(), okM = new Set(SV.METRICS.map((x) => x[0])), ch = body.changes || {}, was = body.was || {};
   let err = null, out = null; const overwrote = [];
-  await kv.update('cform:' + f.eid, (x) => { x = x || { list: [] }; const r = x.list.find((y) => y.id === f.r.id); err = null; overwrote.length = 0;
+  await kv.update('cform:' + f.eid, (x) => { x = x || { list: [] }; const r = x.list.find((y) => y.id === f.r.id && y.tok === f.r.tok); err = null; overwrote.length = 0;
     if (!r) { err = { error: 'This link was withdrawn by your consultant.', code: 404 }; return x; }
     if (r.status === 'submitted') { err = { error: 'This form is submitted and already in your consultant\'s system. They can reopen it if something needs changing.', code: 409 }; return x; }
     r.answers = r.answers || {}; r.monthly = r.monthly || {}; r.whoBy = r.whoBy || {}; r.done = r.done || {}; const stamp = { ...who, at: Date.now() };
@@ -179,7 +180,7 @@ export async function formUpload(t, body) {
   if (!f.r.parts.includes('docs')) return { error: 'This link does not take files.', code: 400 };
   if (f.r.status === 'submitted') return { error: 'This form is submitted. Your consultant can reopen it.', code: 409 };
   if ((f.r.docs || []).length >= 40) return { error: 'This form holds at most 40 files.', code: 400 };
-  const e = await E.get(f.eid), o = (e && e.org) || {}, key = SV.keyOf(o.name); if (!key) return { error: 'Your consultant has not set up the organisation yet.', code: 400 };
+  const e = await E.get(f.eid), o = (e && e.org) || {}, key = vkOf(f.r, o); if (!key) return { error: 'Your consultant has not set up the organisation yet.', code: 400 };
   if (!(await SV.get(key))) await SV.open(key, o.name, 'Client form');
   if (body.urlOnly) return SV.uploadUrl({ key, name: body.name });
   const period = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(body.period || '')) ? body.period : (monthsOf(f.r.fy, 1)[11]);
@@ -206,7 +207,7 @@ export async function apply(eid, id, only) {   // only: the parts to pull in (a 
   if (add.length) { patch.achieve = (e.achieve || []).concat(add.map((x) => ({ pillar: x.pillar, what: x.what, result: x.result, status: 'Done', when: (e.org || {}).year || String(r.fy), story: '', photos: [] }))); nA = add.length; }
   if (Object.keys(patch).length) { const s = await E.save(eid, { patch, source: 'the client form, ' + (only ? 'part marked done (' + only.map((p) => (PARTS().find((x) => x.id === p) || {}).title || p).join(', ') + ') by ' : 'submitted by ') + whoLine }, 'Client: ' + who); if (s && s.error) return s; }
   // the months: into the vault, as imported from the client form
-  const o = (await E.get(eid)).org || {}, key = SV.keyOf(o.name);
+  const o = (await E.get(eid)).org || {}, key = vkOf(r, e.org);   // the vault from before this form's answers were applied
   if (key && want('vault') && Object.keys(r.monthly || {}).length) {
     if (!(await SV.get(key))) await SV.open(key, o.name, 'Client form');
     const v = await SV.get(key), byK = {}; ((v && v.records) || []).forEach((x) => { byK[x.metric + '|' + x.period] = x; });

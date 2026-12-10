@@ -710,7 +710,7 @@ export async function costEstimate({ core, ids, note, target: tgt }, by) {
     (note ? 'The consultant also says: ' + str(note, 300) + '. ' : '') +
     (target ? 'Benchmark for the whole project: about $' + Math.round(target).toLocaleString('en-AU') + (bench ? ' (' + bench.basis + ')' : '') + '; other tasks already cost $' + Math.round(known).toLocaleString('en-AU') + '. Size the lump sums so the total is close to it. ' : '') +
     'JSON only: {"costs":[{"id":"","p":1,"q":0,"u":"h","r":0,"b":""}],"caveat":"one sentence: the biggest uncertainty in these numbers"}';
-  const user = { project: privateOut(str(plan.name, 120), job), work: privateOut(str(job.service, 120), job), location: str(job.suburb, 60), description: privateOut(jobScope(job), 1500),
+  const user = { project: privateOut(str(plan.name, 120), job), work: privateOut(str(job.service, 120), job), location: str(job.suburb, 60), description: privateOut(jobScope(job), job).slice(0, 1500),
     objective: privateOut(str((plan.charter || {}).objective, 600), job), days_are: all ? 'calendar days' : daysAre(plan),
     tasks: list.map((t) => ({ id: t.id, name: scrubTask(t.name, job), days: t.dur, people: (t.res || []).length || undefined, trades: (t.res || []).slice(0, 4).map((x) => scrubTask(x, job)), steps: (t.subs || []).slice(0, 8).map((x) => scrubTask(x.name, job)) })) };
   let o = null, used = 0, today, why = '';
@@ -1124,7 +1124,9 @@ export function stripMoney(plan) {
   delete p.budgetCfg; delete p.bom; delete p.bomLoose; delete p.bomBase; delete p.bomRevs; p.moneyHidden = true;
   if (p.charter) p.charter.budget = 0;
   if (p.esg && p.esg.soc) delete p.esg.soc.invest;   // 🌿 community investment is money
-  if (p.baseline) delete p.baseline.BAC; (p.baselineHist || []).forEach((b) => { delete b.BAC; });
+  const noCost = (b) => { if (!b) return; delete b.BAC; for (const x of Object.values(b.tasks || {})) if (x && typeof x === 'object') { delete x.cost; delete x.rate; delete x.actual; delete x.bac; } };   // the task costs kept inside each baseline too
+  noCost(p.baseline); (p.baselineHist || []).forEach(noCost);
+  if (Array.isArray(p.baseRevs)) p.baseRevs = p.baseRevs.map((x) => { const y = { ...x }; delete y.BAC; delete y.dBAC; return y; });   // 📌 baseline versions: dates stay, budgets go
   p.changes = (p.changes || []).map((c) => { const x = { ...c }; delete x.items; delete x.bom; if (x.eval) x.eval = { ...x.eval, cost: '' }; delete x.extra; delete x.cost; return x; });
   return p;
 }

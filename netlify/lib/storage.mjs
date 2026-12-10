@@ -39,7 +39,8 @@ export async function blobStore(name) {
 async function getStore0(name) {
   if (usingPostgres()) return pgStore(name);
   const b = await blobStore(name);
-  return dbSecond() ? withFallback(b, name) : b;
+  // 🔐 the admin store (logins, permissions, keys, revocations) is never read from the nightly copy: if Blobs cannot answer, access is refused
+  return dbSecond() && !/^mbs-admin/.test(String(name)) ? withFallback(b, name) : b;
 }
 export async function getStore({ name }) {
   const e = envNow();
