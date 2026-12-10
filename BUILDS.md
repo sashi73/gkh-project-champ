@@ -440,4 +440,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 429 | 1.0.429| 2026-12-10 09:59| fix/coderabbit-site| `db2924d` | Fix CodeRabbit findings: site pages, local server, client form, CBAM (#267) |
 | 430 | 1.0.430| 2026-12-10 11:32| fix/coderabbit-server-security| `8dca11f` | Fix CodeRabbit security findings in the server code (#268) |
 | 431 | 1.0.431| 2026-12-10 12:22| fix/coderabbit-console-security| `36e38ab` | Fix CodeRabbit security findings in the console (#269) |
-| 432 | 1.0.432 | 2026-12-10 13:24 | fix/coderabbit-assets-security | _this commit_ | _see git log_ |
+| 432 | 1.0.432| 2026-12-10 13:24| fix/coderabbit-assets-security| `f7a14f2` | Fix CodeRabbit security findings in the website chat (#270) |
+| 433 | 1.0.433 | 2026-12-10 23:55 | feat/xbrl-esrs | _this commit_ | _see git log_ |

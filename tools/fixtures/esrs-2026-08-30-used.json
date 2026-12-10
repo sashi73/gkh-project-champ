@@ -1,0 +1,193 @@
+{
+ "taxonomy": "Revised ESRS Draft XBRL Taxonomy",
+ "version": "2026-08-30",
+ "build": "2026-09-18",
+ "entry": "https://xbrl.efrag.org/taxonomy/esrs/2026-08-30/esrs.xsd",
+ "ns": "https://xbrl.efrag.org/taxonomy/esrs/2026-08-30",
+ "source": "EFRAG draft package (esrs.xsd), read by tools; only the concepts and members Champ uses",
+ "concepts": {
+  "esrs:SustainabilityStatementHasBeenPreparedOnAConsolidatedOrIndividualBasis": {
+   "type": "enumerationItemType",
+   "periodType": "duration"
+  },
+  "esrs:SustainabilityStatementHasBeenPreparedInAccordanceWithEsrsAndVersionOfEsrsWithWhichTheSustainabilityStatementComplies": {
+   "type": "enumerationItemType",
+   "periodType": "duration"
+  },
+  "esrs:BasisForPreparationOfTheSustainabilityStatementTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:TheRoleOfTheAdministrativeManagementAndSupervisoryBodiesInRelationToSustainabilityTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:PercentageOfIndependentBoardMembers": {
+   "type": "percentItemType",
+   "periodType": "duration"
+  },
+  "esrs:PercentageOfMembersOfAdministrativeManagementAndSupervisoryBoardAsAverageRatioOfFemaleToMaleBoardMembers": {
+   "type": "percentItemType",
+   "periodType": "duration"
+  },
+  "esrs:StrategyBusinessModelAndValueChainTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:InterestsAndViewsOfStakeholdersTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:DescriptionOfTheProcessToIdentifyAndAssessMaterialImpactsRisksAndOpportunitiesAndMaterialInformationToBeReportedTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:TransitionPlanForClimateChangeMitigationTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:TransitionPlanForClimateChangeMitigationNotInPlaceOrExpectedToBeAdopted": {
+   "type": "enumerationItemType",
+   "periodType": "duration"
+  },
+  "esrs:IdentificationOfClimateRelatedRisksAndScenarioAnalysisTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:ResilienceInRelationToClimateChangeTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:ActionsAndResourcesInRelationToClimateChangeMitigationAndAdaptationTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:TargetsRelatedToClimateChangeTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:EnergyConsumptionAndMixTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:TotalEnergyConsumptionRelatedToTheUndertakingSOwnOperations": {
+   "type": "energyItemType",
+   "periodType": "duration"
+  },
+  "esrs:GrossScope1And2GhgEmissionsTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:GrossScope3GhgEmissionsTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:AbsoluteGrossScope1GhgEmissionsGeneratedDuringTheReportingPeriod": {
+   "type": "ghgEmissionsItemType",
+   "periodType": "duration"
+  },
+  "esrs:AbsoluteGrossLocationBasedScope2GhgEmissionsGeneratedDuringTheReportingPeriod": {
+   "type": "ghgEmissionsItemType",
+   "periodType": "duration"
+  },
+  "esrs:AbsoluteGrossMarketBasedScope2GhgEmissionsGeneratedDuringTheReportingPeriod": {
+   "type": "ghgEmissionsItemType",
+   "periodType": "duration"
+  },
+  "esrs:AbsoluteSignificantGrossScope3GhgEmissionsGeneratedDuringTheReportingPeriod": {
+   "type": "ghgEmissionsItemType",
+   "periodType": "duration"
+  },
+  "esrs:InternalCarbonPricingTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:TotalWaterWithdrawals": {
+   "type": "volumeItemType",
+   "periodType": "duration"
+  },
+  "esrs:TotalWeightOfWasteGenerated": {
+   "type": "massItemType",
+   "periodType": "duration"
+  },
+  "esrs:ProportionOfWasteDivertedFromDisposalPercentageOfTotalWasteGenerated": {
+   "type": "percentItemType",
+   "periodType": "duration"
+  },
+  "esrs:ResourceOutflowsTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:TotalNumberOfEmployeesHeadCountAtTheEndOfThePeriod": {
+   "type": "integerItemType",
+   "periodType": "duration"
+  },
+  "esrs:CharacteristicsOfTheUndertakingSEmployeesTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:RateOfTurnoverOfPermanentEmployees": {
+   "type": "percentItemType",
+   "periodType": "duration"
+  },
+  "esrs:PercentageOfItsTotalEmployeesCoveredByCollectiveBargainingAgreements": {
+   "type": "percentItemType",
+   "periodType": "duration"
+  },
+  "esrs:DiversityMetricsTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:AverageNumberOfTrainingHoursPerEmployee": {
+   "type": "decimalItemType",
+   "periodType": "duration"
+  },
+  "esrs:TrainingAndSkillsDevelopmentMetricsTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:NumberOfRecordableWorkRelatedAccidentsAmongOwnWorkforce": {
+   "type": "integerItemType",
+   "periodType": "duration"
+  },
+  "esrs:NumberOfFatalitiesFromWorkRelatedAccidentsSubjectToLegalRestrictions": {
+   "type": "integerItemType",
+   "periodType": "duration"
+  },
+  "esrs:HealthAndSafetyMetricsTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:GenderPayGap": {
+   "type": "percentItemType",
+   "periodType": "duration"
+  },
+  "esrs:PoliciesRelatedToBusinessConductTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:MetricsRelatedToCorruptionOrBriberyTextBlock": {
+   "type": "textBlockItemType",
+   "periodType": "duration"
+  },
+  "esrs:NumberOfConvictionsAndSanctionsForViolationOfAntiCorruptionAndAntiBriberyLaws": {
+   "type": "integerItemType",
+   "periodType": "duration"
+  },
+  "esrs:AmountOfFinesForViolationOfAntiCorruptionAndAntiBriberyLaws": {
+   "type": "monetaryItemType",
+   "periodType": "duration"
+  }
+ },
+ "members": {
+  "esrs:ConsolidatedMember": true,
+  "esrs:IndividualMember": true,
+  "esrs:NotFullyCompliantToAnyAdoptedVersionOfEsrsOrVoluntaryUseOfEsrsMember": true,
+  "esrs:RevisedEsrsCommissionDelegatedRegulationEuOf3July2026AmendingDelegatedRegulationEu2023Or2772AsRegardsTheEsrsSimplificationMember": true,
+  "esrs:TransitionPlanNotInPlaceMember": true,
+  "esrs:TransitionPlanNotInPlaceButExpectedToBeAdoptedMember": true,
+  "esrs:GenderAxis": true,
+  "esrs:FemalesMember": true,
+  "esrs:MalesMember": true
+ }
+}
