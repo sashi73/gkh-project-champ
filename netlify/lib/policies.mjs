@@ -27,7 +27,7 @@ export const POLICIES = [
   { id: 'environment', title: 'Environmental Policy', themes: ['stakeholders'], laws: ['env'], covers: 'Compliance, preventing pollution, energy, water, waste and biodiversity, environmental management systems, targets, and the responsibilities of everyone.' },
   { id: 'hs', title: 'Occupational Health and Safety Policy', themes: ['stakeholders', 'risk'], laws: ['hs'], covers: 'The safety commitment, duties of the organisation, managers and workers, hazard identification and risk control, consultation, incident reporting and investigation, contractors, training and wellbeing.' },
   { id: 'rights', title: 'Human Rights and Modern Slavery Policy', themes: ['stakeholders'], field: ['rights', 'hrPolicy'], laws: ['ms', 'emp'], covers: 'Respect for internationally recognised human rights (UN Guiding Principles, ILO core conventions), forced and child labour, due diligence in operations and supply chains, grievance and remedy, and reporting.' },
-  { id: 'supplier', title: 'Supplier Code of Conduct', themes: ['stakeholders'], field: ['supply', 'susProc'], laws: ['ms', 'abc', 'env'], covers: 'What the organisation expects of its suppliers: ethics and anti-corruption, labour and human rights, health and safety, environment, data, sub-suppliers, audits and remedies.' },
+  { id: 'supplier', title: 'Supplier Code of Conduct', themes: ['stakeholders'], field: ['community', 'susProc'], laws: ['ms', 'abc', 'env'], covers: 'What the organisation expects of its suppliers: ethics and anti-corruption, labour and human rights, health and safety, environment, data, sub-suppliers, audits and remedies.' },
   { id: 'harass', title: 'Anti-Discrimination and Harassment Policy', themes: ['ethics', 'stakeholders'], field: ['rights', 'antiDisc'], laws: ['harass', 'emp'], covers: 'Prohibited conduct (discrimination, bullying, sexual harassment, victimisation), the duty to prevent it, how to raise a complaint, investigation, support and consequences.' },
   { id: 'dei', title: 'Diversity, Equity and Inclusion Policy', themes: ['composition'], laws: ['harass', 'gov'], covers: 'The commitment to diversity at every level including the board, measurable objectives, fair recruitment, pay equity, flexible work, inclusion, and reporting progress.' },
   { id: 'privacy', title: 'Privacy and Personal Data Protection Policy', themes: ['technology'], field: ['ethics', 'privacy'], laws: ['privacy'], covers: 'The personal data held and why, lawful processing, notice and consent, security, retention, transfers, the rights of individuals, breach notification and the data protection officer.' },
@@ -36,6 +36,16 @@ export const POLICIES = [
   { id: 'remuneration', title: 'Remuneration Policy', themes: ['remuneration'], laws: ['gov', 'listing'], covers: 'The principles for the pay of directors and senior executives, fixed and variable pay, links to performance and sustainability measures, the remuneration committee, and disclosure.' }
 ];
 
+// 📏 what fits the organisation: every company needs the core conduct policies (and in Malaysia, section 17A of the MACC Act
+// applies to every commercial organisation, whatever its size); board-level policies are expected of listed companies,
+// recommended for large ones and optional for small and medium unlisted companies
+const CORE = new Set(['code', 'whistle', 'abc', 'hs', 'harass', 'privacy']), BOARD = new Set(['board', 'fitproper', 'rpt', 'remuneration', 'securities', 'dei', 'coi', 'risk']);
+export function tierOf(id, fit) {
+  const lv = (fit && fit.level) || 'optional';
+  if (CORE.has(id)) return { tier: 'core', label: 'Recommended for every company' };
+  if (BOARD.has(id)) return lv === 'expected' ? { tier: 'core', label: 'Expected of a listed company' } : lv === 'recommended' ? { tier: 'good', label: 'Recommended for a large company' } : { tier: 'optional', label: 'Optional at this size' };
+  return { tier: 'good', label: 'Good practice' };
+}
 // laws by country, by kind: only well-established statutes and codes, named here so the AI cites from this list and never invents one
 const LAWS = {
   MY: { abc: ['Malaysian Anti-Corruption Commission Act 2009, including section 17A (corporate liability) and the Guidelines on Adequate Procedures (T.R.U.S.T. principles)'], wb: ['Whistleblower Protection Act 2010'], privacy: ['Personal Data Protection Act 2010 (as amended in 2024)'], hs: ['Occupational Safety and Health Act 1994 (as amended in 2022)'], emp: ['Employment Act 1955'], harass: ['Anti-Sexual Harassment Act 2022', 'Employment Act 1955 (Part XVA, sexual harassment)'], ms: ['Anti-Trafficking in Persons and Anti-Smuggling of Migrants Act 2007'], insider: ['Capital Markets and Services Act 2007 (insider trading)'], gov: ['Companies Act 2016', 'Malaysian Code on Corporate Governance 2021'], listing: ['Bursa Malaysia Listing Requirements'], env: ['Environmental Quality Act 1974'], comp: ['Competition Act 2010'] },

@@ -379,7 +379,7 @@ function cleanAchieve(L) {
 function cleanAvoid(L) {
   return arr(L, 60).map((x) => { x = x && typeof x === 'object' ? x : {}; const q = num(x.qty), b = num(x.base), s0 = num(x.sol), at = num(x.attr);
     return { id: str(x.id, 20).replace(/[^A-Za-z0-9]/g, '') || uid(), name: str(x.name, 120), cat: AVOID_CATS.includes(x.cat) ? x.cat : 'Other', baseline: str(x.baseline, 240), unit: str(x.unit, 30), qty: q, base: b, sol: s0, attr: at == null ? 100 : Math.max(0, Math.min(100, at)),
-      status: AVOID_STATUS.includes(x.status) ? x.status : 'Delivered', verify: AVOID_VERIFY.includes(x.verify) ? x.verify : 'Estimate', sdg: str(x.sdg, 60), note: str(x.note, 400), where: AVOID_WHERE.includes(x.where) ? x.where : '' }; }).filter((x) => x.name);
+      status: AVOID_STATUS.includes(x.status) ? x.status : 'Delivered', verify: AVOID_VERIFY.includes(x.verify) ? x.verify : 'Estimate', sdg: str(x.sdg, 60), sdgAuto: x.sdgAuto && str(x.sdg, 60) ? 1 : undefined, note: str(x.note, 400), where: AVOID_WHERE.includes(x.where) ? x.where : '' }; }).filter((x) => x.name);
 }
 function cleanCredits(L) {
   return arr(L, 40).map((x) => { x = x && typeof x === 'object' ? x : {};
@@ -703,7 +703,7 @@ export function compute(e) {
   const em = emissions(e), E = envScore(e, em), S = socScore(e), G = govScore(e), cv = coverage(e), chosen = (e.std || []).length ? e.std : ['IFRS_S2', 'GRI'];
   const readiness = Math.round(chosen.reduce((a, s) => a + (cv.pct[s] || 0), 0) / chosen.length);
   const filled = SECTIONS.filter((s) => s.id !== 'org').map((s) => ({ id: s.id, pillar: PILLAR_OF[s.id], n: s.fields.filter((f) => has((e[s.id] || {})[f[0]])).length, of: s.fields.length }));
-  return { size: SIZE.bandOf(e), method: METHOD, em, env: E, soc: S, gov: G, esg: Math.round((E.score + S.score + G.score) / 3), coverage: cv.pct, readiness, filled, avoid: avoided(e), price: pricing(e, em), bills: billsSum(e), kf: keyFigures(em, e), assurance: assuranceOf(e.org || {}), s3screen: scope3Screen(e, em) };
+  return { size: SIZE.bandOf(e), govFit: govApplies(e), method: METHOD, em, env: E, soc: S, gov: G, esg: Math.round((E.score + S.score + G.score) / 3), coverage: cv.pct, readiness, filled, avoid: avoided(e), price: pricing(e, em), bills: billsSum(e), kf: keyFigures(em, e), assurance: assuranceOf(e.org || {}), s3screen: scope3Screen(e, em) };
 }
 
 /* ---------------- 📂 storage ---------------- */
@@ -716,8 +716,18 @@ export async function get(id) { id = String(id || '').replace(/[^A-Z0-9]/gi, '')
 const isMY = (e) => { const c = countryOf((e.org || {}).country); return !!(c && c[1] === 'MY'); };
 // ⚖️ the governance code of the main country of operation, ticked once per country (unticking it afterwards is kept)
 const codeOf = (e) => { const c = countryOf((e.org || {}).country); return c ? GOV_BY_ISO[c[1]] || null : null; };
-const codeDue = (e) => { const g = codeOf(e); return !!g && e.govAuto !== g.id; };
-function codeOnce(e) { const g = codeOf(e); if (!g || e.govAuto === g.id) return null; e.govAuto = g.id; if ((e.std || []).includes(g.id)) return null; e.std = (e.std || []).concat(g.id); return g; }
+// ⚖️ who the code is for: a listed company is expected to apply it (apply or explain); a large unlisted company is encouraged to;
+// for a small or medium unlisted company (most SMEs) it is voluntary, so Champ never ticks it for them (they can choose to use it)
+const listedOf = (e) => { const l = String((e.org || {}).listing || '').trim(); return !!l && !/^(not listed|no|unlisted|private)$/i.test(l); };
+export function govApplies(e) {
+  const o = e.org || {}, b = SIZE.bandOf(e), g = codeOf(e);
+  if (listedOf(e)) return { level: 'expected', listed: true, band: b.band, why: 'Listed (' + o.listing + '): the exchange expects its governance code to be applied, or departures explained, in the annual report.' };
+  if (b.band === 'large') return { level: 'recommended', listed: false, band: b.band, why: 'Not listed, but a large company (' + b.signs.join(', ') + '): the code is not required, and applying it is good practice that banks, customers and investors look for.' };
+  return { level: 'optional', listed: false, band: b.band, why: 'Not listed and a ' + String(b.label || 'smaller').toLowerCase() + ' company: ' + (g ? g.short : 'the governance code') + ' is written for listed companies and is voluntary here. Use it only if you want to; Champ scores this company on what fits its size.' };
+}
+const codeDue = (e) => { const g = codeOf(e); return !!g && e.govAuto !== g.id && listedOf(e); };
+// ticked only for a listed company
+function codeOnce(e) { const g = codeOf(e); if (!g || e.govAuto === g.id || !listedOf(e)) return null; e.govAuto = g.id; if ((e.std || []).includes(g.id)) return null; e.std = (e.std || []).concat(g.id); return g; }
 export const govCodeFor = (e) => { const s = new Set(e.std || []), own = codeOf(e); return (own && s.has(own.id) ? own : GOV_CODES.find((g) => s.has(g.id))) || null; };
 function nsrfOnce(e) { if (!isMY(e) || e.nsrfAuto) return false; e.nsrfAuto = 1; if ((e.std || []).includes('NSRF')) return false; e.std = (e.std || []).concat('NSRF'); return true; }
 async function put(e) { await kv.set('esg:' + e.id, e); const c = compute(e); await kv.update('esg-index', (x) => { x.ents = x.ents || {}; x.ents[e.id] = summary(e, c); return x; }, () => ({ ents: {} })); return c; }
@@ -732,7 +742,8 @@ export async function create(body, by) {
   if (!org.name) return { error: 'Give the organisation a name' };
   // the country brings its currency, its usual standards and its emission factors; the industry brings its usual material topics
   const cty = countryOf(org.country); if (cty) { org.country = cty[0]; if (!body.currency) org.currency = cty[2]; }   // the country's own spelling, so its factors are found
-  const e = { id: uid(), rev: 1, created: Date.now(), updated: Date.now(), by: str(by, 60), std: stdFor(org.country), nsrfAuto: countryOf(org.country) && countryOf(org.country)[1] === 'MY' ? 1 : undefined, govAuto: countryOf(org.country) && GOV_BY_ISO[countryOf(org.country)[1]] ? GOV_BY_ISO[countryOf(org.country)[1]].id : undefined, mat: matFor(org.industry), avoid: [], credits: [], insights: {}, docs: [], log: [] };
+  const e = { id: uid(), rev: 1, created: Date.now(), updated: Date.now(), by: str(by, 60), std: stdFor(org.country).filter((x) => !GOV_CODES.some((g) => g.id === x)), nsrfAuto: countryOf(org.country) && countryOf(org.country)[1] === 'MY' ? 1 : undefined,   // ⚖️ the governance code waits until the company is marked listed (it is voluntary for an unlisted one)
+    mat: matFor(org.industry), avoid: [], credits: [], insights: {}, docs: [], log: [] };
   SECTIONS.forEach((s) => { e[s.id] = s.id === 'org' ? org : {}; });
   e.carbon.fset = fsetFor(org.country);
   logIt(e, by, 'Reporting entity created: ' + org.name + (org.year ? ' ' + org.year : ''));
