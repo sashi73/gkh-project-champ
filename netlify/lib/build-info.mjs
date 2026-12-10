@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 435,
+  "build": 436,
   "commit": "",
-  "branch": "feat/policy-writer",
+  "branch": "feat/gov-code-optional-sme",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-11 00:42",
+  "builtAt": "2026-12-11 01:19",
   "site": ""
 };
