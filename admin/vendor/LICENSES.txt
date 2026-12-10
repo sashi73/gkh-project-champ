@@ -1,0 +1,18 @@
+Third-party libraries used by the MBS Console SQL wizard (all MIT licence):
+- AlaSQL 4.19.1 (alasql.min.js) https://github.com/AlaSQL/alasql
+- Chart.js 4.5.1 (chart.umd.min.js) https://www.chartjs.org
+- CodeMirror 5.65.18 (codemirror.js/.css, cm-sql.js, show-hint.js/.css, sql-hint.js) https://codemirror.net/5/
+- ExcelJS 4.4.0 (exceljs.min.js) https://github.com/exceljs/exceljs (project plan export to Excel)
+- Leaflet 1.9.4 (leaflet.js, leaflet.css) https://leafletjs.com, BSD-2-Clause licence (customer map). Map tiles: (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+
+pdf.min.js, pdf.worker.min.js: PDF.js 3.11.174 (legacy build), Mozilla, Apache License 2.0, https://github.com/mozilla/pdf.js
+mammoth.browser.min.js: Mammoth 1.8.0, Michael Williamson, BSD 2-Clause License, https://github.com/mwilliamson/mammoth.js
+docx.iife.js: docx 9.5.1, Dolan Miu, MIT License, https://github.com/dolanmiu/docx (SWMS Word download)
+jspdf.umd.min.js: jsPDF 2.5.2, MIT License, https://github.com/parallax/jsPDF (SWMS PDF download)
+jspdf.plugin.autotable.min.js: jsPDF-AutoTable 3.8.4, Simon Bengtsson, MIT License, https://github.com/simonbengtsson/jsPDF-AutoTable
+
+
+Poppins (admin/vendor/poppins.js): Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins). Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org). Latin subset embedded in generated project documents.
+
+ocr/tesseract.min.js, ocr/worker.min.js, ocr/tesseract-core-*.wasm.js: Tesseract.js 5.1.1 and tesseract.js-core 5.1.1, Apache License 2.0, https://github.com/naptha/tesseract.js
+ocr/eng.traineddata.gz: @tesseract.js-data/eng 1.0.0 (Tesseract 4.0.0 best_int English model), MIT / Apache License 2.0, https://github.com/naptha/tessdata
