@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 434,
+  "build": 435,
   "commit": "",
-  "branch": "fix/esrs-modal-layout",
+  "branch": "feat/policy-writer",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-11 00:10",
+  "builtAt": "2026-12-11 00:42",
   "site": ""
 };

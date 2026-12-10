@@ -138,7 +138,7 @@ export function seesMoney(ctx) { return !!ctx && (!ctx.scope || !!(ctx.pgm && ct
 export function allowsBg(ctx, mode) {
   if (!ctx) return false; if (ctx.owner) return true;
   if (ctx.scope && (/^(esg|sv)[A-Z]/.test(mode) || mode === 'watchAll')) return false;   // 🌿 organisation-wide work (every ESG mode, the sweep of every project): never a login limited to some projects
-  if (mode === 'esgDoc' || mode === 'esgInsight' || mode === 'esgAsk' || mode === 'esgSuggest' || mode === 'esgLessonsReport' || mode === 'esgAchWrite' || mode === 'esgBill' || mode === 'esgMap' || mode === 'svBill') return !ctx.scope;   // 🌿 ESG: staff logins only (contractors and program logins are kept out)   // 🌿 ESG: anyone signed in
+  if (mode === 'esgDoc' || mode === 'esgInsight' || mode === 'esgAsk' || mode === 'esgSuggest' || mode === 'esgLessonsReport' || mode === 'esgAchWrite' || mode === 'esgPolicyWrite' || mode === 'esgBill' || mode === 'esgMap' || mode === 'svBill') return !ctx.scope;   // 🌿 ESG: staff logins only (contractors and program logins are kept out)   // 🌿 ESG: anyone signed in
   const lv = LV[(ctx.mods || {}).projects] || 0;
   return mode === 'vaultRedact' || mode === 'ceoBrief' || mode === 'ceoAsk' || mode === 'intel' || mode === 'watch' || mode === 'docAnalyse' || mode === 'docReview' || mode === 'lessonsReport' ? lv >= 1 : lv >= 2;
 }

@@ -224,7 +224,7 @@
     return { t: 'table', title: 'How we apply the ' + g.name + ' (' + g.regime.split(' (')[0].toLowerCase() + ')', head: ev ? ['Theme', 'Status', 'How we apply it', 'Evidence'] : ['Theme', 'Status', 'How we apply it'], rows: ev ? R : R.map(function (r) { return r.slice(0, 3); }), widths: ev ? [1.5, 1, 3.6, 1.3] : [1.6, 1, 4.2], size: 7.4 }; }
   function govCard() {
     var g = govOf(V.e), TH = SC.govThemes || [], ST = SC.govStatus || [], reg = V.e.govreg || {};
-    if (!g) return '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">⚖️ Governance code</h3><p class="muted" style="margin:0">No national corporate governance code is ticked. Tick one under <b>Standards › Governance codes</b> (it is ticked for you when the main country has one).</p></div>';
+    if (!g) return '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">⚖️ Governance code</h3><p class="muted" style="margin:0">No national corporate governance code is ticked. Tick one under <b>Standards › Governance codes</b> (it is ticked for you when the main country has one).</p></div>' + (M.policies ? M.policies.box() : '');   // 📜 the policies do not need a code to be ticked
     var done = TH.filter(function (t) { var x = reg[t[0]]; return x && x.st && (x.how || x.st === 'Not applicable'); }).length;
     return '<div class="card esg-gov" style="margin-top:14px"><div class="row" style="align-items:flex-start;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h3 style="margin:0">⚖️ ' + esc(g.name) + '</h3><p class="muted" style="margin:4px 0 0;font-size:13px">' + esc(g.issuer) + ' · <b>' + esc(g.regime) + '</b></p></div>' +
       '<span class="pill">' + done + ' of ' + TH.length + ' themes recorded</span><button type="button" class="btn btn-sm btn-gold" id="govFill">✨ Draft from this report</button></div>' +
@@ -234,12 +234,16 @@
       '<div class="table-wrap"><table class="tbl esg-tbl"><thead><tr><th style="width:24%">Theme</th><th style="width:17%">Status</th><th>How we apply it (or the departure and our alternative)</th><th style="width:20%">Evidence</th></tr></thead><tbody>' +
       TH.map(function (t) { var x = reg[t[0]] || {};
         return '<tr><td><b>' + esc(t[1]) + '</b><br><small class="muted">' + esc(t[2]) + '</small></td><td><select data-gov="' + t[0] + '" data-gk="st"><option value="">Not yet recorded</option>' + ST.map(function (s0) { return '<option' + (x.st === s0 ? ' selected' : '') + '>' + esc(s0) + '</option>'; }).join('') + '</select>' + (x.ai ? '<br><small class="muted">✨ drafted: check it</small>' : '') + '</td>' +
-          '<td><textarea data-gov="' + t[0] + '" data-gk="how" rows="3" maxlength="2400" placeholder="How we apply this">' + esc(x.how || '') + '</textarea></td><td><textarea data-gov="' + t[0] + '" data-gk="ev" rows="3" maxlength="600" placeholder="e.g. Board charter, Integrated report p.42">' + esc(x.ev || '') + '</textarea></td></tr>'; }).join('') + '</tbody></table></div></div>';
+          '<td><textarea data-gov="' + t[0] + '" data-gk="how" rows="3" maxlength="2400" placeholder="How we apply this">' + esc(x.how || '') + '</textarea></td><td><textarea data-gov="' + t[0] + '" data-gk="ev" rows="3" maxlength="600" placeholder="e.g. Board charter, Integrated report p.42">' + esc(x.ev || '') + '</textarea></td></tr>'; }).join('') + '</tbody></table></div></div>' + (M.policies ? M.policies.box() : '');
   }
   function wireGov(b) {
     b.querySelectorAll('[data-gov]').forEach(function (el) { el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () {
       var k = el.getAttribute('data-gov'), f = el.getAttribute('data-gk'); V.e.govreg = V.e.govreg || {}; var x = V.e.govreg[k] = V.e.govreg[k] || {}; x[f] = el.value; delete x.ai; touch('govreg'); }); });
     var fb = $('#govFill'); if (fb) fb.onclick = govFillRun;
+    // 📜 the policies under the register; an approved one is added to the Evidence of the themes it supports
+    if (M.policies && $('#polBox')) M.policies.wire(V.id, V.e, function (themes, line) { V.e.govreg = V.e.govreg || {};
+      (themes || []).forEach(function (k) { var x = V.e.govreg[k] = V.e.govreg[k] || {}, ev = String(x.ev || ''); if (ev.indexOf(line.split(' (v')[0]) < 0) x.ev = (ev ? ev.replace(/[;\s]+$/, '') + '; ' : '') + line; var ta = document.querySelector('[data-gov="' + k + '"][data-gk="ev"]'); if (ta) ta.value = x.ev; });
+      touch('govreg'); });
   }
   function govFillRun() {
     var ent = V.e, g = govOf(ent), G0 = {}; if (!g) return;

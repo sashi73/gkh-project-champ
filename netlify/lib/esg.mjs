@@ -835,6 +835,7 @@ const BASE = GROUND + 'Lead with what was done, not what is planned. Readers wan
   'Write for the board, investors, regulators and other stakeholders: specific to THIS organisation and its real data, balanced (say what is not yet in place as plainly as what is), and in the style of a published sustainability report. Australian spelling. ' +
   'Never invent numbers, people, awards, certifications or events that are not in the data; where data is missing say what the organisation will do to measure or report it. Refer to the standards the organisation chose by name and paragraph where useful. ' +
   'Use **bold** for key points and "- " for bullets inside text values. No emoji. Numbers with thousands separators; emissions in tCO2e. Reply JSON only, with exactly the keys asked for.';
+export { facts as factsOf };   // 📜 the policy writer tailors each policy to the same facts
 function facts(e) {
   const c = compute(e), o = e.org || {}, std = (e.std || []).map((s) => (STANDARDS.find((x) => x.id === s) || {}).name).filter(Boolean);
   const mat = Object.entries(e.mat || {}).filter(([, v]) => v.imp || v.fin).map(([k, v]) => { const t = topicOf(e, k) || []; return { topic: t[1], pillar: t[2], impact: RATE[v.imp], financial: RATE[v.fin], kinds: v.kind, horizon: v.horizon, stakeholders: v.who, actions: v.action, gri: t[4], esrs: t[5], note: v.note || undefined }; }).sort((a, b) => RATE.indexOf(b.impact) + RATE.indexOf(b.financial) - RATE.indexOf(a.impact) - RATE.indexOf(a.financial));
