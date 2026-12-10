@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 433,
+  "build": 434,
   "commit": "",
-  "branch": "feat/xbrl-esrs",
+  "branch": "fix/esrs-modal-layout",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-10 23:55",
+  "builtAt": "2026-12-11 00:10",
   "site": ""
 };
