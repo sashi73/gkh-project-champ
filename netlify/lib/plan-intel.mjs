@@ -222,13 +222,14 @@ const SYSTEM = 'You are "Ask AI", the project intelligence assistant of GKH Proj
   '"replan":null or {"weeks":0,"finish":"","budget":0,"gates":[{"after":3,"name":"","days":2}],"why":""},"sources":["document names used"],"follow_ups":["2-3 short next questions"]}';
 
 const capOut = () => Math.max(800, Math.min(4000, Number(process.env.AI_INTEL_MAX_TOKENS || 2500) || 2500));
-export async function ask({ core, question, history, money = true }, by) {
+export async function ask({ core, question, history, money = true, edit = true }, by) {
   const job = await J.find(core); if (!job) return { error: 'Job not found' };
   const plan = await P.get(job.core); if (!plan) return { error: 'This job has no plan yet. Make the plan first.' };
   const q = str(question, 800); if (!q) return { error: 'Type a question first' };
   if (!llmSetup()) return { error: 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.' };
   // v57: "generate a SWMS for this project" writes the Safe Work Method Statement from the plan
   if (/\bswms\b|safe work method/i.test(q) && /generat|creat|make|prepar|writ|draft|build|produce|do (a|me|us)|give me|need (a|one)|set up|update|redo|new/i.test(q)) {
+    if (!edit) return { error: 'Writing the SWMS changes the project: it needs edit access to Projects. You can still ask questions about it.' };
     const g = await SWMS.generate({ core: job.core }, by);
     if (g.error) return { error: g.error };
     const H = Object.fromEntries(SWMS.HRCW), s = g.swms, high = s.steps.filter((x) => /High|Extreme/.test(x.risk)).length;
@@ -314,7 +315,7 @@ export async function intelPost(action, body, { who, by, audit, ctx }) {
   const job = await J.find(str(body.core, 30)); if (!job) return out(404, { error: 'Job not found' });
   const core = job.core, money = !ctx || (await import('./users.mjs')).seesMoney(ctx);   // 💰 a login without money: no money documents, no answers made with money
   if (!money && (action === 'intelDocFile' || action === 'intelDmsHistoryGet' || action === 'intelDmsAnalysisGet' || action === 'intelDmsUpdate')) { const d = (await docList(core)).find((x) => x.id === str(body.id, 20)); if (isMoneyDoc(d)) return out(403, { error: 'This document holds cost information: it is only for the project manager and the finance team.' }); }
-  if (!money && (action === 'intelDmsReviewGet' || action === 'intelCrList' || action === 'intelCrGet')) return out(403, { error: 'Cost and change records are only for the project manager and the finance team.' });
+  if (!money && (action === 'intelDmsReviewGet' || action === 'intelCrList' || action === 'intelCrGet' || action === 'intelPlanDocGet' || action === 'intelLessonsReportGet' || action === 'intelDmsAnalysisGet')) return out(403, { error: 'Cost and change records are only for the project manager and the finance team.' });
   switch (action) {
     case 'intelGet': {
       const [docs, chat] = await Promise.all([docList(core), kv.get('pchat:' + core)]);
@@ -381,7 +382,7 @@ export async function intelPost(action, body, { who, by, audit, ctx }) {
       let left = [];
       if (at || keep) await kv.update('pchat:' + core, (x) => { const L = x.log || []; x.log = at ? L.filter((e) => e.at !== at) : L.slice(-keep); left = x.log; return x; }, () => ({ log: [] }));
       else await kv.set('pchat:' + core, { log: [] });
-      return out(200, { ok: true, log: left });
+      return out(200, { ok: true, log: left.filter((e) => money || e.m === 0) });   // 💰 the same rule as intelGet
     }
     default: return null;
   }

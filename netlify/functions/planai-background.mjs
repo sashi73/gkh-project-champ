@@ -53,7 +53,7 @@ async function run(req) {
     if (ctx.role === 'System administrator' && /^(ceo|pmo|fin|acct)/i.test(String(body.mode || ''))) return refuse('The CEO and PMO views are not open to a System administrator.');   // 🛠
     // 💰 AI work that reads or writes money (costing, BOM, reports, the project plan document, change impacts, the watch, document reviews, the CEO's briefing):
     //    not for a login without money (contractors, project personnel ...)
-    if (!U.seesMoney(ctx) && ['bom', 'cost', 'report', 'plandoc', 'charter', 'cr', 'fit', 'watch', 'watchAll', 'docAnalyse', 'docReview', 'ceoBrief', 'ceoAsk', 'vaultRedact', 'lessonsReport'].includes(body.mode)) { await kv.set('aiplan:' + id, { status: 'error', error: 'Cost and billing work is only for the project manager and the finance team.', at: Date.now() }); return ok(); }
+    if (!U.seesMoney(ctx) && ['bom', 'cost', 'report', 'plandoc', 'charter', 'cr', 'fit', 'watch', 'watchAll', 'docAnalyse', 'docReview', 'ceoBrief', 'ceoAsk', 'vaultRedact', 'lessonsReport', 'lessonsSuggest'].includes(body.mode)) { await kv.set('aiplan:' + id, { status: 'error', error: 'Cost and billing work is only for the project manager and the finance team.', at: Date.now() }); return ok(); }
     if (body.mode === 'svBill') {   // 🗄 the Sustainability vault: any utility or fuel bill (its text, read or OCR'd in the browser), spread over its months (nothing saved until the user adds it)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const VA = await import('../lib/esg-vault.mjs'), r = await VA.readAnyBill(body.text, String(body.file || '').slice(0, 120)).catch((e) => ({ error: e.message }));
@@ -238,7 +238,7 @@ async function run(req) {
       return ok();
     }
     if (body.mode === 'intel') {   // v52: 🧠 Project Intelligence question
-      const r = await INTEL.ask({ core: body.core, question: body.question, history: body.history, money: U.seesMoney(ctx) }, `Admin (${session.u})`);
+      const r = await INTEL.ask({ core: body.core, question: body.question, history: body.history, money: U.seesMoney(ctx), edit: !!(ctx.owner || (ctx.mods || {}).projects === 'edit') }, `Admin (${session.u})`);
       await kv.set('aiplan:' + id, { intel: r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
       if (!r.error) await A.audit(session.u, `Project Intelligence question on ${String(body.core || '').slice(0, 20)} (${r.tokens || 0} tokens)`);
       return ok();

@@ -232,7 +232,7 @@ export async function formSave(t, body) {
   if (submit && (!contact.name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email))) return { error: 'Please give your name and email so your customer can reach you about these figures.', code: 422 };
   if (submit && body.confirm !== true) return { error: 'Please tick the box to confirm the figures.', code: 422 };
   let err = null, out = null;
-  await kv.update('supreq:' + f.key, (x) => { x = x || { list: [] }; const r = x.list.find((y) => y.id === f.r.id); err = null;
+  await kv.update('supreq:' + f.key, (x) => { x = x || { list: [] }; const r = x.list.find((y) => y.id === f.r.id && y.tok === f.r.tok); err = null;
     if (!r) { err = { error: 'This request was withdrawn by your customer.', code: 404 }; return x; }
     if (r.status === 'accepted') { err = { error: 'Your customer has already accepted these figures, so they can no longer be changed. Contact them if something is wrong.', code: 409 }; return x; }
     if (r.status === 'submitted' || r.status === 'accepting') { err = { error: 'These figures are submitted. Your customer can send them back to you if something needs changing.', code: 409 }; return x; }

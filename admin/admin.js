@@ -560,14 +560,14 @@ try {
   $stores = @([regex]::Matches($r.Content, '"store":"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
   $n = 0
   foreach ($s in $stores) {
-    $cursor = 0; $page = 0
+    $q = ''; $page = 0
     do {
-      $r = Invoke-WebRequest -UseBasicParsing -Uri "$Site/.netlify/functions/champ-backup?store=$([uri]::EscapeDataString($s))&cursor=$cursor" -Headers $H
+      $r = Invoke-WebRequest -UseBasicParsing -Uri "$Site/.netlify/functions/champ-backup?store=$([uri]::EscapeDataString($s))$q" -Headers $H
       [IO.File]::WriteAllText((Join-Path $Dir ($s + '.' + $page.ToString('0000') + '.json')), $r.Content, $utf8)
-      $m = [regex]::Match($r.Content, '"next":(\\d+|null)')
-      if ($m.Success -and $m.Groups[1].Value -ne 'null') { $cursor = [int]$m.Groups[1].Value } else { $cursor = $null }
+      $j = $r.Content | ConvertFrom-Json
+      if ($j.next -ne $null -and $j.after -ne $null) { $q = '&after=' + [uri]::EscapeDataString([string]$j.after) } elseif ($j.next -ne $null) { $q = '&cursor=' + $j.next } else { $q = $null }
       $page++; $n++
-    } while ($cursor -ne $null)
+    } while ($q -ne $null)
   }
   Compress-Archive -Path (Join-Path $Dir '*') -DestinationPath ($Dir + '.zip') -Force
   Remove-Item $Dir -Recurse -Force

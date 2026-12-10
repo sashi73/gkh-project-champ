@@ -115,7 +115,9 @@ export default async (req, context) => {
   const t0 = Date.now(), first = served++ === 0;
   const lg = String(req.headers.get('x-champ-lang') || '').slice(0, 5).toLowerCase();   // 🌐 the console language: the AI writes in it
   // 🏢 the environment this request runs in, fixed here for everything it does (envctx.mjs): an EPSU's and their people's own, or the one the super user picked
-  let envId = '', su = false; try { await A.ensureSecret(); const ses = A.readSession(req); envId = ses ? await U.envFor(ses) : ''; su = !!(ses && !ses.uid && envId); } catch (e) { console.log('environment check failed: ' + e.message); }
+  let envId = '', su = false, envFail = false; try { await A.ensureSecret(); const ses = A.readSession(req); envId = ses ? await U.envFor(ses) : ''; su = !!(ses && !ses.uid && envId); } catch (e) { console.log('environment check failed: ' + e.message); envFail = !!A.readSession(req); }
+  // 🏢 the environment could not be worked out: stop, rather than run the request against GKH's own data by mistake
+  if (envFail) return new Response(JSON.stringify({ error: 'Could not check your workspace just now. Please try again in a moment.' }), { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '5', 'Cache-Control': 'no-store' } });
   const res = await runQuiet(su, () => runIn(envId, () => langCtx.run(/^[a-z]{2}$/.test(lg) ? lg : 'en', () => handle(req, context))));
   try { res.headers.set('Server-Timing', `app;dur=${Date.now() - t0}`); res.headers.set('X-MBS-Start', first ? 'cold' : 'warm'); } catch {}
   return res;
@@ -155,6 +157,7 @@ async function handle(req, context) {
       const action = url.searchParams.get('action');
       const gctx = await U.context(who, '', canIn);   // v86: Users & access
       if (!gctx) return bad('Please log in', 401);
+      if (gctx.mustChange) return bad('Set your own password first.', 403);   // 🔐 downloads too, not only saves
       if (action === 'ics') {   // 📱 ⏰ Remind me: a calendar file the phone opens in Apple Calendar / its calendar app, with an alert at the time
         const T = (k, n) => String(url.searchParams.get(k) || '').replace(/[\r\n]+/g, ' ').slice(0, n), st = T('start', 16);
         if (!/^\d{8}T\d{6}Z$/.test(st)) return bad('Pick a time for the reminder.', 400);
@@ -173,7 +176,7 @@ async function handle(req, context) {
       }
       if (gctx.scope) return bad('Not available to sub-contractor logins.', 403);   // v91
       if (envNow() && ['backup', 'export'].includes(action)) return bad('Not available in an environment.', 403);   // 🏢
-      const gmod = action === 'photo' || action === 'export' ? 'job' : action === 'backup' ? 'dataDelete' : action === 'voucherPdf' ? 'promoList' : action === 'payslipPdf' ? 'prlRuns' : 'acctReport';
+      const gmod = action === 'photo' && /^receipt:/.test(url.searchParams.get('key') || '') ? 'acctReport' : action === 'photo' || action === 'export' ? 'job' : action === 'backup' ? 'dataDelete' : action === 'voucherPdf' ? 'promoList' : action === 'payslipPdf' ? 'prlRuns' : 'acctReport';
       const gok = U.allows(gctx, gmod); if (!gok.ok) return bad(gok.error, 403);
       if (action === 'photo') {
         const st = url.searchParams.get('store') || A.LIVE, k = url.searchParams.get('key') || '';
@@ -296,11 +299,15 @@ async function handle(req, context) {
     // 🗺 a Program manager: their programs only. Checks before the action; new programs they make become theirs; people filtered after
     let pgmBefore = null;
     if (ctx.pgm) {
+      // the names as the actions will read them (control characters out, trimmed, 80 characters), so the program checked is the program acted on
+      const nm80 = (v) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, 80);
+      if (body.program != null) body.program = nm80(body.program); if (action === 'planProgramDefaults' && body.name != null) body.name = nm80(body.name);
       const g = ctx.pgm, low = g.names.map((n) => n.toLowerCase()), mine = (v) => g.ids.includes(String(v || '')) || low.includes(String(v || '').trim().toLowerCase());
       body.onlyProgs = g.names;
       const all = await PGM.list(), known = (v) => all.some((p) => p.id === String(v || '') || p.name.toLowerCase() === String(v || '').trim().toLowerCase());
       if (g.kind === 'project' && ['planProgramSave', 'planProgramDelete'].includes(action)) return bad('Programs are looked after by program managers and PMO Directors.', 403);
       if (action === 'planProgramSave' && body.id && !mine(body.id)) return bad('That program is not one of yours.', 403);
+      if (action === 'planProgramDelete' && (!mine(body.id) || (body.moveTo && !mine(body.moveTo)))) return bad('That program is not one of yours.', 403);
       if (action === 'planProgramSave' && !body.id && !String(body.manager || '').trim()) body.manager = ctx.name;   // a program they make: they manage it
       if (action === 'planProgramDefaults' && known(body.name) && !mine(body.name)) return bad('That program is not one of yours.', 403);
       if ((action === 'planProgramMove' || action === 'planProgramSet') && known(body.id || body.program) && !mine(body.id || body.program)) return bad('You can move a project only into one of your programs.', 403);
@@ -698,7 +705,7 @@ async function handle(req, context) {
           const jobs = (await J.all(true)).filter((j) => j.archived), plans = await kv.getMany(jobs.map((j) => 'archive-plan:' + j.core)).catch(() => []), full = await kv.getMany(jobs.map((j) => 'job:' + j.core)).catch(() => []);
           return out(200, { canDelete: !!ctx.owner, register, list: jobs.map((j, i) => { const p = plans[i] || null, f = full[i] || j, a = f.archived || {}, ts = (p && p.tasks) || [];
             return { core: j.core, ref: J.refFor(j), name: (p && p.name) || j.service || j.core, client: j.name || '', program: j.program || '', created: j.created, archived: { at: a.at, by: a.by, role: a.role, sig: a.sig, reason: a.reason },
-              planned: !!p, tasks: ts.length, pct: ts.length ? Math.round(ts.reduce((x, t) => x + (Number(t.pct) || 0), 0) / ts.length) : 0, budget: ((p && p.charter) || {}).budget || 0 }; }).sort((a, b) => (b.archived.at || 0) - (a.archived.at || 0)) });
+              planned: !!p, tasks: ts.length, pct: ts.length ? Math.round(ts.reduce((x, t) => x + (Number(t.pct) || 0), 0) / ts.length) : 0, budget: U.seesMoney(ctx) ? ((p && p.charter) || {}).budget || 0 : undefined }; }).sort((a, b) => (b.archived.at || 0) - (a.archived.at || 0)) });
         }
         const core = clean(body.core, 40), job = await J.find(core);
         if (!job) return out(404, { error: 'Project not found' });
@@ -731,7 +738,7 @@ async function handle(req, context) {
         if (!ctx.owner && !(ctx.mods && ctx.mods.projects === 'edit')) return bad('You need edit access to Projects to delete one.', 403);
         const pcore = clean(body.core, 40), job = await J.find(pcore);
         if (!job) return out(404, { error: 'Project not found' });
-        const plan = await getPlan(job.core).catch(() => null), arch = job.archived ? await kv.get('archive-plan:' + job.core).catch(() => null) : null;
+        let plan, arch; try { plan = await getPlan(job.core); arch = job.archived ? await kv.get('archive-plan:' + job.core) : null; } catch { return bad('Could not read the project just now, so nothing was deleted. Please try again.', 503); }   // a failed read is never taken as "no plan"
         // 🔒 a planned project more than a week old is never deleted, by anyone (the super user too): it is archived instead.
         //    For now the super user can still delete a project from the Archived projects vault.
         if (job.archived) { if (!ctx.owner) return bad('Only the super user can delete a project from the Archived projects vault.', 403); }
@@ -752,9 +759,11 @@ async function handle(req, context) {
       case 'watchBoard': {   // 🩺 Champ's watch across every project: red / amber / green, what changed since yesterday, the alerts
         if (!(ctx.owner || ['view', 'edit'].includes((ctx.mods || {}).projects))) return bad('Projects access is needed.', 403);
         const W = await import('../lib/watch.mjs'), b = await W.board({ refresh: !!body.refresh, lang: clean(body.lang, 5) || 'en' }), al = await W.alertsList(), run = await kv.get('watch:run').catch(() => null);
-        const mine = (x) => !ctx.scope || ctx.scope.includes(x.core), items = (b.items || []).filter(mine), counts = { red: 0, amber: 0, green: 0, grey: 0 }; items.forEach((x) => counts[x.rag]++);
+        const noM = !U.seesMoney(ctx), mOk = (t) => !/cost|budget|cpi|\$|spend|spent|price|invoice|bill|over budget|overrun|[0-9]+(\.[0-9]+)?\s*%\s*over/i.test(String(t || ''));
+        const dm = (x) => (noM ? { ...x, CPI: undefined, over: undefined, headline: '', reasons: (x.reasons || []).filter(mOk) } : x);   // 💰 no money: no CPI, overrun or AI headline
+        const mine = (x) => !ctx.scope || ctx.scope.includes(x.core), items = (b.items || []).filter(mine).map(dm), counts = { red: 0, amber: 0, green: 0, grey: 0 }; items.forEach((x) => counts[x.rag]++);
         const voice = await W.voiceCheck(new URL(req.url).origin, { force: !!body.refresh && !!body.voice }).catch(() => null);
-        return out(200, { day: b.day, at: b.at, prevDay: b.prevDay || '', counts, items, done: (b.done || []).filter(mine), alerts: al.filter(mine).slice(0, 20), lastRun: run || null, voice: voice && !voice.ok ? { why: voice.why, since: voice.since, at: voice.at } : null });
+        return out(200, { day: b.day, at: b.at, prevDay: b.prevDay || '', counts, items, done: (b.done || []).filter(mine).map(dm), alerts: al.filter(mine).map((a) => (noM && !mOk(a.why) ? { ...a, why: '' } : a)).slice(0, 20), lastRun: run || null, voice: voice && !voice.ok ? { why: voice.why, since: voice.since, at: voice.at } : null });
       }
       case 'planWatchGet': {   // 🩺 Champ's health check of one project (rules) and its brief (AI, kept until the numbers change)
         const core = clean(body.core, 40), pl = core ? await getPlan(core) : null; if (!pl) return bad('Project not found', 404);
@@ -786,7 +795,7 @@ async function handle(req, context) {
         } catch (e) { console.error('Ask Champ portfolio context: ' + e.message); }
         let project = null;   // asked from inside a project: its facts, so "my project is running late" gets an answer about this project
         const core = clean(body.core, 40);
-        if (core && (!ctx.scope || ctx.scope.includes(core))) { try { const PL = await import('../lib/plan.mjs'); const pl = await getPlan(core);
+        if (core && (ctx.owner || ['view', 'edit'].includes((ctx.mods || {}).projects)) && (!ctx.scope || ctx.scope.includes(core))) { try { const PL = await import('../lib/plan.mjs'); const pl = await getPlan(core);
           if (pl && Array.isArray(pl.tasks)) { const today = new Date(Date.now() + 11 * 3600000).toISOString().slice(0, 10), R = PL.rollup(pl, today);
             const jb = await J.find(core).catch(() => null), ch = pl.charter || {}, ph = Object.fromEntries((pl.phases || []).map((f) => [f.id, f.name]));
             const W = await import('../lib/watch.mjs'), hc = W.check(pl, today), cut = (v, n) => String(v || '').slice(0, n);
@@ -914,13 +923,13 @@ async function handle(req, context) {
       case 'dbMoveStatus': {
         if (!ctx.owner) return bad('Only the super user can move the data.', 403);
         const { blobStore, usingPostgres, dbSecond } = await import('../lib/storage.mjs'), adm = await blobStore(A.ADMIN), rd = (k) => adm.get(k, { type: 'json' }).catch(() => null);
-        const [r, bk, st, sn, key] = await Promise.all([rd('db-move'), rd('db-backup'), rd('db-state'), rd('db-snap'), rd('backup-key')]);   // all in Blobs: this works while the database is out of reach
-        return out(200, { using: usingPostgres() ? 'postgres' : 'blobs', database: !!env('CHAMP_DATABASE_URL'), second: dbSecond(), report: r, backup: bk, state: st, snapshot: sn ? { at: sn.at, records: Object.values(sn.stores || {}).reduce((a, x) => a + Object.keys(x).length, 0) } : null, backupKey: key ? { at: key.at, by: key.by, last: key.last || 0 } : null });
+        const [r, bk, st, sn, key, used] = await Promise.all([rd('db-move'), rd('db-backup'), rd('db-state'), rd('db-snap'), rd('backup-key'), rd('backup-key-used')]);   // all in Blobs: this works while the database is out of reach
+        return out(200, { using: usingPostgres() ? 'postgres' : 'blobs', database: !!env('CHAMP_DATABASE_URL'), second: dbSecond(), report: r, backup: bk, state: st, snapshot: sn ? { at: sn.at, records: Object.values(sn.stores || {}).reduce((a, x) => a + Object.keys(x).length, 0) } : null, backupKey: key ? { at: key.at, by: key.by, last: (used && used.hash === String(key.hash || '').slice(0, 12) && used.last) || key.last || 0 } : null });
       }
       case 'backupKeyNew': case 'backupKeyRevoke': {   // 📦 the key for the daily backup to a computer (champ-backup.mjs): read-only, shown once, kept as a hash
         if (!ctx.owner || ctx.uid) return bad('Only the super user manages the backup key.', 403);
         const { blobStore } = await import('../lib/storage.mjs'), adm = await blobStore(A.ADMIN), crypto = await import('node:crypto');
-        if (action === 'backupKeyRevoke') { await adm.delete('backup-key'); await A.audit(who, 'Backup key revoked'); return out(200, { ok: true }); }
+        if (action === 'backupKeyRevoke') { await adm.delete('backup-key'); await adm.delete('backup-key-used').catch(() => {}); await A.audit(who, 'Backup key revoked'); return out(200, { ok: true }); }
         const k = 'cbk_' + crypto.randomBytes(32).toString('hex');
         await adm.setJSON('backup-key', { hash: crypto.createHash('sha256').update(k).digest('hex'), at: Date.now(), by });
         await A.audit(who, 'Backup key made (any earlier key no longer works)');
@@ -974,6 +983,15 @@ async function handle(req, context) {
         if (a && !U.seesMoney(ctx) && /^(plan|pipeline|intel|comms)/.test(action) && !['planGet', 'planSave'].includes(action) && a.headers.get('content-type') && /json/.test(a.headers.get('content-type'))) {
           const j = await a.clone().json().catch(() => null); if (j) return out(a.status, scrubMoney(j));
         }
+        // 💰 stock and customers: prices, values and balances out for a login without money; 🔒 a login limited to some projects sees only those projects' uses of an item
+        if (a && /^(inv|cust)[A-Z]/.test(action) && (!U.seesMoney(ctx) || ctx.scope) && /json/.test(a.headers.get('content-type') || '')) {
+          let j = await a.clone().json().catch(() => null);
+          if (j) {
+            if (ctx.scope && Array.isArray(j.uses)) j.uses = j.uses.filter((u) => ctx.scope.includes(u.job));
+            if (!U.seesMoney(ctx)) { const X = new Set(['value', 'quotedValue', 'paid', 'avgValue', 'prices', 'lastPrice', 'priceSupplier', 'priceSupplierName']); const dz = (v, d = 0) => (d > 30 || v == null || typeof v !== 'object' ? v : Array.isArray(v) ? v.map((x) => dz(x, d + 1)) : Object.fromEntries(Object.entries(v).filter(([k]) => !X.has(k)).map(([k, x]) => [k, dz(x, d + 1)]))); j = dz(scrubMoney(j)); }
+            return out(a.status, j);
+          }
+        }
         return a || bad('Unknown action');
       }
     } })();
@@ -988,7 +1006,7 @@ async function handle(req, context) {
     }
     if (ctx.pgm && res && res.status === 200) {
       // a program they just made is theirs from now on
-      if (pgmBefore) { for (const p of await PGM.list()) if (!pgmBefore.has(p.id)) await U.addProgram(ctx.uid, p.id); U.pgmFlush(); }
+      if (pgmBefore) { const j1 = await res.clone().json().catch(() => ({})), byName = String(body.program || body.name || '').toLowerCase(), made = (j1.program && j1.program.id) || ((await PGM.list()).find((p) => !pgmBefore.has(p.id) && p.name.toLowerCase() === byName) || {}).id || ''; if (made && !pgmBefore.has(made)) await U.addProgram(ctx.uid, made); U.pgmFlush(); }   // only the program this request made (not one someone else made meanwhile)
       if (ctx.pgm.kind === 'project' && action === 'planNewProject') { const j0 = await res.clone().json().catch(() => ({})); if (j0.core) await U.addProject(ctx.uid, j0.core); }   // 📁 a project a Project manager makes is theirs
       // 👥 people: only those on their projects (from the plans), and no rates or pay
       if (['pplList', 'pplGet', 'pplAssign'].includes(action)) {

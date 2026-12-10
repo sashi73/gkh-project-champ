@@ -143,7 +143,8 @@ export async function assignments(onlyId) {
   const idx = await index(), people = Object.values(idx.people || {}).filter((p) => !onlyId || p.id === onlyId);
   const by = {}; people.forEach((p) => { by[p.id] = []; });
   const keyOf = people.map((p) => [p.id, norm(p.name)]).filter((x) => x[1]);
-  const match = (name) => { const n = norm(name); if (!n) return []; return keyOf.filter((k) => k[1] === n || n.startsWith(k[1] + ' ')).map((k) => k[0]); };
+  const match = (name) => { const n = norm(name); if (!n) return []; const ex = keyOf.filter((k) => k[1] === n); if (ex.length) return ex.map((k) => k[0]);   // 🔒 an exact name first: 'Alex Smith' never links 'Alex' as well
+    const pre = keyOf.filter((k) => n.startsWith(k[1] + ' ')); return pre.length === 1 && !keyOf.some((k) => k[1] !== pre[0][1] && k[1].startsWith(pre[0][1] + ' ')) ? [pre[0][0]] : []; };   // a longer label only when it can mean one person
   const keys = (await kv.keys('plan:')).slice(0, 300), today = sydToday(), soon = addDays(today, 14);
   const plans = await kv.getMany(keys);
   for (const plan of plans) {
@@ -263,6 +264,7 @@ async function remove(body) {
   const p = await get(str(body.id, 10)); if (!p) return { error: 'Person not found', code: 404 };
   if (!p.archived) return { error: 'Archive the person first. Only archived people can be deleted.' };
   if (str(body.confirm, 100).toLowerCase() !== p.name.toLowerCase()) return { error: 'Type their full name to confirm' };
+  if (p.cv) await kv.del('ppl-cv:' + p.id);   // 🗑 the resume file goes too (first, so a failure leaves the person to delete again)
   await kv.del('ppl:' + p.id);
   await kv.update('ppl-index', (x) => { if (x.people) delete x.people[p.id]; return x; }, () => ({ people: {} }));
   return { id: p.id, name: p.name };

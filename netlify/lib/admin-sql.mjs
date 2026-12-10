@@ -338,7 +338,7 @@ async function esgTables() {
 
 // ---------- AI narrative (DeepSeek) ----------
 // Contact details never leave MBS: phone, email, address and personal-name columns are removed before the AI sees anything.
-const PRIVATE = /phone|email|address|^name$|^contact$|customer|reference/i;
+const PRIVATE = /phone|email|address|^name$|^contact|customer|reference|person|stakeholder|manager|sponsor|employee/i;   // 🔒 people's names and contact details never reach the AI
 function sample(columns, rows) {
   const keep = columns.filter((c) => !PRIVATE.test(c));
   return { columns: keep, rows: rows.slice(0, 60).map((r) => Object.fromEntries(keep.map((c) => [c, r[c]]))), removed: columns.filter((c) => PRIVATE.test(c)) };
@@ -362,7 +362,7 @@ export async function narrative({ title, sql, columns, rows, focus }) {
           { role: 'system', content: langLine() + ' You are a senior PMO analyst for GKH Project Champ (project, program and portfolio management, PMBOK). Explain schedule and cost health with earned value (SPI, CPI) where the data has it. ' +
             'Write a short, plain-English report on the data you are given. Australian spelling, amounts in dollars ($), no country-specific currency. Only state what the data shows; do not invent numbers. ' +
             'Reply as JSON: {"title": string (max 70 chars), "summary": string (2-3 sentences), "insights": [3-5 short bullet strings with specific figures], "recommendations": [1-3 short practical actions]}.' },
-          { role: 'user', content: JSON.stringify({ report_title: title, question_or_focus: focus || '', sql, row_count: rows.length, columns: s.columns, rows: s.rows }) }
+          { role: 'user', content: JSON.stringify({ report_title: title, question_or_focus: focus || '', query_shape: String(sql || '').replace(/'(?:[^']|'')*'/g, "'…'").replace(/\b\d{3,}\b/g, '…'), row_count: rows.length, columns: s.columns, rows: s.rows }) }
         ] })
     });
     if (!r.ok) throw new Error('DeepSeek error ' + r.status);
@@ -620,6 +620,9 @@ export async function sqlPost(action, body, { who, ctx }) {
   if (action === 'esgSqlAsk') { body = { ...body, esg: true }; action = 'sqlAsk'; }
   else if (action === 'esgSqlAnswer' || action === 'esgSqlPdf' || action === 'esgSqlNarrative') action = 'sql' + action.slice(6);
   else if (action === 'esgSqlUsage') action = 'sqlUsage';
+  // 🔒 any login limited to some projects (not only program and project managers) gets the rows of those projects only, without money
+  if (action === 'sqlData' && ctx && ctx.scope && !ctx.pgm) { const data = scoped(champOnly(await tables()), { kind: 'scoped', cores: ctx.scope, names: [] }), keep = (o) => Object.fromEntries(Object.entries(champOnly(o)).filter(([t]) => data[t]));
+    return out(200, { schema: noMoneyCols(keep(SCHEMA)), describe: keep(DESCRIBE), keys: keep(Object.fromEntries(Object.entries(KEYS).map(([t, K]) => [t, { pk: K.pk, fk: K.fk || {} }]))), data, scoped: true }); }
   if (action === 'sqlData' && ctx && ctx.pgm) { const data = scoped(champOnly(await tables()), ctx.pgm), keep = (o) => Object.fromEntries(Object.entries(champOnly(o)).filter(([t]) => data[t]));
     return out(200, { schema: ctx.pgm.kind === 'project' ? keep(SCHEMA) : noMoneyCols(keep(SCHEMA)), describe: keep(DESCRIBE), keys: keep(Object.fromEntries(Object.entries(KEYS).map(([t, K]) => [t, { pk: K.pk, fk: K.fk || {} }]))), data, scoped: true }); }
   if (action === 'sqlData' && ctx && !ctx.owner && !seesMoney(ctx)) {   // 🔒 a login without money access (site administrator, view only): the money columns are removed
