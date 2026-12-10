@@ -111,10 +111,10 @@
   function tr(s) { return fill(T(s)); }
   function obActive() { return where === 'site' && !!vis.step && vis.step !== 'done' && ss('champObPause') !== '1'; }
   function obSave(f) {
-    var b = { mode: 'visitor', id: vis.id, page: location.pathname }; Object.keys(f).forEach(function (k) { b[k] = f[k]; });
+    var id = vis.id, b = { mode: 'visitor', id: id, page: location.pathname }; Object.keys(f).forEach(function (k) { b[k] = f[k]; });
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; if (r.ok) { vis.saved = 1; saveVis(); } return j; }); })
-      .catch(function () { return {}; });
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; j.mine = vis.id === id; if (r.ok && j.mine) { vis.saved = 1; saveVis(); } return j; }); })   // 🔒 only the visitor it was sent for
+      .catch(function () { return { mine: vis.id === id }; });
   }
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -398,12 +398,13 @@
         obSave({ first: first, last: last, phone: phone, email: email, purpose: OB[F.purpose] || F.purpose, more: String(F.more || '').trim(), consent: true, website: f.website.value })
           .then(function (j) {
             busy = false;
+            if (!j.mine) return;   // a New chat started meanwhile: this answer belongs to the earlier visitor
             if (!j.ok) { go.disabled = false; go.textContent = T(OB.send); err.textContent = T(j.status === 422 ? (j.bad && j.bad[0] === 'phone' ? OB.errPhone : j.bad && j.bad[0] === 'email' ? OB.errEmail : OB.errName) : OB.errSave); err.hidden = false; return; }
             var pack = F.pack !== false;
             vis.name = first; vis.email = email; vis.f = null; vis.step = 'done'; saveVis();
-            d.remove(); obUser('✓ ' + first + ' ' + last + ' · ' + phone + ' · ' + email);
+            d.remove(); obUser('✓ ' + first);   // 🔒 the transcript keeps the first name only, never the phone or email
             var fin = function (j2) { obSay(tr(OB.thanksForm) + (pack ? ' ' + tr(j2 && j2.visitor && j2.visitor.welcomeStatus === 'sent' ? OB.sent : OB.noted) : '')); showMenu(); };
-            if (pack) { busy = true; obSave({ welcome: 'yes' }).then(function (j2) { busy = false; fin(j2); }); } else { obSave({ welcome: 'no' }); fin(null); }
+            if (pack) { busy = true; obSave({ welcome: 'yes' }).then(function (j2) { busy = false; if (j2.mine) fin(j2); }); } else { obSave({ welcome: 'no' }); fin(null); }
           });
       };
       setTimeout(function () { var x = f.querySelector('input[name=first]'); if (x && !x.value) try { x.focus({ preventScroll: true }); } catch (e2) {} }, 200);
@@ -469,7 +470,8 @@
         return;
       }
       if (where === 'site' && /^\s*(forget me|delete my (details|data|info(rmation)?)|remove my (details|data))\s*[.!]?\s*$/i.test(t)) {
-        obUser(t); obSave({ forget: true }); vis = { id: newId(), step: 'done' }; saveVis(); obSay(T(OB.forgot)); showMenu(); return;
+        obUser(t); obSave({ forget: true }).then(function (j) { if (!j.ok) { obSay(T(OB.errSave)); return; }   // not confirmed: keep the visitor so a retry reaches the same details
+          vis = { id: newId(), step: 'done' }; saveVis(); msgs = []; ss('champChat', '[]'); obSay(T(OB.forgot)); showMenu(); }); return;
       }
       if (obActive() && obAnswer(t, spoken, heard)) return;
       ask(t, spoken);
@@ -527,6 +529,7 @@
     var rec = null, recStream = null, recChunks = [], recTimer = null, vad = null, mic = box.querySelector('.cc-mic');
     function micState(st) { mic.classList.toggle('on', st === 'rec'); mic.classList.toggle('busy', st === 'busy'); mic.textContent = st === 'busy' ? '⏳' : '🎤'; ta.placeholder = st === 'rec' ? T(UI.listening) : st === 'busy' ? T(UI.hearing) : T(UI.ph); }
     function stopRec() { if (rec && rec.state !== 'inactive') rec.stop(); }
+    function cancelVoice() { if (srOn) { var r0 = srOn; r0.onend = function () { srOn = null; micState(''); ta.value = ''; wake.resume(); }; try { r0.abort(); } catch (e) {} } if (rec && rec.state !== 'inactive') { rec.onstop = function () { cleanRec(); micState(''); }; try { rec.stop(); } catch (e) {} } }
     function cleanRec() { clearTimeout(recTimer); if (vad) { try { vad.ctx.close(); } catch (e) {} vad = null; } if (recStream) recStream.getTracks().forEach(function (t) { t.stop(); }); recStream = null; }
     var recQuiet = false;
     // the browser's own speech recognition first (Chrome, Edge, Safari): quick and steady in the language Champ is speaking.
@@ -656,8 +659,7 @@
     }
     // "Hey Champ" works on every page once the microphone has been allowed for this site (even with the chat closed)
     if (where === 'site') {
-      if (handsFree()) wake.start();
-      else if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'microphone' }).then(function (p) { if (p.state === 'granted') { ls('champHandsFree', '1'); wake.start(); } }).catch(function () {});
+      if (handsFree() && !(window.matchMedia && matchMedia('(max-width: 640px), (pointer: coarse)').matches)) wake.start();   // 🎙 only for a visitor who turned it on (the microphone button), and never on a phone
     }
     mic.onclick = function () {
       if (srOn) { try { srOn.stop(); } catch (e) {} return; }
@@ -671,7 +673,7 @@
 
     function open(on) {
       box.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); document.body.classList.toggle('cc-open', on);
-      if (on) { btn.classList.remove('cc-glow'); ls('champChatSeen', '1'); } else { stopVoice(); if (typeof stopRec === 'function') stopRec(); }
+      if (on) { btn.classList.remove('cc-glow'); ls('champChatSeen', '1'); } else { stopVoice(); cancelVoice(); }   // closing drops what the microphone heard (it is not sent)
       if (on) {
         if (where === 'site' && vis.step === 'done' && !vis.name && !vis.email && !vis.phone && !ss('champObAsked')) { vis.step = ''; msgs = []; ss('champChat', '[]'); }   // shared nothing last time: greet again on a new visit
         if (where === 'site') ss('champObAsked', '1');
