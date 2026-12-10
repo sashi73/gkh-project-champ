@@ -28,7 +28,7 @@ export const CONCEPTS = {
   GenderDiversityRatioInGovernanceBody: 'decimalItemType', OnlyFemaleMembersInGovernanceBody: 'booleanItemType', OnlyFemaleMembersInManagement: 'booleanItemType'
 };
 export const MEMBERS = ['OptionBBasicModuleAndComprehensiveModuleMember', 'BaselineYearMember', 'TargetYearMember', 'ReportingScopesAxis', 'ATransitionPlanHasAlreadyBeenAdoptedMember', 'AdoptionOfATransitionPlanIsPlannedInTheFutureMember', 'ATransitionPlanIsNotInPlaceAndItIsNotPlannedToBeAdoptedMember', 'OptionABasicModuleOnlyMember', 'IndividualMember', 'ConsolidatedMember', 'HeadcountMember', 'Full-TimeEquivalentFTEMember', 'AtTheEndOfTheReportingPeriodMember', 'RenewableEnergyMember', 'NonRenewableEnergyMember', 'BreakdownOfEnergyConsumptionAxis'];
-const UNIT_OF = { energyItemType: 'MWh', ghgEmissionsItemType: 'tCO2e', volumeItemType: 'm3', massItemType: 't', decimalItemType: 'pure', percentItemType: 'pure' };
+const UNIT_OF = { energyItemType: 'MWh', ghgEmissionsItemType: 'tCO2e', volumeItemType: 'm3', massItemType: 't', decimalItemType: 'pure', integerItemType: 'pure', percentItemType: 'pure' };
 const UTR = { MWh: 'utr:MWh', tCO2e: 'utr:tCO2e', m3: 'utr:m3', t: 'utr:t', pure: 'xbrli:pure' };
 
 const x = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -66,7 +66,7 @@ function writer(STD, { e, countries }) {
         F.filter((f) => f.block).map((f) => '<h3>' + x(f.label) + '</h3><div class="tb">' + f.html + '</div>').join('') + (M.length ? '<ul class="miss">' + M.map((m) => '<li>' + x(m.label) + ': not tagged (' + x(m.why) + ')</li>').join('') + '</ul>' : '') + '</div>'; }).join('');
     const html = '<?xml version="1.0" encoding="UTF-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="' + x(W0.lang || 'en') + '" xmlns:ix="http://www.xbrl.org/2013/inlineXBRL" xmlns:ixt="http://www.xbrl.org/inlineXBRL/transformation/2020-02-12" xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:utr="http://www.xbrl.org/2009/utr" xmlns:' + P + '="' + STD.ns + '">' +
       '<head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><title>' + x(title) + '</title><style type="text/css">body{font-family:Arial,Helvetica,sans-serif;color:#1e293b;max-width:860px;margin:24px auto;padding:0 18px;line-height:1.5}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;border-bottom:2px solid #0b2a5b;padding-bottom:4px;margin-top:26px}h3{font-size:14px;margin:12px 0 4px}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e5e7eb;font-size:14px;vertical-align:top}th{width:55%;font-weight:600}.miss{color:#64748b;font-size:12.5px}.tag{font-size:10px;color:#64748b;border:1px solid #cbd5e1;border-radius:4px;padding:0 4px}.meta{color:#475569;font-size:13px}.tb p{margin:0 0 6px}</style></head><body>' +
-      '<div style="display:none">' + header + '</div><h1>' + x(o.name || '') + '</h1><p class="meta">' + x(sub) + ' · ' + x(from) + ' to ' + x(to) + ' · Machine-readable figures tagged with ' + x(STD.name) + ' (' + STD.version + ')</p>' + body +
+      '<div style="display:none">' + header + '</div><h1>' + x(o.name || '') + '</h1><p class="meta">' + x(sub) + ' · ' + x(from) + ' to ' + x(to) + ' · Machine-readable figures tagged with ' + x(STD.name) + ' (' + STD.version + ')</p>' + (STD.banner ? '<p style="background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:8px 10px;font-size:13px">' + x(STD.banner) + '</p>' : '') + body +
       '<p class="meta" style="margin-top:28px">Prepared with GKH Project Champ. Figures come from the organisation\'s data in Champ; emissions are Champ\'s calculation with the factor set named in the report.</p></body></html>';
     return { html, tagged: facts.length, facts: facts.map((f) => ({ concept: P + ':' + f.concept, label: f.label, sect: f.sect })), missing, file: String(o.name || 'report').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '-' + file + '-' + to.slice(0, 4) + '.xhtml', taxonomy: { name: STD.name, version: STD.version, entry: STD.entry } };
   };
@@ -237,3 +237,118 @@ export function buildS2({ e, calc, countries, doc }) {
 }
 // a short text (stringItemType) fact
 function facts2(W, concept, text, label, sect) { W.facts.push({ sect, label, concept, html: '<ix:nonNumeric name="ifrs-sds:' + concept + '" contextRef="c">' + x(text) + '</ix:nonNumeric>' }); }
+
+// ---------- 🇪🇺 ESRS (the revised standards, Delegated Regulation (EU) 2026/1563), on EFRAG's DRAFT XBRL taxonomy (2026-08-30,
+// published 18 September 2026 for consultation). Concept names can still change when EFRAG releases the final taxonomy:
+// every file says so, and the version is swapped here when it does. ESRS 2 is always reported; a topical standard only when the
+// person marks it material. Only figures that match a datapoint exactly are tagged; the rest are listed, never guessed.
+export const ESRS_TAXONOMY = { name: 'Revised ESRS XBRL taxonomy (EFRAG draft for consultation)', version: '2026-08-30', entry: 'https://xbrl.efrag.org/taxonomy/esrs/2026-08-30/esrs.xsd', ns: 'https://xbrl.efrag.org/taxonomy/esrs/2026-08-30', draft: true };
+export const ESRS_CONCEPTS = {
+  // ESRS 2
+  SustainabilityStatementHasBeenPreparedOnAConsolidatedOrIndividualBasis: 'enumerationItemType', SustainabilityStatementHasBeenPreparedInAccordanceWithEsrsAndVersionOfEsrsWithWhichTheSustainabilityStatementComplies: 'enumerationItemType',
+  BasisForPreparationOfTheSustainabilityStatementTextBlock: 'textBlockItemType', TheRoleOfTheAdministrativeManagementAndSupervisoryBodiesInRelationToSustainabilityTextBlock: 'textBlockItemType',
+  PercentageOfIndependentBoardMembers: 'percentItemType', PercentageOfMembersOfAdministrativeManagementAndSupervisoryBoardAsAverageRatioOfFemaleToMaleBoardMembers: 'percentItemType',
+  StrategyBusinessModelAndValueChainTextBlock: 'textBlockItemType', InterestsAndViewsOfStakeholdersTextBlock: 'textBlockItemType', DescriptionOfTheProcessToIdentifyAndAssessMaterialImpactsRisksAndOpportunitiesAndMaterialInformationToBeReportedTextBlock: 'textBlockItemType',
+  // E1 climate change
+  TransitionPlanForClimateChangeMitigationTextBlock: 'textBlockItemType', TransitionPlanForClimateChangeMitigationNotInPlaceOrExpectedToBeAdopted: 'enumerationItemType', IdentificationOfClimateRelatedRisksAndScenarioAnalysisTextBlock: 'textBlockItemType',
+  ResilienceInRelationToClimateChangeTextBlock: 'textBlockItemType', ActionsAndResourcesInRelationToClimateChangeMitigationAndAdaptationTextBlock: 'textBlockItemType', TargetsRelatedToClimateChangeTextBlock: 'textBlockItemType',
+  EnergyConsumptionAndMixTextBlock: 'textBlockItemType', TotalEnergyConsumptionRelatedToTheUndertakingSOwnOperations: 'energyItemType',
+  GrossScope1And2GhgEmissionsTextBlock: 'textBlockItemType', GrossScope3GhgEmissionsTextBlock: 'textBlockItemType', AbsoluteGrossScope1GhgEmissionsGeneratedDuringTheReportingPeriod: 'ghgEmissionsItemType',
+  AbsoluteGrossLocationBasedScope2GhgEmissionsGeneratedDuringTheReportingPeriod: 'ghgEmissionsItemType', AbsoluteGrossMarketBasedScope2GhgEmissionsGeneratedDuringTheReportingPeriod: 'ghgEmissionsItemType',
+  AbsoluteSignificantGrossScope3GhgEmissionsGeneratedDuringTheReportingPeriod: 'ghgEmissionsItemType', InternalCarbonPricingTextBlock: 'textBlockItemType',
+  // E3 water, E5 resource use
+  TotalWaterWithdrawals: 'volumeItemType', TotalWeightOfWasteGenerated: 'massItemType', ProportionOfWasteDivertedFromDisposalPercentageOfTotalWasteGenerated: 'percentItemType', ResourceOutflowsTextBlock: 'textBlockItemType',
+  // S1 own workforce
+  TotalNumberOfEmployeesHeadCountAtTheEndOfThePeriod: 'integerItemType', CharacteristicsOfTheUndertakingSEmployeesTextBlock: 'textBlockItemType', RateOfTurnoverOfPermanentEmployees: 'percentItemType',
+  PercentageOfItsTotalEmployeesCoveredByCollectiveBargainingAgreements: 'percentItemType', DiversityMetricsTextBlock: 'textBlockItemType', AverageNumberOfTrainingHoursPerEmployee: 'decimalItemType', TrainingAndSkillsDevelopmentMetricsTextBlock: 'textBlockItemType',
+  NumberOfRecordableWorkRelatedAccidentsAmongOwnWorkforce: 'integerItemType', NumberOfFatalitiesFromWorkRelatedAccidentsSubjectToLegalRestrictions: 'integerItemType', HealthAndSafetyMetricsTextBlock: 'textBlockItemType', GenderPayGap: 'percentItemType',
+  // G1 business conduct
+  PoliciesRelatedToBusinessConductTextBlock: 'textBlockItemType', MetricsRelatedToCorruptionOrBriberyTextBlock: 'textBlockItemType', NumberOfConvictionsAndSanctionsForViolationOfAntiCorruptionAndAntiBriberyLaws: 'integerItemType', AmountOfFinesForViolationOfAntiCorruptionAndAntiBriberyLaws: 'monetaryItemType'
+};
+export const ESRS_MEMBERS = ['ConsolidatedMember', 'IndividualMember', 'NotFullyCompliantToAnyAdoptedVersionOfEsrsOrVoluntaryUseOfEsrsMember', 'RevisedEsrsCommissionDelegatedRegulationEuOf3July2026AmendingDelegatedRegulationEu2023Or2772AsRegardsTheEsrsSimplificationMember', 'TransitionPlanNotInPlaceMember', 'TransitionPlanNotInPlaceButExpectedToBeAdoptedMember', 'GenderAxis', 'FemalesMember', 'MalesMember'];
+export const ESRS_TOPICS = { E1: 'Climate change', E2: 'Pollution', E3: 'Water and marine resources', E4: 'Biodiversity and ecosystems', E5: 'Resource use and circular economy', S1: 'Own workforce', S2: 'Workers in the value chain', S3: 'Affected communities', S4: 'Consumers and end-users', G1: 'Business conduct' };
+// Champ's topics and the ESRS topical standard each belongs to (to suggest which are material)
+export const ESRS_OF_TOPIC = { ghg: 'E1', adapt: 'E1', energy: 'E1', pollution: 'E2', chemicals: 'E2', water: 'E3', biodiv: 'E4', waste: 'E5', materials: 'E5', safety: 'S1', wellbeing: 'S1', people: 'S1', labour: 'S1', dei: 'S1', rights: 'S1', supply: 'S2', community: 'S3', indigenous: 'S3', customers: 'S4', access: 'S4', cyber: 'S4', ethics: 'G1', competition: 'G1', policy: 'G1' };
+const ESRS = { prefix: 'esrs', name: ESRS_TAXONOMY.name, version: ESRS_TAXONOMY.version, entry: ESRS_TAXONOMY.entry, ns: ESRS_TAXONOMY.ns, concepts: ESRS_CONCEPTS,
+  dims: { fem: ['esrs:GenderAxis', 'esrs:FemalesMember'], mal: ['esrs:GenderAxis', 'esrs:MalesMember'] },
+  banner: 'Tagged with EFRAG\'s DRAFT XBRL taxonomy for the revised ESRS (2026-08-30, published for consultation in September 2026). EFRAG plans to submit the final taxonomy to ESMA and the European Commission by the end of 2026, and names can still change: use this file to prepare and review, and export again on the final taxonomy before filing.' };
+export function buildESRS({ e, calc, countries, doc, topics, complies }) {
+  const W = writer(ESRS, { e, countries }), { o, from, to, cur, N, T, E } = W, em = (calc && calc.em) || {}, wf = e.workforce || {}, rs = e.resources || {}, cl = e.climate || {}, bd = e.board || {}, eth = e.ethics || {}, missing = W.missing, r = r_;
+  if (!from || !to) return { error: 'Add the reporting period (start and end dates) in the Organisation tab first: every XBRL figure needs its period.' };
+  const mat = new Set((Array.isArray(topics) ? topics : []).filter((t) => ESRS_TOPICS[t])), D = doc && doc.sections ? doc : null;
+  const P = (...k) => { for (const z of k) { const t = part(D, z); if (t) return t; } return ''; };
+  // ESRS 2 · general disclosures (always)
+  const many = o.entities && String(o.entities).trim().split(/\n/).length > 1;
+  E('SustainabilityStatementHasBeenPreparedOnAConsolidatedOrIndividualBasis', many ? 'ConsolidatedMember' : 'IndividualMember', 'Prepared on a consolidated or individual basis', many ? 'Consolidated' : 'Individual', 'G');
+  E('SustainabilityStatementHasBeenPreparedInAccordanceWithEsrsAndVersionOfEsrsWithWhichTheSustainabilityStatementComplies', complies ? 'RevisedEsrsCommissionDelegatedRegulationEuOf3July2026AmendingDelegatedRegulationEu2023Or2772AsRegardsTheEsrsSimplificationMember' : 'NotFullyCompliantToAnyAdoptedVersionOfEsrsOrVoluntaryUseOfEsrsMember', 'Version of ESRS the statement complies with', complies ? 'Revised ESRS (Commission Delegated Regulation of 3 July 2026)' : 'Not fully compliant with an adopted version of ESRS / voluntary use of ESRS', 'G');
+  T('BasisForPreparationOfTheSustainabilityStatementTextBlock', P('basis_of_preparation', 'about_report'), 'Basis for preparation', 'G');
+  T('TheRoleOfTheAdministrativeManagementAndSupervisoryBodiesInRelationToSustainabilityTextBlock', P('governance_structure', 'board_oversight', 'sustainability_committee', 'governance'), 'Role of the board and management in sustainability', 'G');
+  N('PercentageOfIndependentBoardMembers', num(bd.indepPct), 'Independent board members', { dp: 1, pct: true, sect: 'G' });
+  const bs = num(bd.boardSize), bw = num(bd.boardWomen);
+  if (bs != null && bw != null && bs > bw) N('PercentageOfMembersOfAdministrativeManagementAndSupervisoryBoardAsAverageRatioOfFemaleToMaleBoardMembers', r((bw / (bs - bw)) * 100, 1), 'Board gender diversity: women to men (as a percentage)', { dp: 1, pct: true, sect: 'G' });
+  else missing.push({ sect: 'G', label: 'Board gender diversity', why: bs != null && bw != null && bs === bw ? 'the board is all women: a ratio of women to men cannot be expressed' : 'add board size and women on the board' });
+  T('StrategyBusinessModelAndValueChainTextBlock', P('strategy', 'organisation_profile') || o.about, 'Strategy, business model and value chain', 'G');
+  T('InterestsAndViewsOfStakeholdersTextBlock', P('stakeholder_engagement', 'stakeholders'), 'Interests and views of stakeholders', 'G');
+  T('DescriptionOfTheProcessToIdentifyAndAssessMaterialImpactsRisksAndOpportunitiesAndMaterialInformationToBeReportedTextBlock', P('materiality', 'material_topics'), 'Process to identify and assess material impacts, risks and opportunities', 'G');
+  // E1 · climate change
+  if (mat.has('E1')) {
+    const tp = String(cl.transition || '').trim();
+    if (/^(yes|partly)$/i.test(tp)) T('TransitionPlanForClimateChangeMitigationTextBlock', P('transition_plan'), 'Transition plan for climate change mitigation', 'E1');
+    else if (/^no$/i.test(tp)) E('TransitionPlanForClimateChangeMitigationNotInPlaceOrExpectedToBeAdopted', 'TransitionPlanNotInPlaceMember', 'Transition plan', 'Not in place', 'E1');
+    else missing.push({ sect: 'E1', label: 'Transition plan', why: 'answer whether there is a transition plan in Climate' });
+    T('IdentificationOfClimateRelatedRisksAndScenarioAnalysisTextBlock', P('scenario_analysis', 'climate_risks'), 'Climate-related risks and scenario analysis', 'E1');
+    if (P('resilience')) T('ResilienceInRelationToClimateChangeTextBlock', P('resilience'), 'Resilience in relation to climate change', 'E1');
+    T('ActionsAndResourcesInRelationToClimateChangeMitigationAndAdaptationTextBlock', P('transition_actions', 'roadmap'), 'Actions and resources for climate mitigation and adaptation', 'E1');
+    T('TargetsRelatedToClimateChangeTextBlock', P('targets', 'metrics_targets'), 'Targets related to climate change', 'E1');
+    if (P('energy')) T('EnergyConsumptionAndMixTextBlock', P('energy'), 'Energy consumption and mix', 'E1');
+    N('TotalEnergyConsumptionRelatedToTheUndertakingSOwnOperations', r(num(rs.energyMWh) ?? (em.energy != null ? em.energy : null), 1), 'Total energy consumption from own operations', { dp: 1, sect: 'E1' });
+    missing.push({ sect: 'E1', label: 'Energy from fossil, nuclear and renewable sources', why: 'Champ does not split grid electricity by source yet (the three must be reported together, as they add up to the total)' });
+    N('AbsoluteGrossScope1GhgEmissionsGeneratedDuringTheReportingPeriod', r(em.s1t, 1), 'Gross Scope 1 GHG emissions', { dp: 1, sect: 'E1' });
+    N('AbsoluteGrossLocationBasedScope2GhgEmissionsGeneratedDuringTheReportingPeriod', r(em.s2loc, 1), 'Gross location-based Scope 2 GHG emissions', { dp: 1, sect: 'E1' });
+    N('AbsoluteGrossMarketBasedScope2GhgEmissionsGeneratedDuringTheReportingPeriod', r(em.s2mkt, 1), 'Gross market-based Scope 2 GHG emissions', { dp: 1, sect: 'E1' });
+    if (em.s3t) N('AbsoluteSignificantGrossScope3GhgEmissionsGeneratedDuringTheReportingPeriod', r(em.s3t, 1), 'Significant gross Scope 3 GHG emissions', { dp: 1, sect: 'E1' }); else missing.push({ sect: 'E1', label: 'Significant gross Scope 3 GHG emissions', why: 'no Scope 3 in the data' });
+    if (P('emissions_performance', 'ghg_methodology')) T('GrossScope1And2GhgEmissionsTextBlock', P('emissions_performance', 'ghg_methodology'), 'Gross Scope 1 and 2 GHG emissions', 'E1');
+    if (P('scope3')) T('GrossScope3GhgEmissionsTextBlock', P('scope3'), 'Gross Scope 3 GHG emissions', 'E1');
+    if (P('carbon_pricing')) T('InternalCarbonPricingTextBlock', P('carbon_pricing'), 'Internal carbon pricing', 'E1');
+  }
+  // E3 · water
+  if (mat.has('E3')) N('TotalWaterWithdrawals', r(num(rs.waterWd), 1), 'Total water withdrawals', { dp: 1, sect: 'E3' });
+  // E5 · resource outflows (waste)
+  if (mat.has('E5')) {
+    N('TotalWeightOfWasteGenerated', r(num(rs.wasteT), 2), 'Total weight of waste generated', { dp: 2, sect: 'E5' });
+    N('ProportionOfWasteDivertedFromDisposalPercentageOfTotalWasteGenerated', num(rs.divertPct), 'Waste diverted from disposal (share of the total)', { dp: 1, pct: true, sect: 'E5' });
+    if (P('waste')) T('ResourceOutflowsTextBlock', P('waste'), 'Resource outflows', 'E5');
+  }
+  // S1 · own workforce
+  if (mat.has('S1')) {
+    const emp = num(o.employees), women = num(wf.women);
+    N('TotalNumberOfEmployeesHeadCountAtTheEndOfThePeriod', emp, 'Total number of employees (head count, end of period)', { sect: 'S1' });
+    if (women != null && emp != null && emp >= women) { N('TotalNumberOfEmployeesHeadCountAtTheEndOfThePeriod', women, 'of which women', { ctxId: 'fem', sect: 'S1' }); N('TotalNumberOfEmployeesHeadCountAtTheEndOfThePeriod', emp - women, 'of which men', { ctxId: 'mal', sect: 'S1' }); }
+    if (P('workforce_profile')) T('CharacteristicsOfTheUndertakingSEmployeesTextBlock', P('workforce_profile'), "Characteristics of the undertaking's employees", 'S1');
+    missing.push({ sect: 'S1', label: 'Rate of turnover of permanent employees', why: 'Champ counts all leavers, not permanent employees only' });
+    N('PercentageOfItsTotalEmployeesCoveredByCollectiveBargainingAgreements', num(wf.bargain), 'Employees covered by collective bargaining', { dp: 1, pct: true, sect: 'S1' });
+    if (P('dei')) T('DiversityMetricsTextBlock', P('dei'), 'Diversity metrics', 'S1');
+    N('AverageNumberOfTrainingHoursPerEmployee', num(wf.trainHrs), 'Average training hours per employee', { dp: 1, sect: 'S1' });
+    if (P('training_development')) T('TrainingAndSkillsDevelopmentMetricsTextBlock', P('training_development'), 'Training and skills development', 'S1');
+    N('NumberOfRecordableWorkRelatedAccidentsAmongOwnWorkforce', num(wf.injuries), 'Recordable work-related accidents', { sect: 'S1' });
+    N('NumberOfFatalitiesFromWorkRelatedAccidentsSubjectToLegalRestrictions', num(wf.deaths), 'Fatalities from work-related accidents', { sect: 'S1' });
+    missing.push({ sect: 'S1', label: 'Rate of recordable work-related accidents', why: 'the draft taxonomy gives this rate as a percentage; Champ works it out per 200,000 hours, so it stays untagged until the final taxonomy settles how it is expressed' });
+    if (P('health_safety')) T('HealthAndSafetyMetricsTextBlock', P('health_safety'), 'Health and safety', 'S1');
+    N('GenderPayGap', num(wf.payGap), 'Gender pay gap', { dp: 1, pct: true, sect: 'S1' });
+  }
+  // G1 · business conduct
+  if (mat.has('G1')) {
+    if (P('ethics_conduct', 'governance_code')) T('PoliciesRelatedToBusinessConductTextBlock', P('ethics_conduct', 'governance_code'), 'Policies on business conduct', 'G1');
+    N('NumberOfConvictionsAndSanctionsForViolationOfAntiCorruptionAndAntiBriberyLaws', num(eth.convictions), 'Convictions and sanctions for corruption or bribery', { sect: 'G1' });
+    if (num(eth.corruptFines) != null) { if (/^[A-Z]{3}$/.test(cur)) N('AmountOfFinesForViolationOfAntiCorruptionAndAntiBriberyLaws', num(eth.corruptFines), 'Fines for corruption or bribery', { dp: 0, money: true, sect: 'G1' }); else missing.push({ sect: 'G1', label: 'Fines for corruption or bribery', why: 'no currency' }); }
+    else missing.push({ sect: 'G1', label: 'Fines for corruption or bribery', why: 'add the fines (0 if none) in Ethics' });
+    if (P('anti_corruption')) T('MetricsRelatedToCorruptionOrBriberyTextBlock', P('anti_corruption'), 'Corruption and bribery', 'G1');
+  }
+  const noData = ['E2', 'E4', 'S2', 'S3', 'S4'].filter((t) => mat.has(t));
+  noData.forEach((t) => missing.push({ sect: 'G', label: 'ESRS ' + t + ' ' + ESRS_TOPICS[t], why: 'marked material, but Champ does not hold its datapoints yet: report it in the sustainability statement' }));
+  if (!D) missing.push({ sect: 'G', label: 'Narrative disclosures', why: 'write the ESG report first: its text fills them' });
+  W.lang = D && D.lang ? D.lang : 'en';
+  const sect = { G: 'ESRS 2 · General disclosures' }; ['E1', 'E3', 'E5', 'S1', 'G1'].forEach((t) => { if (mat.has(t)) sect[t] = 'ESRS ' + t + ' · ' + ESRS_TOPICS[t]; });
+  const res = W.page((o.name || 'Report') + ': sustainability statement, ESRS (draft taxonomy), ' + from + ' to ' + to, 'Sustainability statement on the revised ESRS: material topics ' + ([...mat].join(', ') || 'none marked'), sect, 'ESRS-draft');
+  res.draft = true; res.topics = [...mat]; return res;
+}

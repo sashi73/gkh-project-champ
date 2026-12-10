@@ -462,7 +462,10 @@ async function handle(req, context) {
       case 'esgBench': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
         const doc = (await E.lastDoc(e.id, 'report')) || (await E.lastDoc(e.id, 'statement')); return out(200, { bench: await E.benchOf(e, doc) }); }
       case 'esgXbrl': { const E = await import('../lib/esg.mjs'), X = await import('../lib/xbrl.mjs'), C = await import('../lib/countries.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);   // 🏷 the report as Inline XBRL: VS Basic Module, or IFRS S2 (std: 's2')
-        const doc = body.std === 's2' || body.module === 'comprehensive' ? await E.lastDoc(e.id, 'report').catch(() => null) : null, r = (body.std === 's2' ? X.buildS2 : X.build)({ e, calc: E.compute(e), countries: C.COUNTRIES, doc, module: body.module === 'comprehensive' ? 'comprehensive' : 'basic', at: new Date().toISOString() }); return r.error ? bad(r.error, 400) : out(200, r); }
+        const doc = body.std === 's2' || body.std === 'esrs' || body.module === 'comprehensive' ? await E.lastDoc(e.id, 'report').catch(() => null) : null;
+        // 🇪🇺 ESRS (std: 'esrs'): ESRS 2 always, and the topical standards the person marked material
+        const r = body.std === 'esrs' ? X.buildESRS({ e, calc: E.compute(e), countries: C.COUNTRIES, doc, topics: Array.isArray(body.topics) ? body.topics.map(String).slice(0, 10) : [], complies: body.complies === true })
+          : (body.std === 's2' ? X.buildS2 : X.build)({ e, calc: E.compute(e), countries: C.COUNTRIES, doc, module: body.module === 'comprehensive' ? 'comprehensive' : 'basic', at: new Date().toISOString() }); return r.error ? bad(r.error, 400) : out(200, r); }
       case 'esgNesy': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);   // 🧮 the formula for the report as it stands
         const doc = body.kind === 'statement' ? await E.lastDoc(e.id, 'statement') : (await E.lastDoc(e.id, 'report')) || (await E.lastDoc(e.id, 'statement')); return out(200, { nesy: await E.nesyOf(e, doc) }); }
       case 'esgBenchAll': { const E = await import('../lib/esg.mjs'); return out(200, { reports: await E.benchAll() }); }
