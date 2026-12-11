@@ -1,0 +1,35 @@
+{
+  "edition": "01",
+  "date_long": "11 December 2026",
+  "date_short": "Fri 11 Dec 2026",
+  "kicker": "EU carbon border (CBAM)",
+  "headline": "Europe's carbon border just got wider.",
+  "dek": "The European Parliament and Council have agreed to bring steel- and aluminium-intensive downstream products into CBAM from 1 January 2028. Formal adoption is still to come.",
+  "big_number": "417",
+  "big_bold": "more product codes",
+  "big_rest": "(CN codes) in scope,\non average almost 80% steel or aluminium.\nExporters to the EU: the carbon bill follows the metal.",
+  "countdown": [
+    { "days": 20, "when": "31 Dec 2026 · Malaysia", "text": "Bursa Main Market Group 2 reports in line with IFRS S1 and S2, for years ending on or after this date." },
+    { "days": 21, "when": "1 Jan 2027 · EU and Australia", "text": "Norway and Iceland join the EU CBAM. AASB S2 emissions amendments apply to periods from this date." },
+    { "days": 52, "when": "1 Feb 2027 · EU", "text": "CBAM certificate sales open, covering goods imported in 2026." }
+  ],
+  "cta_bold": "Is your product on the list?",
+  "cta_rest": "Project Champ checks your goods against CBAM in your ESG report.",
+  "sources_short": "European Commission, Bursa Malaysia, AASB",
+  "intro": "The ESG rulebook moved again this week. Here is what changed, who it hits, and how long you have. Two minutes.",
+  "lead": {
+    "region": "EU",
+    "headline": "Europe's carbon border just got wider",
+    "body": "On 1 December the European Commission announced that Parliament and Council had agreed to bring steel- and aluminium-intensive downstream products into CBAM from 1 January 2028: 417 more CN codes, on average almost 80% metal by content. Formal adoption is still to come.",
+    "who": "exporters of fabricated steel and aluminium goods to the EU, including Malaysian manufacturers. The carbon cost no longer stops at the mill gate; it follows the metal into the product.",
+    "url": "https://kpmg.com/us/en/taxnewsflash/news/2026/12/eu-agreement-revision-carbon-border-adjustment-mechanism-cbam.html",
+    "source": "KPMG summary of the Commission's announcement"
+  },
+  "also": [
+    { "region": "EU", "title": "ESRS goes digital by year end.", "body": "EFRAG plans to hand the final XBRL taxonomy for the revised ESRS to ESMA and the Commission by the end of 2026. Champ already exports on the draft and switches on release.", "url": "https://www.efrag.org/en/news-and-calendar/news/efrag-releases-draft-esrs-xbrl-taxonomy-for-the-revised-esrs-and-launches-public-consultation", "source": "EFRAG" },
+    { "region": "EU", "title": "SFDR 2.0 and assurance.", "body": "Parliament and Council reached a provisional deal on SFDR 2.0 on 19 November, and the Commission is consulting on limited-assurance standards for CSRD reports.", "url": "https://sustainablefutures.linklaters.com/post/102ob16/esg-newsletter-december-2026", "source": "Linklaters" },
+    { "region": "Malaysia", "title": "Bursa opens a marketplace.", "body": "Bursa Malaysia launched its CSI Solution Marketplace, linking companies with sustainability service providers and financing, as issuers prepare for the NSRF.", "url": "https://www.businesstoday.com.my/2026/12/01/bursa-launches-csi-solution-marketplace-connecting-businesses-with-sustainability-service-providers/", "source": "Business Today" }
+  ],
+  "questions": ["Which of our products are on the new CBAM list?", "Do we hold verified embedded-emissions data from our mills?", "And who carries the CBAM cost, us or our EU buyer?"],
+  "linkedin": "Europe's carbon border just got wider.\n\nOn 1 December the European Commission announced that Parliament and Council had agreed to bring 417 more product codes into CBAM from 1 January 2028: steel- and aluminium-intensive downstream products, on average almost 80% metal by content. Formal adoption is still to come.\n\nIf you export fabricated steel or aluminium goods to the EU, the carbon cost no longer stops at the mill gate. It follows the metal into your product.\n\nThe clock is already running:\n20 days: Bursa Main Market Group 2 reports in line with IFRS S1 and S2 (years ending on or after 31 Dec 2026)\n21 days: Norway and Iceland join the EU CBAM; AASB S2 emissions amendments apply\n52 days: CBAM certificate sales open for 2026 imports\n\nThree questions for your board this month:\n1. Which of our products are on the new list?\n2. Do we hold verified embedded-emissions data from our mills?\n3. Who carries the CBAM cost, us or our EU buyer?\n\nWe track these changes daily in Project Champ, so our clients' ESG reports keep up with the rules.\n\n#CBAM #ESG #Sustainability #Malaysia #ClimateReporting #ProjectChamp"
+}

@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 447,
+  "build": 448,
   "commit": "",
-  "branch": "feat/policy-report-bumi",
+  "branch": "feat/esg-radar",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-11 13:13",
+  "builtAt": "2026-12-11 13:51",
   "site": ""
 };
