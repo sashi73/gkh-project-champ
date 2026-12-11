@@ -13,11 +13,18 @@ const STATUS = ['on', 'paused', 'retired'];
 
 // the agents Champ knows about from the start; an agent that reports under a new id is added by itself
 export const SEED = [{ id: 'esg-radar', name: 'ESG Radar daily edition', job: 'Researches the week\'s ESG regulatory changes and sends the daily magazine-style brief by email, with the LinkedIn post for Sashi to publish.',
-  where: 'Claude scheduled task (cloud), using Gmail', schedule: 'Daily, starts 8:36 am Sydney time (lands about 9 am)', everyH: 24, outputs: 'Email to 9 readers; LinkedIn post text and card to Sashi' }];
+  where: 'Claude scheduled task (cloud), using Gmail', schedule: 'Daily, starts 8:36 am Sydney time (lands about 9 am)', everyH: 24, outputs: 'Email to 9 readers; LinkedIn post text and card to Sashi' },
+  { id: 'bumi-nightly', name: 'Bumi nightly audit', job: 'Runs Bumi\'s evidence and policy audit on every ESG report each night, so the sticky notes and RAID issues stay current.', where: 'Inside Champ (Netlify scheduler)', schedule: 'Daily at 1 am Sydney time', everyH: 24, outputs: 'Sticky notes and RAID issues on each report', inChamp: true, cron: { hour: 1 } },
+  { id: 'client-deadlines', name: 'Client deadline watch', job: 'Matches each client report\'s standards to the reporting deadlines in the next 90 days and leaves a dated note for the lead consultant.', where: 'Inside Champ (Netlify scheduler)', schedule: 'Mondays at 7 am Sydney time', everyH: 24 * 7, outputs: 'Deadline notes on each report; a summary email', inChamp: true, cron: { hour: 7, dow: 1 } },
+  { id: 'champ-health', name: 'Champ health check', job: 'Checks each morning that the morning watch ran, the nightly tests passed and no agent is failing or late; emails only when something is wrong.', where: 'Inside Champ (Netlify scheduler)', schedule: 'Daily at 8 am Sydney time', everyH: 24, outputs: 'A Today card and an email when something needs you', inChamp: true, cron: { hour: 8 } },
+  { id: 'leads-followup', name: 'Leads follow-up', job: 'Summarises new website visitors and enquiries from Champ each day and drafts follow-up emails in Sashi\'s Gmail for him to review and send.', where: 'Claude scheduled task (cloud), using Gmail drafts', schedule: 'Daily, 8:12 am Sydney time', everyH: 24, outputs: 'Gmail drafts and a short summary to Sashi' },
+  { id: 'tender-scout', name: 'Tender scout', job: 'Searches public tenders (AusTender, Malaysian government, World Bank, ADB, DFAT and others) for ESG, climate and sustainability consulting work and emails a shortlist with deadlines.', where: 'Claude scheduled task (cloud), using Gmail', schedule: 'Mondays, 7:41 am Sydney time', everyH: 24 * 7, outputs: 'A shortlist email to Sashi' },
+  { id: 'benchmark-scout', name: 'Benchmark scout', job: 'Finds newly published sustainability reports from leading companies in GKH\'s sectors and adds them to Champ\'s benchmark library to score.', where: 'Claude scheduled task (cloud)', schedule: 'Monthly, on the 1st at 10:13 am Sydney time', everyH: 24 * 32, outputs: 'Suggested reports in the benchmark library; a summary email' },
+  { id: 'week-in-esg', name: 'Week in ESG', job: 'A Friday round-up of the week\'s ESG regulatory changes from the ESG Radar editions, for the readers and as a LinkedIn article.', where: 'Claude scheduled task (cloud), using Gmail', schedule: 'Fridays, 3:47 pm Sydney time', everyH: 24 * 7, outputs: 'Email to the ESG Radar readers; LinkedIn article text to Sashi' }];
 
 const blank = () => ({ pauseAll: false, keys: [], list: SEED.map((a) => ({ ...a, status: 'on', reason: '', created: Date.now(), runs: [] })) });
-async function load() { const x = (await kv.get(KEY).catch(() => null)) || blank(); SEED.forEach((s) => { if (!x.list.some((a) => a.id === s.id)) x.list.push({ ...s, status: 'on', reason: '', created: Date.now(), runs: [] }); }); return x; }
-const upd = (fn) => kv.update(KEY, (x) => { x = x || blank(); fn(x); return x; }, blank);
+async function load() { const x = (await kv.get(KEY).catch(() => null)) || blank(); SEED.forEach((s) => { const a = x.list.find((y) => y.id === s.id); if (!a) x.list.push({ ...s, status: 'on', reason: '', created: Date.now(), runs: [] }); else { a.inChamp = s.inChamp; a.cron = s.cron; } }); return x; }
+const upd = (fn) => kv.update(KEY, (x) => { x = x || blank(); SEED.forEach((s) => { const a = x.list.find((y) => y.id === s.id); if (!a) x.list.push({ ...s, status: 'on', reason: '', created: Date.now(), runs: [] }); else { a.inChamp = s.inChamp; a.cron = s.cron; } }); fn(x); return x; }, blank);
 
 // health: a run that failed, or an agent that is on and has not run for longer than its schedule allows (with 3 hours' grace)
 export function health(a, now = Date.now()) {
@@ -78,3 +85,11 @@ export async function report(id, r, keyId) {
 }
 // for Today: the agents that need the owner (a failed run, or one that is late)
 export async function alerts() { const x = await load(), now = Date.now(); return x.pauseAll ? [] : x.list.map((a) => ({ a, h: health(a, now) })).filter((y) => y.h.attention).map((y) => ({ id: y.a.id, name: y.a.name, why: y.h.why })); }
+
+// 📨 for the leads follow-up agent: visitors and enquiries since a time (ms), newest first
+export async function leadsSince(since) {
+  const VIS = await import('./visitors.mjs'), t = Number(since) || Date.now() - 36 * 3600e3, ts = (x) => Date.parse(x.created || x.at || x.time || x.date || '') || Number(x.created) || Number(x.at) || 0;
+  const vis = ((await VIS.list().catch(() => [])) || []).filter((v) => ts(v) >= t).slice(0, 50);
+  const enq = (((await kv.get('champ-enquiries').catch(() => null)) || { list: [] }).list || []).filter((e) => ts(e) >= t).slice(0, 50);
+  return { since: t, visitors: vis, enquiries: enq };
+}
