@@ -1433,6 +1433,18 @@ try {
               /^cak_/.test(sec || '') && ld.status === 200 && Array.isArray(ld.j.visitors) && Array.isArray(ld.j.enquiries) && ba.status === 200 && ba.j.added === 1 && lib.includes(co) &&
               bn.st === 200 && bn.run && /audited/.test(bn.run.lead) && dl.st === 200 && dl.run && dl.run.ok && /checked/.test(dl.run.lead) && hc.st === 200 && hc.run && (hc.run.ok || !!hc.run.error) && notIn.status === 400 && ui.run && ui.noRun && ui.cards >= 8,
               JSON.stringify([monAm, night, ranToday, ld.status, ba, bn, dl, hc, notIn.status, ui]).slice(0, 1400)); }
+          // 🔎 the industry sector box: type three letters and the matching industries show; the pick saves like the dropdown
+          { const el = (await api('esgList', {})).j.ents || [], g0 = (await api('esgGet', { id: el[0].id })).j.entity, ind0 = (g0.org || {}).industry || '';
+            await pg.goto(BASE + '/admin/#esg/' + el[0].id + '/org'); await pg.reload(); await pg.waitForTimeout(2500);
+            const box = await pg.$('.srch-in'); let ui = { box: !!box };
+            if (box) { await box.click(); await box.fill(''); await pg.keyboard.type('air'); await pg.waitForTimeout(300);
+              ui.opts = await pg.$$eval('.srch-list:not([hidden]) .srch-o', (n) => n.map((x) => x.firstChild.textContent));
+              await pg.keyboard.type('l'); await pg.waitForTimeout(200); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500);
+              ui.shown = await pg.$eval('.srch-in', (x) => x.value); ui.sel = await pg.$eval('select[data-k="industry"]', (x) => x.value); ui.closed = await pg.$eval('.srch-list', (x) => x.hidden); }
+            const g1 = (await api('esgGet', { id: el[0].id })).j.entity, saved = (g1.org || {}).industry;
+            if (saved !== ind0) await api('esgSave', { id: el[0].id, rev: g1.rev, patch: { org: { ...g1.org, industry: ind0 } } });
+            ok('SearchSector', '🔎 the industry sector is a box you type into: "air" shows Airlines and Airports first, Enter picks the highlighted one, the box shows it and it saves like the dropdown did',
+              ui.box && (ui.opts || []).slice(0, 2).join() === 'Airlines,Airports' && ui.sel === 'Airlines' && ui.shown === 'Airlines' && ui.closed && saved === 'Airlines', JSON.stringify([ui, saved]).slice(0, 800)); }
           // ⚖ the legal register: the laws of every country the organisation operates in, by topic, beside the ILO, UN and OECD instruments; the AI maps the rest, marked for legal review
           { const LRm = await import(path.join(SITE, 'netlify/lib/lawreg.mjs'));
             const R0 = LRm.register({ org: { country: 'Singapore', entities: 'Three sites in Singapore; one in Johor, Malaysia; Warsaw, Poland; Hanoi, Vietnam' } }), row = (id) => R0.rows.find((r) => r.id === id) || { national: [] }, nat = (id, iso) => (row(id).national.find((n) => n.iso === iso) || {});

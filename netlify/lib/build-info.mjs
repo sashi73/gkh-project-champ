@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 453,
+  "build": 454,
   "commit": "",
-  "branch": "feat/more-agents",
+  "branch": "feat/searchable-sector",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-11 15:24",
+  "builtAt": "2026-12-11 19:11",
   "site": ""
 };
