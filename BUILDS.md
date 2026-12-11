@@ -467,4 +467,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 456 | 1.0.456| 2026-12-12 00:50| feat/policy-upload| `371b57d` | Policies: upload existing policies and review them against good practice; an approved policy sets its answer in the report (Ethics and risk  |
 | 457 | 1.0.457| 2026-12-12 01:01| feat/base-year-auto| `6659c42` | Base-year Scope 1 and 2 worked out: automatic when the base year is the reporting year; 🧮 takes them from this report or the organisation's |
 | 458 | 1.0.458| 2026-12-12 08:12| feat/ecovadis-na| `c0ffdd5` | EcoVadis rating: Not applicable hides the score and scorecard date at once (#289) |
-| 459 | 1.0.459 | 2026-12-12 08:27 | feat/policy-amend-pdf | _this commit_ | _see git log_ |
+| 459 | 1.0.459| 2026-12-12 08:27| feat/policy-amend-pdf| `d30a887` | Policies: amend from the review (ticked gaps become precise edits, new draft version, changes listed); branded PDF and Word (cover banner, d |
+| 460 | 1.0.460 | 2026-12-12 08:37 | fix/matfill-single | _this commit_ | _see git log_ |
