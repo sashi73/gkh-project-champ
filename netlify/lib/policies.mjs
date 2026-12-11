@@ -252,3 +252,45 @@ export async function review(e, facts, { pid, iso, by }) {
   await kv.update('esgpol:' + e.id, (cur) => { const s = cur || { list: [] }, x = s.list.find((y) => y.id === pid); if (x) x.review = rev; return s; });
   return { review: rev, policy: brief({ ...p, review: rev }) };
 }
+
+// ✨ the policy amended from its review: the gaps the user ticked become specific edits (add a clause after a clause, or replace one),
+// applied here so every other word of the policy stays exactly as it was; saved as a new draft version that lists what changed
+const bump = (v) => { const n = parseFloat(v); return isFinite(n) ? (Math.round((n + 0.1) * 10) / 10).toFixed(1) : '1.1'; };
+export function applyEdits(sections, edits) {   // clause numbers in the edits are the policy's original numbers, however many clauses are added before them
+  const S = (sections || []).map((s) => ({ h: s.h, items: s.clauses.map((t, o) => ({ t, o })), ...(s.defs ? { defs: s.defs } : {}) })), log = [];
+  (Array.isArray(edits) ? edits : []).slice(0, 30).forEach((x) => { if (!x || typeof x !== 'object') return;
+    const t = str(x.text, 2400), gap = str(x.gap, 200); if (!t) return;
+    let si = Number.isInteger(x.section) && x.section > 0 && x.section <= sections.length ? x.section - 1 : -1;
+    if (si < 0) { const h = str(x.newSection || x.heading, 160) || 'Additional provisions'; si = S.findIndex((q) => q.h.toLowerCase() === h.toLowerCase()); if (si < 0) { S.push({ h, items: [], fresh: true }); si = S.length - 1; } }
+    const sec = S[si], ci = Number.isInteger(x.clause) ? x.clause - 1 : -1, pos = sec.items.findIndex((it) => it.o === ci);
+    if (x.op === 'replace' && pos >= 0) { const it = sec.items[pos]; if (it.t === t || it.was != null) return; it.was = it.t; it.t = t; it.gap = gap; return; }
+    if (sec.items.some((it) => it.t === t)) return;
+    let at = ci < 0 ? 0 : pos >= 0 ? pos + 1 : sec.items.length; while (at < sec.items.length && sec.items[at].add) at++;   // after earlier additions at the same place
+    sec.items.splice(at, 0, { t, add: true, gap }); });
+  const changes = [], out = S.map((q, i) => { if (q.fresh) changes.push({ kind: 'section', where: (i + 1) + '. ' + q.h, text: q.h, gap: '' });
+    q.items.forEach((it, j) => { if (it.add) changes.push({ kind: 'added', where: (i + 1) + '.' + (j + 1), text: it.t, gap: it.gap }); else if (it.was != null) changes.push({ kind: 'amended', where: (i + 1) + '.' + (j + 1), text: it.t, was: it.was, gap: it.gap }); });
+    return { h: q.h, clauses: q.items.map((it) => it.t), ...(q.defs ? { defs: q.defs } : {}) }; }).filter((q) => q.clauses.length || q.defs);
+  return { sections: out, changes };
+}
+export async function amend(e, facts, { pid, gaps, by }) {
+  const s0 = await store(e.id), p = s0.list.find((x) => x.id === pid); if (!p) return { error: 'That policy was not found' };
+  const R = p.review; if (!R || !(R.gaps || []).length) return { error: 'Review the policy first: there are no gaps to amend it with.' };
+  const pick = (Array.isArray(gaps) ? gaps : []).map(Number).filter((i) => Number.isInteger(i) && R.gaps[i]).slice(0, 12); if (!pick.length) return { error: 'Tick at least one gap to amend the policy with.' };
+  if (!llmSetup()) return { error: 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.' };
+  try { await checkLimit(); } catch (err) { return { error: err.message }; }
+  const P = POLICIES.find((x) => x.id === p.type) || { title: p.title };
+  const sys = 'You are a senior governance and compliance lawyer amending a company\'s existing ' + P.title + ' to close the gaps a good-practice review found. Do NOT rewrite the policy. Return only the specific edits that close each gap: add a new clause after an existing clause, add a clause in a new section, or replace one existing clause only where that clause itself is wrong or incomplete. ' +
+    'Write each clause in the same voice, tense and defined terms as the policy (keep its capitalised terms, e.g. "the Company"), formal plain English, with [bracketed] placeholders for any detail the company must supply. Never invent laws, names, amounts or dates. Sections and clauses are numbered from 1. Return JSON only.';
+  const user = { task: 'Return {"edits":[{"op":"add|replace","section":<section number, or 0 for a new section>,"clause":<for add: the clause number to add after (0 = at the start); for replace: the clause to replace>,"newSection":"heading, only when section is 0","text":"the clause","gap":"the gap it closes, short"}]}. One to three edits per gap; put each clause where it belongs in the policy\'s own structure.',
+    policy: (p.sections || []).map((s, i) => ({ section: i + 1, heading: s.h, clauses: s.clauses.map((c, j) => ({ clause: j + 1, text: String(c).slice(0, 900) })) })),
+    gaps: pick.map((i) => ({ item: R.gaps[i].item, why: R.gaps[i].why, severity: R.gaps[i].severity, suggested_clause: R.gaps[i].suggest })), organisation: facts };
+  const r = await llmJson([{ role: 'system', content: sys }, { role: 'user', content: JSON.stringify(user) }], { maxTokens: 4000, timeoutMs: 240000, temperature: 0.1 }).catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  await usage(1, r.used || 0);
+  const ed = (r.data || {}).edits, A = applyEdits(p.sections, ed);
+  if (!A.changes.length) return { error: 'The AI did not return any edits. Try again.' };
+  const pol = { ...p, id: p.type + '-' + Date.now().toString(36), sections: A.sections, version: bump(p.version), status: 'Draft', approvedBy: '', approvedOn: '', at: Date.now(), by: str(by, 60), review: null, amendedFrom: { id: p.id, version: p.version }, changes: A.changes.slice(0, 40), tokens: r.used || 0 };
+  pol.words = wordsOf(pol);
+  await kv.update('esgpol:' + e.id, (cur) => { const s = cur || { list: [] }; s.list.push(pol); if (s.list.length > 120) s.list = s.list.slice(-120); return s; });
+  return { policy: pol, changes: A.changes };
+}

@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 458,
+  "build": 459,
   "commit": "",
-  "branch": "feat/ecovadis-na",
+  "branch": "feat/policy-amend-pdf",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-12 08:12",
+  "builtAt": "2026-12-12 08:27",
   "site": ""
 };

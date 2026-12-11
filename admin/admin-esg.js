@@ -2153,5 +2153,5 @@
 
   M.addView('esg', 'ESG & Sustainability', function (parts) { return parts[0] ? entityPage(parts[0], parts[1]) : listPage(); }, 'esg');
   M.esgReadSheet = readSheet;   // the CSV and Excel reader, also used by the Sustainability vault
-  M.esg = { polx: function (id) { return api('esgPolicyStatus', { id: id }).then(function (d) { POLX[id] = d; return d; }); }, whereFix: whereFix, closingPrep: closingPrep, closing: function (id) { return CLOSE[id]; }, enrich: enrich, loadProg: loadProg, trend: TREND, loadSdg: loadSdg, reportDoc: reportDoc, statementDoc: statementDoc, state: function () { return V; } };   // for tests
+  M.esg = { logoOf: function (e) { var lg = ((e || {}).brand || {}).logo; return lg ? imgLoad(e.id, lg).catch(function () { return null; }) : Promise.resolve(null); }, polx: function (id) { return api('esgPolicyStatus', { id: id }).then(function (d) { POLX[id] = d; return d; }); }, whereFix: whereFix, closingPrep: closingPrep, closing: function (id) { return CLOSE[id]; }, enrich: enrich, loadProg: loadProg, trend: TREND, loadSdg: loadSdg, reportDoc: reportDoc, statementDoc: statementDoc, state: function () { return V; } };   // for tests
 })();
