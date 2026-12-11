@@ -1373,7 +1373,7 @@ export async function matFill(id, keys, by) {
   // a few topics per call, so the reply is never cut off part-way (40 topics in one reply ran past the token limit and came back empty)
   const CH = []; for (let k = 0; k < topics.length; k += 6) CH.push(topics.slice(k, k + 6));
   const out = {}; let used = 0, lastErr = '';
-  const run = async (T) => { const r = await ask(T).catch((err) => ({ error: err.message })); if (r.error) { lastErr = r.error; return; } used += r.used || 0; Object.assign(out, matParse(r.data, T.map((t) => t.id), T)); };
+  const run = async (T, again = true) => { const r = await ask(T).catch((err) => ({ error: err.message })); if (r.error) { if (again && !/limit|quota|not set up|401|403/i.test(r.error)) { await new Promise((ok) => setTimeout(ok, 2500)); return run(T, false); } lastErr = r.error; return; } used += r.used || 0; Object.assign(out, matParse(r.data, T.map((t) => t.id), T)); };   // a failed call (timeout, garbled reply) is tried once more
   for (let k = 0; k < CH.length; k += 3) await Promise.all(CH.slice(k, k + 3).map(run));
   const miss = topics.filter((t) => !out[t.id]); if (miss.length && !(lastErr && !Object.keys(out).length)) for (let k = 0; k < miss.length; k += 4) await run(miss.slice(k, k + 4));   // one more go for the ones that came back empty
   if (used) await usage(Math.max(1, CH.length), used);
@@ -1389,14 +1389,19 @@ const KIND_OF = (v) => { const t = nk(v); if (!t) return ''; const neg = /neg/.t
   if (neg) return act ? 'Negative, actual' : 'Negative, potential'; if (pos) return act ? 'Positive, actual' : 'Positive, potential'; return IRO_KINDS.find((k) => nk(k) === t) || ''; };
 const HOR_OF = (v) => { const t = String(v || '').toLowerCase(); if (!t) return ''; if (/short|under 1|<\s*1|0\s*-\s*1|immediate|12 months/.test(t)) return HORIZONS[0]; if (/long|over 5|>\s*5|5\s*\+|10|beyond/.test(t)) return HORIZONS[2]; if (/medium|mid|1\s*(-|to)\s*5|2\s*(-|to)\s*5|3/.test(t)) return HORIZONS[1]; return ''; };
 const pickF = (x, names) => { for (const n of names) { const v = x[n]; if (v != null && v !== '') return Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? Object.values(v).join(', ') : String(v); } return ''; };
+const TOPIC_KEYS = /^(kind|kinds|type|iro|impact_type|horizon|time_horizon|timeHorizon|timeframe|who|raised_by|raisedBy|stakeholders?|stakeholder_groups|why|note|why_it_matters|whyItMatters|reason|rationale|response|action|our_response|ourResponse|actions|management_response)$/;
+const isTopicObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).some((k) => TOPIC_KEYS.test(k));
 export function matParse(data, keys, topics) {
-  let L = data && (data.topics || data.material_topics || data.results || data.items); if (!L && Array.isArray(data)) L = data;
+  if (typeof data === 'string') { try { data = JSON.parse(data); } catch (x) { data = null; } }
+  // one topic asked: the AI often answers with that topic itself ({"id":..,"kind":..}), or wrapped once ({"topic": {...}}, {"result": {...}})
+  let L = isTopicObj(data) ? [data] : data && (data.topics || data.material_topics || data.materialTopics || data.results || data.items || data.topic || data.result || data.data); if (!L && Array.isArray(data)) L = data;
+  if (L && isTopicObj(L)) L = [L];
   if (L && !Array.isArray(L) && typeof L === 'object') L = Object.entries(L).map(([k, v]) => ({ id: k, ...(v && typeof v === 'object' ? v : {}) }));
-  if (!L && data && typeof data === 'object') L = Object.entries(data).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)).map(([k, v]) => ({ id: k, ...v }));
+  if ((!L || !L.length) && data && typeof data === 'object') L = Object.entries(data).filter(([, v]) => isTopicObj(v)).map(([k, v]) => ({ id: k, ...v }));
   const byLow = {}; (keys || []).forEach((k) => { byLow[nk(k)] = k; }); (topics || []).forEach((t) => { byLow[nk(t.topic)] = t.id; });
   const out = {};
   (Array.isArray(L) ? L : []).slice(0, 60).forEach((x, i) => { if (!x || typeof x !== 'object') return;
-    let id = byLow[nk(x.id || x.key || x.topic_id || '')] || byLow[nk(x.topic || x.name || x.title || '')]; if (!id && (keys || []).length === (L || []).length) id = keys[i];
+    let id = byLow[nk(x.id || x.key || x.topic_id || '')] || byLow[nk(x.topic || x.name || x.title || '')]; if (!id && ((keys || []).length === (L || []).length || (keys || []).length === 1)) id = keys[i] || keys[0];
     if (!id || out[id]) return;
     let kinds = x.kind != null ? x.kind : x.kinds != null ? x.kinds : x.type != null ? x.type : x.iro != null ? x.iro : x.impact_type;
     kinds = (Array.isArray(kinds) ? kinds : String(kinds || '').split(/;|\||\band\b|\/(?![^(]*\))/)).map(KIND_OF).filter(Boolean);
