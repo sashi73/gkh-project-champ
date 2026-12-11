@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 448,
+  "build": 450,
   "commit": "",
-  "branch": "feat/esg-radar",
+  "branch": "feat/agent-console",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-11 13:51",
+  "builtAt": "2026-12-11 14:55",
   "site": ""
 };
