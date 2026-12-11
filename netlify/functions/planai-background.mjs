@@ -115,6 +115,14 @@ async function run(req) {
       if (!r.error) await A.audit(session.u, `ESG: AI drafted the ${r.code} register (${Object.keys(r.themes).length} themes, ${r.tokens} tokens)`).catch(() => {});
       return ok();
     }
+    if (body.mode === 'esgPolicyAmend') {   // ✨ the policy amended with the review's ticked gaps, as a new draft version
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const E = await import('../lib/esg.mjs'), PL = await import('../lib/policies.mjs'), e = await E.get(String(body.esg || '').slice(0, 24));
+      const r = !e ? { error: 'This reporting entity was not found' } : await PL.amend(e, E.factsOf(e), { pid: String(body.pid || ''), gaps: body.gaps, by: `Admin (${session.u})` }).catch((err) => ({ error: err.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : { policy: { id: r.policy.id, version: r.policy.version, title: r.policy.title }, changes: r.changes }, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      if (!r.error) await A.audit(session.u, `ESG: AI amended the ${r.policy.title} from its review: v${r.policy.version} draft, ${r.changes.length} change(s)`).catch(() => {});
+      return ok();
+    }
     if (body.mode === 'esgPolicyReview') {   // 🔎 a policy (uploaded or Champ's) reviewed against good practice; the text is not changed
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs'), PL = await import('../lib/policies.mjs'), C = await import('../lib/countries.mjs'), e = await E.get(String(body.esg || '').slice(0, 24));
