@@ -25,7 +25,7 @@ export const POLICIES = [
   { id: 'sustainability', title: 'Sustainability (ESG) Policy', themes: ['strategy', 'stakeholders'], laws: ['gov'], covers: 'The commitment to sustainability, the material topics, governance of sustainability (board oversight and management roles), targets, stakeholder engagement, reporting and review.' },
   { id: 'climate', title: 'Climate Change Policy', themes: ['strategy', 'risk'], laws: ['env'], covers: 'The climate commitment and targets, measuring Scope 1, 2 and 3 emissions, the transition plan, climate risks and adaptation, carbon credits, and reporting.' },
   { id: 'environment', title: 'Environmental Policy', themes: ['stakeholders'], laws: ['env'], covers: 'Compliance, preventing pollution, energy, water, waste and biodiversity, environmental management systems, targets, and the responsibilities of everyone.' },
-  { id: 'hs', title: 'Occupational Health and Safety Policy', themes: ['stakeholders', 'risk'], laws: ['hs'], covers: 'The safety commitment, duties of the organisation, managers and workers, hazard identification and risk control, consultation, incident reporting and investigation, contractors, training and wellbeing.' },
+  { id: 'hs', title: 'Occupational Health and Safety Policy', themes: ['stakeholders', 'risk'], field: ['workforce', 'hsPolicy'], laws: ['hs'], covers: 'The safety commitment, duties of the organisation, managers and workers, hazard identification and risk control, consultation, incident reporting and investigation, contractors, training and wellbeing.' },
   { id: 'rights', title: 'Human Rights and Modern Slavery Policy', themes: ['stakeholders'], field: ['rights', 'hrPolicy'], laws: ['ms', 'emp'], covers: 'Respect for internationally recognised human rights (UN Guiding Principles, ILO core conventions), forced and child labour, due diligence in operations and supply chains, grievance and remedy, and reporting.' },
   { id: 'supplier', title: 'Supplier Code of Conduct', themes: ['stakeholders'], field: ['community', 'susProc'], laws: ['ms', 'abc', 'env'], covers: 'What the organisation expects of its suppliers: ethics and anti-corruption, labour and human rights, health and safety, environment, data, sub-suppliers, audits and remedies.' },
   { id: 'harass', title: 'Anti-Discrimination and Harassment Policy', themes: ['ethics', 'stakeholders'], field: ['rights', 'antiDisc'], laws: ['harass', 'emp'], covers: 'Prohibited conduct (discrimination, bullying, sexual harassment, victimisation), the duty to prevent it, how to raise a complaint, investigation, support and consequences.' },
@@ -138,7 +138,8 @@ export function onRecord(e) {
 }
 
 async function store(id) { return (await kv.get('esgpol:' + id).catch(() => null)) || { list: [] }; }
-const brief = (p) => ({ id: p.id, type: p.type, title: p.title, version: p.version, status: p.status, lang: p.lang, at: p.at, by: p.by, approvedBy: p.approvedBy, approvedOn: p.approvedOn, reviewOn: p.reviewOn, owner: p.owner, words: p.words });
+const brief = (p) => ({ id: p.id, type: p.type, title: p.title, version: p.version, status: p.status, lang: p.lang, at: p.at, by: p.by, approvedBy: p.approvedBy, approvedOn: p.approvedOn, reviewOn: p.reviewOn, owner: p.owner, words: p.words,
+  source: p.source || 'champ', file: p.file || '', score: p.review ? p.review.score : null, reviewedAt: p.review ? p.review.at : 0 });
 export async function list(eid) { const s = await store(eid); return s.list.map(brief); }
 export async function getOne(eid, pid) { const s = await store(eid); return s.list.find((p) => p.id === pid) || null; }
 
@@ -158,7 +159,7 @@ export async function save(eid, pid, patch, by) {
 }
 export async function remove(eid, pid) { await kv.update('esgpol:' + eid, (cur) => { const s = cur || { list: [] }; s.list = s.list.filter((x) => x.id !== pid); return s; }); return { ok: true }; }
 
-const cleanSections = (S) => arr(S, 30).map((x) => ({ h: str(x && x.h, 160), clauses: arr(x && x.clauses, 40).map((c) => str(c, 2400)).filter(Boolean) })).filter((x) => x.h && x.clauses.length);
+const cleanSections = (S) => arr(S, 60).map((x) => ({ h: str(x && x.h, 160), clauses: arr(x && x.clauses, 80).map((c) => str(c, 2400)).filter(Boolean) })).filter((x) => x.h && x.clauses.length);
 const cleanDefs = (D) => arr(D, 40).map((d) => ({ term: str(d && d.term, 80), meaning: str(d && d.meaning, 600) })).filter((d) => d.term && d.meaning);
 const wordsOf = (p) => [p.purpose].concat((p.defs || []).map((d) => d.term + ' ' + d.meaning), (p.sections || []).flatMap((s) => [s.h].concat(s.clauses))).join(' ').split(/\s+/).filter(Boolean).length;
 
@@ -190,4 +191,64 @@ export async function write(e, facts, { type, lang, iso, by }) {
   pol.words = wordsOf(pol);
   await kv.update('esgpol:' + e.id, (cur) => { const s = cur || { list: [] }; s.list.push(pol); if (s.list.length > 120) s.list = s.list.slice(-120); return s; });
   return { policy: pol, tokens: r.used || 0 };
+}
+
+// ✅ an approved policy answers its question in the report: the Code of Conduct approved → "Code of conduct published: Yes" (Ethics and risk).
+// Certification fields (ISO 27001, ISO 9001) are left alone: a policy is not a certificate.
+const YES_RE = /^(yes|formal and published|formal|integrated)$/i;
+export function approvedPatch(e, type, sections) {
+  const P = POLICIES.find((p) => p.id === type); if (!P || !P.field || P.field[0] === 'certs') return null;
+  const [sec, key] = P.field, S = (sections || []).find((x) => x.id === sec), f = S && S.fields.find((x) => x[0] === key); if (!f) return null;
+  const yes = Array.isArray(f[3]) ? f[3].find((o) => YES_RE.test(o)) : 'Yes'; if (!yes) return null;
+  const cur = String(((e || {})[sec] || {})[key] || '').trim(); if (cur === yes) return null;
+  return { sec, key, value: yes, label: f[1], patch: { [sec]: { ...((e || {})[sec] || {}), [key]: yes } } };
+}
+
+// ⬆ an existing policy uploaded: kept in the organisation's own words, split into its sections and clauses (headings found from the
+// numbering and short title lines), versioned with Champ's drafts, then reviewed against good practice
+export function splitText(text) {
+  const lines = String(text || '').replace(/\r/g, '').replace(/\[page \d+\]\n?/g, '').split('\n').map((l) => l.replace(/\s+/g, ' ').trim());
+  const isHead = (l) => l.length > 2 && l.length < 90 && !/[.;:,]$/.test(l) && (/^(\d{1,2}(\.\d{1,2})?\.?|[IVX]{1,4}\.|section \d+|part \d+)\s+\S/i.test(l) || (/^[A-Z][A-Z0-9 ,&'()\/-]{3,}$/.test(l)) || (l.split(' ').length <= 7 && /^[A-Z]/.test(l) && !/\b(is|are|must|will|may|should|the company)\b/i.test(l)));
+  const secs = []; let cur = null, para = [];
+  const flush = () => { if (para.length) { const t = para.join(' ').trim(); if (t) { if (!cur) { cur = { h: 'Policy', clauses: [] }; secs.push(cur); } cur.clauses.push(t.replace(/^(\d{1,2}(\.\d{1,3}){1,2}|\([a-z]\)|[•▪●\-–])\s+/, '').slice(0, 2400)); } para = []; } };
+  lines.forEach((l) => { if (!l) { flush(); return; } if (isHead(l)) { flush(); cur = { h: l.replace(/^(\d{1,2}(\.\d{1,2})?\.?|[IVX]{1,4}\.)\s+/, '').slice(0, 160), clauses: [] }; secs.push(cur); return; }
+    if (/^(\d{1,2}(\.\d{1,3}){1,2}|\([a-z]\)|[•▪●\-–])\s+/.test(l)) flush(); para.push(l); });
+  flush();
+  const out = secs.filter((x) => x.clauses.length).slice(0, 60); return out.length ? out : [{ h: 'Policy', clauses: [String(text || '').slice(0, 2400)] }];
+}
+export async function upload(e, { type, text, file, version, status, approvedOn, approvedBy, by }) {
+  const P = POLICIES.find((p) => p.id === type); if (!P) return { error: 'Unknown policy' };
+  text = String(text || '').slice(0, 120000); if (text.replace(/\s/g, '').length < 200) return { error: 'The file has too little text to read. If it is a scanned PDF, save it as a Word file or a PDF with text, then upload it again.' };
+  const sections = splitText(text).map((x) => ({ h: str(x.h, 160), clauses: x.clauses.slice(0, 80).map((c) => str(c, 2400)).filter(Boolean) })).filter((x) => x.h && x.clauses.length), o = e.org || {};   // every section kept (Champ's own drafts are capped at 30)
+  const s0 = await store(e.id), prev = s0.list.filter((x) => x.type === P.id), ver = str(version, 12) || (prev.length ? (Math.max(...prev.map((x) => parseFloat(x.version) || 1)) + 0.1).toFixed(1) : '1.0');
+  const pol = { id: P.id + '-' + Date.now().toString(36), type: P.id, title: P.title, purpose: '', defs: [], sections, lang: 'en', version: ver, status: STATUS.includes(status) ? status : 'Draft', owner: '', approvedBy: str(approvedBy, 120), approvedOn: /^\d{4}-\d{2}-\d{2}$/.test(String(approvedOn || '')) ? approvedOn : '', reviewOn: '',
+    org: str(o.name, 160), laws: { national: [], international: [] }, at: Date.now(), by: str(by, 60), source: 'uploaded', file: str(file, 160), tokens: 0 };
+  pol.words = wordsOf(pol);
+  await kv.update('esgpol:' + e.id, (cur) => { const s = cur || { list: [] }; s.list.push(pol); if (s.list.length > 120) s.list = s.list.slice(-120); return s; });
+  return { policy: pol };
+}
+// 🔎 a policy (uploaded or Champ's) reviewed against good practice: what it covers well, what is missing or weak (with a clause to
+// add), laws it should mention from Champ's checked list, and a score out of 100. Nothing in the policy text is changed.
+export async function review(e, facts, { pid, iso, by }) {
+  const s0 = await store(e.id), p = s0.list.find((x) => x.id === pid); if (!p) return { error: 'That policy was not found' };
+  const P = POLICIES.find((x) => x.id === p.type); if (!P) return { error: 'Unknown policy' };
+  if (!llmSetup()) return { error: 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.' };
+  try { await checkLimit(); } catch (err) { return { error: err.message }; }
+  const laws = lawsFor(iso, P.laws), body = [p.purpose, ...(p.defs || []).map((d) => d.term + ': ' + d.meaning), ...(p.sections || []).map((s, i) => (i + 1) + '. ' + s.h + '\n' + s.clauses.join('\n'))].filter(Boolean).join('\n\n').slice(0, 45000);
+  const sys = 'You are a senior governance and compliance lawyer reviewing a company\'s existing ' + P.title + ' against good practice for an organisation of its country, sector and size. Be fair and specific: credit what it does well, and name what is missing, weak or out of date. ' +
+    'Judge against: the substance under "covers"; the usual elements of a good policy (purpose, scope, definitions, the policy statement, roles and responsibilities, how to report or raise concerns, protection where relevant, consequences, training and communication, records, monitoring and review dates, approval and ownership); and the laws listed. ' +
+    'Cite laws only from the list given; never invent a law, section, case, name, amount or date. A suggested clause is written in formal plain-English policy style for the company to adapt, with [bracketed] placeholders for any detail it must supply. Return JSON only.';
+  const user = { task: 'Return {"score":0-100,"verdict":"two sentences","strengths":["what it does well, under 160 characters each"],"gaps":[{"item":"what is missing or weak","why":"why it matters, under 200 characters","severity":"High|Medium|Low","suggest":"a clause to add, under 450 characters"}],"laws":["laws from the list that the policy should mention but does not"],"reviewBy":"when it should next be reviewed, e.g. within 12 months"}. 3 to 6 strengths, up to 10 gaps, most important first.',
+    policy: { title: P.title, covers: P.covers, version: p.version, status: p.status, approvedOn: p.approvedOn || '' }, text: body, organisation: facts, laws_to_check: laws };
+  const r = await llmJson([{ role: 'system', content: sys }, { role: 'user', content: JSON.stringify(user) }], { maxTokens: 4000, timeoutMs: 240000, temperature: 0.1 }).catch((err) => ({ error: err.message }));
+  if (r.error) return { error: r.error };
+  await usage(1, r.used || 0);
+  const d = r.data || {}, SEV = ['High', 'Medium', 'Low'], allLaws = [...laws.national, ...laws.international];
+  const rev = { score: Math.max(0, Math.min(100, Math.round(Number(d.score) || 0))), verdict: str(d.verdict, 500), strengths: (Array.isArray(d.strengths) ? d.strengths : []).slice(0, 8).map((x) => str(x, 220)).filter(Boolean),
+    gaps: (Array.isArray(d.gaps) ? d.gaps : []).slice(0, 12).map((g) => ({ item: str(g && g.item, 200), why: str(g && g.why, 260), severity: SEV.includes(g && g.severity) ? g.severity : 'Medium', suggest: str(g && g.suggest, 600) })).filter((g) => g.item),
+    laws: (Array.isArray(d.laws) ? d.laws : []).map((x) => str(x, 200)).filter((x) => allLaws.some((l) => l.toLowerCase().includes(x.toLowerCase().slice(0, 25)) || x.toLowerCase().includes(l.toLowerCase().slice(0, 25)))).slice(0, 8),
+    reviewBy: str(d.reviewBy, 80), at: Date.now(), by: str(by, 60), tokens: r.used || 0 };
+  if (!rev.verdict && !rev.gaps.length && !rev.strengths.length) return { error: 'The AI did not write a review. Try again.' };
+  await kv.update('esgpol:' + e.id, (cur) => { const s = cur || { list: [] }, x = s.list.find((y) => y.id === pid); if (x) x.review = rev; return s; });
+  return { review: rev, policy: brief({ ...p, review: rev }) };
 }
