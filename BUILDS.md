@@ -465,4 +465,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 454 | 1.0.454| 2026-12-11 19:11| feat/searchable-sector| `ac0bbca` | Industry sector: type to search (e.g. 'air' shows Airlines, Airports); reusable select[data-search] (#285) |
 | 455 | 1.0.455| 2026-12-12 00:10| fix/matfill| `d983762` | Material topic details: ask a few topics per call so replies aren't cut off, read the AI's answer generously, retry empty topics, and never  |
 | 456 | 1.0.456| 2026-12-12 00:50| feat/policy-upload| `371b57d` | Policies: upload existing policies and review them against good practice; an approved policy sets its answer in the report (Ethics and risk  |
-| 457 | 1.0.457 | 2026-12-12 01:01 | feat/base-year-auto | _this commit_ | _see git log_ |
+| 457 | 1.0.457| 2026-12-12 01:01| feat/base-year-auto| `6659c42` | Base-year Scope 1 and 2 worked out: automatic when the base year is the reporting year; 🧮 takes them from this report or the organisation's |
+| 458 | 1.0.458 | 2026-12-12 08:12 | feat/ecovadis-na | _this commit_ | _see git log_ |

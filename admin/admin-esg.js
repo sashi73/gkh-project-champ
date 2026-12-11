@@ -406,6 +406,8 @@
     var t = ' ' + String(o.entities || '').toLowerCase() + ' '; return (SC.countries || []).some(function (x) { return L.indexOf(x[1]) >= 0 && new RegExp('[^a-z]' + x[0].toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^a-z]').test(t); }) || (SC.euCities || []).some(function (w) { return t.indexOf(' ' + w) >= 0 || t.indexOf('(' + w) >= 0 || t.indexOf(',' + w) >= 0; }); };
   var ONLY = { 'org.nsrfGroup': isMYe, 'org.nsrfRelief': isMYe };
   ['euTaxTurnElig', 'euTaxTurnAlign', 'euTaxCapex', 'euTaxCapexElig', 'euTaxCapexAlign', 'euTaxOpex', 'euTaxOpexMat', 'euTaxOpexElig', 'euTaxOpexAlign', 'euTaxThreshold', 'euTaxActs', 'euTaxNote'].forEach(function (k) { ONLY['org.' + k] = isEUe; });
+  var evOn = function (e) { return ((e && e.certs) || {}).ecovadis !== 'Not applicable'; };   // EcoVadis not applicable: its score and scorecard date are hidden
+  ONLY['certs.ecovadisScore'] = evOn; ONLY['certs.ecovadisDate'] = evOn;
   function onlyRefresh() { document.querySelectorAll('[data-only]').forEach(function (el) { var f = ONLY[el.getAttribute('data-only')]; if (f) el.hidden = !f(V.e); }); }
   function field(sec, f) {
     var k = f[0], label = f[1], t = f[2], opts = f[3], hint = f[4], v = (V.e[sec] || {})[k], unit = typeof opts === 'string' ? opts : t === 'p' ? '%' : '', id = 'ef-' + sec + '-' + k, ctl;
@@ -1986,7 +1988,7 @@
         if (s === 'org' && k === 'industry' && v && v !== prevV) applyIndustry(v);
         if (k === 'fset' && SC.factorSets[v]) { var set = SC.factorSets[v], m = { fDiesel: 'diesel', fPetrol: 'petrol', fJet: 'jet', fLpg: 'lpg', fGas: 'gas', fElec: 'elec' }; V.e.efsrc = Object.assign({}, V.e.efsrc); Object.keys(m).forEach(function (fk) { V.e.carbon[fk] = set[m[fk]]; V.e.efsrc['carbon.' + fk] = { id: '', label: 'Factor set: ' + set.label, value: set[m[fk]] }; var i = $('#ef-carbon-' + fk); if (i) { i.value = set[m[fk]]; i.placeholder = set[m[fk]]; } }); touch('efsrc'); }
         var fk = s + '.' + k; if (V.e.efsrc && V.e.efsrc[fk] && String(V.e.efsrc[fk].value) !== String(v)) { V.e.efsrc = Object.assign({}, V.e.efsrc); V.e.efsrc[fk] = { id: '', label: 'Entered by you', value: v === '' ? null : Number(v) }; touch('efsrc'); var sm = el.closest('label') && el.closest('label').querySelector('.esg-efsrc'); if (sm) sm.textContent = '📚 Entered by you'; }
-        touch(s); };
+        touch(s); if (el.tagName === 'SELECT') onlyRefresh(); };   // a choice can show or hide other fields (EcoVadis not applicable)
       el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', h);
     });
     var sq = b.querySelector('#esgStdQ'); if (sq) sq.oninput = function () { var q = sq.value.trim().toLowerCase(); b.querySelectorAll('.esg-stdg').forEach(function (g0) { var k = 0; g0.querySelectorAll('.esg-stdc').forEach(function (c0) { var hit = !q || c0.getAttribute('data-std-search').indexOf(q) >= 0; c0.hidden = !hit; if (hit) k++; }); g0.hidden = !k; if (q && k) g0.open = true; }); };
