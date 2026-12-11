@@ -389,6 +389,8 @@ async function handle(req, context) {
         if (action === 'esgVaultKeyDel') await A.audit(who, `Sustainability vault: API key removed (${key})`);
         return out(200, r);
       }
+      case 'esgVaultSetup': { const SV = await import('../lib/esg-vault.mjs'), r = await SV.saveSetup(String(body.key || '').slice(0, 80), body, by); if (r.error) return out(r.code || 400, { error: r.error });   // 🏢 sites, vehicles and the detail switches
+        await A.audit(who, 'Sustainability vault: sites, vehicles or detail settings saved (' + r.vault.key + ')'); return out(200, r); }
       case 'esgVaultOrgs': case 'esgVaultOpen': case 'esgVaultGet': case 'esgVaultSave': case 'esgVaultBills': case 'esgVaultAddBill': case 'esgVaultUrl': case 'esgVaultAdd': case 'esgVaultFile': case 'esgVaultDelete': {
         const SV = await import('../lib/esg-vault.mjs'), key = String(body.key || '').slice(0, 80);
         const r = action === 'esgVaultOrgs' ? { orgs: await SV.orgs() } : action === 'esgVaultOpen' ? await SV.open(key, clean(body.name, 120), by) : action === 'esgVaultGet' ? await SV.analyse(key)
