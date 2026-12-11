@@ -652,3 +652,49 @@ try {
   function start() { api('me').then(function (j) { showApp(j.user); }).catch(function () { showLogin(); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+
+// 🔎 a long dropdown you can type into: any <select data-search> gets a box above it; type three letters (say "air") and
+// only the matching choices show (the group name counts too, so "transport" finds Airlines). Pick one with a click or
+// Enter; the select underneath keeps the value, so saving works as before.
+(function () {
+  var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+  function enhance(sel) {
+    if (sel.__srch) return; sel.__srch = true;
+    var box = document.createElement('div'); box.className = 'srch';
+    var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'srch-in'; inp.autocomplete = 'off'; inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-expanded', 'false');
+    inp.setAttribute('aria-label', 'Type to find ' + (sel.getAttribute('data-search') || 'a choice'));
+    var list = document.createElement('div'); list.className = 'srch-list'; list.setAttribute('role', 'listbox'); list.hidden = true;
+    sel.parentNode.insertBefore(box, sel); box.appendChild(inp); box.appendChild(list); box.appendChild(sel); sel.classList.add('srch-sel'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+    var cur = -1, hits = [];
+    var label = function () { var o = sel.options[sel.selectedIndex]; return o && o.value ? o.text : ''; };
+    var show = function () { inp.value = label(); inp.placeholder = sel.options[0] && !sel.options[0].value ? sel.options[0].text.replace(/…$/, '') + ': type to search' : 'Type to search'; };
+    var all = function () { var out = []; Array.prototype.forEach.call(sel.options, function (o) { if (o.value) out.push({ v: o.value, t: o.text, g: o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : '' }); }); return out; };
+    var draw = function (q) {
+      var Q = norm(q).trim(), A = all(); hits = !Q ? A : A.filter(function (x) { return norm(x.t).indexOf(Q) >= 0 || norm(x.g).indexOf(Q) >= 0; })
+        .sort(function (a, b) { var p = function (x) { var t = norm(x.t); return t.indexOf(Q) === 0 ? 0 : t.indexOf(Q) >= 0 ? 1 : 2; }; return p(a) - p(b); });
+      cur = hits.length ? 0 : -1; var g = null, h = '';
+      hits.slice(0, 200).forEach(function (x, i) { if (!Q && x.g !== g) { g = x.g; if (g) h += '<div class="srch-g">' + g.replace(/[<>&]/g, '') + '</div>'; }
+        h += '<div class="srch-o' + (i === cur ? ' on' : '') + (x.v === sel.value ? ' sel' : '') + '" role="option" data-i="' + i + '">' + x.t.replace(/[<>&]/g, '') + (Q && x.g ? '<small>' + x.g.replace(/[<>&]/g, '') + '</small>' : '') + '</div>'; });
+      list.innerHTML = h || '<div class="srch-none">Nothing matches "' + String(q).replace(/[<>&]/g, '') + '"</div>'; list.hidden = false; inp.setAttribute('aria-expanded', 'true');
+    };
+    var close = function () { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); show(); };
+    var pick = function (x) { if (!x) return; if (sel.value !== x.v) { sel.value = x.v; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } close(); };
+    var mark = function () { Array.prototype.forEach.call(list.querySelectorAll('.srch-o'), function (n) { var on = +n.getAttribute('data-i') === cur; n.classList.toggle('on', on); if (on) n.scrollIntoView({ block: 'nearest' }); }); };
+    inp.addEventListener('focus', function () { inp.select(); draw(''); });
+    inp.addEventListener('input', function () { draw(inp.value); });
+    inp.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); if (list.hidden) draw(''); if (hits.length) { cur = (cur + (ev.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; mark(); } }
+      else if (ev.key === 'Enter') { if (!list.hidden) { ev.preventDefault(); pick(hits[cur]); } }
+      else if (ev.key === 'Escape') { if (!list.hidden) { ev.preventDefault(); ev.stopPropagation(); close(); } }
+      else if (ev.key === 'Tab') close();
+    });
+    list.addEventListener('mousedown', function (ev) { var n = ev.target.closest('.srch-o'); if (n) { ev.preventDefault(); pick(hits[+n.getAttribute('data-i')]); } });
+    inp.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== inp) close(); }, 120); });
+    sel.addEventListener('change', show); show();
+    if (sel.disabled) inp.disabled = true;
+  }
+  var scan = function (root) { (root.querySelectorAll ? root : document).querySelectorAll('select[data-search]').forEach(enhance); };
+  var start = function () { scan(document); new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.matches && n.matches('select[data-search]')) enhance(n); else scan(n); } }); }); }).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  if (window.MBS) window.MBS.searchSelect = enhance;
+})();
