@@ -451,4 +451,6 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 440 | 1.0.440| 2026-12-11 10:45| feat/legal-register| `9b3f385` | ESG report: EU Taxonomy disclosures and EU legislation data points appendices (#276) |
 | 441 | 1.0.441| 2026-12-11 10:45| feat/legal-register| `db099f8` | Legal register by country; voluntary governance code made plain; clear the register; edit learned rules (#277) |
 | 442 | 1.0.442| 2026-12-11 10:53| feat/policies-tab| `db099f8` | Legal register by country; voluntary governance code made plain; clear the register; edit learned rules (#277) |
-| 443 | 1.0.443 | 2026-12-11 10:53 | feat/policies-tab | _this commit_ | _see git log_ |
+| 443 | 1.0.443| 2026-12-11 10:53| feat/policies-tab| `a004c53` | Policies get their own tab in the Governance group (#278) |
+| 444 | 1.0.444| 2026-12-11 12:06| feat/more-policies| `a004c53` | Policies get their own tab in the Governance group (#278) |
+| 445 | 1.0.445 | 2026-12-11 12:06 | feat/more-policies | _this commit_ | _see git log_ |
