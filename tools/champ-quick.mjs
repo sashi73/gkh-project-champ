@@ -1501,6 +1501,16 @@ try {
               none.status === 404 && /no .* report for 2019/i.test(none.j.error) && !!oid && calc2.status === 200 && calc2.j.loc > 0 && calc2.j.mkt < calc2.j.loc && /FY2019 report in Champ/.test(calc2.j.from) &&
               ui.btn && /\(this year\)/.test(ui.ph || '') && ui.val && Math.abs(Number(ui.val[0]) - Math.round(s12 * 100) / 100) < 0.011 && Number((gs.carbon || {}).baseT) > 0,
               JSON.stringify([s1.status, em.baseAuto, em.baseLoc, s12, calc1.j, none.status, none.j, oid, calc2.j, ui, (gs.carbon || {}).baseT]).slice(0, 1400)); }
+          // EcoVadis not applicable: its score and scorecard date disappear, and come back for a medal
+          { const el = (await api('esgList', {})).j.ents || [], eid = el[0].id, g0 = (await api('esgGet', { id: eid })).j.entity, c0 = g0.certs || {};
+            await pg.goto(BASE + '/admin/#esg/' + eid + '/certs'); await pg.reload(); await pg.waitForTimeout(2500);
+            const vis = () => pg.evaluate(() => ['ecovadisScore', 'ecovadisDate'].map((k) => { const l = document.querySelector('[data-only="certs.' + k + '"]'); return l ? !l.hidden : null; }));
+            await pg.selectOption('select[data-s="certs"][data-k="ecovadis"]', 'Not applicable'); await pg.waitForTimeout(600); const na = await vis();
+            await pg.selectOption('select[data-s="certs"][data-k="ecovadis"]', 'Gold'); await pg.waitForTimeout(600); const gold = await vis();
+            await pg.selectOption('select[data-s="certs"][data-k="ecovadis"]', 'Not applicable'); await pg.waitForTimeout(2500); await pg.reload(); await pg.waitForTimeout(2500); const after = await vis();
+            const g1 = (await api('esgGet', { id: eid })).j.entity; await api('esgSave', { id: eid, rev: g1.rev, patch: { certs: c0 } });
+            ok('EcoVadisNA', 'EcoVadis rating "Not applicable" hides the EcoVadis score and scorecard date at once, and they come back for a medal; the choice is saved',
+              na.join() === 'false,false' && gold.join() === 'true,true' && after.join() === 'false,false' && (g1.certs || {}).ecovadis === 'Not applicable', JSON.stringify([na, gold, after, (g1.certs || {}).ecovadis])); }
           // ⚖ the legal register: the laws of every country the organisation operates in, by topic, beside the ILO, UN and OECD instruments; the AI maps the rest, marked for legal review
           { const LRm = await import(path.join(SITE, 'netlify/lib/lawreg.mjs'));
             const R0 = LRm.register({ org: { country: 'Singapore', entities: 'Three sites in Singapore; one in Johor, Malaysia; Warsaw, Poland; Hanoi, Vietnam' } }), row = (id) => R0.rows.find((r) => r.id === id) || { national: [] }, nat = (id, iso) => (row(id).national.find((n) => n.iso === iso) || {});

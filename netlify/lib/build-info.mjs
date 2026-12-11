@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 457,
+  "build": 458,
   "commit": "",
-  "branch": "feat/base-year-auto",
+  "branch": "feat/ecovadis-na",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-12 01:01",
+  "builtAt": "2026-12-12 08:12",
   "site": ""
 };
