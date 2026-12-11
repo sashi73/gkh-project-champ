@@ -125,35 +125,99 @@
   }
 
   /* ---------- 📅 data by month ---------- */
+  // 🏢 optional detail by site (and by vehicle for the liquid fuels): off keeps one figure for the month; on, the month's total is the sum of the rows
+  function detailGroup() { var D = (V.A && V.A.detailGroups) || {}, id = Object.keys(D).filter(function (k) { return D[k].cat === V.cat; })[0]; return id ? Object.assign({ id: id }, D[id]) : null; }
+  function detailOn(g) { return !!(((V.A && V.A.vault) || {}).detail || {})[g]; }
+  function activeSites() { return (((V.A && V.A.vault) || {}).sites || []).filter(function (x) { return !x.retired; }); }
+  function activeVeh() { return (((V.A && V.A.vault) || {}).vehicles || []).filter(function (x) { return !x.retired; }); }
+  var fuelM = function (f) { return ((((V.A && V.A.vehFuels) || []).filter(function (x) { return x[0] === f; })[0]) || [])[1] || ''; };
+  function cellIn(m, mo, r, site, ro) { return '<td><input class="sv-c' + (r ? ' has src-' + r.source.toLowerCase() : '') + (ro ? ' sv-ro' : '') + '" inputmode="decimal" data-m="' + m[0] + '" data-p="' + mo.p + '"' + (site ? ' data-site="' + esc(site) + '"' : '') + (ro ? ' readonly tabindex="-1"' : '') + ' value="' + (r ? esc(String(r.value)) : '') + '" title="' + esc(ro || (r ? r.source + ' · ' + r.by + ' · ' + when(r.at) + (r.note ? ' · ' + r.note : '') : 'No data for ' + mo.l)) + '" aria-label="' + esc(m[1] + ', ' + mo.l) + '"></td>'; }
+  function metricRows(m, months, byKey, R, on, vault) {
+    var hp = (V.A.help || {})[m[0]], all = R.filter(function (r) { return r.metric === m[0]; }), G = detailGroup(), canDetail = G && G.metrics.indexOf(m[0]) >= 0;
+    var head = function (label, sub, n, extra) { return '<th scope="row"' + (extra || '') + '><b>' + label + '</b>' + (hp && !sub ? ' <button type="button" class="sv-q" data-svhelp="' + esc(m[0]) + '" aria-expanded="false" title="What is this?">?</button>' : '') + '<small class="muted">' + (sub ? esc(sub) : esc(unitOf(m[2]))) + ' · ' + n + '/12</small></th>'; };
+    var monthTot = function (mo) { var L = all.filter(function (r) { return r.period === mo.p; }); return L.length ? L.reduce(function (a, r) { return a + r.value; }, 0) : null; };
+    var yr = function (vals) { var L = vals.filter(function (x) { return x != null; }); return L.length ? nf(m[3] === 'avg' ? L.reduce(function (a, b) { return a + b; }, 0) / L.length : L.reduce(function (a, b) { return a + b; }, 0), 1) : '–'; };
+    var helpRow = hp ? '<tr class="sv-help" data-help-for="' + esc(m[0]) + '" hidden><td colspan="' + (months.length + 2) + '">' + esc(hp) + '</td></tr>' : '';
+    if (!(on && canDetail)) {   // one figure for the month; a month that also has site figures shows its total and is changed with the detail on
+      var vals = [], cells = months.map(function (mo) { var t = monthTot(mo), lump = byKey[m[0] + '|' + mo.p + '|'], split = all.some(function (r) { return r.period === mo.p && r.site; }); vals.push(t);
+        return split ? cellIn(m, mo, { value: Math.round(t * 1e4) / 1e4, source: 'Manual', by: '', at: 0 }, '', 'The total of the sites for ' + mo.l + ': switch on Detail to change it') : cellIn(m, mo, lump, '', ''); }).join('');
+      return '<tr>' + head(esc(m[1]), '', vals.filter(function (x) { return x != null; }).length) + cells + '<td class="r"><b>' + yr(vals) + '</b></td></tr>' + helpRow;
+    }
+    var subs = [{ id: '', name: 'Not allocated', note: 'What you cannot split by site' }].concat(activeSites().map(function (x) { return { id: x.id, name: x.name, note: [x.kind, x.state, x.country].filter(Boolean).join(' · ') }; }));
+    if ((G.vehicles || []).indexOf(m[0]) >= 0) subs = subs.concat(activeVeh().filter(function (x) { return fuelM(x.fuel) === m[0]; }).map(function (x) { return { id: x.id, name: '🚗 ' + x.name + (x.rego ? ' (' + x.rego + ')' : ''), note: [x.kind, x.card4 ? 'card ••' + x.card4 : ''].filter(Boolean).join(' · ') }; }));
+    // a retired site or vehicle that still has figures this year keeps its row, so the total adds up
+    var seen = {}; subs.forEach(function (x) { seen[x.id] = 1; }); all.forEach(function (r) { if (r.site && !seen[r.site] && months.some(function (mo) { return mo.p === r.period; })) { seen[r.site] = 1; var o = (vault.sites || []).concat(vault.vehicles || []).filter(function (x) { return x.id === r.site; })[0]; subs.push({ id: r.site, name: (o ? o.name : 'Removed') + ' (retired)', note: '' }); } });
+    var tv = months.map(monthTot);
+    var out = '<tr class="sv-tot">' + head(esc(m[1]), '', tv.filter(function (x) { return x != null; }).length) + tv.map(function (t) { return '<td class="r sv-tc">' + (t == null ? '' : nf(t, 2)) + '</td>'; }).join('') + '<td class="r"><b>' + yr(tv) + '</b></td></tr>';
+    subs.forEach(function (x) { var vals = []; out += '<tr class="sv-sub">' + head(esc(x.name), x.note || unitOf(m[2]), months.filter(function (mo) { return byKey[m[0] + '|' + mo.p + '|' + x.id]; }).length) + months.map(function (mo) { var r = byKey[m[0] + '|' + mo.p + '|' + x.id]; vals.push(r ? r.value : null); return cellIn(m, mo, r, x.id, ''); }).join('') + '<td class="r">' + yr(vals) + '</td></tr>'; });
+    return out + helpRow;
+  }
+  // 🏢🚗 the register of sites and vehicles: typed once, then each gets its own row in the months
+  function sitesModal(gid) {
+    var A = V.A, vt = A.vault || {}, S = (vt.sites || []).filter(function (x) { return !x.retired; }).map(function (x) { return Object.assign({}, x); }), Vh = (vt.vehicles || []).filter(function (x) { return !x.retired; }).map(function (x) { return Object.assign({}, x); }), withVeh = gid === 'fuels' || Vh.length > 0;
+    var opt = function (L, v) { return L.map(function (o) { var val = Array.isArray(o) ? o[0] : o; return '<option' + (val === v ? ' selected' : '') + '>' + esc(val) + '</option>'; }).join(''); };
+    function draw() {
+      var sh = '<table class="tbl sv-reg"><thead><tr><th>Site</th><th>Type</th><th>Country</th><th>State or region</th><th>Floor area m²</th><th>Meter or NMI</th><th>Legal entity</th><th></th></tr></thead><tbody>' +
+        S.map(function (x, i) { return '<tr><td><input data-s="' + i + '" data-k="name" maxlength="80" value="' + esc(x.name || '') + '" placeholder="e.g. Sydney office"></td><td><select data-s="' + i + '" data-k="kind">' + opt(A.siteKinds || [], x.kind) + '</select></td><td><input data-s="' + i + '" data-k="country" maxlength="60" value="' + esc(x.country || '') + '"></td><td><input data-s="' + i + '" data-k="state" maxlength="60" value="' + esc(x.state || '') + '" placeholder="e.g. NSW"></td><td><input data-s="' + i + '" data-k="area" inputmode="decimal" value="' + (x.area == null ? '' : x.area) + '"></td><td><input data-s="' + i + '" data-k="meter" maxlength="60" value="' + esc(x.meter || '') + '"></td><td><input data-s="' + i + '" data-k="entity" maxlength="120" value="' + esc(x.entity || '') + '" placeholder="if not the main company"></td><td><button type="button" class="btn btn-sm" data-sdel="' + i + '" title="Remove (a site with figures is kept as retired)">✕</button></td></tr>'; }).join('') + '</tbody></table><button type="button" class="btn btn-sm" id="srAddS">＋ Add a site</button>';
+      var vh = !withVeh ? '' : '<h3 style="margin:16px 0 6px;font-size:15px">🚗 Vehicles, plant and generators</h3><p class="muted" style="font-size:12.5px;margin:0 0 6px">Each one gets a row under its own fuel (a diesel ute under Diesel). For a fuel card, only its last four digits are kept.</p><table class="tbl sv-reg"><thead><tr><th>Name</th><th>Registration</th><th>Type</th><th>Fuel</th><th>Owned</th><th>Fuel card (last 4)</th><th>Card provider</th><th>Base site</th><th></th></tr></thead><tbody>' +
+        Vh.map(function (x, i) { return '<tr><td><input data-v="' + i + '" data-k="name" maxlength="80" value="' + esc(x.name || '') + '" placeholder="e.g. Hilux 1"></td><td><input data-v="' + i + '" data-k="rego" maxlength="20" value="' + esc(x.rego || '') + '"></td><td><select data-v="' + i + '" data-k="kind">' + opt(A.vehKinds || [], x.kind) + '</select></td><td><select data-v="' + i + '" data-k="fuel">' + opt(A.vehFuels || [], x.fuel) + '</select></td><td><select data-v="' + i + '" data-k="own">' + opt(['Owned', 'Leased', 'Hired'], x.own) + '</select></td><td><input data-v="' + i + '" data-k="card4" maxlength="4" inputmode="numeric" pattern="[0-9]*" value="' + esc(x.card4 || '') + '" placeholder="1234"></td><td><input data-v="' + i + '" data-k="cardCo" maxlength="40" value="' + esc(x.cardCo || '') + '" placeholder="e.g. Shell, BP"></td><td><select data-v="' + i + '" data-k="site"><option value="">–</option>' + S.filter(function (q) { return q.id; }).map(function (q) { return '<option value="' + esc(q.id) + '"' + (q.id === x.site ? ' selected' : '') + '>' + esc(q.name) + '</option>'; }).join('') + '</select></td><td><button type="button" class="btn btn-sm" data-vdel="' + i + '">✕</button></td></tr>'; }).join('') + '</tbody></table><button type="button" class="btn btn-sm" id="srAddV">＋ Add a vehicle</button>';
+      M.modal('<h2>🏢 ' + (withVeh ? 'Sites and vehicles' : 'Sites') + '</h2><p class="muted" style="margin:4px 0 10px">Optional. Add the sites (and vehicles) you have figures for; anything else stays in <b>Not allocated</b>. Country and state give energy by entity and facility (for example for NGER in Australia).</p><div class="sv-regw">' + sh + vh + '</div>' +
+        '<div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" id="srSave" type="button">Save</button></div>');
+      var md = document.getElementById('modal') || document;
+      md.querySelectorAll('[data-s]').forEach(function (el) { el.onchange = el.oninput = function () { S[+el.getAttribute('data-s')][el.getAttribute('data-k')] = el.value; }; });
+      md.querySelectorAll('[data-v]').forEach(function (el) { el.onchange = el.oninput = function () { Vh[+el.getAttribute('data-v')][el.getAttribute('data-k')] = el.value; }; });
+      md.querySelectorAll('[data-sdel]').forEach(function (el) { el.onclick = function () { S.splice(+el.getAttribute('data-sdel'), 1); draw(); }; });
+      md.querySelectorAll('[data-vdel]').forEach(function (el) { el.onclick = function () { Vh.splice(+el.getAttribute('data-vdel'), 1); draw(); }; });
+      M.$('#srAddS').onclick = function () { S.push({ name: '', kind: 'Office', country: '' }); draw(); };
+      if (M.$('#srAddV')) M.$('#srAddV').onclick = function () { Vh.push({ name: '', kind: 'Car', fuel: 'Diesel', own: 'Owned' }); draw(); };
+      M.$('#srSave').onclick = function () { var b0 = this; b0.disabled = true; var body0 = { key: V.key, sites: S.filter(function (x) { return String(x.name || '').trim(); }) }; if (withVeh) body0.vehicles = Vh.filter(function (x) { return String(x.name || x.rego || '').trim(); });
+        flush(); api('esgVaultSetup', body0).then(function (r) { V.A.vault = r.vault; M.closeModal(); toast('🏢 Saved: ' + activeSites().length + ' site' + (activeSites().length === 1 ? '' : 's') + (withVeh ? ', ' + activeVeh().length + ' vehicle' + (activeVeh().length === 1 ? '' : 's') : '')); body(); }).catch(function (e) { b0.disabled = false; fail(e); }); };
+    }
+    draw();
+  }
+  // ⬇ this tab as a CSV for Excel: every measure and month (and site, with the detail on), filled where there is data, in the layout the import reads back
+  function csvTab() {
+    var A = V.A, R = (A.vault && A.vault.records) || [], months = fyMonths(V.fy, A.fyStart), G = detailGroup(), on = G && detailOn(G.id), vt = A.vault || {};
+    var nameOf = function (id) { var o = (vt.sites || []).concat(vt.vehicles || []).filter(function (x) { return x.id === id; })[0]; return o ? (o.rego && o.name ? o.name : o.rego || o.name) : ''; };
+    var q = function (t) { t = String(t == null ? '' : t); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    var lines = [['Month', 'Measure', 'Value', 'Unit', 'Site'].join(',')];
+    A.metrics.filter(function (m) { return m[4] === V.cat; }).forEach(function (m) {
+      var sites = [''];
+      if (on && G.metrics.indexOf(m[0]) >= 0) { sites = sites.concat(activeSites().map(function (x) { return x.id; })); if ((G.vehicles || []).indexOf(m[0]) >= 0) sites = sites.concat(activeVeh().filter(function (x) { return fuelM(x.fuel) === m[0]; }).map(function (x) { return x.id; })); }
+      R.forEach(function (r) { if (r.metric === m[0] && r.site && sites.indexOf(r.site) < 0) sites.push(r.site); });
+      sites.forEach(function (sid) { months.forEach(function (mo) { var r = R.filter(function (x) { return x.metric === m[0] && x.period === mo.p && (x.site || '') === sid; })[0]; lines.push([mo.p, q(m[1]), r ? r.value : '', q(m[2]), q(sid ? nameOf(sid) : '')].join(',')); }); });
+    });
+    var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (V.A.name || 'vault').replace(/[^\w-]+/g, '_') + '_' + V.cat.replace(/\W+/g, '_') + '_' + fyLabel(V.fy) + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('⬇ ' + V.cat + ' for ' + fyLabel(V.fy) + ': fill the Value column in Excel, then 📥 Import it back');
+  }
   function dataTab() {
     var A = V.A, R = (A.vault && A.vault.records) || [], fy = V.fy, months = fyMonths(fy, A.fyStart), cats = [], byKey = {};
     A.metrics.forEach(function (m) { if (cats.indexOf(m[4]) < 0) cats.push(m[4]); });
-    R.forEach(function (r) { byKey[r.metric + '|' + r.period] = r; });
+    R.forEach(function (r) { byKey[r.metric + '|' + r.period + '|' + (r.site || '')] = r; });
+    var G = detailGroup(), on = G && detailOn(G.id), vault = A.vault || {};
     var years = {}; R.forEach(function (r) { var y = Number(r.period.slice(0, 4)), mm = Number(r.period.slice(5)); years[A.fyStart <= 1 ? y : mm >= A.fyStart ? y + 1 : y] = 1; }); years[curFy(A.fyStart)] = 1; A.rows.forEach(function (r) { years[r.fy] = 1; }); years[fy] = 1;
     var rows = A.metrics.filter(function (m) { return m[4] === V.cat; });
     return '<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><label class="sv-fy">Year <select id="svFy">' + Object.keys(years).sort().reverse().map(function (y) { return '<option value="' + y + '"' + (Number(y) === fy ? ' selected' : '') + '>' + esc(fyLabel(y)) + '</option>'; }).join('') + '</select></label>' +
       '<div class="esg-sub" style="margin:0" role="tablist">' + cats.map(function (c) { return '<button type="button" data-cat="' + esc(c) + '" class="' + (c === V.cat ? 'on' : '') + '">' + esc(c) + '</button>'; }).join('') + '</div><span class="sp"></span>' +
+      (G ? '<label class="sv-det" title="Optional: type the figures for each ' + (G.id === 'fuels' ? 'site and vehicle' : 'site') + '. Off keeps one figure for the month, as now; nothing is lost when you switch"><input type="checkbox" id="svDet"' + (on ? ' checked' : '') + '> 🏢 Detail ' + esc(G.label) + '</label>' + (on ? '<button class="btn btn-sm" type="button" id="svSites">' + (G.id === 'fuels' ? '🏢🚗 Sites and vehicles' : '🏢 Sites') + ' (' + activeSites().length + (G.id === 'fuels' ? ' · ' + activeVeh().length : '') + ')</button>' : '') : '') + '<button class="btn btn-sm" type="button" id="svCsv" title="This tab as a CSV for Excel, in the layout the import reads back (Month, Measure, Value, Unit, Site)">⬇ Excel (CSV)</button>' +
       '<button class="btn btn-sm" type="button" id="svBills" title="Spread the electricity bills from the ESG reports over the months they cover">⚡ Months from the bills</button><button class="btn btn-sm" type="button" id="svImp">📥 Import (CSV, Excel, Diligent, API)</button><button class="btn btn-sm btn-gold" type="button" id="svAsk" title="Champ explains what each measure on this tab means and checks the figures">✨ Ask Champ about this tab</button></div>' +
-      '<p class="muted" style="font-size:12.5px;margin:8px 0 10px">Type a value in a month as it comes in (it saves by itself). A blank month means no data yet: the dot shows what has been gathered. The year column adds the months up (workforce is averaged). Press <b>?</b> beside a measure for what it means.</p>' +
+      '<p class="muted" style="font-size:12.5px;margin:8px 0 10px">' + (on ? 'Detail ' + esc(G.label) + ' is on: type each ' + (G.id === 'fuels' ? 'site\'s or vehicle\'s' : 'site\'s') + ' figure; anything you cannot split goes in <b>Not allocated</b>. The bold row is the month\'s total. ' : '') + 'Type a value in a month as it comes in (it saves by itself). You can paste a block copied from Excel, and Enter or the arrow keys move between cells. A blank month means no data yet: the dot shows what has been gathered. The year column adds the months up (workforce is averaged). Press <b>?</b> beside a measure for what it means.</p>' +
       '<div class="tbl-wrap"><table class="tbl sv-grid"><thead><tr><th>Measure</th>' + months.map(function (m) { return '<th class="r">' + esc(m.l) + '</th>'; }).join('') + '<th class="r">' + esc(fyLabel(fy)) + '</th></tr></thead><tbody>' +
-      rows.map(function (m) { var tot = 0, n = 0; var cells = months.map(function (mo) { var r = byKey[m[0] + '|' + mo.p]; if (r) { tot += r.value; n++; } return '<td><input class="sv-c' + (r ? ' has src-' + r.source.toLowerCase() : '') + '" inputmode="decimal" data-m="' + m[0] + '" data-p="' + mo.p + '" value="' + (r ? esc(String(r.value)) : '') + '" title="' + esc(r ? r.source + ' · ' + r.by + ' · ' + when(r.at) + (r.note ? ' · ' + r.note : '') : 'No data for ' + mo.l) + '" aria-label="' + esc(m[1] + ', ' + mo.l) + '"></td>'; }).join('');
-        var hp = (A.help || {})[m[0]];
-        return '<tr><th scope="row"><b>' + esc(m[1]) + '</b>' + (hp ? ' <button type="button" class="sv-q" data-svhelp="' + esc(m[0]) + '" aria-expanded="false" title="What is this?">?</button>' : '') + '<small class="muted">' + esc(unitOf(m[2])) + ' · ' + n + '/12</small></th>' + cells + '<td class="r"><b>' + (n ? nf(m[3] === 'avg' ? tot / n : tot, 1) : '–') + '</b></td></tr>' +
-          (hp ? '<tr class="sv-help" data-help-for="' + esc(m[0]) + '" hidden><td colspan="' + (months.length + 2) + '">' + esc(hp) + '</td></tr>' : ''); }).join('') + '</tbody></table></div>' +
+      rows.map(function (m) { return metricRows(m, months, byKey, R, on, vault); }).join('') + '</tbody></table></div>' +
       '<div class="esg-leg" style="justify-content:flex-start;margin-top:8px"><span class="sv-src manual">Typed in</span><span class="sv-src bill">From a bill</span><span class="sv-src import">Imported</span></div></div>';
   }
   // edits wait a moment, then save: each edit carries its own vault, so nothing typed in one organisation can be saved into another
   var pend = {}, timer = 0, seq = 0, chain = Promise.resolve();   // saves go one after another, so the newest edit is always the one stored
-  function queue(m, p, v) { var k = V.key + '|' + m + '|' + p; pend[k] = { key: V.key, metric: m, period: p, value: v === '' ? null : v, source: 'Manual', n: ++seq }; say('Editing…'); clearTimeout(timer); timer = setTimeout(flush, 700); }
+  function queue(m, p, v, site) { site = site || ''; var k = V.key + '|' + m + '|' + p + '|' + site; pend[k] = { key: V.key, metric: m, period: p, site: site, value: v === '' ? null : v, source: 'Manual', n: ++seq }; say('Editing…'); clearTimeout(timer); timer = setTimeout(flush, 700); }
   function flush() {
     clearTimeout(timer); var keys = Object.keys(pend); if (!keys.length) return Promise.resolve();
     var by = {}; keys.forEach(function (k) { var x = pend[k]; (by[x.key] = by[x.key] || []).push(x); }); pend = {}; say('Saving…');
     var job = chain.then(function () { return Promise.all(Object.keys(by).map(function (vk) { var set = by[vk];
-      return api('esgVaultSave', { key: vk, set: set.map(function (x) { return { metric: x.metric, period: x.period, value: x.value, source: x.source }; }) }).catch(function (e) {
-        set.forEach(function (x) { var k = vk + '|' + x.metric + '|' + x.period; if (!pend[k]) pend[k] = x; });   // keep a failed edit only if nothing newer was typed in that cell
+      return api('esgVaultSave', { key: vk, set: set.map(function (x) { return { metric: x.metric, period: x.period, site: x.site || '', value: x.value, source: x.source }; }) }).catch(function (e) {
+        set.forEach(function (x) { var k = vk + '|' + x.metric + '|' + x.period + '|' + (x.site || ''); if (!pend[k]) pend[k] = x; });   // keep a failed edit only if nothing newer was typed in that cell
         throw e; }); })); }); chain = job.catch(function () {});
     return job
-      .then(function () { say('✓ Saved'); return load(); }).then(function () { var y = scrollY; if (V.tab === 'data') { var a0 = document.activeElement, f = a0 && a0.getAttribute && [a0.getAttribute('data-m'), a0.getAttribute('data-p')]; var T0 = $('.pkpis'); if (T0) T0.innerHTML = tiles(); var grid = $('#svBody'); grid.innerHTML = dataTab(); wire(grid); scrollTo(0, y); if (f && f[0]) { var el = document.querySelector('[data-m="' + f[0] + '"][data-p="' + f[1] + '"]'); if (el) el.focus(); } } })
+      .then(function () { say('✓ Saved'); return load(); }).then(function () { var y = scrollY; if (V.tab === 'data') { var a0 = document.activeElement, f = a0 && a0.getAttribute && [a0.getAttribute('data-m'), a0.getAttribute('data-p'), a0.getAttribute('data-site') || '']; var T0 = $('.pkpis'); if (T0) T0.innerHTML = tiles(); var grid = $('#svBody'); grid.innerHTML = dataTab(); wire(grid); scrollTo(0, y); if (f && f[0]) { var el = document.querySelector('[data-m="' + f[0] + '"][data-p="' + f[1] + '"]' + (f[2] ? '[data-site="' + f[2] + '"]' : ':not([data-site])')); if (el) el.focus(); } } })
       .catch(function (e) { say('⚠ Not saved'); fail(e); });
   }
   window.addEventListener('hashchange', function () { if (Object.keys(pend).length) flush(); });
@@ -323,7 +387,21 @@
 
   /* ---------- events ---------- */
   function wire(b) {
-    b.querySelectorAll('.sv-c').forEach(function (el) { el.addEventListener('input', function () { var v = el.value.replace(/,/g, '').trim(); if (v !== '' && !isFinite(Number(v))) { el.classList.add('bad'); return; } el.classList.remove('bad'); queue(el.getAttribute('data-m'), el.getAttribute('data-p'), v); }); });
+    var put = function (el, raw) { var v = String(raw == null ? '' : raw).replace(/[,\s$€£]/g, '').trim(); if (v !== '' && !isFinite(Number(v))) { el.classList.add('bad'); return false; } el.classList.remove('bad'); el.value = v; queue(el.getAttribute('data-m'), el.getAttribute('data-p'), v, el.getAttribute('data-site') || ''); return true; };
+    var gridRows = function () { return Array.prototype.map.call(b.querySelectorAll('.sv-grid tbody tr'), function (tr) { return Array.prototype.slice.call(tr.querySelectorAll('.sv-c:not([readonly])')); }).filter(function (r) { return r.length; }); };
+    var posOf = function (el) { var G2 = gridRows(); for (var i = 0; i < G2.length; i++) { var j = G2[i].indexOf(el); if (j >= 0) return [i, j, G2]; } return null; };
+    b.querySelectorAll('.sv-c:not([readonly])').forEach(function (el) {
+      el.addEventListener('input', function () { put(el, el.value); });
+      // 📋 a block pasted from Excel fills across the months and down the rows, as in a spreadsheet
+      el.addEventListener('paste', function (ev) { var t = (ev.clipboardData || window.clipboardData).getData('text'); if (!/[\t\n]/.test(String(t).trim())) return; ev.preventDefault();
+        var at = posOf(el); if (!at) return; var n = 0, bad = 0; String(t).replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach(function (line, di) { var row = at[2][at[0] + di]; if (!row) return; line.split('\t').forEach(function (c, dj) { var cell = row[at[1] + dj]; if (!cell) return; if (put(cell, c)) n++; else bad++; }); });
+        toast('📋 ' + n + ' value' + (n === 1 ? '' : 's') + ' pasted' + (bad ? ', ' + bad + ' not numbers left out' : '')); });
+      // ⌨ Enter and the arrow keys move between cells
+      el.addEventListener('keydown', function (ev) { var k = ev.key, d = k === 'Enter' || k === 'ArrowDown' ? [1, 0] : k === 'ArrowUp' ? [-1, 0] : k === 'ArrowRight' && el.selectionStart === el.value.length ? [0, 1] : k === 'ArrowLeft' && el.selectionStart === 0 ? [0, -1] : null; if (!d) return;
+        var at = posOf(el); if (!at) return; var row = at[2][at[0] + d[0]], cell = row && row[Math.min(at[1] + d[1], row.length - 1)]; if (cell && at[1] + d[1] >= 0) { ev.preventDefault(); cell.focus(); cell.select(); } }); });
+    var dt = $('#svDet'); if (dt) dt.onchange = function () { var G = detailGroup(), on = dt.checked, d = {}; d[G.id] = on; flush(); api('esgVaultSetup', { key: V.key, detail: d }).then(function (r) { V.A.vault = r.vault; body(); toast(on ? '🏢 Detail ' + G.label + ' is on' + (activeSites().length ? '' : ': add your sites first') : 'Detail off: one figure a month, as before (the site figures are kept and counted)'); if (on && !activeSites().length && !activeVeh().length) sitesModal(G.id); }).catch(fail); };
+    var ss = $('#svSites'); if (ss) ss.onclick = function () { sitesModal((detailGroup() || {}).id); };
+    var cv = $('#svCsv'); if (cv) cv.onclick = csvTab;
     var fy = $('#svFy'); if (fy) fy.onchange = function () { flush(); V.fy = Number(this.value); body(); };
     b.querySelectorAll('[data-cat]').forEach(function (x) { x.onclick = function () { V.cat = x.getAttribute('data-cat'); body(); }; });
     var sa = $('#svAsk'); if (sa) sa.onclick = askTab;

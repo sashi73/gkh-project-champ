@@ -84,8 +84,12 @@ function months(p, fyStart) {
 }
 
 // rows: [{ period, name (or metric), value, unit?, site? }]; map: { normalised name: measure id or '' to ignore }
-export function normalise(rows, { map = {}, fyStart = 1 } = {}) {
+export function normalise(rows, { map = {}, fyStart = 1, sites = [], vehicles = [] } = {}) {
   const out = new Map(), unmatched = new Map(), held = [];
+  // 🏢 a Site column that names one of the vault's sites or vehicles (by name, registration or meter) puts the row on it; other sites are added up as before
+  const sn = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''), SITE = new Map();
+  (sites || []).filter((x) => !x.retired).forEach((x) => [x.name, x.meter].forEach((t) => { if (sn(t)) SITE.set(sn(t), { id: x.id, veh: false }); }));
+  (vehicles || []).filter((x) => !x.retired).forEach((x) => [x.name, x.rego].forEach((t) => { if (sn(t)) SITE.set(sn(t), { id: x.id, veh: true, metric: SV.fuelMetric(x.fuel) }); }));
   (Array.isArray(rows) ? rows : []).slice(0, MAX_ROWS).forEach((r, i) => {
     if (!r || typeof r !== 'object') return;
     const nm = str(r.metric || r.name || r.measure, 160), k = norm(nm), mid = MK.has(r.metric) ? r.metric : map[k] !== undefined ? map[k] : BYNAME.get(k);
@@ -96,7 +100,8 @@ export function normalise(rows, { map = {}, fyStart = 1 } = {}) {
     const v = convert(raw, str(r.unit, 30), m); if (v == null) { held.push({ row: r.row || i + 1, name: nm, why: 'unit "' + str(r.unit, 20) + '" cannot become ' + (m[2] || 'a count') }); return; }
     const ms = months(r.period, fyStart); if (!ms) { held.push({ row: r.row || i + 1, name: nm, why: 'period "' + str(r.period, 20) + '" not understood' }); return; }
     const each = m[3] === 'sum' ? v / ms.length : v;   // a quarter's or a year's total spread evenly; an average (FTE) is the same in every month
-    ms.forEach((p) => { const key = p + '|' + mid, o = out.get(key); if (o) { o.value += each; o.n++; } else out.set(key, { period: p, metric: mid, label: m[1], unit: m[2], value: each, n: 1 }); });
+    const st = SITE.get(sn(r.site)), grp = Object.values(SV.DETAIL).find((g) => g.metrics.includes(mid)), site = st && grp && (st.veh ? (grp.vehicles || []).includes(mid) && st.metric === mid : true) ? st.id : '';
+    ms.forEach((p) => { const key = p + '|' + mid + '|' + site, o = out.get(key); if (o) { o.value += each; o.n++; } else out.set(key, { period: p, metric: mid, label: m[1], unit: m[2], value: each, n: 1, ...(site ? { site } : {}) }); });
   });
   const set = [...out.values()].map((x) => ({ ...x, value: Math.round(x.value * 10000) / 10000 })).sort((a, b) => (a.period + a.metric).localeCompare(b.period + b.metric));
   return { set, unmatched: [...unmatched.entries()].map(([k, x]) => ({ key: k, ...x })).sort((a, b) => b.n - a.n).slice(0, 200), held: held.slice(0, 200), heldN: held.length };
@@ -107,14 +112,14 @@ export async function apply(key, rows, { map, mode = 'replace', file = '', sourc
   key = SV.keyOf(key); const v0 = await SV.get(key); if (!v0) return { error: 'Open the vault first', code: 404 };
   if (!Array.isArray(rows) || !rows.length) return { error: 'There are no rows to import.', code: 400 };
   const keep = { ...(v0.importMap || {}) }, clean = {}; Object.entries(map && typeof map === 'object' ? map : {}).slice(0, 300).forEach(([k, val]) => { const kk = norm(k); if (kk && (val === '' || MK.has(val))) clean[kk] = val; });
-  const N = normalise(rows, { map: { ...keep, ...clean }, fyStart: v0.fyStart || 1 });
+  const N = normalise(rows, { map: { ...keep, ...clean }, fyStart: v0.fyStart || 1, sites: v0.sites, vehicles: v0.vehicles });
   if (dry || !N.set.length) return { ...N, dry: true, metrics: SV.METRICS, saved: v0.importMap || {} };
   let err = null;
   const v = await kv.update('svault:' + key, (x) => {
     if (!x) { err = { error: 'Open the vault first', code: 404 }; return x; }
     x.records = x.records || [];
-    N.set.forEach((s) => { const i = x.records.findIndex((r) => r.period === s.period && r.metric === s.metric), old = i >= 0 ? Number(x.records[i].value) || 0 : 0;
-      const rec = { id: i >= 0 ? x.records[i].id : 'R' + Date.now().toString(36).toUpperCase() + randomBytes(2).toString('hex').toUpperCase(), period: s.period, metric: s.metric, value: Math.round((mode === 'add' ? old + s.value : s.value) * 10000) / 10000, source: ['Import', 'Meter'].includes(source) ? source : 'Import', note: '', file: str(file, 120), by: str(by, 80), at: Date.now() };
+    N.set.forEach((s) => { const i = x.records.findIndex((r) => r.period === s.period && r.metric === s.metric && (r.site || '') === (s.site || '')), old = i >= 0 ? Number(x.records[i].value) || 0 : 0;
+      const rec = { id: i >= 0 ? x.records[i].id : 'R' + Date.now().toString(36).toUpperCase() + randomBytes(2).toString('hex').toUpperCase(), period: s.period, metric: s.metric, value: Math.round((mode === 'add' ? old + s.value : s.value) * 10000) / 10000, source: ['Import', 'Meter'].includes(source) ? source : 'Import', note: '', file: str(file, 120), by: str(by, 80), at: Date.now(), ...(s.site ? { site: s.site } : {}) };
       if (i >= 0) x.records[i] = rec; else x.records.push(rec); });
     if (saveMap && Object.keys(clean).length) { x.importMap = { ...(x.importMap || {}), ...clean }; const ks = Object.keys(x.importMap); if (ks.length > 500) ks.slice(0, ks.length - 500).forEach((k) => delete x.importMap[k]); }
     x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;

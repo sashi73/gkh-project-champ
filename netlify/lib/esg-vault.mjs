@@ -84,6 +84,50 @@ export async function open(key, name, by) {
   return { vault: v };
 }
 
+// ---------- 🏢 optional detail: sites (offices, warehouses, plants) and vehicles (with their fuel cards) ----------
+// Off by default: a figure for the month is typed once, lumped together. Switched on for Energy, Fuels or Water and waste, each measure
+// is typed per site (and per vehicle for the liquid fuels), beside a "Not allocated" figure for the rest; the month's total is always the
+// sum of them all, so the report, the index and the target are the same whichever way the data is kept.
+export const DETAIL = {
+  energy: { cat: 'Energy', label: 'by site', metrics: ['carbon.elec', 'carbon.green', 'resources.energyMWh'] },
+  fuels: { cat: 'Fuels', label: 'by site and vehicle', metrics: ['carbon.diesel', 'carbon.petrol', 'carbon.jet', 'carbon.lpg', 'carbon.gas', 'carbon.refrig'], vehicles: ['carbon.diesel', 'carbon.petrol', 'carbon.lpg', 'carbon.jet'] },
+  water: { cat: 'Water and waste', label: 'by site', metrics: ['resources.waterWd', 'resources.wasteT', 'scope3.landfill', 'scope3.recycled'] } };
+export const SITE_KINDS = ['Office', 'Warehouse or depot', 'Plant or factory', 'Retail store', 'Data centre', 'Laboratory', 'Site or project', 'Residential or accommodation', 'Other'];
+export const VEH_KINDS = ['Car', 'Ute or 4WD', 'Van', 'Truck', 'Bus', 'Motorcycle', 'Forklift', 'Generator', 'Plant or machinery', 'Boat', 'Aircraft', 'Other'];
+export const VEH_FUELS = [['Diesel', 'carbon.diesel'], ['Petrol', 'carbon.petrol'], ['LPG', 'carbon.lpg'], ['Jet fuel', 'carbon.jet'], ['Hybrid (petrol)', 'carbon.petrol'], ['Electric', ''], ['Other', '']];
+export const fuelMetric = (fuel) => ((VEH_FUELS.find((f) => f[0] === fuel) || [])[1] || '');
+const groupOf = (metric) => Object.keys(DETAIL).find((g) => DETAIL[g].metrics.includes(metric)) || null;
+// a record's site: '' (not allocated), or a site or vehicle of this vault that can carry this measure; null when it cannot
+function siteOk(v, metric, site) {
+  site = str(site, 24); if (!site) return '';
+  const g = groupOf(metric); if (!g) return null;
+  if ((v.sites || []).some((x) => x.id === site)) return site;
+  const veh = (v.vehicles || []).find((x) => x.id === site); if (veh && (DETAIL[g].vehicles || []).includes(metric) && fuelMetric(veh.fuel) === metric) return site;
+  return null;
+}
+const area = (v) => { const n = num(v); return n != null && n >= 0 && n < 1e8 ? n : null; };
+function cleanSite(x, old) { return { id: old ? old.id : 'S' + uid(), name: str(x.name, 80) || 'Site', country: str(x.country, 60), state: str(x.state, 60), kind: SITE_KINDS.includes(x.kind) ? x.kind : 'Office', area: area(x.area), meter: str(x.meter, 60), entity: str(x.entity, 120), note: str(x.note, 200), retired: !!x.retired, at: Date.now() }; }
+function cleanVeh(x, old) { const c = String(x.card4 || '').replace(/\D/g, '').slice(-4);   // a fuel card is kept by its last four digits only
+  const yr = num(x.year); return { id: old ? old.id : 'V' + uid(), name: str(x.name, 80) || 'Vehicle', rego: str(x.rego, 20).toUpperCase(), kind: VEH_KINDS.includes(x.kind) ? x.kind : 'Car', fuel: VEH_FUELS.some((f) => f[0] === x.fuel) ? x.fuel : 'Diesel', own: ['Owned', 'Leased', 'Hired'].includes(x.own) ? x.own : 'Owned',
+    card4: c.length === 4 ? c : '', cardCo: str(x.cardCo, 40), site: str(x.site, 24), year: yr > 1950 && yr < 2100 ? yr : null, note: str(x.note, 200), retired: !!x.retired, at: Date.now() }; }
+export async function saveSetup(key, body, by) {
+  key = keyOf(key); let err = null;
+  const v = await kv.update('svault:' + key, (x) => {
+    if (!x) { err = { error: 'Open the vault first', code: 404 }; return x; }
+    const used = new Set((x.records || []).map((r) => r.site).filter(Boolean));   // a site or vehicle with data is retired, never deleted, so its months stay
+    if (body.detail && typeof body.detail === 'object') { x.detail = { ...(x.detail || {}) }; Object.keys(DETAIL).forEach((g) => { if (g in body.detail) x.detail[g] = !!body.detail[g]; }); }
+    if (Array.isArray(body.sites)) { const old = new Map((x.sites || []).map((s) => [s.id, s])), kept = body.sites.slice(0, 200).map((s) => cleanSite(s || {}, old.get(s && s.id)));
+      (x.sites || []).forEach((s) => { if (!kept.some((k) => k.id === s.id) && used.has(s.id)) kept.push({ ...s, retired: true }); }); x.sites = kept; }
+    if (Array.isArray(body.vehicles)) { const old = new Map((x.vehicles || []).map((s) => [s.id, s])), kept = body.vehicles.slice(0, 500).map((s) => cleanVeh(s || {}, old.get(s && s.id)));
+      (x.vehicles || []).forEach((s) => { if (!kept.some((k) => k.id === s.id) && used.has(s.id)) kept.push({ ...s, retired: true }); }); x.vehicles = kept; }
+    (x.vehicles || []).forEach((k) => { if (k.site && !(x.sites || []).some((s) => s.id === k.site)) k.site = ''; });
+    x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
+  }, () => null);
+  if (err) return err;
+  await touchIndex(v);
+  return { vault: v };
+}
+
 // ---------- 📅 the months: one value per metric per month (adding the same month again replaces it) ----------
 export async function saveData(key, body, by) {
   key = keyOf(key); if (Array.isArray(body.set) && body.set.length > 600) return { error: 'Send at most 600 values at a time (this file has ' + body.set.length + '): the console sends them in batches.', code: 400 };
@@ -93,11 +137,11 @@ export async function saveData(key, body, by) {
     if (!x) { err = { error: 'Open the vault first', code: 404 }; return x; }
     x.records = (x.records || []).filter((r) => !del.has(r.id));
     set.forEach((s) => {
-      const period = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s.period || '')) ? s.period : null, m = MK.get(String(s.metric || '')), val = num(s.value);
-      if (!period || !m) return;
-      const i = x.records.findIndex((r) => r.period === period && r.metric === m[0]);
+      const period = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s.period || '')) ? s.period : null, m = MK.get(String(s.metric || '')), val = num(s.value), site = siteOk(x, m && m[0], s.site);
+      if (!period || !m || site == null) return;
+      const i = x.records.findIndex((r) => r.period === period && r.metric === m[0] && (r.site || '') === site);
       if (val == null) { if (i >= 0) x.records.splice(i, 1); return; }
-      const rec = { id: i >= 0 ? x.records[i].id : 'R' + uid(), period, metric: m[0], value: val, source: ['Manual', 'Bill', 'Import', 'Meter'].includes(s.source) ? s.source : 'Manual', note: str(s.note, 200), file: str(s.file, 120), by: str(by, 80), at: Date.now() };
+      const rec = { id: i >= 0 ? x.records[i].id : 'R' + uid(), period, metric: m[0], value: val, source: ['Manual', 'Bill', 'Import', 'Meter'].includes(s.source) ? s.source : 'Manual', note: str(s.note, 200), file: str(s.file, 120), by: str(by, 80), at: Date.now(), ...(site ? { site } : {}) };
       if (i >= 0) x.records[i] = rec; else x.records.push(rec);
     });
     if (body.target) x.target = cleanTarget(body.target);
@@ -228,7 +272,7 @@ export async function analyse(key) {
   const need = lastFull && tgtT != null && T.tgtYear > lastFull.fy && lastFull.actual > 0 ? r2((1 - Math.pow(tgtT / lastFull.actual, 1 / (T.tgtYear - lastFull.fy))) * 100, 1) : null;
   const done = lastFull && baseT && tgtT != null && baseT !== tgtT ? r2(((baseT - lastFull.actual) / (baseT - tgtT)) * 100, 0) : null;
   const sofar = lastFull && baseT && lastFull.fy > baseYear ? r2((1 - Math.pow(lastFull.actual / baseT, 1 / (lastFull.fy - baseYear))) * 100, 1) : null;
-  return { key, name: (v && v.name) || (latest && latest.org.name) || key, fyStart, method: INDEX_METHOD, metrics: METRICS, help: METRIC_HELP, currency: (latest && latest.org && latest.org.currency) || "", folders: FOLDERS, vault: v, reports: reps.map((e) => ({ id: e.id, year: e.org.year, fy: yearOfReport(e) })),
+  return { key, name: (v && v.name) || (latest && latest.org.name) || key, fyStart, method: INDEX_METHOD, metrics: METRICS, detailGroups: DETAIL, siteKinds: SITE_KINDS, vehKinds: VEH_KINDS, vehFuels: VEH_FUELS, help: METRIC_HELP, currency: (latest && latest.org && latest.org.currency) || "", folders: FOLDERS, vault: v, reports: reps.map((e) => ({ id: e.id, year: e.org.year, fy: yearOfReport(e) })),
     rows: rows.map((r) => ({ ...r, m: Object.fromEntries(Object.entries(r.m).map(([k, x]) => [k, typeof x === 'number' ? r2(x, 3) : x])) })), base: base ? base.fy : null, index: idx,
     target: { ...T, scope: sc, baseYear, baseT: r2(baseT, 1), tgtT: r2(tgtT, 1), track, needPct: need, achievedPct: done, ratePct: sofar, latest: lastFull ? lastFull.fy : null } };
 }

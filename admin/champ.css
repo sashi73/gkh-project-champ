@@ -2045,3 +2045,13 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 .pol-chg summary{cursor:pointer;font-weight:600;font-size:13.5px;color:#1d4a3a}
 .pol-chg-r{border-top:1px solid #e2ece4;padding:7px 0;font-size:13px}
 .pol-chg-r p{margin:4px 0 0}.pol-chg-was{color:#8a2a1c;text-decoration:line-through;font-size:12.5px}
+/* 🏢 optional detail by site and vehicle in the vault's months */
+.sv-det{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border:1px solid #d9d6cf;border-radius:999px;padding:5px 11px;cursor:pointer;background:#fff}
+.sv-det input{accent-color:#1d4a3a}
+.sv-grid tr.sv-tot th,.sv-grid tr.sv-tot td{background:#f3f6f2;border-top:2px solid #cfdccf}
+.sv-grid td.sv-tc{font-weight:700;font-variant-numeric:tabular-nums;padding:6px 8px}
+.sv-grid tr.sv-sub th{padding-left:22px;font-weight:500}
+.sv-grid tr.sv-sub th b{font-weight:500}
+.sv-c.sv-ro{background:#f4f4f2;color:#555;cursor:not-allowed}
+.sv-regw{max-height:60vh;overflow:auto}
+.sv-reg{min-width:900px}.sv-reg td{padding:4px}.sv-reg input,.sv-reg select{width:100%;min-width:70px;box-sizing:border-box;font-size:13px;padding:5px 6px}
