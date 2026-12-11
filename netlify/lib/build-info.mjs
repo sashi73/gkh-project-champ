@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 460,
+  "build": 461,
   "commit": "",
-  "branch": "fix/matfill-single",
+  "branch": "fix/css-location",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-12 08:37",
+  "builtAt": "2026-12-12 08:39",
   "site": ""
 };
