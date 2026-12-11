@@ -469,4 +469,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 458 | 1.0.458| 2026-12-12 08:12| feat/ecovadis-na| `c0ffdd5` | EcoVadis rating: Not applicable hides the score and scorecard date at once (#289) |
 | 459 | 1.0.459| 2026-12-12 08:27| feat/policy-amend-pdf| `d30a887` | Policies: amend from the review (ticked gaps become precise edits, new draft version, changes listed); branded PDF and Word (cover banner, d |
 | 460 | 1.0.460| 2026-12-12 08:37| fix/matfill-single| `c3bd23b` | Material topic fill: read a single-topic answer (the AI returns the topic itself, not a list), and retry a failed AI call once (#291) |
-| 461 | 1.0.461 | 2026-12-12 08:39 | fix/css-location | _this commit_ | _see git log_ |
+| 461 | 1.0.461| 2026-12-12 08:39| fix/css-location| `d28acfe` | WIP: vault sites, vehicles and site-aware months (server) |
+| 462 | 1.0.462 | 2026-12-12 08:54 | feat/site-detail | _this commit_ | _see git log_ |
