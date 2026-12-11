@@ -14,6 +14,7 @@ import * as EC from './esg-control.mjs';
 import * as V from './esg-vault.mjs';
 import * as EP from './esg-project.mjs';
 import * as Pl from './plan.mjs';
+import * as PL from './policies.mjs';
 
 export const BY = 'Bumi';
 const idOf = (id) => String(id || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24);
@@ -26,7 +27,7 @@ const fyOf = (period, start) => { const [y, m] = String(period).split('-').map(N
 const yearOf = (e) => { const o = e.org || {}, m = String(o.year || '').match(/(\d{4})(?:\s*[-/]\s*(\d{2,4}))?/); if (m) return m[2] ? Number(m[2].length === 2 ? m[1].slice(0, 2) + m[2] : m[2]) : Number(m[1]); return o.to ? Number(String(o.to).slice(0, 4)) : null; };
 
 // which area each part of the report belongs to: E (carbon, energy, water, waste, Scope 3), S (people, community), G (the organisation's own figures)
-const AREA_OF = { carbon: 'env', resources: 'env', scope3: 'env', workforce: 'soc', community: 'soc', org: 'gov' };
+const AREA_OF = { carbon: 'env', resources: 'env', scope3: 'env', workforce: 'soc', community: 'soc', org: 'gov', policies: 'gov' };
 const ROLE_OF = { env: /environment/i, soc: /social/i, gov: /governance/i };
 // the vault folder where the evidence for a measure is filed
 const FOLDER_OF = (f) => (/^carbon\.(elec|green)|^resources\.energy/.test(f) ? 'energy' : /^carbon\./.test(f) ? 'fuel' : /^resources\.(water|waste)|^scope3\.(landfill|recycled)/.test(f) ? 'water'
@@ -107,6 +108,20 @@ export function findings(e, vault) {
   return out;
 }
 
+// 📜 the policies: only those this organisation should have, by its type and size (every company, its sector, listed, large) are raised when
+//  missing; good-practice and optional policies never are. A draft awaiting approval, and an approved policy past its review date, are raised too.
+export function policyFindings(st, today) {
+  const out = [], base = (x) => ({ metric: 'policies.' + x.id, label: x.title, sec: 'policies', unit: '', report: null, vault: null, months: 0 });
+  (st.rows || []).forEach((x) => {
+    const why = x.label.replace(/^Recommended: /, '').replace(/^Recommended /, 'recommended ').replace(/^Required /, 'required ').replace(/^Expected /, 'expected ');
+    if (x.expected && x.state === 'gap') out.push({ ...base(x), c: 'R', kind: 'Policy not in place', msg: x.title + ': ' + why.charAt(0).toLowerCase() + why.slice(1) + ', but the data says it is not in place. Champ can draft it in Governance › Policies for legal review and board approval.' });
+    else if (x.expected && x.state === 'unknown') out.push({ ...base(x), c: 'A', kind: 'Policy not recorded', msg: x.title + ' (' + x.label.toLowerCase() + '): the report does not say whether it is in place. Record it, or draft it in Governance › Policies.' });
+    else if (x.state === 'developing' || (x.expected && x.state === 'partly')) out.push({ ...base(x), c: 'A', kind: 'Policy not approved', msg: x.title + (x.version ? ' v' + x.version + ' is ' + String(x.draftStatus).toLowerCase() : ' is only partly in place') + ': complete it, have it reviewed and approved by the board, then record the approval date.' });
+    if (x.state === 'approved' && x.reviewOn && x.reviewOn < today) out.push({ ...base(x), c: 'A', kind: 'Policy review overdue', msg: x.title + ' v' + x.version + ' was due for review on ' + x.reviewOn.slice(8, 10) + '/' + x.reviewOn.slice(5, 7) + '/' + x.reviewOn.slice(0, 4) + ': review it and record the new approval.' });
+  });
+  return out;
+}
+
 export async function last(id) { id = idOf(id); return (await kv.get(key(id))) || null; }
 
 // ▶ run the audit (by: who asked for it)
@@ -123,7 +138,9 @@ export async function audit(id, by, today) {
   const dueFor = (area) => { const t = taskFor(area); return t && t.ef && t.ef >= today ? t.ef : plusDays(today, 7); };
 
   const pm = findPm(people, plan && plan.charter && plan.charter.manager);
-  const F0 = findings(e, vault), gaps = {}; F0.forEach((x) => { const a = AREA_OF[x.sec]; if (a) gaps[a] = (gaps[a] || 0) + 1; });
+  const o0 = e.org || {}, listed = !!String(o0.listing || '').trim() && !/^(no|not listed|private|unlisted)/i.test(String(o0.listing));
+  const { govApplies } = await import('./esg.mjs'), pst = PL.status(e, await PL.list(id).catch(() => []), govApplies(e), listed), PF = policyFindings(pst, today);
+  const F0 = findings(e, vault).concat(PF), gaps = {}; F0.forEach((x) => { const a = AREA_OF[x.sec]; if (a) gaps[a] = (gaps[a] || 0) + 1; });
   const lead = guessLead(con, gaps, plan && plan.charter && plan.charter.manager), prev = await last(id);
   const pool = sharePool(people, pm, lead); let turn = 0;
   const assign = (x, area) => { let who = area ? areaLead(area, people) : null, a = area;
@@ -137,7 +154,7 @@ export async function audit(id, by, today) {
   // 🗒 the report's sticky notes: one per finding, not repeated; Bumi ticks off her own notes whose gap has gone
   const SEC = (s) => (EN.SECS.includes(s) ? s : 'records');
   const have = ((await EN.list(id)).notes || []).filter((n) => n.by === BY);
-  const fk = (f) => String(f || '').replace(/^(carbon|resources|scope3|workforce|community|org)[._]/, '');   // carbon.elec (or an earlier carbon_elec) → elec, the form field's key
+  const fk = (f) => String(f || '').replace(/^(carbon|resources|scope3|workforce|community|org)[._]/, '').replace(/^policies\./, 'pol_');   // policies.<id> → pol_<id>: one note per policy (the notes keep letters, digits and _ only)   // carbon.elec (or an earlier carbon_elec) → elec, the form field's key
   const openBy = new Map(have.filter((n) => !n.done).map((n) => [n.sec + ':' + fk(n.fld), n]));
   let added = 0, closed = 0;
   for (const x of F) {
@@ -154,7 +171,7 @@ export async function audit(id, by, today) {
   { const R = ((await EC.get(id)) || {}).raid || [], A = { carbon: 'carbon', scope3: 'scope3', resources: 'resources', workforce: 'workforce', community: 'community', org: 'org' }, TAG = '🌍 Bumi: ', seen = new Set();
     for (const x of F) {
       seen.add(x.label); const o = R.find((q) => q.type === 'I' && String(q.title || '').indexOf(TAG + x.label + ':') === 0 && q.status !== 'Resolved');
-      const it = { type: 'I', title: (TAG + x.label + ': ' + x.kind).slice(0, 200), detail: x.msg, area: A[x.sec] || 'other', owner: x.owner, priority: x.c === 'R' ? 'High' : 'Medium', status: o ? o.status : 'Open', date: '', action: 'File the evidence in the Sustainability Vault and correct the figure if needed' + (x.due ? ', by ' + x.due.slice(8, 10) + '/' + x.due.slice(5, 7) + '/' + x.due.slice(0, 4) : '') + '. (Bumi\'s sticky note carries the due date to ' + (x.owner || 'the owner') + '\'s Today.)', note: x.note || '' };
+      const it = { type: 'I', title: (TAG + x.label + ': ' + x.kind).slice(0, 200), detail: x.msg, area: A[x.sec] || 'other', owner: x.owner, priority: x.c === 'R' ? 'High' : 'Medium', status: o ? o.status : 'Open', date: '', action: (x.sec === 'policies' ? 'Draft or complete the policy in Governance › Policies, have it reviewed and approved by the board, and record the approval' : 'File the evidence in the Sustainability Vault and correct the figure if needed') + (x.due ? ', by ' + x.due.slice(8, 10) + '/' + x.due.slice(5, 7) + '/' + x.due.slice(0, 4) : '') + '. (Bumi\'s sticky note carries the due date to ' + (x.owner || 'the owner') + '\'s Today.)', note: x.note || '' };
       const r = await EC.save(id, 'raid', o ? { ...o, ...it, id: o.id } : it, BY); if (!r.error) raidIssues++;
     }
     for (const q of R) if (q.type === 'I' && String(q.title || '').indexOf(TAG) === 0 && q.status !== 'Resolved' && !seen.has(String(q.title).slice(TAG.length).split(':')[0])) await EC.save(id, 'raid', { ...q, status: 'Resolved', action: 'Closed by Bumi on ' + today + ': the evidence is now in the Sustainability Vault.' }, BY);
@@ -189,7 +206,7 @@ export async function audit(id, by, today) {
     }
   }
   const res = { at: Date.now(), by: String(by || '').slice(0, 80), org, year: yearOf(e), lead: lead ? { name: lead.name, role: lead.role || '', email: lead.email } : null, leadSet, project: core ? (link.name || core) : '', planIssues, resN, resSet, raidIssues,
-    pm: pm ? pm.name : '', shared: pool.map((x) => x.name), added, closed, findings: F, people: people.map((x) => ({ name: x.name, areas: x.areas || [] })), noEmail: con.filter((x) => !x.email).map((x) => x.name) };
+    policies: { inPlace: pst.inPlace, expected: pst.expected, expectedMet: pst.expectedMet, raised: PF.length }, pm: pm ? pm.name : '', shared: pool.map((x) => x.name), added, closed, findings: F, people: people.map((x) => ({ name: x.name, areas: x.areas || [] })), noEmail: con.filter((x) => !x.email).map((x) => x.name) };
   await kv.set(key(id), res);
   return res;
 }

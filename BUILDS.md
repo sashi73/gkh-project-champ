@@ -453,4 +453,6 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 442 | 1.0.442| 2026-12-11 10:53| feat/policies-tab| `db099f8` | Legal register by country; voluntary governance code made plain; clear the register; edit learned rules (#277) |
 | 443 | 1.0.443| 2026-12-11 10:53| feat/policies-tab| `a004c53` | Policies get their own tab in the Governance group (#278) |
 | 444 | 1.0.444| 2026-12-11 12:06| feat/more-policies| `a004c53` | Policies get their own tab in the Governance group (#278) |
-| 445 | 1.0.445 | 2026-12-11 12:06 | feat/more-policies | _this commit_ | _see git log_ |
+| 445 | 1.0.445| 2026-12-11 12:06| feat/more-policies| `88cfc06` | Policies: AI governance (ISO/IEC 42001), climate transition plan, ISO 27001, and 11 more, each marked for fit (#279) |
+| 446 | 1.0.446| 2026-12-11 13:13| feat/policy-report-bumi| `88cfc06` | Policies: AI governance (ISO/IEC 42001), climate transition plan, ISO 27001, and 11 more, each marked for fit (#279) |
+| 447 | 1.0.447 | 2026-12-11 13:13 | feat/policy-report-bumi | _this commit_ | _see git log_ |
