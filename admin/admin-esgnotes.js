@@ -9,7 +9,7 @@
   var toast = function (m, bad) { if (M.toast) M.toast(m, bad); };
   var STK = { R: ['Urgent', '#DC2626'], A: ['Semi-urgent', '#D97706'], G: ['Fine', '#16A34A'] };
   var NAME = { overview: 'Overview', org: 'Organisation', standards: 'Standards', material: 'Material topics', achieve: 'Achievements', carbon: 'Scope 1 & 2', scope3: 'Scope 3', resources: 'Energy, water & waste', climate: 'Climate risk',
-    workforce: 'Workforce & safety', rights: 'Human rights', community: 'Community', board: 'Board', ethics: 'Ethics & risk', certs: 'Certifications', avoid: 'Avoided emissions', credits: 'Carbon credits', pricing: 'Pricing & CBAM', statement: 'Statement', report: 'ESG report', records: 'Records', stake: 'Stakeholders', raid: 'RAID log', lessons: 'Lessons learned' };
+    workforce: 'Workforce & safety', rights: 'Human rights', community: 'Community', board: 'Board', ethics: 'Ethics & risk', certs: 'Certifications', policies: 'Policies', avoid: 'Avoided emissions', credits: 'Carbon credits', pricing: 'Pricing & CBAM', statement: 'Statement', report: 'ESG report', records: 'Records', stake: 'Stakeholders', raid: 'RAID log', lessons: 'Lessons learned' };
   var N = {}, YOU = '', PEOPLE = null, cur = { id: '', tab: '' }, ST = { col: 'G', edit: '', all: false, fld: '', fldName: '' };
   var me = function () { return (M.me && (M.me.name || M.me.user)) || 'Admin'; };
   var isOwner = function () { return !!(M.me && M.me.owner); };
@@ -41,6 +41,20 @@
   // 🗒 a small note button on every field of a form section, with a coloured count of its open notes
   function fieldBtns() {
     var body = document.getElementById('esgBody'), id = cur.id, sec = cur.tab; if (!body) return;
+    // 📜 a row that is not a form field (a policy on the Policies tab): [data-note-fld] holds its 🗒 button and the open notes' text, so Bumi's notes sit on the policy itself
+    body.querySelectorAll('[data-note-fld]').forEach(function (host) {
+      var k = host.getAttribute('data-note-fld'), nm = host.getAttribute('data-note-name') || k, L = (N[id] || []).filter(function (n) { return n.sec === sec && n.fld === k; }), o = openOf(L), c = top(L);
+      var b = host.querySelector('.esn-f');
+      if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'esn-f'; host.appendChild(b);
+        b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); ST.fld = k; ST.fldSec = sec; ST.fldName = nm; panel(b, '', true); }; }
+      b.className = 'esn-f' + (o.length ? ' stk-' + c + ' has' : L.length ? ' done' : '');
+      b.innerHTML = '🗒' + (o.length ? '<b>' + o.length + '</b>' : '');
+      b.title = o.length ? o.length + ' open note' + (o.length > 1 ? 's' : '') + ' on ' + nm : 'Leave a note on ' + nm + ' for the team (@ someone to send it to their Today)';
+      b.setAttribute('aria-label', 'Notes on ' + nm);
+      var box = host.parentNode.querySelector(':scope > .esn-inline'); if (!box) { box = document.createElement('div'); box.className = 'esn-inline'; host.parentNode.appendChild(box); }
+      box.innerHTML = o.slice(-2).reverse().map(function (n) { return '<div class="esn-in stk-' + (n.c || 'G') + '"><b>' + esc(n.by || '') + (n.due ? ' · due ' + esc(pretty(n.due)) : '') + '</b> ' + tagify(mention(esc(n.text))) + '</div>'; }).join('') + (o.length > 2 ? '<small class="muted">and ' + (o.length - 2) + ' more: press 🗒</small>' : '');
+      box.hidden = !o.length;
+    });
     body.querySelectorAll('[data-s][data-k]').forEach(function (el) {
       var lab = el.closest('label'), k = el.getAttribute('data-k'); if (!lab || el.getAttribute('data-s') !== sec) return;
       var sp = lab.querySelector(':scope > span'); if (!sp) return;

@@ -458,4 +458,6 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 447 | 1.0.447| 2026-12-11 13:13| feat/policy-report-bumi| `7442378` | Policies in the report and statement; Bumi audits policies by fit; 9 more policies; Policies summary; statement up to 15 pages (#280) |
 | 448 | 1.0.448| 2026-12-11 13:51| feat/esg-radar| `e927fb5` | ESG Radar: the daily edition brief, content example and builder (#281) |
 | 449 | 1.0.449| 2026-12-11 14:55| feat/agent-console| `e927fb5` | ESG Radar: the daily edition brief, content example and builder (#281) |
-| 450 | 1.0.450 | 2026-12-11 14:55 | feat/agent-console | _this commit_ | _see git log_ |
+| 450 | 1.0.450| 2026-12-11 14:55| feat/agent-console| `5f1acbe` | Agent console: manage, pause and retire the AI agents (#282) |
+| 451 | 1.0.451| 2026-12-11 15:04| fix/policy-notes| `5f1acbe` | Agent console: manage, pause and retire the AI agents (#282) |
+| 452 | 1.0.452 | 2026-12-11 15:04 | fix/policy-notes | _this commit_ | _see git log_ |
