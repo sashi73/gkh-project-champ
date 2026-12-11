@@ -1348,17 +1348,46 @@ export async function matFill(id, keys, by) {
   keys = arr(keys, 40).map((k) => str(k, 24)).filter((k) => topicOf(e, k)); if (!keys.length) return { error: 'Rate at least one topic first.' };
   const pol = await LEARN.policy('matFill').catch(() => ({ v: 'v0', rules: [], text: '' }));
   const F = facts(e), topics = keys.map((k) => { const t = topicOf(e, k), m = (e.mat || {})[k] || {}; return { id: k, topic: t[1], pillar: t[2], description: t[3], impact: RATE[m.imp] || 'not rated', financial: RATE[m.fin] || 'not rated', already: { kind: m.kind, horizon: m.horizon, who: m.who, why: m.note, response: m.action } }; });
-  const r = await llmJson([{ role: 'system', content: ASK_SYS + 'You fill in the double-materiality details of material topics for this organisation, from its industry, country, size and data. Be specific to it: use its figures where they explain why a topic matters. ' +
+  const ask = (T) => llmJson([{ role: 'system', content: ASK_SYS + 'You fill in the double-materiality details of material topics for this organisation, from its industry, country, size and data. Be specific to it: use its figures where they explain why a topic matters. ' +
       'Never invent a policy, target, programme or certification: describe a response only if the data shows it; otherwise write the step it should take, starting with "Proposed:". Keep anything in "already" and do not contradict it. Return JSON only.' + pol.text },
-    { role: 'user', content: JSON.stringify({ task: 'For each topic give {"id":"","kind":[one or more of: ' + IRO_KINDS.join(' | ') + '],"horizon":"' + HORIZONS.join('|') + '","who":"the stakeholder groups that raise it, comma separated, under 120 characters","why":"why it matters to this organisation, one sentence under 260 characters, with a figure from the data where there is one","response":"what it does or should do, under 260 characters"}. Keys: "topics": [...]', topics, organisation_data: { organisation: F.organisation, results: { emissions_tCO2e: F.results.key_figures, women_pct: F.results.women_pct, women_in_management_pct: F.results.women_in_management_pct, gaps: F.results.gaps, achievements_this_year: F.results.achievements_this_year }, data: F.data, jurisdiction: F.jurisdiction } }) }],
-    { maxTokens: 4000, timeoutMs: 300000, temperature: 0.2 }).catch((err) => ({ error: err.message }));
-  if (r.error) return { error: r.error };
-  await usage(1, r.used || 0);
-  const out = {}; arr((r.data || {}).topics, 40).forEach((x) => { if (!x || !keys.includes(x.id)) return;
-    out[x.id] = { kind: arr(x.kind, 6).map(String).filter((v) => IRO_KINDS.includes(v)), horizon: HORIZONS.includes(x.horizon) ? x.horizon : '', who: str(x.who, 200), note: str(x.why, 300), action: str(x.response, 300) }; });
-  if (!Object.keys(out).length) return { error: 'The AI wrote nothing. Try again.' };
+    { role: 'user', content: JSON.stringify({ task: 'For each topic give {"id":"","kind":[one or more of: ' + IRO_KINDS.join(' | ') + '],"horizon":"' + HORIZONS.join('|') + '","who":"the stakeholder groups that raise it, comma separated, under 120 characters","why":"why it matters to this organisation, one sentence under 260 characters, with a figure from the data where there is one","response":"what it does or should do, under 260 characters"}. Keys: "topics": [...]', topics: T, organisation_data: { organisation: F.organisation, results: { emissions_tCO2e: F.results.key_figures, women_pct: F.results.women_pct, women_in_management_pct: F.results.women_in_management_pct, gaps: F.results.gaps, achievements_this_year: F.results.achievements_this_year }, data: F.data, jurisdiction: F.jurisdiction } }) }],
+    { maxTokens: 3500, timeoutMs: 240000, temperature: 0.2 }).catch((err) => ({ error: err.message }));
+  // a few topics per call, so the reply is never cut off part-way (40 topics in one reply ran past the token limit and came back empty)
+  const CH = []; for (let k = 0; k < topics.length; k += 6) CH.push(topics.slice(k, k + 6));
+  const out = {}; let used = 0, lastErr = '';
+  const run = async (T) => { const r = await ask(T).catch((err) => ({ error: err.message })); if (r.error) { lastErr = r.error; return; } used += r.used || 0; Object.assign(out, matParse(r.data, T.map((t) => t.id), T)); };
+  for (let k = 0; k < CH.length; k += 3) await Promise.all(CH.slice(k, k + 3).map(run));
+  const miss = topics.filter((t) => !out[t.id]); if (miss.length && !(lastErr && !Object.keys(out).length)) for (let k = 0; k < miss.length; k += 4) await run(miss.slice(k, k + 4));   // one more go for the ones that came back empty
+  if (used) await usage(Math.max(1, CH.length), used);
+  if (!Object.keys(out).length) return { error: lastErr ? 'The AI did not answer (' + lastErr + '). Try again in a minute.' : 'The AI wrote nothing usable for these topics. Try again, or use ✨ on one topic.' };
   const ep = await LEARN.episode({ slot: 'matFill', v: pol.v, rules: pol.rules, esg: e.id, kind: 'matFill', rev: e.rev, by }).catch(() => null);
-  return { topics: out, tokens: r.used || 0, by: str(by, 60), ep: ep && ep.id };
+  return { topics: out, tokens: used, by: str(by, 60), ep: ep && ep.id, missing: topics.filter((t) => !out[t.id]).map((t) => t.id) };
+}
+// 🧩 the AI's answer read generously: a list or a map, ids in any case or the topic's name, the field names it tends to use,
+// and the kinds and horizons in its own words ("negative actual", "Medium", "1-5 years") matched to Champ's choices
+const nk = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const KIND_OF = (v) => { const t = nk(v); if (!t) return ''; const neg = /neg/.test(t), pos = /pos/.test(t), act = /actual|current|existing/.test(t), pot = /potential|possible|future/.test(t);
+  if (/risk/.test(t) && !neg && !pos) return 'Financial risk'; if (/opportun/.test(t) && !neg && !pos) return 'Financial opportunity';
+  if (neg) return act ? 'Negative, actual' : 'Negative, potential'; if (pos) return act ? 'Positive, actual' : 'Positive, potential'; return IRO_KINDS.find((k) => nk(k) === t) || ''; };
+const HOR_OF = (v) => { const t = String(v || '').toLowerCase(); if (!t) return ''; if (/short|under 1|<\s*1|0\s*-\s*1|immediate|12 months/.test(t)) return HORIZONS[0]; if (/long|over 5|>\s*5|5\s*\+|10|beyond/.test(t)) return HORIZONS[2]; if (/medium|mid|1\s*(-|to)\s*5|2\s*(-|to)\s*5|3/.test(t)) return HORIZONS[1]; return ''; };
+const pickF = (x, names) => { for (const n of names) { const v = x[n]; if (v != null && v !== '') return Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? Object.values(v).join(', ') : String(v); } return ''; };
+export function matParse(data, keys, topics) {
+  let L = data && (data.topics || data.material_topics || data.results || data.items); if (!L && Array.isArray(data)) L = data;
+  if (L && !Array.isArray(L) && typeof L === 'object') L = Object.entries(L).map(([k, v]) => ({ id: k, ...(v && typeof v === 'object' ? v : {}) }));
+  if (!L && data && typeof data === 'object') L = Object.entries(data).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)).map(([k, v]) => ({ id: k, ...v }));
+  const byLow = {}; (keys || []).forEach((k) => { byLow[nk(k)] = k; }); (topics || []).forEach((t) => { byLow[nk(t.topic)] = t.id; });
+  const out = {};
+  (Array.isArray(L) ? L : []).slice(0, 60).forEach((x, i) => { if (!x || typeof x !== 'object') return;
+    let id = byLow[nk(x.id || x.key || x.topic_id || '')] || byLow[nk(x.topic || x.name || x.title || '')]; if (!id && (keys || []).length === (L || []).length) id = keys[i];
+    if (!id || out[id]) return;
+    let kinds = x.kind != null ? x.kind : x.kinds != null ? x.kinds : x.type != null ? x.type : x.iro != null ? x.iro : x.impact_type;
+    kinds = (Array.isArray(kinds) ? kinds : String(kinds || '').split(/;|\||\band\b|\/(?![^(]*\))/)).map(KIND_OF).filter(Boolean);
+    const o = { kind: [...new Set(kinds)].slice(0, 6), horizon: HOR_OF(pickF(x, ['horizon', 'time_horizon', 'timeHorizon', 'timeframe', 'time'])),
+      who: str(pickF(x, ['who', 'raised_by', 'raisedBy', 'stakeholders', 'stakeholder_groups', 'stakeholder']), 200),
+      note: str(pickF(x, ['why', 'note', 'why_it_matters', 'whyItMatters', 'reason', 'rationale', 'significance']), 300),
+      action: str(pickF(x, ['response', 'action', 'our_response', 'ourResponse', 'actions', 'management_response', 'next_step']), 300) };
+    if (o.kind.length || o.horizon || o.who || o.note || o.action) out[id] = o; });
+  return out;
 }
 // ⚖️ the governance code register drafted from the report's own data (nothing saved until the user takes it): only what the data shows,
 // "[to confirm: ...]" where it does not, and the status left for the user where the data cannot decide it
