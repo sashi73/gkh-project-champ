@@ -32,6 +32,12 @@ async function run(req) {
     if (req.headers.get('x-champ-cron')) {   // 🩺 the morning watch (from champ-watch): every project checked, Champ's view of the ones that need it
       const { sydToday } = await import('../lib/ai.mjs'), t = sydToday(), y = new Date(Date.parse(t) - 864e5).toISOString().slice(0, 10);
       if (!A.cronOk(req, [t, y])) return new Response('', { status: 403 });
+      const cb = await req.clone().json().catch(() => ({}));
+      if (cb.mode === 'agentsCron' || cb.mode === 'agentRun') {   // 🤖 the in-Champ agents (champ-agents every hour, or Run now in the Agent console)
+        const AJ = await import('../lib/agent-jobs.mjs'), r = cb.mode === 'agentRun' ? { [cb.agent]: await AJ.runOne(String(cb.agent || '')) } : await AJ.runDue();
+        console.log('Agents: ' + JSON.stringify(Object.keys(r)));
+        return ok();
+      }
       const W = await import('../lib/watch.mjs'), r = await W.sweep({ ai: true });
       await kv.set('watch:run', { at: Date.now(), by: 'schedule', briefs: r.briefs, counts: r.counts, alerts: (r.alerts || []).length }).catch(() => {});
       for (const e of (await U.envList().catch(() => [])).filter((x) => !x.frozen)) {   // 🏢 each environment's projects, in that environment only

@@ -2,6 +2,8 @@
 //   Authorization: Bearer <a key made in Admin › Agent console>
 //   POST { action: "check", agent: "esg-radar" }  → { go: true | false, status, reason }   before a run: stop if go is false
 //   POST { action: "report", agent: "esg-radar", ok, edition?, lead?, source?, recipients?, summary?, error?, skipped? }  after a run
+//   POST { action: "leads", since?: <ms> }  new website visitors and enquiries (the leads follow-up agent)
+//   POST { action: "benchAdd", reports: [{ company, title, year, sector, country, url }] }  suggest reports for the benchmark library
 import { json } from '../lib/shared.mjs';
 
 const hits = new Map();
@@ -20,6 +22,10 @@ export default async (req, context) => {
     if (b.action === 'report') { const r = await AG.report(b.agent, b, k.id); if (r.error) return json(r.code || 400, { error: r.error });
       try { const A = await import('../lib/admin-lib.mjs'); await Promise.resolve(A.audit('Agent ' + String(b.agent || '').slice(0, 40), 'Agent console: ' + (r.run.ok ? 'run reported' : 'run FAILED') + (r.run.edition ? ' (edition ' + r.run.edition + ')' : '') + (r.run.error ? ': ' + r.run.error.slice(0, 160) : ''))); } catch (e) { console.log('agent-hook audit: ' + e.message); }
       return json(200, { ok: true }); }
-    return json(400, { error: 'action must be "check" or "report".' });
+    if (b.action === 'leads') return json(200, await AG.leadsSince(b.since));   // the leads follow-up agent
+    if (b.action === 'benchAdd') { const B = await import('../lib/bench.mjs'), L = (Array.isArray(b.reports) ? b.reports : []).slice(0, 15); let added = 0;   // the benchmark scout: reports suggested for the library
+      for (const f of L) { const r = await B.add({ company: f.company, title: f.title, year: f.year, sector: f.sector, country: f.country, url: f.url }, 'Benchmark scout (agent)').catch(() => ({ error: 1 })); if (!r.error) added++; }
+      return json(200, { ok: true, added }); }
+    return json(400, { error: 'action must be "check", "report", "leads" or "benchAdd".' });
   } catch (e) { console.log('agent-hook: ' + e.message); return json(500, { error: 'That did not save. Try again in a minute.' }); }
 };
