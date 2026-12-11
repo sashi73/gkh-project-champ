@@ -426,6 +426,10 @@
     else ctl = '<span class="esg-in"><input id="' + id + '" data-s="' + sec + '" data-k="' + k + '" ' + (t === 'n' || t === 'p' ? 'type="number" step="any" inputmode="decimal"' + (t === 'p' ? ' min="0" max="100"' : '') : t === 'd' ? 'type="date"' : 'type="text" maxlength="200"') +
       ' value="' + esc(val) + '"' + (isF(k) || k === 'refGwp' ? ' placeholder="' + esc(nf(defOf(sec, k), 4).replace(/,/g, '')) + '"' : '') + '>' + (unit ? '<i>' + esc(unit) + '</i>' : '') + '</span>';
     var fk = sec + '.' + k, isEf = isF(k) || k === 'refGwp', src = isEf && (V.e.efsrc || {})[fk];
+    if (sec === 'carbon' && (k === 'baseT' || k === 'baseTMkt')) {   // 🧮 the base-year Scope 1 and 2 worked out: this year's when the base year is this year, or the same organisation's report for that year
+      var em0 = (V.calc && V.calc.em) || {}, auto = em0.baseAuto && val === '' ? (k === 'baseT' ? (em0.s1t || 0) + (em0.s2loc || 0) : (em0.s1t || 0) + (em0.s2mkt || 0)) : null;
+      if (auto != null) ctl = ctl.replace('<input ', '<input placeholder="' + esc(nf(auto, 2).replace(/,/g, '')) + ' (this year)" ');
+      ctl = '<span class="esg-efrow">' + ctl + '<button type="button" class="btn btn-sm esg-find" data-basecalc="1" title="Work out the base-year Scope 1 and 2 (location- and market-based)" aria-label="Work out the base-year emissions">🧮</button></span>'; }
     if (isEf) ctl = '<span class="esg-efrow">' + ctl + '<button type="button" class="btn btn-sm esg-find" data-find="' + fk + '" title="Find a factor in the library" aria-label="Find ' + esc(label) + ' in the emission factor library">🔎</button></span>';
     var only = ONLY[sec + '.' + k];
     return '<label class="esg-f' + (t === 'l' ? ' full' : '') + '" for="' + id + '"' + (only ? ' data-only="' + sec + '.' + k + '"' + (only(V.e) ? '' : ' hidden') : '') + '><span>' + esc(label) + '</span>' + ctl + (src ? '<small class="esg-efsrc">📚 ' + esc(src.label) + '</small>' : hint ? '<small class="muted">' + esc(hint) + '</small>' : '') + '</label>';
@@ -2056,6 +2060,12 @@
       [['#lfCountry', 'country'], ['#lfCat', 'cat'], ['#lfStd', 'std'], ['#lfField', 'field']].forEach(function (p0) { $(p0[0]).onchange = function () { LF[p0[1]] = this.value; rerun(); }; });
       $('#lfClear').onclick = function () { LF = { q: '', country: '', cat: '', std: '', field: '', n: 40 }; body(); };
       wireLib(); }
+    b.querySelectorAll('[data-basecalc]').forEach(function (x) { x.onclick = function (ev) { ev.preventDefault(); x.disabled = true; var ent = V.e;
+      flush().catch(function () {}).then(function () { return api('esgBaseCalc', { id: V.id }); }).then(function (r) { x.disabled = false; if (V.e !== ent) return; var c = V.e.carbon = V.e.carbon || {};
+        c.baseT = Math.round(r.loc * 100) / 100; if (r.mkt != null) c.baseTMkt = Math.round(r.mkt * 100) / 100;
+        ['baseT', 'baseTMkt'].forEach(function (k) { var i = b.querySelector('[data-s="carbon"][data-k="' + k + '"]'); if (i && c[k] != null) i.value = c[k]; });
+        touch('carbon'); toast('🧮 Base year: ' + nf(c.baseT, 2) + ' tCO2e location-based' + (r.mkt != null ? ', ' + nf(c.baseTMkt, 2) + ' market-based' : '') + ', from ' + r.from); })
+        .catch(function (e) { x.disabled = false; fail(e); }); }; });
     b.querySelectorAll('[data-find]').forEach(function (x) { x.onclick = function (ev) { ev.preventDefault(); var f = x.getAttribute('data-find'), cty = (V.e.org || {}).country || '';
       LF = { q: '', country: '', cat: '', std: '', field: f, n: 40 }; efLoad().then(function () { if (EF.some(function (y) { return y.field === f && y.country === cty; })) LF.country = cty; V.subs = V.subs || {}; V.subs[V.tab] = 'library'; body(); var y = $('#esgBody'); if (y && y.scrollIntoView) y.scrollIntoView({ block: 'start' }); }).catch(fail); }; });
     b.querySelectorAll('[data-sub]').forEach(function (x) { x.onclick = function () { V.subs = V.subs || {}; V.subs[V.tab] = x.getAttribute('data-sub'); body(); }; });

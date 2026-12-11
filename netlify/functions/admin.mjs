@@ -555,6 +555,7 @@ async function handle(req, context) {
       case 'esgSave': { const E = await import('../lib/esg.mjs'), r = await E.save(body.id, { rev: body.rev, patch: body.patch, source: clean(body.source, 320) }, by); if (r.error) return out(r.code || 400, { error: r.error, entity: r.entity });
         if (body.patch && body.patch.org && r.entity) { const EC = await import('../lib/esg-control.mjs'); r.sponsor = await EC.syncSponsor(r.entity.id, r.entity.org, by).catch(() => null); }   // the contact person is the Sponsor
         return out(200, r); }
+      case 'esgBaseCalc': { const E = await import('../lib/esg.mjs'), r = await E.baseFrom(body.id); return r.error ? out(r.code || 400, { error: r.error }) : out(200, r); }   // 🧮 the base-year Scope 1 and 2, worked out
       case 'esgDelete': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('Not found', 404);
         if (!(ctx.owner || e.by === by || ['CEO', 'PMO Director'].includes(ctx.role))) return bad('Only the person who created this report, the CEO or the super user can delete it.', 403);
         const r = await E.remove(e.id, by); await A.audit(who, `ESG: reporting entity deleted: ${r.name}`); return out(200, r); }
