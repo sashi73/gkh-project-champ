@@ -53,8 +53,9 @@
       summary + '<div class="table-wrap" style="margin-top:10px"><table class="tbl pol-tbl"><thead><tr><th>Policy</th><th style="width:15%">Your data says</th><th style="width:22%">Champ\'s draft</th><th style="width:30%"></th></tr></thead><tbody>' +
       (shown.length ? '' : '<tr><td colspan="4" class="muted">None in this group.</td></tr>') + shown.map(function (p) { var L = latest[p.id], r = REC[d.onRecord[p.id] || ''] || REC[''], busy = S.busy[p.id];
         return '<tr' + (p.tier === 'optional' ? ' class="pol-opt"' : '') + '><td><b>' + esc(p.title) + '</b> <span class="pol-nh" data-note-fld="pol_' + esc(p.id) + '" data-note-name="' + esc(p.title) + '"></span><span class="pol-tier pol-t-' + esc(p.tier || 'good') + '">' + esc(p.label || '') + '</span><br><small class="muted">' + esc(p.covers) + '</small>' + (p.note ? '<br><small class="pol-note">⚖️ ' + esc(p.note) + '</small>' : '') + '</td><td><span class="pol-pill ' + r[1] + '">' + r[0] + '</span></td>' +
-          '<td>' + (L ? '<span class="pol-pill ' + (L.status === 'Approved' ? 'pol-ok' : 'pol-dr') + '">' + esc(L.status) + '</span> v' + esc(L.version) + '<br><small class="muted">' + esc(new Date(L.at).toLocaleDateString('en-GB')) + ' · ' + (L.words || 0).toLocaleString() + ' words' + (L.lang && L.lang !== 'en' ? ' · ' + esc(L.lang) : '') + '</small>' : '<small class="muted">None yet</small>') + '</td>' +
-          '<td class="pol-act">' + (busy ? '<span class="muted">✨ Writing… about a minute</span>' : '<button type="button" class="btn btn-sm' + (!L && d.onRecord[p.id] !== 'yes' ? ' btn-gold' : '') + '" data-polw="' + p.id + '">' + (L ? '✨ New version' : '✨ Write it') + '</button>') +
+          '<td>' + (L ? '<span class="pol-pill ' + (L.status === 'Approved' ? 'pol-ok' : 'pol-dr') + '">' + esc(L.status) + '</span> v' + esc(L.version) + '<br><small class="muted">' + (L.source === 'uploaded' ? '⬆ Uploaded' + (L.file ? ': ' + esc(L.file) : '') + '<br>' : '') + esc(new Date(L.at).toLocaleDateString('en-GB')) + ' · ' + (L.words || 0).toLocaleString() + ' words' + (L.lang && L.lang !== 'en' ? ' · ' + esc(L.lang) : '') + '</small>' : '<small class="muted">None yet</small>') + '</td>' +
+          '<td class="pol-act">' + (busy ? '<span class="muted">' + (busy === 'review' ? '🔎 Reviewing… about a minute' : busy === 'up' ? '⬆ Reading the file…' : '✨ Writing… about a minute') + '</span>' : '<button type="button" class="btn btn-sm' + (!L && d.onRecord[p.id] !== 'yes' ? ' btn-gold' : '') + '" data-polw="' + p.id + '">' + (L ? '✨ New version' : '✨ Write it') + '</button>') +
+          (busy ? '' : ' <button type="button" class="btn btn-sm" data-polup="' + p.id + '" title="Upload the organisation\'s own policy (PDF, Word or text): Champ keeps its wording and reviews it against good practice">⬆ Upload ours</button>') + (L && !busy ? ' <button type="button" class="btn btn-sm' + (L.score != null ? ' pol-scb ' + (L.score >= 80 ? 'pol-sc-ok' : L.score >= 60 ? 'pol-sc-mid' : 'pol-sc-low') : '') + '" data-polrv="' + esc(L.id) + '" data-has="' + (L.score != null ? 1 : '') + '">' + (L.score != null ? '🔎 Good practice ' + L.score + '/100' : '🔎 Review') + '</button>' : '') +
           (L ? ' <button type="button" class="btn btn-sm" data-polo="' + esc(L.id) + '">Open</button> <button type="button" class="btn btn-sm" data-polword="' + esc(L.id) + '">Word</button> <button type="button" class="btn btn-sm" data-polpdf="' + esc(L.id) + '">PDF</button>' : '') + '</td></tr>'; }).join('') +
       '</tbody></table></div><p class="muted" style="font-size:12.5px;margin:8px 0 0">Champ never invents names, hotlines, amounts or dates: it leaves them as [bracketed] items to complete. Laws are cited only from Champ\'s checked list for the country. Every draft needs legal review before the board approves it.</p>';
     wireRows();
@@ -67,11 +68,58 @@
     el.querySelectorAll('[data-polf]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-polf'); S.filter = k === 'all' || S.filter === k ? '' : k; draw(); }; });
     el.querySelectorAll('[data-polw]').forEach(function (b) { b.onclick = function () { writeOne(b.getAttribute('data-polw')); }; });
     el.querySelectorAll('[data-polo]').forEach(function (b) { b.onclick = function () { open(b.getAttribute('data-polo')); }; });
+    el.querySelectorAll('[data-polup]').forEach(function (b) { b.onclick = function () { uploadOne(b.getAttribute('data-polup')); }; });
+    el.querySelectorAll('[data-polrv]').forEach(function (b) { b.onclick = function () { var pid = b.getAttribute('data-polrv'); if (b.getAttribute('data-has')) getP(pid).then(function (p) { showReview(p, p.review); }).catch(failed); else reviewOne(pid); }; });
     el.querySelectorAll('[data-polword]').forEach(function (b) { b.onclick = function () { getP(b.getAttribute('data-polword')).then(word).catch(failed); }; });
     el.querySelectorAll('[data-polpdf]').forEach(function (b) { b.onclick = function () { getP(b.getAttribute('data-polpdf')).then(pdf).catch(failed); }; });
   }
   var failed = function (e) { if (!e || !e.shown) toast((e && e.message) || 'That did not work', true); };
   var getP = function (pid) { return api('esgPolicyGet', { id: S.id, pid: pid }).then(function (r) { return r.policy; }); };
+  // ✅ the approved policy's answer in the report, kept in step on screen too ("Code of conduct published: Yes")
+  function applySync(x) { if (!x) return; var e = S.ent; if (e) { e[x.sec] = e[x.sec] || {}; e[x.sec][x.key] = x.value; if (x.rev) e.rev = x.rev; } toast('✅ ' + x.label + ': ' + x.value + ' (from the approved policy)'); }
+
+  /* ---------- ⬆ the organisation's own policy uploaded, then 🔎 reviewed against good practice ---------- */
+  function uploadOne(type) {
+    var lib = (S.d.library || []).find(function (x) { return x.id === type; }) || { title: 'Policy' }, today = new Date().toISOString().slice(0, 10);
+    M.modal('<h2>⬆ Upload your ' + esc(lib.title) + '</h2><p class="muted" style="margin:4px 0 10px">Champ keeps your wording as it is, splits it into its sections so you can edit it here, and reviews it against good practice for your country, sector and size: what it covers well, what is missing, and clauses you could add.</p>' +
+      '<label class="full">The policy (PDF with text, Word .docx or text)<input type="file" id="puF" accept=".pdf,.docx,.txt,.md,.html,.htm"></label>' +
+      '<div class="pol-meta"><label>Version<input id="puV" maxlength="12" placeholder="e.g. 2.1"></label><label class="cr-chk" style="align-self:end"><input type="checkbox" id="puA"> Approved and in force</label><label>Date approved<input type="date" id="puD" max="' + today + '"></label><label>Approved by<input id="puB" maxlength="120" placeholder="e.g. Board of Directors"></label></div>' +
+      '<p class="muted" style="font-size:12.5px;margin:6px 0 0">An approved policy counts as in place in the report, and the matching answer in the report (for example “Code of conduct published”) is set to Yes.</p>' +
+      '<div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" id="puGo" type="button">Upload and review</button></div>');
+    M.$('#puGo').onclick = function () {
+      var f = (M.$('#puF').files || [])[0]; if (!f) return toast('Choose the policy file', true);
+      if (!M.fileText) return toast('Champ could not load its file reader. Reload the page and try again.', true);
+      var ok = M.$('#puA').checked, meta = { version: M.$('#puV').value.trim(), status: ok ? 'Approved' : 'Draft', approvedOn: ok ? M.$('#puD').value : '', approvedBy: ok ? M.$('#puB').value.trim() : '' }, id = S.id;
+      M.closeModal(); S.busy[type] = 'up'; draw();
+      M.fileText(f).then(function (x) { return (M.esgFlush ? M.esgFlush() : Promise.resolve()).catch(function () {}).then(function () { return api('esgPolicyUpload', Object.assign({ id: id, type: type, text: (x && x.text) || '', file: f.name }, meta)); }); })
+        .then(function (r) { delete S.busy[type]; applySync(r.synced); toast('⬆ ' + r.policy.title + ' v' + r.policy.version + ' uploaded: Champ is reviewing it'); return refresh().then(function () { reviewOne(r.policy.id, type); }); })
+        .catch(function (e) { delete S.busy[type]; draw(); failed(e); });
+    };
+  }
+  function reviewOne(pid, type) {
+    var id = S.id; type = type || String(pid || '').split('-')[0]; S.busy[type] = 'review'; draw();
+    M.esgBg({ mode: 'esgPolicyReview', esg: id, pid: pid }, function (r) { delete S.busy[type]; if (S.id !== id) return; refresh(); getP(pid).then(function (p) { showReview(p, r.review); }).catch(failed); },
+      function (e) { delete S.busy[type]; draw(); failed(e); });
+  }
+  function showReview(p, R) {
+    if (!R) return toast('No review yet', true);
+    var cls = R.score >= 80 ? 'pol-sc-ok' : R.score >= 60 ? 'pol-sc-mid' : 'pol-sc-low', SEV = { High: 'pol-no', Medium: 'pol-part', Low: 'pol-unk' };
+    M.modal('<div class="pol-rv"><div class="row" style="gap:14px;align-items:center"><div class="pol-rv-sc ' + cls + '"><b>' + R.score + '</b><small>/100</small></div><div style="flex:1"><h2 style="margin:0">🔎 ' + esc(p.title) + ' v' + esc(p.version) + '</h2><p class="muted" style="margin:2px 0 0;font-size:13px">Reviewed against good practice' + (p.source === 'uploaded' ? ' · your uploaded policy' + (p.file ? ' (' + esc(p.file) + ')' : '') : ' · Champ\'s draft') + ' · ' + esc(new Date(R.at).toLocaleDateString('en-GB')) + '</p></div></div>' +
+      (R.verdict ? '<p style="margin:12px 0 6px">' + esc(R.verdict) + '</p>' : '') +
+      (R.strengths.length ? '<h3 class="pol-rv-h">What it does well</h3><ul class="pol-rv-ok">' + R.strengths.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+      (R.gaps.length ? '<h3 class="pol-rv-h">What to add or strengthen</h3>' + R.gaps.map(function (g, i) { return '<div class="pol-rv-gap"><div class="row" style="gap:8px"><span class="pol-pill ' + (SEV[g.severity] || 'pol-unk') + '">' + esc(g.severity) + '</span><b>' + esc(g.item) + '</b></div>' + (g.why ? '<p class="muted" style="margin:4px 0">' + esc(g.why) + '</p>' : '') + (g.suggest ? '<details><summary>Suggested clause</summary><p class="pol-rv-cl">' + esc(g.suggest) + '</p><button type="button" class="btn btn-sm" data-rvadd="' + i + '">＋ Add to the policy</button></details>' : '') + '</div>'; }).join('') : '<p>No gaps found.</p>') +
+      (R.laws.length ? '<h3 class="pol-rv-h">Laws it should mention</h3><ul>' + R.laws.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+      (R.reviewBy ? '<p class="muted" style="font-size:13px">Next review: ' + esc(R.reviewBy) + '</p>' : '') +
+      '<p class="muted" style="font-size:12px">Champ\'s review is a starting point, not legal advice: have changes checked by a qualified legal adviser before the board approves them.</p></div>' +
+      '<div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Close</button><button class="btn" id="rvAgain" type="button">🔎 Review again</button><button class="btn btn-gold" id="rvOpen" type="button">Open the policy</button></div>');
+    M.$('#rvOpen').onclick = function () { M.closeModal(); open(p.id); };
+    M.$('#rvAgain').onclick = function () { M.closeModal(); reviewOne(p.id, p.type); };
+    document.querySelectorAll('[data-rvadd]').forEach(function (b) { b.onclick = function () { var g = R.gaps[+b.getAttribute('data-rvadd')], secs = (p.sections || []).slice();   // the clause goes into a section at the end, for the user to move and adapt
+      var k = secs.findIndex(function (x) { return x.h === 'Additions from the good-practice review'; }); if (k < 0) { secs.push({ h: 'Additions from the good-practice review', clauses: [] }); k = secs.length - 1; }
+      if (secs[k].clauses.indexOf(g.suggest) >= 0) return toast('Already added'); secs[k] = { h: secs[k].h, clauses: secs[k].clauses.concat([g.suggest]) };
+      b.disabled = true; api('esgPolicySave', { id: S.id, pid: p.id, patch: { sections: secs } }).then(function () { p.sections = secs; b.textContent = '✓ Added'; toast('Added to the policy, under “Additions from the good-practice review”'); refresh(); }).catch(function (e) { b.disabled = false; failed(e); }); }; });
+  }
+
   function writeOne(type) {
     var id = S.id; S.busy[type] = 1; draw();
     var go = function () { M.esgBg({ mode: 'esgPolicyWrite', esg: id, type: type, lang: S.lang }, function (r) { delete S.busy[type]; if (S.id !== id) return; toast('📜 ' + r.policy.title + ' v' + r.policy.version + ' written: open it to check and complete it'); refresh().then(function () { open(r.policy.id); }); },
@@ -97,7 +145,7 @@
         var defs = String(M.$('#peDf').value || '').split('\n').map(function (l) { var i = l.indexOf(':'); return i > 0 ? { term: l.slice(0, i).trim(), meaning: l.slice(i + 1).trim() } : null; }).filter(function (d) { return d && d.term && d.meaning; });
         return { status: M.$('#peSt').value, owner: M.$('#peOw').value, approvedBy: M.$('#peAb').value, approvedOn: M.$('#peAo').value, reviewOn: M.$('#peRo').value, purpose: M.$('#pePu').value, defs: defs, sections: secs };
       };
-      var persist = function () { var patch = collect(); return api('esgPolicySave', { id: S.id, pid: p.id, patch: patch }).then(function () { Object.assign(p, patch); refresh(); return p; }); };
+      var persist = function () { var patch = collect(); return (M.esgFlush ? M.esgFlush() : Promise.resolve()).catch(function () {}).then(function () { return api('esgPolicySave', { id: S.id, pid: p.id, patch: patch }); }).then(function (r) { Object.assign(p, patch); applySync(r && r.synced); refresh(); return p; }); };
       M.$('#peSave').onclick = function () { persist().then(function () { M.closeModal(); toast('📜 Saved'); }, failed); };
       M.$('#peWord').onclick = function () { persist().then(word).catch(failed); };
       M.$('#pePdf').onclick = function () { persist().then(pdf).catch(failed); };
@@ -157,5 +205,5 @@
     });
   }
 
-  M.policies = { box: box, wire: function (id, ent, onEvidence) { if (S.id !== id) { S.d = null; S.busy = {}; } S.id = id; S.onEvidence = onEvidence; S.lang = (window.ChampI18n && window.ChampI18n.get && window.ChampI18n.get()) || S.lang || 'en'; if (S.d) draw(); refresh(); }, _parts: parts, _html: htmlOf };
+  M.policies = { box: box, wire: function (id, ent, onEvidence) { if (S.id !== id) { S.d = null; S.busy = {}; } S.id = id; S.ent = ent; S.onEvidence = onEvidence; S.lang = (window.ChampI18n && window.ChampI18n.get && window.ChampI18n.get()) || S.lang || 'en'; if (S.d) draw(); refresh(); }, _parts: parts, _html: htmlOf };
 })();

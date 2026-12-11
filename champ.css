@@ -8,3 +8,16 @@
 .srch-o small{color:#888;font-size:12px}
 .srch-o.on{background:#eef3ea}.srch-o.sel{font-weight:600}
 .srch-none{padding:10px 12px;color:#888;font-size:13.5px}
+/* ⬆ uploaded policies and 🔎 the good-practice review */
+.pol-scb{font-weight:600}
+.pol-sc-ok{background:#e6f2ea;border-color:#9cc9aa;color:#1d4a3a}
+.pol-sc-mid{background:#fbf2dc;border-color:#e2c47c;color:#7a5a12}
+.pol-sc-low{background:#fbe7e4;border-color:#e3a59b;color:#8a2a1c}
+.pol-rv-sc{width:76px;height:76px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;border:3px solid currentColor;flex:none}
+.pol-rv-sc b{font-size:26px;line-height:1}.pol-rv-sc small{font-size:11px}
+.pol-rv-h{font-size:15px;margin:14px 0 6px}
+.pol-rv-ok{margin:0 0 0 18px;padding:0}.pol-rv-ok li{margin:3px 0}
+.pol-rv-gap{border:1px solid #e6e2da;border-radius:10px;padding:10px 12px;margin:0 0 8px}
+.pol-rv-gap summary{cursor:pointer;font-size:13px;font-weight:600;color:#1d4a3a}
+.pol-rv-cl{background:#f7f4ee;border-left:3px solid #a67c3a;padding:8px 10px;margin:6px 0;font-size:13.5px}
+.pol-rv{max-height:66vh;overflow:auto}

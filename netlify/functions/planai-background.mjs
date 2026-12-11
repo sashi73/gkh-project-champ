@@ -115,6 +115,14 @@ async function run(req) {
       if (!r.error) await A.audit(session.u, `ESG: AI drafted the ${r.code} register (${Object.keys(r.themes).length} themes, ${r.tokens} tokens)`).catch(() => {});
       return ok();
     }
+    if (body.mode === 'esgPolicyReview') {   // 🔎 a policy (uploaded or Champ's) reviewed against good practice; the text is not changed
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const E = await import('../lib/esg.mjs'), PL = await import('../lib/policies.mjs'), C = await import('../lib/countries.mjs'), e = await E.get(String(body.esg || '').slice(0, 24));
+      const r = !e ? { error: 'This reporting entity was not found' } : await PL.review(e, E.factsOf(e), { pid: String(body.pid || ''), iso: ((C.countryOf((e.org || {}).country) || [])[1]) || '', by: `Admin (${session.u})` }).catch((err) => ({ error: err.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      if (!r.error) await A.audit(session.u, `ESG: AI reviewed the ${r.policy.title} v${r.policy.version}: ${r.review.score}/100 (${r.review.tokens} tokens)`).catch(() => {});
+      return ok();
+    }
     if (body.mode === 'esgPolicyWrite') {   // 📜 one governance policy written for the organisation (kept as a draft, versioned)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs'), PL = await import('../lib/policies.mjs'), C = await import('../lib/countries.mjs'), e = await E.get(String(body.esg || '').slice(0, 24));

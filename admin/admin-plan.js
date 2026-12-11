@@ -7034,6 +7034,7 @@
   }
   function piBim() { return piLoad('champ-bim.js?v=3', function () { return !!window.ChampBIM; }); }
   M.bim = piBim;
+  M.fileText = function (f, onProg) { return piExtract(f, onProg); };   // 📄 any file read into text (PDF, Word, PowerPoint, Excel, text), for the other views
   function piExtract(f, onProg) {
     var name = f.name.toLowerCase();
     // 🏗 IFC models, Navisworks TimeLiner and clash reports, MS Project XML, DXF: read into text (quantities, levels, schedule, clashes)

@@ -149,7 +149,7 @@ export const SECTIONS = [
     ['fte', 'Total workforce', 'n', 'FTE'], ['under18', 'Under 18 years', 'n'], ['a18', '18 to 40 years', 'n'], ['a41', '41 to 55 years', 'n'], ['a55', 'Over 55 years', 'n'],
     ['women', 'Women in the workforce', 'n'], ['mgmt', 'People in management', 'n'], ['womenMgmt', 'Women in management', 'n'], ['hires', 'New hires in the year', 'n'], ['leavers', 'Leavers in the year', 'n'],
     ['injuries', 'Recordable injuries', 'n'], ['deaths', 'Fatalities', 'n'], ['ltifr', 'Lost time injury frequency rate (LTIFR)', 'n', 'per million hours'], ['hours', 'Hours worked', 'n', 'hours'],
-    ['safetyTrain', 'Safety training completion', 'p'], ['trainHrs', 'Average training hours per employee', 'n', 'hours'], ['payGap', 'Gender pay gap', 'p'], ['bargain', 'Covered by collective agreements', 'p'],
+    ['hsPolicy', 'Health and safety policy', 'y', YN], ['safetyTrain', 'Safety training completion', 'p'], ['trainHrs', 'Average training hours per employee', 'n', 'hours'], ['payGap', 'Gender pay gap', 'p'], ['bargain', 'Covered by collective agreements', 'p'],
     ['incidents', 'Fatalities and serious incidents: investigation and actions', 'l', null, 'For each one: what happened, the root cause the investigation found, the actions taken, who checks them and by when']] },
   { id: 'rights', g: 'soc', title: 'Human rights and labour', fields: [
     ['hrPolicy', 'Human rights policy (ILO aligned)', 'y', YN], ['antiDisc', 'Anti-discrimination and harassment policy', 'y', YN], ['sWhistle', 'Whistleblower channel for workers', 'y', YN], ['psycho', 'Fatigue and psychosocial risk management', 's', PARTIAL],

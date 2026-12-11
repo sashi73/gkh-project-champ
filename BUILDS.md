@@ -463,4 +463,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 452 | 1.0.452| 2026-12-11 15:04| fix/policy-notes| `25be489` | Bumi's notes stick to the policy they are about (#283) |
 | 453 | 1.0.453| 2026-12-11 15:24| feat/more-agents| `acbe175` | Seven more agents: Bumi nightly audit, client deadline watch, health check inside Champ (Run now); leads and benchmark hook actions; tender  |
 | 454 | 1.0.454| 2026-12-11 19:11| feat/searchable-sector| `ac0bbca` | Industry sector: type to search (e.g. 'air' shows Airlines, Airports); reusable select[data-search] (#285) |
-| 455 | 1.0.455 | 2026-12-12 00:10 | fix/matfill | _this commit_ | _see git log_ |
+| 455 | 1.0.455| 2026-12-12 00:10| fix/matfill| `d983762` | Material topic details: ask a few topics per call so replies aren't cut off, read the AI's answer generously, retry empty topics, and never  |
+| 456 | 1.0.456 | 2026-12-12 00:50 | feat/policy-upload | _this commit_ | _see git log_ |

@@ -111,6 +111,12 @@ function signLog(req, context, e) {
   const p = VIS.logSignIn({ ...e, ip: A.clientIp(req), ...g, device: VIS.device(req.headers.get('user-agent')) }).catch((x) => console.log('sign-in log failed: ' + x.message));
   return p;   // awaited: a write left running after the answer can be cut off
 }
+// ✅ an approved policy answers its question in the report ("Code of conduct published: Yes"), so the tabs and the Policies table agree
+async function polSync(E, PL, e, type, who) {
+  const x = PL.approvedPatch(e, type, E.SECTIONS); if (!x) return null;
+  const r = await E.save(e.id, { patch: x.patch, source: 'Policy approved' }, who).catch(() => null);
+  return r && !r.error ? { sec: x.sec, key: x.key, value: x.value, label: x.label, rev: r.entity && r.entity.rev } : null;
+}
 export default async (req, context) => {
   const t0 = Date.now(), first = served++ === 0;
   const lg = String(req.headers.get('x-champ-lang') || '').slice(0, 5).toLowerCase();   // 🌐 the console language: the AI writes in it
@@ -481,7 +487,12 @@ async function handle(req, context) {
         const o = e.org || {}, listed = !!String(o.listing || '').trim() && !/^(no|not listed|private|unlisted)/i.test(String(o.listing));
         return out(200, { ...PL.status(e, await PL.list(e.id), E.govApplies(e), listed), areaNames: PL.AREA }); }
       case 'esgPolicyGet': { const E = await import('../lib/esg.mjs'), PL = await import('../lib/policies.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404); const p = await PL.getOne(e.id, String(body.pid || '')); return p ? out(200, { policy: p }) : bad('That policy was not found', 404); }
-      case 'esgPolicySave': { const E = await import('../lib/esg.mjs'), PL = await import('../lib/policies.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404); const r = await PL.save(e.id, String(body.pid || ''), body.patch || {}, who); return r ? out(200, { policy: r }) : bad('That policy was not found', 404); }
+      case 'esgPolicySave': { const E = await import('../lib/esg.mjs'), PL = await import('../lib/policies.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404); const r = await PL.save(e.id, String(body.pid || ''), body.patch || {}, who); if (!r) return bad('That policy was not found', 404);
+        const sync = r.status === 'Approved' ? await polSync(E, PL, e, r.type, who) : null; return out(200, { policy: r, synced: sync }); }
+      case 'esgPolicyUpload': { const E = await import('../lib/esg.mjs'), PL = await import('../lib/policies.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);   // ⬆ an existing policy, in the organisation's own words
+        const r = await PL.upload(e, { type: String(body.type || ''), text: String(body.text || ''), file: body.file, version: body.version, status: body.status, approvedOn: body.approvedOn, approvedBy: body.approvedBy, by: who }); if (r.error) return bad(r.error, 400);
+        await Promise.resolve(A.audit(who, 'ESG: policy uploaded: ' + r.policy.title + ' v' + r.policy.version + ' (' + (r.policy.file || 'file') + ')')).catch(() => {});
+        const sync = r.policy.status === 'Approved' ? await polSync(E, PL, e, r.policy.type, who) : null; return out(200, { policy: r.policy, synced: sync }); }
       case 'esgPolicyDelete': { const E = await import('../lib/esg.mjs'), PL = await import('../lib/policies.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404); return out(200, await PL.remove(e.id, String(body.pid || ''))); }
       // 🔗 the crosswalk: each data point entered once, and where it is reported (GRI, ESRS, IFRS S2, VS, Bursa) and tagged (XBRL); 🕸 the report's knowledge graph as JSON-LD
       case 'esgCrosswalk': case 'esgGraph': { const E = await import('../lib/esg.mjs'), CW = await import('../lib/crosswalk.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404); const c = E.compute(e);
