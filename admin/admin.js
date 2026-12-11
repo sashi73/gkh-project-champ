@@ -99,7 +99,7 @@
     document.body.classList.toggle('is-subbie', !!me.scope);   // v91: a sub-contractor signed in to their project
   }
   // 🏢 an environment (EPSU): People (the register, team calendar, workload, my profile) yes; no ESG & Sustainability, no customers, and in Admin only Users & access and the activity log
-  var ENV_HIDE = ['cso', 'esg', 'svault', 'esgq', 'learning', 'enquiries', 'visitors', 'knowledge', 'data', 'builds', 'dashboard', 'jobs', 'customers', 'new', 'reminders', 'wonderbird', 'inventory', 'suppliers', 'subs', 'subscomp', 'payroll', 'leave', 'quotes', 'invoices', 'expenses', 'accounts'];
+  var ENV_HIDE = ['agents', 'cso', 'esg', 'svault', 'esgq', 'learning', 'enquiries', 'visitors', 'knowledge', 'data', 'builds', 'dashboard', 'jobs', 'customers', 'new', 'reminders', 'wonderbird', 'inventory', 'suppliers', 'subs', 'subscomp', 'payroll', 'leave', 'quotes', 'invoices', 'expenses', 'accounts'];
   function envAccess(me) {
     if (me.env) {
       Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (a) { if (ENV_HIDE.indexOf(a.getAttribute('data-nav')) >= 0) a.hidden = true; });

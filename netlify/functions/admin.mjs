@@ -665,6 +665,19 @@ async function handle(req, context) {
       }
 
       // ---------- GKH Project Champ: the build registry (Admin > Builds), owner only ----------
+      // 🤖 Agent console: the AI agents that work for GKH, their status, runs and keys (the owner only)
+      case 'agentList': case 'agentSet': case 'agentPauseAll': case 'agentEdit': case 'agentKeyMake': case 'agentKeyRevoke': {
+        if (!ctx.owner) return bad('Only the owner can manage the agents.', 403);
+        const AG = await import('../lib/agents.mjs'), who = session.u;
+        if (action === 'agentList') return out(200, await AG.view());
+        if (action === 'agentSet') { const r = await AG.setStatus(String(body.id || ''), String(body.status || ''), body.reason, who); if (r.error) return bad(r.error, r.code || 400);
+          await Promise.resolve(A.audit(who, `Agent console: ${r.agent.name} ${r.agent.status === 'on' ? 'switched on' : r.agent.status}${r.agent.reason ? ' (' + r.agent.reason + ')' : ''}`)).catch(() => {}); return out(200, await AG.view()); }
+        if (action === 'agentPauseAll') { await AG.setPauseAll(!!body.on, who); await Promise.resolve(A.audit(who, 'Agent console: ' + (body.on ? 'all agents paused' : 'agents resumed'))).catch(() => {}); return out(200, await AG.view()); }
+        if (action === 'agentEdit') { const r = await AG.setDetails(String(body.id || ''), body.f || {}, who); if (r.error) return bad(r.error, r.code || 400); return out(200, await AG.view()); }
+        if (action === 'agentKeyMake') { const k = await AG.makeKey(body.label, who); await Promise.resolve(A.audit(who, 'Agent console: key ' + k.id + ' made')).catch(() => {}); return out(200, { ...(await AG.view()), made: k }); }
+        if (action === 'agentKeyRevoke') { await AG.revokeKey(String(body.id || '')); await Promise.resolve(A.audit(who, 'Agent console: key ' + String(body.id || '').slice(0, 12) + ' revoked')).catch(() => {}); return out(200, await AG.view()); }
+        break;
+      }
       case 'buildList': {
         if (!ctx.owner) return bad('Only the owner can see the build registry.', 403);
         const reg = (await kv.get('champ-builds').catch(() => null)) || { list: [] };

@@ -124,6 +124,9 @@ export async function myDay(ctx, opts) {
         const g = urgency(it.type === 'I' ? it.priority : it.type === 'R' && (it.p || 3) * (it.i || 3) >= 15 ? 'High' : '', due, today, soon);
         todo.push({ kind: KIND[it.type] || 'ESG item', name: it.title, parent: EN.SEC_NAME[it.area] || 'ESG report', start: '', due, core: '', esg: x.esg, t: 'raid', project: x.entity + ' (ESG)', link: '#esg/' + encodeURIComponent(x.esg) + '/raid',
           urgency: g.u, lv: g.lv, rag: rag(due, today, soon), call: null, viewed: 0, seenBy: [] }); } } }
+  // 🤖 the owner: an AI agent whose last run failed, or that has missed its schedule (Admin › Agent console)
+  if (ctx.owner) { const AG = await import('./agents.mjs'), L = await AG.alerts().catch(() => []);
+    L.forEach((g) => todo.push({ kind: 'Agent', name: g.name + ': ' + g.why, parent: 'Agent console', start: '', due: today, core: '', t: 'agent', project: 'Agent console', link: '#agents', urgency: 'High', lv: 3, rag: 'red', call: null, viewed: 0, seenBy: [] })); }
   todo.sort((a, b) => b.lv - a.lv || (a.due || '9') .localeCompare(b.due || '9'));
   const cv = { R: 3, A: 2, G: 1 };
   // #blocker first (the andon), then late, then by due date, then by colour; the other tags in their list order when the rest is equal

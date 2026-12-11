@@ -456,4 +456,6 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 445 | 1.0.445| 2026-12-11 12:06| feat/more-policies| `88cfc06` | Policies: AI governance (ISO/IEC 42001), climate transition plan, ISO 27001, and 11 more, each marked for fit (#279) |
 | 446 | 1.0.446| 2026-12-11 13:13| feat/policy-report-bumi| `88cfc06` | Policies: AI governance (ISO/IEC 42001), climate transition plan, ISO 27001, and 11 more, each marked for fit (#279) |
 | 447 | 1.0.447| 2026-12-11 13:13| feat/policy-report-bumi| `7442378` | Policies in the report and statement; Bumi audits policies by fit; 9 more policies; Policies summary; statement up to 15 pages (#280) |
-| 448 | 1.0.448 | 2026-12-11 13:51 | feat/esg-radar | _this commit_ | _see git log_ |
+| 448 | 1.0.448| 2026-12-11 13:51| feat/esg-radar| `e927fb5` | ESG Radar: the daily edition brief, content example and builder (#281) |
+| 449 | 1.0.449| 2026-12-11 14:55| feat/agent-console| `e927fb5` | ESG Radar: the daily edition brief, content example and builder (#281) |
+| 450 | 1.0.450 | 2026-12-11 14:55 | feat/agent-console | _this commit_ | _see git log_ |
