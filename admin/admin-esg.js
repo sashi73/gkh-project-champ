@@ -84,7 +84,7 @@
           '<button class="btn" id="esgSample" type="button">🧪 Start with a sample</button><button class="btn btn-gold" id="esgNew" type="button">＋ New report</button></div>' +
         '<div class="card esg-intro"><div class="esg-steps">' + [['1', 'Set up', 'The organisation, the reporting year and the standards: AASB S1 and S2, IFRS S1 and S2, ESRS / CSRD, GRI, TCFD, SASB, CDP, Bursa Malaysia and more.'],
           ['2', 'Measure', 'Environment, Social and Governance data, with Scope 1, 2 and 3 emissions worked out from your factor set, and the emissions your solutions avoid.'],
-          ['3', 'Report', '✨ Champ writes a Sustainability Statement (under 10 pages) or a full ESG Report (about 60 pages, never more than 100), as PDF or Word, with a content index for each standard.']].map(function (s) {
+          ['3', 'Report', '✨ Champ writes a Sustainability Statement (up to 15 pages) or a full ESG Report (about 60 pages, never more than 100), as PDF or Word, with a content index for each standard.']].map(function (s) {
           return '<div class="esg-step"><b>' + s[0] + '</b><div><h4>' + s[1] + '</h4><p class="muted">' + s[2] + '</p></div></div>'; }).join('') + '</div></div>' +
         (L.length ? '<div class="esg-cards">' + L.map(function (x) {
           return '<a class="card esg-ent" href="#esg/' + esc(x.id) + '/overview"><div class="row" style="gap:8px"><b class="esg-ent-n">' + esc(x.name) + '</b><span class="sp"></span><span class="pill">' + esc(x.year || 'Year not set') + '</span></div>' +
@@ -994,6 +994,7 @@
   var inp = function (attr, k, v, extra) { return '<input ' + attr + '="' + k + '" value="' + esc(v == null ? '' : v) + '"' + (extra || '') + '>'; };
   var numIn = function (attr, k, v, unit) { return '<span class="esg-in"><input type="number" step="any" ' + attr + '="' + k + '" value="' + esc(v == null ? '' : v) + '">' + (unit ? '<i>' + esc(unit) + '</i>' : '') + '</span>'; };
   /* ---------- 🏁 achievements and progress against the previous year: "we did", visible in every pillar of both documents ---------- */
+  var POLX = {};   // report id → the policies in place (esgPolicyStatus), for the report's and the statement's policy chapter
   var PROG = {};   // report id → { progress, kpis } from the server (the previous full year comes from the organisation's earlier report or the vault)
   function loadProg(id) { return api('esgProgress', { id: id }).then(function (d) { PROG[id] = d; return d; }, function () { PROG[id] = { progress: null, kpis: [], failed: true }; return PROG[id]; }); }   // a failed lookup is never read as 'no earlier year'
   var PILN = { C: 'Climate and emissions', E: 'Environment', S: 'Social', G: 'Governance' };
@@ -1352,7 +1353,7 @@
     var T = (M.studio && M.studio.themes && M.studio.themes()) || [];
     return '<div class="esg-split"><div class="card"><h3 style="margin-top:0">' + (rep ? '📘 ESG Report' : '📄 Sustainability Statement') + '</h3><p class="muted" style="font-size:13px">' +
       (rep ? 'A full report of about 60 pages in seven parts: introduction and strategy, governance, climate (IFRS S2 / AASB S2 / TCFD), environment, social, performance and roadmap, and reporting standards, with the data tables, charts, the avoided emissions, a content index for each standard you chose, a glossary and an approval page. ✨ Champ writes the narrative in seven parts at once (up to 100,000 tokens, about 3 to 6 minutes).'
-        : 'A concise statement of under 10 pages: the leadership message, basis of preparation, governance, material topics, environment and climate, social, governance performance, avoided emissions, targets and outlook, and a short content index. ✨ Champ writes it in two parts (about 1 to 2 minutes).') + '</p>' +
+        : 'A concise statement of up to 15 pages: the leadership message, basis of preparation, governance, material topics, environment and climate, social, governance performance, avoided emissions, targets and outlook, and a short content index. ✨ Champ writes it in two parts (about 1 to 2 minutes).') + '</p>' +
       nesyBox(N, kind) + '<div class="form" style="margin-top:10px"><label>Language<select id="dLang" data-noi18n>' + L.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === l ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>' +
       '<label>Colour scheme<select id="dTheme">' + T.map(function (t) { return '<option value="' + t.id + '"' + (t.id === THEME ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></label></div>' + photoBox() +
       '<div class="row" style="gap:6px;margin-top:14px;flex-wrap:wrap"><button class="btn btn-gold" id="dAi" type="button"' + (busy ? ' disabled' : '') + '>' + (busy ? '✨ Writing…' : N ? '✨ Write it again' : '✨ Write with AI') + '</button><button class="btn" id="dPrev" type="button" title="The first two pages in the colour scheme you chose, before you download">👁 Preview 2 pages</button>' + (V.tab === 'report' ? '<button class="btn" id="dXbrl" type="button" title="The figures as Inline XBRL on the EU Voluntary Standard (VS) for SMEs, Basic Module: readable by people and by banks\' and regulators\' systems">🏷 XBRL (VS)</button><button class="btn" id="dXbrlS2" type="button" title="The climate disclosures as Inline XBRL on the IFRS Sustainability Disclosure Taxonomy (IFRS S2)">🌍 XBRL (IFRS S2)</button><button class="btn" id="dXbrlEsrs" type="button" title="The sustainability statement as Inline XBRL on the revised ESRS: ESRS 2 and the topics you mark material (EFRAG\'s draft taxonomy until the final one is out)">🇪🇺 XBRL (ESRS)</button>' : '') + '<button class="btn" id="dPdf" type="button">⬇ PDF</button><button class="btn" id="dDocx" type="button">⬇ Word</button><button class="btn" id="dMag" type="button" title="A designed report: full-page photos chosen by the AI, in the magazine style below">📰 Magazine PDF</button><span class="muted" id="dMsg" style="font-size:12.5px">' + (busy ? '<span class="ask-think">✨ Champ is writing…</span>' : '') + '</span></div>' +
@@ -1588,7 +1589,7 @@
       var tb = trendBlocks(trend, false);
       if (tb) { var at = D.chapters.indexOf(find(/^Targets and roadmap/)); if (at > 0) D.chapters.splice(at, 0, { no: 0, title: 'Progress year on year', kicker: 'Trend', blurb: 'The GKH ESG Progress Index and the path to our emissions target', blocks: [{ t: 'p', text: 'These figures come from the Sustainability vault: the ESG reports of each year and the data gathered month by month. The index starts at 100 in the base year and rises as the organisation improves; the emissions are set against the straight path to the reduction target.' }].concat(tb) }); }
       var n0 = 0; D.chapters.forEach(function (x) { if (!x.divider) x.no = ++n0; }); var cur = null; D.chapters.forEach(function (x) { if (x.divider) { cur = x; x.list = []; } else if (cur) cur.list.push([('0' + x.no).slice(-2), x.title]); });
-    } else if (!D._lim) {   // the statement keeps to 10 pages: a few charts, only at full size
+    } else if (!D._lim) {   // the statement keeps to 15 pages: a few charts, only at full size
       [[/^Environment and climate/, [6, 7, 12, 13]], [/^Social$/, [3, 5, 8, 10]], [/^Governance performance/, [16, 17]], [/^Avoided emissions/, [7, 9, 13]]].forEach(function (x) { strip(x[0], x[1]); });
       add(/^Environment and climate/, [scopes, renew]);
       add(/^Social$/, [gender, safety], 'top');
@@ -1630,7 +1631,7 @@
     say('Gathering the figures…'); DL = lang || 'en'; DONE = {};
     var words = function () { if (DL === 'en' || !window.ChampI18n) return null; WANT = {}; try { build(0); } catch (x) { /* the real build reports it */ } var L = Object.keys(WANT); WANT = null;   // the words of the charts, asked for once
       return L.length ? window.ChampI18n.strings(L.concat(SC.sdgs || []), DL).catch(function () { return null; }) : null; };
-    return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), loadPhotos(snap.id).then(function () { return closingPrep(snap); }), achCollages({ id: snap.id, achieve: (snap.e || {}).achieve })])
+    return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), api('esgPolicyStatus', { id: snap.id }).then(function (d) { POLX[snap.id] = d; }, function () { POLX[snap.id] = null; }), loadPhotos(snap.id).then(function () { return closingPrep(snap); }), achCollages({ id: snap.id, achieve: (snap.e || {}).achieve })])
       .then(words).then(function () { return makeDoc2(kind, fmt, lang, build, say, snap, win); }).then(function (r) { DL = 'en'; return r; }, function (e) { DL = 'en'; say(''); if (win) win.close(); fail(e); });
   }
   function makeDoc2(kind, fmt, lang, build, say, snap, win) {
@@ -1646,8 +1647,8 @@
       say('Laying out…'); return M.studio.print(D, win || window.open('', '_blank')).then(function () { say(''); toast('Print view open: choose “Save as PDF”'); return M.studio.docx(build(0)).then(file); });
     }
     say(fmt === 'pdf' ? 'Designing the PDF…' : 'Designing the Word file…');
-    // the statement stays under 10 pages, the ESG report at 100 or fewer: each try is a little tighter; the Word file uses the level the PDF needed
-    var SZ0 = (V.calc || {}).size, MAXP = kind === 'statement' ? 10 : SZ0 && SZ0.sme ? 40 : 100, TOP = kind === 'statement' ? 2 : 3, lim0 = fmt === 'pdf' ? 0 : LIMNEED[snap.id + ':' + kind] || 0;
+    // the statement stays within 15 pages, the ESG report at 100 or fewer: each try is a little tighter; the Word file uses the level the PDF needed
+    var SZ0 = (V.calc || {}).size, MAXP = kind === 'statement' ? 15 : SZ0 && SZ0.sme ? 40 : 100, TOP = kind === 'statement' ? 2 : 3, lim0 = fmt === 'pdf' ? 0 : LIMNEED[snap.id + ':' + kind] || 0;
     var run = function (lim, D1) { return M.studio[fmt](D1).then(function (r) { if (fmt === 'pdf' && r.pages > MAXP && lim < TOP) return run(lim + 1, build(lim + 1)); if (fmt === 'pdf') { LIMNEED[snap.id + ':' + kind] = lim; if (r.pages > MAXP) toast('This ' + (kind === 'statement' ? 'statement' : 'report') + ' is ' + r.pages + ' pages, over the ' + MAXP + '-page limit even at its tightest: shorten long text fields or choose fewer standards, then write it again.', true); } return r; }); };
     return run(lim0, lim0 ? build(lim0) : D).then(function (r) { M.report.save(r.blob, r.name); say(''); toast((fmt === 'pdf' ? 'PDF' : 'Word') + ' ready' + (r.pages ? ': ' + r.pages + ' pages' : '')); return file(r); });
   }
@@ -1762,6 +1763,26 @@
     var L = (window.ChampI18n && window.ChampI18n.langs) || [], code = lang || 'en', nm = (L.filter(function (x) { return x[0] === code; })[0] || [code, code === 'en' ? 'English' : code])[1], yr = (String(o.year || '').match(/(19|20)\d{2}/) || [''])[0];
     return ([o.name || 'Organisation', kind, yr].filter(Boolean).join(' ') + ' (' + nm + ')').replace(/[\\/:*?"<>|]+/g, '').slice(0, 120);
   }
+  // 📜 the policies in place: an achievement, shown first as figures and a chart, then by area, then the register (status, version, approval, review)
+  function polChapter(kind, X, ch, lim) { var P = POLX[X.e.id]; if (!P || !P.rows) return null;
+    var R = P.rows, inP = R.filter(function (x) { return x.state === 'approved' || x.state === 'inplace'; }), dev = R.filter(function (x) { return x.state === 'developing' || x.state === 'partly'; });
+    if (!inP.length && !dev.length) return null;
+    var AN = P.areaNames || {}, AR = ['G', 'S', 'E', 'T'], mo = function (d) { return /^\d{4}-\d{2}/.test(d || '') ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : ''; };
+    var ST = { approved: ['Approved by the board', 'G'], inplace: ['In place', 'G'], partly: ['Partly in place', 'A'], developing: ['Being developed', 'A'] }, nm = X.o.name || 'We';
+    var reviewed = inP.filter(function (x) { return x.reviewOn; }).length;
+    var intro = 'Our policies turn our commitments into clear rules for everyone who works for and with us. ' + inP.length + ' polic' + (inP.length === 1 ? 'y is' : 'ies are') + ' in place across ' + P.areas + ' of the four areas below' +
+      (P.approved ? ', ' + P.approved + ' of them approved by the board' : '') + '. ' + (P.expected ? 'Of the ' + P.expected + ' policies expected of an organisation of our type and size, ' + P.expectedMet + ' ' + (P.expectedMet === 1 ? 'is' : 'are') + ' in place. ' : '') +
+      (P.iso ? P.iso + ' follow' + (P.iso === 1 ? 's' : '') + ' an international ISO management system standard. ' : '') + (reviewed ? 'Each approved policy has an owner and a date for its next review.' : '');
+    var stats = [{ v: String(inP.length), l: 'policies in place' }, P.expected ? { v: P.expectedMet + '/' + P.expected, l: 'expected for our size and sector' } : null, P.approved ? { v: String(P.approved), l: 'approved by the board' } : { v: P.areas + '/4', l: 'areas covered' }, P.iso ? { v: String(P.iso), l: 'aligned with ISO standards' } : null].filter(Boolean);
+    var donut = inP.length >= 3 && lim < 2 ? { t: 'chart', kind: 'donut', title: 'Policies in place, by area', data: { items: AR.map(function (a) { var k = inP.filter(function (x) { return x.area === a; }).length; return { l: AN[a] || a, v: k, t: String(k) }; }).filter(function (i) { return i.v; }), center: String(inP.length), centerLabel: 'policies' }, maxH: 58 } : null;
+    var cards = lim < 2 ? { t: 'cards', cols: 2, items: AR.map(function (a) { var L = inP.filter(function (x) { return x.area === a; }); if (!L.length) return null; return { title: AN[a] || a, tag: L.length + ' in place', text: L.map(function (x) { return '• ' + x.title + (x.std ? ' (' + x.std + ')' : ''); }).join('\n') }; }).filter(Boolean) } : null;
+    var rows = inP.concat(dev).map(function (x) { var s0 = ST[x.state]; return [{ t: x.title, b: true }, AN[x.area] || '', { t: s0[0], rag: s0[1] }, x.version ? 'v' + x.version : '', mo(x.approvedOn), mo(x.reviewOn), x.std || '']; });
+    var tbl = { t: 'table', title: 'Our policy register', head: ['Policy', 'Area', 'Status', 'Version', 'Approved', 'Next review', 'Standard'], rows: rows, widths: [2.6, 1.6, 1.3, 0.6, 0.8, 0.8, 0.9], size: 7 };
+    var devTxt = dev.length ? { t: 'callout', title: 'Being developed', text: dev.map(function (x) { return x.title; }).join(', ') + (dev.length === 1 ? ' is' : ' are') + ' being developed and will be reported here once approved.' } : null;
+    if (kind === 'report') return ch('Our policy framework', 'Policies', [{ t: 'p', text: intro }, { t: 'stats', items: stats }, donut, cards, tbl, devTxt], 'The policies that guide how we work');
+    // the statement (up to 15 pages): its own short chapter, the figures and a compact register
+    return ch('Policies in place', 'Policies', [{ t: 'p', text: intro }, { t: 'stats', items: stats }, { t: 'table', head: ['Policy', 'Area', 'Status', 'Approved'], rows: rows.map(function (r) { return [r[0], r[1], r[2], r[4]]; }), widths: [2.8, 1.8, 1.4, 0.9], size: 7.2 }, devTxt]);
+  }
   function statementDoc(N, lang, lim) {
     var X = F(), S = (N && N.sections) || {}, nl = N && N.lang === lang, n = 0, today = new Date().toISOString().slice(0, 10);
     var T = function (text, fb) { var v = text || fb; return v ? { t: 'p', text: v, noTr: !!text && nl } : null; };
@@ -1779,6 +1800,7 @@
         lim < 1 ? { t: 'chart', kind: 'bar', title: 'Emissions by scope (tCO2e)', data: { items: [['Scope 1', X.em.s1t], ['Scope 2', X.em.s2loc], ['Scope 3', X.em.s3t]].filter(function (x) { return x[1] != null; }).map(function (x) { return { l: x[0], v: x[1], t: nf(x[1]) }; }) }, maxH: 42 } : null, T(S.climate)]),
       ch('Social', 'People', [T(S.social), { t: 'table', head: ['Measure', 'This year'], rows: X.people.slice(0, lim < 2 ? 12 : 7), widths: [3, 2] }]),
       ch('Governance performance', 'Integrity', [T(S.governance_performance), lim < 2 ? { t: 'table', head: ['Measure', 'This year'], rows: X.gov, widths: [3, 2] } : null]),
+      polChapter('statement', X, ch, lim),
       ch('Avoided emissions', 'Beyond our footprint', [T(S.avoided, X.av.total ? null : 'No avoided emissions recorded for this year.'), X.av.total ? { t: 'stats', items: [{ v: nf(X.av.total), l: 'tCO2e avoided' }, { v: nf(X.av.delivered), l: 'from delivered projects' }, { v: nf(X.av.credits), l: 'tCO2e of credits retired' }] } : null,
         { t: 'callout', title: 'Reported separately', text: 'Avoided emissions are reported beside the Scope 1, 2 and 3 inventory and are not subtracted from it, in line with the WBCSD Guidance on Avoided Emissions and the GHG Protocol.' }]),
       ch('Targets and outlook', 'Next', [(S.targets || []).length ? { t: 'table', head: ['Target', 'Baseline', 'Status'], rows: S.targets.map(function (x) { return [{ t: x.target, b: true }, x.baseline, { t: x.status, center: true, rag: /track|achieved/i.test(x.status) ? 'G' : /watch/i.test(x.status) ? 'A' : undefined }]; }), widths: [3, 2, 1], noTr: nl } : null, T(S.outlook)]),
@@ -1788,7 +1810,7 @@
     return { lang: lang, srcLang: (N && N.lang) || 'en', flow: true, cover: 'band', kicker: 'Sustainability statement', title: X.o.name || 'Sustainability statement', subtitle: [X.o.year, X.o.industry].filter(Boolean).join(' · '), short: 'Sustainability statement',
       headRight: [(X.o.year || '') + draftMark(N), 'Issued ' + dt(today)], footer: 'Sustainability statement · ' + (X.o.name || '').slice(0, 70),
       stats: [{ v: nf(X.em.s12), l: 'tCO2e Scope 1 and 2 (location-based)' }, { v: nf(X.em.total), l: 'tCO2e Scope 1, 2 and 3' }, { v: X.c.soc.womenPct != null ? X.c.soc.womenPct + '%' : '–', l: 'Women in workforce' }, { v: X.c.readiness + '%', l: 'Report readiness' }],
-      chapters: C, fileBase: docName(X.o, 'Sustainability Statement', lang) };
+      chapters: C.filter(Boolean), fileBase: docName(X.o, 'Sustainability Statement', lang) };
   }
   function reportDoc(N, lang, lim) {
     lim = lim || 0;   // 📏 the report keeps to 100 pages: each level is a little tighter (see run() in the export)
@@ -1820,6 +1842,7 @@
     C.push(part(2, 'Governance', 'How the organisation is directed and controlled, and how sustainability is overseen.', [['07', 'Governance of sustainability'], ['08', 'Ethics and integrity'], ['09', 'Risk management'], ['10', 'Cyber, privacy, tax and remuneration']]));
     C.push(ch('Governance of sustainability', 'Oversight', [T(S.governance_structure, miss), T(S.board_oversight), T(S.sustainability_committee), tbl('roles', ['Role', 'Responsibilities'], ['role', 'responsibilities'], [1.4, 4], 'Roles and responsibilities'), { t: 'table', title: 'Board and governance measures', head: ['Measure', 'This year'], rows: X.gov.slice(0, 5), widths: [3, 2] }, T(S.governance_code), govTable(X.e)], 'Board, committees and roles'));
     C.push(ch('Ethics and integrity', 'Conduct', [T(S.ethics_conduct, miss), T(S.anti_corruption), T(S.whistleblowing), tbl('policies', ['Policy', 'What it covers', 'Status'], ['policy', 'covers', 'status'], [1.8, 3.6, 1], 'Policies')], 'Code of conduct, anti-corruption and speaking up'));
+    (function () { var pc = polChapter('report', X, ch, lim); if (pc) C.push(pc); })();   // 📜 the policies in place, right after ethics
     C.push(ch('Risk management', 'Risk', [T(S.risk_management, miss)], 'How sustainability and climate risks are managed'));
     C.push(ch('Cyber, privacy, tax and remuneration', 'Responsible business', [T(S.cyber_privacy, miss), T(S.tax_transparency), T(S.remuneration)], 'Protecting data, paying fair tax, rewarding performance'));
     C.push(part(3, 'Climate', 'Climate-related disclosures under ' + ((X.e.std || []).indexOf('AASB_S2') >= 0 ? 'AASB S2' : 'IFRS S2') + ', which build in the TCFD recommendations.', [['11', 'Climate governance and strategy'], ['12', 'Risks and opportunities'], ['13', 'Scenario analysis and resilience'], ['14', 'Metrics, targets and transition plan']]));
@@ -2115,5 +2138,5 @@
 
   M.addView('esg', 'ESG & Sustainability', function (parts) { return parts[0] ? entityPage(parts[0], parts[1]) : listPage(); }, 'esg');
   M.esgReadSheet = readSheet;   // the CSV and Excel reader, also used by the Sustainability vault
-  M.esg = { whereFix: whereFix, closingPrep: closingPrep, closing: function (id) { return CLOSE[id]; }, enrich: enrich, loadProg: loadProg, trend: TREND, loadSdg: loadSdg, reportDoc: reportDoc, statementDoc: statementDoc, state: function () { return V; } };   // for tests
+  M.esg = { polx: function (id) { return api('esgPolicyStatus', { id: id }).then(function (d) { POLX[id] = d; return d; }); }, whereFix: whereFix, closingPrep: closingPrep, closing: function (id) { return CLOSE[id]; }, enrich: enrich, loadProg: loadProg, trend: TREND, loadSdg: loadSdg, reportDoc: reportDoc, statementDoc: statementDoc, state: function () { return V; } };   // for tests
 })();

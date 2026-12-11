@@ -4,7 +4,7 @@
 //  A note with a due date and no @mention goes to its writer's own Today, as a reminder to themselves.
 import * as kv from './kv.mjs';
 
-export const SECS = ['overview', 'org', 'standards', 'material', 'achieve', 'carbon', 'scope3', 'resources', 'climate', 'workforce', 'rights', 'community', 'board', 'ethics', 'certs', 'avoid', 'credits', 'pricing', 'statement', 'report', 'records', 'stake', 'raid', 'lessons'];
+export const SECS = ['overview', 'org', 'standards', 'material', 'achieve', 'carbon', 'scope3', 'resources', 'climate', 'workforce', 'rights', 'community', 'board', 'ethics', 'certs', 'policies', 'avoid', 'credits', 'pricing', 'statement', 'report', 'records', 'stake', 'raid', 'lessons'];
 export const SEC_NAME = { overview: 'Overview', org: 'Organisation', standards: 'Standards', material: 'Material topics', achieve: 'Achievements', carbon: 'Scope 1 & 2', scope3: 'Scope 3', resources: 'Energy, water & waste', climate: 'Climate risk',
   workforce: 'Workforce & safety', rights: 'Human rights', community: 'Community', board: 'Board', ethics: 'Ethics & risk', certs: 'Certifications', avoid: 'Avoided emissions', credits: 'Carbon credits', pricing: 'Pricing & CBAM', statement: 'Statement', report: 'ESG report', records: 'Records', stake: 'Stakeholders', raid: 'RAID log', lessons: 'Lessons learned' };
 const MAX = 300;

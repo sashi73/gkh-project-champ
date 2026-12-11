@@ -1999,3 +1999,9 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 .esg-gov .linkbtn{background:none;border:0;padding:0;margin-top:4px;color:#b45309;text-decoration:underline;cursor:pointer;font-size:12px}
 .pol-move{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;font-size:13.5px}.pol-move>div{flex:1;min-width:260px}
 .pol-t-listed{background:#fef3c7;color:#92400e}.pol-t-large{background:#e0f2fe;color:#075985}.pol-t-where{background:#f3e8ff;color:#6b21a8}
+.pol-sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin:12px 0 4px}
+.pol-sum-t{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:9px 11px;border:1px solid #e7e5e4;border-radius:10px;background:#fff;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s}
+.pol-sum-t:hover{border-color:#a8a29e}.pol-sum-t:focus-visible{outline:2px solid #b45309;outline-offset:2px}.pol-sum-t.on{border-color:#b45309;box-shadow:0 0 0 2px #fde68a}
+.pol-sum-t b{font-size:22px;line-height:1.1}.pol-sum-t b i{font-style:normal;font-size:14px;color:#78716c;font-weight:600}.pol-sum-t span{font-size:12.5px;font-weight:600}.pol-sum-t small{font-size:11.5px;color:#78716c}
+.pol-s-rec{grid-column:span 2;background:#ecfdf5;border-color:#a7f3d0}.pol-s-rec b{color:#166534;font-size:26px}.pol-s-ok b{color:#166534}.pol-s-dr b{color:#1e40af}.pol-s-todo b{color:#b45309}
+.pol-fnote{font-size:13px;margin:6px 0 0}.pol-fnote .linkbtn{background:none;border:0;padding:0;color:#b45309;text-decoration:underline;cursor:pointer;font:inherit}
