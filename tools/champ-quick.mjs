@@ -1482,6 +1482,25 @@ try {
               up2.status === 200 && up2.j.synced && (e2.workforce || {}).hsPolicy === 'Yes' && up3.status === 200 && !up3.j.synced &&
               ui.up && ui.sc && ui.mark && ui.modal && ui.modal.score === '72' && ui.modal.gaps === 1 && (after.sections || []).some((x) => x.h === 'Additions from the good-practice review' && /retaliation/.test(x.clauses[0])),
               JSON.stringify([short.status, up.status, one.sections, rv.status, R, ap.j.synced, (e1.ethics || {}).antiCorrupt, up2.j.synced, up3.j.synced, ui, (after.sections || []).slice(-1)]).slice(0, 1600)); }
+          // 🧮 the base-year Scope 1 and 2: this year's when the base year is the reporting year, or the same organisation's report for that year, on both bases
+          { const el = (await api('esgList', {})).j.ents || [], eid = el[0].id, g0 = (await api('esgGet', { id: eid })).j.entity, c0 = g0.carbon || {}, o0 = g0.org || {};
+            const s1 = await api('esgSave', { id: eid, rev: g0.rev, patch: { org: { ...o0, year: 'FY2026' }, carbon: { ...c0, baseYear: '2026', baseT: null, baseTMkt: null } } }), ga = (await api('esgGet', { id: eid })).j, em = ga.calc.em;
+            const s12 = (em.s1t || 0) + (em.s2loc || 0), s12m = (em.s1t || 0) + (em.s2mkt || 0), calc1 = await api('esgBaseCalc', { id: eid });
+            await api('esgSave', { id: eid, rev: ga.entity.rev, patch: { carbon: { ...ga.entity.carbon, baseYear: '2019' } } }); const none = await api('esgBaseCalc', { id: eid });
+            const cr = await api('esgCreate', { name: o0.name, year: 'FY2019', industry: o0.industry || '', country: o0.country || '' }), oid = ((cr.j || {}).entity || {}).id;
+            let calc2 = {}; if (oid) { const go = (await api('esgGet', { id: oid })).j.entity; await api('esgSave', { id: oid, rev: go.rev, patch: { carbon: { ...(go.carbon || {}), fset: (ga.entity.carbon || {}).fset, petrol: 1000, elec: 100, green: 40 } } }); calc2 = await api('esgBaseCalc', { id: eid }); }
+            const gb = (await api('esgGet', { id: eid })).j; await api('esgSave', { id: eid, rev: gb.entity.rev, patch: { carbon: { ...gb.entity.carbon, baseYear: '2026', baseT: null, baseTMkt: null } } });
+            await pg.goto(BASE + '/admin/#esg/' + eid + '/carbon'); await pg.reload(); await pg.waitForTimeout(3000);
+            const ui = await pg.evaluate(() => { const i = document.querySelector('[data-s="carbon"][data-k="baseT"]'), btn = document.querySelector('[data-basecalc]'); return { btn: !!btn, ph: i ? i.placeholder : null }; });
+            if (ui.btn) { await pg.click('[data-basecalc]'); await pg.waitForTimeout(3500); ui.val = await pg.evaluate(() => [document.querySelector('[data-s="carbon"][data-k="baseT"]').value, document.querySelector('[data-s="carbon"][data-k="baseTMkt"]').value]); }
+            const gs = (await api('esgGet', { id: eid })).j.entity;
+            if (oid) await api('esgDelete', { id: oid });
+            const gz = (await api('esgGet', { id: eid })).j.entity; await api('esgSave', { id: eid, rev: gz.rev, patch: { org: o0, carbon: c0 } });
+            ok('BaseYearAuto', '🧮 the base-year Scope 1 and 2 (location- and market-based): when the base year is the reporting year and none is typed, this year\'s figures are the base year by themselves (shown greyed in the fields); 🧮 works them out from this report, or from the same organisation\'s report for that year in Champ, and fills both fields; with neither, it says what to do',
+              s1.status === 200 && em.baseAuto === true && Math.abs(em.baseLoc - s12) < 0.01 && Math.abs((em.baseMkt || 0) - s12m) < 0.01 && calc1.status === 200 && Math.abs(calc1.j.loc - s12) < 0.01 && /this report/.test(calc1.j.from) &&
+              none.status === 404 && /no .* report for 2019/i.test(none.j.error) && !!oid && calc2.status === 200 && calc2.j.loc > 0 && calc2.j.mkt < calc2.j.loc && /FY2019 report in Champ/.test(calc2.j.from) &&
+              ui.btn && /\(this year\)/.test(ui.ph || '') && ui.val && Math.abs(Number(ui.val[0]) - Math.round(s12 * 100) / 100) < 0.011 && Number((gs.carbon || {}).baseT) > 0,
+              JSON.stringify([s1.status, em.baseAuto, em.baseLoc, s12, calc1.j, none.status, none.j, oid, calc2.j, ui, (gs.carbon || {}).baseT]).slice(0, 1400)); }
           // ⚖ the legal register: the laws of every country the organisation operates in, by topic, beside the ILO, UN and OECD instruments; the AI maps the rest, marked for legal review
           { const LRm = await import(path.join(SITE, 'netlify/lib/lawreg.mjs'));
             const R0 = LRm.register({ org: { country: 'Singapore', entities: 'Three sites in Singapore; one in Johor, Malaysia; Warsaw, Poland; Hanoi, Vietnam' } }), row = (id) => R0.rows.find((r) => r.id === id) || { national: [] }, nat = (id, iso) => (row(id).national.find((n) => n.iso === iso) || {});

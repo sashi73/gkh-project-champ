@@ -618,12 +618,15 @@ function emissions(e) {
   // energy: what was entered, or fuels and electricity converted to MWh (GJ = L × energy content)
   const ec = { diesel: 0.0386, petrol: 0.0342, jet: 0.0367, lpg: 0.0257 }, gj = ['diesel', 'petrol', 'jet', 'lpg'].reduce((a, k) => a + (c[k] || 0) * ec[k], 0) + (c.gas || 0);
   const energy = has((e.resources || {}).energyMWh) ? e.resources.energyMWh : (gj || c.elec ? r2(gj / 3.6 + (c.elec || 0), 1) : null);
-  const s12 = S1 == null && s2loc == null ? null : (S1 || 0) + (s2loc || 0), s12m = S1 == null && s2mkt == null ? null : (S1 || 0) + (s2mkt || 0), base0 = c.baseT, baseM0 = c.baseTMkt, bench = INTENSITY[(e.org || {}).industry];
+  const s12 = S1 == null && s2loc == null ? null : (S1 || 0) + (s2loc || 0), s12m = S1 == null && s2mkt == null ? null : (S1 || 0) + (s2mkt || 0);
+  // 🧮 when the base year is this reporting year and no base-year figures are typed, this year's Scope 1 and 2 are the base year (on each basis)
+  const baseAuto = !has(c.baseT) && !has(c.baseTMkt) && s12 != null && baseIsThisYear(e);
+  let base0 = baseAuto ? r2(s12, 3) : c.baseT, baseM0 = baseAuto ? r2(s12m, 3) : c.baseTMkt; const bench = INTENSITY[(e.org || {}).industry];
   const totalM = S1 == null && s2mkt == null && S3 == null ? null : (S1 || 0) + (s2mkt || 0) + (S3 || 0), basis = c.baseBasis === 'Market-based' ? 'Market-based' : 'Location-based';
   // a single base-year figure entered before the two bases were separated belongs to the target's basis
   const base = c.baseBasis === 'Market-based' && !(baseM0 > 0) ? null : base0, baseM = c.baseBasis === 'Market-based' && !(baseM0 > 0) ? base0 : baseM0;
   const chg = (v, b = base) => (b > 0 && v != null ? r2((v / b - 1) * 100, 1) : null);   // each basis against the base year on the same basis
-  return { s1: Object.fromEntries(Object.entries(s1).map(([k, v]) => [k, r2(v, 3)])), s1t: r2(S1, 3), s2loc: r2(s2loc, 3), s2mkt: r2(s2mkt, 3), s3: Object.fromEntries(Object.entries(s3c).map(([k, v]) => [k, r2(v, 3)])), s3t: r2(S3, 3), total: r2(total, 3), totalMkt: r2(totalM, 3), s12: r2(s12, 3), s12mkt: r2(s12m, 3),
+  return { baseAuto, s1: Object.fromEntries(Object.entries(s1).map(([k, v]) => [k, r2(v, 3)])), s1t: r2(S1, 3), s2loc: r2(s2loc, 3), s2mkt: r2(s2mkt, 3), s3: Object.fromEntries(Object.entries(s3c).map(([k, v]) => [k, r2(v, 3)])), s3t: r2(S3, 3), total: r2(total, 3), totalMkt: r2(totalM, 3), s12: r2(s12, 3), s12mkt: r2(s12m, 3),
     // both intensities are on Scope 1 and 2, location-based (said wherever they are shown)
     intensity: rev && s12 != null ? r2(s12 / rev, 2) : null, perFte: fte && s12 != null ? r2(s12 / fte, 2) : null, intensityBasis: 'Scope 1 and 2 (location-based)', bench: bench || null, vsBench: rev && bench && s12 != null ? r2((s12 / rev / bench - 1) * 100, 1) : null, energy, elecFactor: elecF, set: c.fset || 'IPCC', setLabel: set.label,
     elecSites, greenOver, otherOver, baseBasis: basis, baseLoc: base > 0 ? base : null, baseMkt: baseM > 0 ? baseM : null, vsBaseLoc: chg(s12), vsBaseMkt: chg(s12m, baseM), vsBase: basis === 'Market-based' ? chg(s12m, baseM) : chg(s12), vsBaseTotal: null, cars: total == null ? null : r2(total / 4.6, 1) };
@@ -635,7 +638,7 @@ const pts = (v, full, half) => (yes(v) ? full : part(v) ? (half == null ? full /
 function envScore(e, em) {
   const c = e.carbon || {}, s3 = e.scope3 || {}, r = e.resources || {}, k = e.climate || {}; let p = 0; const why = [];
   const s3n = ['purch', 'freight', 'landfill', 'air', 'car', 'hotel', 'commute', 'water'].filter((x) => has(s3[x])).length;
-  p += em.s1t != null ? 12 : 0; p += em.s2loc != null ? 8 : 0; p += Math.min(10, s3n * 2); p += c.fset ? 3 : 0; p += has(c.baseYear) && has(c.baseT) ? 4 : 0;   // measured (37)
+  p += em.s1t != null ? 12 : 0; p += em.s2loc != null ? 8 : 0; p += Math.min(10, s3n * 2); p += c.fset ? 3 : 0; p += has(c.baseYear) && (has(c.baseT) || em.baseAuto) ? 4 : 0;   // measured (37)
   p += has(r.waterWd) ? 4 : 0; p += has(r.wasteT) ? 4 : 0; p += pts(r.iso14001, 5, 2); p += has(r.envFines) && !r.envFines ? 3 : 0;   // managed (16)
   if (em.vsBench != null) p += em.vsBench <= -50 ? 15 : em.vsBench <= -30 ? 12 : em.vsBench <= 0 ? 9 : em.vsBench <= 30 ? 5 : 2;   // performing (15 + 7)
   p += Math.min(7, (r.renewPct || 0) / 100 * 7);
@@ -714,6 +717,21 @@ export function compute(e) {
 
 /* ---------------- 📂 storage ---------------- */
 const summary = (e, c) => ({ id: e.id, rev: e.rev || 0, name: (e.org || {}).name || 'Untitled', year: (e.org || {}).year || '', industry: (e.org || {}).industry || '', updated: e.updated || 0, esg: c ? c.esg : null, total: c ? c.em.total : null, std: e.std || [] });
+// 🧮 the base year: "2026", "FY2026" or "2025-26" read as a year; it is this report's year when it matches the reporting year or the period end
+export function baseIsThisYear(e) { const o = e.org || {}, b = yearOf((e.carbon || {}).baseYear); if (!b) return false; return b === yearOf(o.year) || (!yearOf(o.year) && /^\d{4}-/.test(String(o.to || '')) && b === Number(String(o.to).slice(0, 4))); }
+// the base-year Scope 1 and 2 (location- and market-based): this report's when the base year is this year, else the same organisation's report for that year in Champ
+export async function baseFrom(id) {
+  const e = await get(id); if (!e) return { error: 'This reporting entity was not found', code: 404 };
+  const by = (e.carbon || {}).baseYear, b = yearOf(by), name = String((e.org || {}).name || '').trim();
+  if (!b) return { error: 'Enter the base year first (for example 2024 or FY2024).', code: 400 };
+  const pick = (x, from, rid) => { const em = compute(x).em || {}; const loc = em.s1t == null && em.s2loc == null ? null : r2((em.s1t || 0) + (em.s2loc || 0), 3), mkt = em.s1t == null && em.s2mkt == null ? null : r2((em.s1t || 0) + (em.s2mkt || 0), 3);
+    return loc == null ? null : { loc, mkt, from, id: rid }; };
+  if (baseIsThisYear(e)) { const r = pick(e, 'this report (the base year is the reporting year)', e.id); return r || { error: 'Enter this year\'s fuels and electricity first: the base year is this reporting year, so its emissions are this year\'s Scope 1 and 2.', code: 400 }; }
+  const nm = (v) => String(v || '').toLowerCase().replace(/\b(sdn bhd|bhd|berhad|pty ltd|ltd|limited|inc|plc|llc)\b/g, '').replace(/[^a-z0-9]/g, '');
+  const mine = (await list()).filter((x) => x.id !== e.id && nm(x.name) && nm(x.name) === nm(name) && yearOf(x.year) === b);
+  for (const x of mine) { const o = await get(x.id); const r = o && pick(o, (o.org || {}).name + ' ' + ((o.org || {}).year || b) + ' report in Champ', o.id); if (r) return r; }
+  return { error: 'Champ has no ' + (name || 'report') + ' report for ' + by + ' with its emissions. Type the base-year figures from that year\'s greenhouse gas inventory, or set up that year\'s report in Champ (＋ New report, same organisation name) and press 🧮 again.', code: 404 };
+}
 export async function list() { const i = (await kv.get('esg-index')) || { ents: {} }; return Object.values(i.ents || {}).sort((a, b) => (b.updated || 0) - (a.updated || 0)); }
 export async function get(id) { id = String(id || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24); if (!id) return null; const e = await kv.get('esg:' + id);
   if (e && ((isMY(e) && !e.nsrfAuto) || codeDue(e))) { let out = e; await kv.update('esg:' + id, (cur) => { if (!cur) return cur; if (nsrfOnce(cur)) logIt(cur, 'Champ', 'Standards: NSRF added, as the main country of operation is Malaysia'); const gc = codeOnce(cur); if (gc) logIt(cur, 'Champ', 'Standards: ' + gc.short + ' added, the governance code of the main country of operation'); out = cur; return cur; }); return out; }
