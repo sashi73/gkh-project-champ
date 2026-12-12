@@ -487,4 +487,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 476 | 1.0.476| 2026-12-13 01:57| fix/report-tokens| `1f41888` | ESG report: no fixed token ceiling, every part gets full writing room; achievement photos in their chapters (#306) |
 | 477 | 1.0.477| 2026-12-13 02:21| fix/highlight-cols| `c57d558` | Report: card grid fits its cards; back cover untinted with the logo on a white panel; CEO/CSO signature after the message (#307) |
 | 478 | 1.0.478| 2026-12-13 02:39| feat/leader-photo| `bb9ef92` | Report: upload the CEO's (or CSO's) photo to open their message instead of a stock photo (#308) |
-| 479 | 1.0.479 | 2026-12-13 10:32 | feat/radar-styles | _this commit_ | _see git log_ |
+| 479 | 1.0.479| 2026-12-13 10:32| feat/radar-styles| `ea4ec36` | ESG Radar: a different palette and layout every day (5 x 3), email in the same colours (#309) |
+| 480 | 1.0.480 | 2026-12-13 10:40 | feat/radar-six | _this commit_ | _see git log_ |

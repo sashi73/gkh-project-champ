@@ -41,4 +41,4 @@ The build refuses en or em dashes and missing keys, and warns if the card text r
 
 
 ## Look
-The card changes every day: build.mjs picks one of five palettes (forest, ocean, ember, slate, dusk) and one of three layouts (stack, banner, rail) from the edition number, so no two days in a row look alike. Leave "palette" and "layout" out of the content file unless a story calls for a particular look. If the build warns that the card overflows, shorten the text and build again.
+The card changes every day: build.mjs rotates six templates by edition number (editorial, banner, rail, poster, orbit, timeline), each with its own layout, colours and type. Leave "template" out of the content file unless a story calls for a particular look. If the build warns that the card overflows, shorten the text and build again.
