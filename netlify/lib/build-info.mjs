@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 472,
+  "build": 473,
   "commit": "",
   "branch": "fix/site-currency",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-12 22:04",
+  "builtAt": "2026-12-12 22:29",
   "site": ""
 };

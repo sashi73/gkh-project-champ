@@ -130,7 +130,7 @@ export const SECTIONS = [
   { id: 'carbon', g: 'env', title: 'Scope 1 and 2 emissions', fields: [
     ['fromVault', 'Scope 1 and 2 inputs from', 's', ['Data by month', 'Typed on this card'], 'Data by month: the fuels and electricity follow the vault\'s months (bills, imports, sites) whenever it has months for this period'], ['fset', 'Emission factor set', 's', null, 'Fills the factors below; check them against the current official set'],
     ['diesel', 'Diesel', 'n', 'L'], ['petrol', 'Petrol', 'n', 'L'], ['jet', 'Jet fuel', 'n', 'L'], ['lpg', 'LPG', 'n', 'L'], ['gas', 'Natural gas', 'n', 'GJ'], ['refrig', 'Refrigerant top-up', 'n', 'kg'], ['refGwp', 'Refrigerant GWP', 'n', 'kgCO2e/kg', 'R-410A is 1,924 (AR5) or 2,256 (AR6)'],
-    ['elec', 'Electricity bought', 'n', 'MWh'], ['green', 'Of which renewable (contracts, certificates)', 'n', 'MWh', 'For market-based Scope 2'], ['elecOther', 'Electricity bought in other countries (one site or country per line: country · MWh · of which renewable MWh)', 'l', '', 'Included in Electricity bought; each line uses its own country\'s grid factor'],
+    ['elec', 'Electricity bought', 'n', 'MWh'], ['green', 'Of which renewable (contracts, certificates)', 'n', 'MWh', 'For market-based Scope 2'], ['solarExport', 'Solar exported to the grid', 'n', 'MWh', 'Your own solar sent to the grid, for the record: it is not renewable bought and does not reduce Scope 2'], ['elecOther', 'Electricity bought in other countries (one site or country per line: country · MWh · of which renewable MWh)', 'l', '', 'Included in Electricity bought; each line uses its own country\'s grid factor'],
     ['fDiesel', 'Factor: diesel', 'n', 'kgCO2e/L'], ['fPetrol', 'Factor: petrol', 'n', 'kgCO2e/L'], ['fJet', 'Factor: jet fuel', 'n', 'kgCO2e/L'], ['fLpg', 'Factor: LPG', 'n', 'kgCO2e/L'], ['fGas', 'Factor: natural gas', 'n', 'kgCO2e/GJ'], ['fElec', 'Factor: grid electricity', 'n', 'kgCO2e/kWh'],
     ['baseYear', 'Base year', 't'], ['baseT', 'Base-year emissions, Scope 1 and 2 (location-based)', 'n', 'tCO2e'], ['baseTMkt', 'Base-year emissions, Scope 1 and 2 (market-based)', 'n', 'tCO2e', 'The base year on the market-based method, counting the renewable electricity bought in that year. Without it, no market-based change can be given'], ['baseBasis', 'Base year and target basis', 's', ['Location-based', 'Market-based']]] },
   { id: 'scope3', g: 'env', title: 'Scope 3 value chain', fields: [
@@ -1373,7 +1373,7 @@ export async function matFill(id, keys, by) {
   // a few topics per call, so the reply is never cut off part-way (40 topics in one reply ran past the token limit and came back empty)
   const CH = []; for (let k = 0; k < topics.length; k += 6) CH.push(topics.slice(k, k + 6));
   const out = {}; let used = 0, lastErr = '';
-  const run = async (T, again = true) => { const r = await ask(T).catch((err) => ({ error: err.message })); if (r.error) { if (again && !/limit|quota|not set up|401|403/i.test(r.error)) { await new Promise((ok) => setTimeout(ok, 2500)); return run(T, false); } lastErr = r.error; return; } used += r.used || 0; Object.assign(out, matParse(r.data, T.map((t) => t.id), T)); };   // a failed call (timeout, garbled reply) is tried once more
+  const run = async (T, again = true) => { const r = await ask(T).catch((err) => ({ error: err.message })); if (r.error) { if (again && !/limit|quota|not set up|401|403/i.test(r.error)) { await new Promise((ok) => setTimeout(ok, 2500)); return run(T, false); } lastErr = r.error; return; } used += r.used || 0; const got = matParse(r.data, T.map((t) => t.id), T); if (!Object.keys(got).length) console.log('matFill: nothing read from ' + JSON.stringify(r.data).slice(0, 600)); Object.assign(out, got); };   // a failed call (timeout, garbled reply) is tried once more
   for (let k = 0; k < CH.length; k += 3) await Promise.all(CH.slice(k, k + 3).map(run));
   const miss = topics.filter((t) => !out[t.id]); if (miss.length && !(lastErr && !Object.keys(out).length)) for (let k = 0; k < miss.length; k += 4) await run(miss.slice(k, k + 4));   // one more go for the ones that came back empty
   if (used) await usage(Math.max(1, CH.length), used);
@@ -1390,7 +1390,12 @@ const KIND_OF = (v) => { const t = nk(v); if (!t) return ''; const neg = /neg/.t
 const HOR_OF = (v) => { const t = String(v || '').toLowerCase(); if (!t) return ''; if (/short|under 1|<\s*1|0\s*-\s*1|immediate|12 months/.test(t)) return HORIZONS[0]; if (/long|over 5|>\s*5|5\s*\+|10|beyond/.test(t)) return HORIZONS[2]; if (/medium|mid|1\s*(-|to)\s*5|2\s*(-|to)\s*5|3/.test(t)) return HORIZONS[1]; return ''; };
 const pickF = (x, names) => { for (const n of names) { const v = x[n]; if (v != null && v !== '') return Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? Object.values(v).join(', ') : String(v); } return ''; };
 const TOPIC_KEYS = /^(kind|kinds|type|iro|impact_type|horizon|time_horizon|timeHorizon|timeframe|who|raised_by|raisedBy|stakeholders?|stakeholder_groups|why|note|why_it_matters|whyItMatters|reason|rationale|response|action|our_response|ourResponse|actions|management_response)$/;
-const isTopicObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).some((k) => TOPIC_KEYS.test(k));
+// field names in the AI's own words ("Time horizon", "raised_by_stakeholders", "Why it matters", "managementResponse") mapped to the ones read above
+const loosen = (x) => { const o = { ...x }; Object.keys(x).forEach((k) => { const t = nk(k), v = x[k]; if (v == null || v === '') return;
+  const to = /^(id|key|topicid|code)$/.test(t) ? 'id' : /^(topic|name|title|topicname)$/.test(t) ? 'topic' : /horizon|timeframe|timescale/.test(t) ? 'horizon' : /kind|type|iro|nature|category/.test(t) && !/stakeholder/.test(t) ? 'kind'
+    : /who|stakeholder|raised|audience/.test(t) ? 'who' : /response|action|step|manage|mitigat|whatwedo|approach/.test(t) ? 'action' : /why|reason|rational|matter|signific|note|explan/.test(t) ? 'note' : '';
+  if (to && (o[to] == null || o[to] === '')) o[to] = v; }); return o; };
+const isTopicObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).some((k) => TOPIC_KEYS.test(k) || /horizon|stakeholder|whyitmatters|response/.test(nk(k)));
 export function matParse(data, keys, topics) {
   if (typeof data === 'string') { try { data = JSON.parse(data); } catch (x) { data = null; } }
   // one topic asked: the AI often answers with that topic itself ({"id":..,"kind":..}), or wrapped once ({"topic": {...}}, {"result": {...}})
@@ -1398,11 +1403,14 @@ export function matParse(data, keys, topics) {
   if (L && isTopicObj(L)) L = [L];
   if (L && !Array.isArray(L) && typeof L === 'object') L = Object.entries(L).map(([k, v]) => ({ id: k, ...(v && typeof v === 'object' ? v : {}) }));
   if ((!L || !L.length) && data && typeof data === 'object') L = Object.entries(data).filter(([, v]) => isTopicObj(v)).map(([k, v]) => ({ id: k, ...v }));
+  // nested deeper or under another name ({"answer":{"material_topic_details":[...]}}): the first list of objects, searched three levels down
+  if ((!L || !L.length) && data && typeof data === 'object') { const dig = (o, d) => { if (!o || typeof o !== 'object' || d > 3) return null; if (Array.isArray(o)) return o.some((y) => y && typeof y === 'object') ? o : null; for (const v of Object.values(o)) { const f = dig(v, d + 1); if (f) return f; } return null; }; L = dig(data, 0); }
   const byLow = {}; (keys || []).forEach((k) => { byLow[nk(k)] = k; }); (topics || []).forEach((t) => { byLow[nk(t.topic)] = t.id; });
   const out = {};
   (Array.isArray(L) ? L : []).slice(0, 60).forEach((x, i) => { if (!x || typeof x !== 'object') return;
     let id = byLow[nk(x.id || x.key || x.topic_id || '')] || byLow[nk(x.topic || x.name || x.title || '')]; if (!id && ((keys || []).length === (L || []).length || (keys || []).length === 1)) id = keys[i] || keys[0];
     if (!id || out[id]) return;
+    x = loosen(x);
     let kinds = x.kind != null ? x.kind : x.kinds != null ? x.kinds : x.type != null ? x.type : x.iro != null ? x.iro : x.impact_type;
     kinds = (Array.isArray(kinds) ? kinds : String(kinds || '').split(/;|\||\band\b|\/(?![^(]*\))/)).map(KIND_OF).filter(Boolean);
     const o = { kind: [...new Set(kinds)].slice(0, 6), horizon: HOR_OF(pickF(x, ['horizon', 'time_horizon', 'timeHorizon', 'timeframe', 'time'])),

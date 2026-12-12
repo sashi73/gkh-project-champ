@@ -261,7 +261,7 @@
         set.forEach(function (x) { var k = vk + '|' + x.metric + '|' + x.period + '|' + (x.site || ''); if (!pend[k]) pend[k] = x; });   // keep a failed edit only if nothing newer was typed in that cell
         throw e; }); })); }); chain = job.catch(function () {});
     return job
-      .then(function () { say('✓ Saved'); return load(); }).then(function () { var y = scrollY; if (V.tab === 'data') { var a0 = document.activeElement, f = a0 && a0.getAttribute && [a0.getAttribute('data-m'), a0.getAttribute('data-p'), a0.getAttribute('data-site') || '']; var T0 = $('.pkpis'); if (T0) T0.innerHTML = tiles(); var grid = $('#svBody'); grid.innerHTML = dataTab(); wire(grid); scrollTo(0, y); if (f && f[0]) { var el = document.querySelector('[data-m="' + f[0] + '"][data-p="' + f[1] + '"]' + (f[2] ? '[data-site="' + f[2] + '"]' : ':not([data-site])')); if (el) el.focus(); } } })
+      .then(function () { say('✓ Saved'); return load(); }).then(function () { var y = scrollY; if (V.tab === 'data') { var a0 = document.activeElement, f = a0 && a0.getAttribute && [a0.getAttribute('data-m'), a0.getAttribute('data-p'), a0.getAttribute('data-site') || ''], raw = f && f[0] ? a0.value : null, sel = f && f[0] ? [a0.selectionStart, a0.selectionEnd] : null; var T0 = $('.pkpis'); if (T0) T0.innerHTML = tiles(); var grid = $('#svBody'); grid.innerHTML = dataTab(); wire(grid); scrollTo(0, y); if (f && f[0]) { var el = document.querySelector('[data-m="' + f[0] + '"][data-p="' + f[1] + '"]' + (f[2] ? '[data-site="' + f[2] + '"]' : ':not([data-site])')); if (el) { if (raw != null && el.value !== raw) { el.value = raw; if (!pend[V.key + '|' + f[0] + '|' + f[1] + '|' + f[2]]) queue(f[0], f[1], String(raw).replace(/[,\s$€£]/g, ''), f[2]); } el.focus(); try { el.setSelectionRange(sel[0], sel[1]); } catch (x) {} } } } })   // the cell being typed in keeps what is in it and where the cursor is: a save landing mid-typing never cuts "0.25" down
       .catch(function (e) { say('⚠ Not saved'); fail(e); });
   }
   window.addEventListener('hashchange', function () { if (Object.keys(pend).length) flush(); });
@@ -441,14 +441,15 @@
 
   /* ---------- events ---------- */
   function wire(b) {
-    var put = function (el, raw) { var v = String(raw == null ? '' : raw).replace(/[,\s$€£]/g, '').trim(); if (v !== '' && !isFinite(Number(v))) { el.classList.add('bad'); return false; } el.classList.remove('bad'); el.value = v; queue(el.getAttribute('data-m'), el.getAttribute('data-p'), v, el.getAttribute('data-site') || ''); return true; };
+    var put = function (el, raw, force) { var v = String(raw == null ? '' : raw).replace(/[,\s$€£]/g, '').trim(); if (/^-?\d*\.$|^-$/.test(v)) return true;   // still typing ("0.", "-"): wait for the rest
+      if (v !== '' && !isFinite(Number(v))) { el.classList.add('bad'); return false; } el.classList.remove('bad'); if (el.value !== v && (force || document.activeElement !== el)) el.value = v; queue(el.getAttribute('data-m'), el.getAttribute('data-p'), v, el.getAttribute('data-site') || ''); return true; };
     var gridRows = function () { return Array.prototype.map.call(b.querySelectorAll('.sv-grid tbody tr'), function (tr) { return Array.prototype.slice.call(tr.querySelectorAll('.sv-c:not([readonly])')); }).filter(function (r) { return r.length; }); };
     var posOf = function (el) { var G2 = gridRows(); for (var i = 0; i < G2.length; i++) { var j = G2[i].indexOf(el); if (j >= 0) return [i, j, G2]; } return null; };
     b.querySelectorAll('.sv-c:not([readonly])').forEach(function (el) {
       el.addEventListener('input', function () { put(el, el.value); });
       // 📋 a block pasted from Excel fills across the months and down the rows, as in a spreadsheet
       el.addEventListener('paste', function (ev) { var t = (ev.clipboardData || window.clipboardData).getData('text'); if (!/[\t\n]/.test(String(t).trim())) return; ev.preventDefault();
-        var at = posOf(el); if (!at) return; var n = 0, bad = 0; String(t).replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach(function (line, di) { var row = at[2][at[0] + di]; if (!row) return; line.split('\t').forEach(function (c, dj) { var cell = row[at[1] + dj]; if (!cell) return; if (put(cell, c)) n++; else bad++; }); });
+        var at = posOf(el); if (!at) return; var n = 0, bad = 0; String(t).replace(/\r/g, '').replace(/\n$/, '').split('\n').forEach(function (line, di) { var row = at[2][at[0] + di]; if (!row) return; line.split('\t').forEach(function (c, dj) { var cell = row[at[1] + dj]; if (!cell) return; if (put(cell, c, true)) n++; else bad++; }); });
         toast('📋 ' + n + ' value' + (n === 1 ? '' : 's') + ' pasted' + (bad ? ', ' + bad + ' not numbers left out' : '')); });
       // ⌨ Enter and the arrow keys move between cells
       el.addEventListener('keydown', function (ev) { var k = ev.key, d = k === 'Enter' || k === 'ArrowDown' ? [1, 0] : k === 'ArrowUp' ? [-1, 0] : k === 'ArrowRight' && el.selectionStart === el.value.length ? [0, 1] : k === 'ArrowLeft' && el.selectionStart === 0 ? [0, -1] : null; if (!d) return;

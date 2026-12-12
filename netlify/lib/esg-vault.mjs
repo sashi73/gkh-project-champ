@@ -514,6 +514,7 @@ export async function forReport(e) {
   R.forEach((r) => { sums[r.metric] = (sums[r.metric] || 0) + Number(r.value || 0); (months[r.metric] = months[r.metric] || new Set()).add(r.period);
     if (r.metric === 'carbon.elec' || r.metric === 'carbon.green') { const c = (r.site && siteC.get(r.site)) || main || 'Main country', o = byC[c] = byC[c] || { elec: 0, green: 0 }; o[r.metric === 'carbon.elec' ? 'elec' : 'green'] += Number(r.value || 0); } });
   const r4 = (x) => Math.round(x * 10000) / 10000, values = {}; Object.keys(sums).forEach((k) => { values[k] = r4(sums[k]); });
+  const SX = v.records.filter((r) => PS.has(r.period) && r.metric === 'resources.solarExport'); if (SX.length) { values['carbon.solarExport'] = r4(SX.reduce((t, r) => t + Number(r.value || 0), 0)); months['carbon.solarExport'] = new Set(SX.map((r) => r.period)); }   // shown on the card for the record
   if (values['carbon.elec'] != null && values['carbon.green'] == null) values['carbon.green'] = 0;   // the bills show no renewable bought
   const other = Object.entries(byC).filter(([c]) => c.toLowerCase() !== main.toLowerCase() && c !== 'Main country').map(([c, o]) => c + ' · ' + r4(o.elec) + ' · ' + r4(o.green));
   return { key: v.key, name: v.name, months: P.length, have: Object.fromEntries(Object.entries(months).map(([k, s]) => [k, s.size])), values, byCountry: Object.fromEntries(Object.entries(byC).map(([c, o]) => [c, { elec: r4(o.elec), green: r4(o.green) }])), elecOther: values['carbon.elec'] != null ? other.join('\n') : null };

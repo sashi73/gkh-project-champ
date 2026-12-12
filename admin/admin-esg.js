@@ -411,7 +411,7 @@
   ONLY['carbon.fromVault'] = function () { return !!V.vaultFill; };   // shown once the vault has months for this report's period
   // ⇩ the Scope 1 and 2 card while its inputs come from Data by month: what came, how many months, and each country's electricity
   function vaultBanner() { var f = V.vaultFill; if (!f) return '';
-    var lab = { elec: 'Electricity', green: 'Renewable bought', diesel: 'Diesel', petrol: 'Petrol', jet: 'Jet fuel', lpg: 'LPG', gas: 'Natural gas', refrig: 'Refrigerant' }, full = Object.keys(f.have).every(function (k) { return f.have[k] >= f.months; });
+    var lab = { elec: 'Electricity', green: 'Renewable bought', solarExport: 'Solar exported', diesel: 'Diesel', petrol: 'Petrol', jet: 'Jet fuel', lpg: 'LPG', gas: 'Natural gas', refrig: 'Refrigerant' }, full = Object.keys(f.have).every(function (k) { return k === 'carbon.solarExport' || f.have[k] >= f.months; });
     if (!f.on) return '<div class="esg-vf off">⇩ Data by month has figures for this period (' + esc(f.name) + '). The inputs below are typed on this card: choose <b>Data by month</b> in “Scope 1 and 2 inputs from” to use them.</div>';
     return '<div class="esg-vf' + (full ? '' : ' part') + '">⇩ <b>From Data by month</b> (<a href="#svault/' + esc(f.key) + '/data">' + esc(f.name) + '</a>): ' + Object.keys(f.have).map(function (k) { return esc(lab[k.split('.')[1]] || k) + ' ' + f.have[k] + '/' + f.months + ' months'; }).join(' · ') +
       (Object.keys(f.byCountry || {}).length ? '<br>Electricity by country: ' + Object.keys(f.byCountry).map(function (c) { var o = f.byCountry[c]; return esc(c) + ' ' + nf(o.elec, 2) + ' MWh' + (o.green ? ' (' + nf(o.green, 2) + ' renewable)' : ''); }).join(' · ') : '') +

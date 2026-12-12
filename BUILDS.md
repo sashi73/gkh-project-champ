@@ -480,4 +480,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 469 | 1.0.469| 2026-12-12 18:30| feat/solar-sim| `41f293c` | Solar used on site simulated from daily grid use; tidy duplicated bills and misread solar export; hide empty Not allocated (#300) |
 | 470 | 1.0.470| 2026-12-12 19:01| feat/cost-sim| `21acf47` | Electricity cost estimated per site from its tariff or the published one, less solar feed-in (#301) |
 | 471 | 1.0.471| 2026-12-12 20:02| fix/evidence-folder| `fbf53b9` | File evidence opens on the folder you are viewing; bill reading on by default only in bill folders (#302) |
-| 472 | 1.0.472 | 2026-12-12 22:04 | fix/site-currency | _this commit_ | _see git log_ |
+| 472 | 1.0.472| 2026-12-12 22:04| fix/site-currency| `2b5160e` | Sites show the currency of their tariff (MYR for TNB) |
+| 473 | 1.0.473 | 2026-12-12 22:29 | fix/site-currency | _this commit_ | _see git log_ |
