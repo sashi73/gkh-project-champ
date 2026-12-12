@@ -29,7 +29,7 @@ export const METRICS = [
 // ❓ what each measure is, its unit, how the year adds up and what it feeds (shown beside the measure, and given to Champ when it explains a tab)
 export const METRIC_HELP = {
   'carbon.elec': 'All grid electricity bought in the month, in MWh (1 MWh = 1,000 kWh), from the bills or the meter readings. It gives Scope 2 emissions (location-based and market-based) and energy use.',
-  'carbon.green': 'The part of the electricity bought that is covered by renewable contracts or certificates (green tariff, PPA, RECs) in MWh. It lowers market-based Scope 2 only.',
+  'carbon.green': 'Renewable electricity in MWh: the part of the electricity bought covered by renewable contracts or certificates (green tariff, PPA, RECs), which lowers market-based Scope 2, plus solar from your own panels used on site. When a bill shows only the solar exported, Champ simulates the solar used on site from the daily grid use (greyed, marked Simulated): it adds to the energy used and does not change Scope 2. Type a figure to replace it.',
   'resources.energyMWh': 'All energy used, from fuels and electricity, in MWh. Leave it blank and it is worked out from the fuels and electricity (shown greyed). It gives energy intensity.',
   'cost.elec': 'What the electricity cost in the month, in the site\'s own currency: from the bill (usage, supply charge, less any solar credit), or worked out from the site\'s tariff (greyed) when there is no bill. Optional.',
   'resources.solarExport': 'Electricity from your own solar panels sent to the grid (the "solar export" or feed-in line on the bill). Kept for the record: it is not renewable electricity you bought and does not reduce Scope 2.',
@@ -113,7 +113,8 @@ function siteOk(v, metric, site) {
 const money = (v) => { const n = num(v); return n != null && n >= 0 && n < 1e5 ? Math.round(n * 1e5) / 1e5 : null; };
 const area = (v) => { const n = num(v); return n != null && n >= 0 && n < 1e8 ? n : null; };
 function cleanSite(x, old) { return { id: old ? old.id : 'S' + uid(), name: str(x.name, 80) || 'Site', country: str(x.country, 60), state: str(x.state, 60), kind: SITE_KINDS.includes(x.kind) ? x.kind : 'Office', area: area(x.area), meter: str(x.meter, 60), entity: str(x.entity, 120), note: str(x.note, 200), retired: !!x.retired, at: Date.now(),
-  rate: money(x.rate), supply: money(x.supply), currency: str(x.currency, 3).toUpperCase(), tariffNote: str(x.tariffNote, 200) }; }
+  rate: money(x.rate), supply: money(x.supply), currency: str(x.currency, 3).toUpperCase(), tariffNote: str(x.tariffNote, 200),
+  solarKw: num(x.solarKw) > 0 && num(x.solarKw) < 100000 ? Math.round(num(x.solarKw) * 100) / 100 : null, dayShare: num(x.dayShare) >= 5 && num(x.dayShare) <= 95 ? Math.round(num(x.dayShare)) : null }; }
 function cleanVeh(x, old) { const c = String(x.card4 || '').replace(/\D/g, '').slice(-4);   // a fuel card is kept by its last four digits only
   const yr = num(x.year); return { id: old ? old.id : 'V' + uid(), name: str(x.name, 80) || 'Vehicle', rego: str(x.rego, 20).toUpperCase(), kind: VEH_KINDS.includes(x.kind) ? x.kind : 'Car', fuel: VEH_FUELS.some((f) => f[0] === x.fuel) ? x.fuel : 'Diesel', own: ['Owned', 'Leased', 'Hired'].includes(x.own) ? x.own : 'Owned',
     card4: c.length === 4 ? c : '', cardCo: str(x.cardCo, 40), site: str(x.site, 24), year: yr > 1950 && yr < 2100 ? yr : null, note: str(x.note, 200), retired: !!x.retired, at: Date.now() }; }
@@ -128,7 +129,7 @@ export async function saveSetup(key, body, by) {
     if (Array.isArray(body.vehicles)) { const old = new Map((x.vehicles || []).map((s) => [s.id, s])), kept = body.vehicles.slice(0, 500).map((s) => cleanVeh(s || {}, old.get(s && s.id)));
       (x.vehicles || []).forEach((s) => { if (!kept.some((k) => k.id === s.id) && used.has(s.id)) kept.push({ ...s, retired: true }); }); x.vehicles = kept; }
     (x.vehicles || []).forEach((k) => { if (k.site && !(x.sites || []).some((s) => s.id === k.site)) k.site = ''; });
-    x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
+    simulateSolar(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
   }, () => null);
   if (err) return err;
   await touchIndex(v);
@@ -153,7 +154,7 @@ export async function saveData(key, body, by) {
     });
     if (body.target) x.target = cleanTarget(body.target);
     if (body.fyStart != null) x.fyStart = Math.max(1, Math.min(12, Number(body.fyStart) || 1));
-    x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
+    simulateSolar(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
   }, () => null);
   if (err) return err;
   await touchIndex(v);
@@ -229,8 +230,53 @@ function measures(e, c) {
     energy: per(em.energy), water: per(rs.waterWd), divert: rs.divertPct != null ? rs.divertPct : rs.wasteT > 0 && e.scope3 && e.scope3.recycled != null ? (e.scope3.recycled / rs.wasteT) * 100 : null,
     ltifr: w.ltifr != null ? w.ltifr : w.hours > 0 && w.injuries != null ? (w.injuries * 1e6) / w.hours : null, womenMgmt: c.soc.womenMgmtPct, training: w.trainHrs, gov: c.gov.score, esg: c.esg, env: c.env.score, soc: c.soc.score };
 }
+
+// ☀ own solar used on site, simulated. A bill shows only what the panels sent to the grid; what the site used itself never reaches a meter.
+// For each site and month with solar exported, electricity bought and no renewable figure of its own: the daylight part of the site's use
+// is met by the panels, so with a daylight share f of all use, solar used = bought × f / (1 − f). Capped at the export (at most half of what the
+// panels make is used on site without a battery) and, when the system size is known, at what it can make that month less the export.
+// Kept as renewable electricity with the source "Simulated": it adds to the energy used, never to the electricity bought, and never lowers Scope 2.
+const TROPIC = new Set(['malaysia', 'singapore', 'indonesia', 'thailand', 'philippines', 'vietnam', 'brunei', 'sri lanka', 'india', 'cambodia', 'myanmar', 'laos', 'papua new guinea', 'kenya', 'uganda', 'rwanda', 'nigeria', 'ghana']);
+const SOUTH = new Set(['australia', 'new zealand', 'south africa', 'argentina', 'chile', 'uruguay']);
+const YIELD_S = [5.0, 4.6, 4.0, 3.3, 2.7, 2.4, 2.6, 3.3, 4.1, 4.7, 5.0, 5.2];   // kWh a day per kW of panels, after losses, temperate southern hemisphere
+export function solarYield(country, period) { const c = String(country || '').toLowerCase(), m = +String(period).slice(5, 7) - 1;
+  if (TROPIC.has(c)) return 3.8; return SOUTH.has(c) ? YIELD_S[m] : YIELD_S[(m + 6) % 12]; }
+export function dayShareOf(site) { if (site && site.dayShare) return site.dayShare / 100; return site && site.kind === 'Residential or accommodation' ? 0.4 : 0.6; }
+export function simulateSolar(x) {
+  x.records = (x.records || []).filter((r) => !(r.metric === 'carbon.green' && r.source === 'Simulated'));
+  const at = new Map(); x.records.forEach((r) => at.set(r.metric + '|' + r.period + '|' + (r.site || ''), r));
+  const sites = new Map((x.sites || []).map((q) => [q.id, q])), r4 = (v) => Math.round(v * 10000) / 10000; let n = 0;
+  x.records.filter((r) => r.metric === 'resources.solarExport' && Number(r.value) > 0).forEach((ex) => {
+    const k = '|' + ex.period + '|' + (ex.site || ''), g = at.get('carbon.elec' + k); if (at.has('carbon.green' + k) || !g || !(Number(g.value) > 0)) return;
+    const so = sites.get(ex.site) || null, f = dayShareOf(so), y = +ex.period.slice(0, 4), mo = +ex.period.slice(5, 7), days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+    let s = Math.min(Number(g.value) * f / (1 - f), Number(ex.value)), gen = null;
+    if (so && so.solarKw) { gen = so.solarKw * solarYield(so.country, ex.period) * days / 1000; if (gen > ex.value) s = Math.min(s, gen - ex.value); }
+    s = r4(s); if (!(s > 0)) return; n++;
+    x.records.push({ id: 'R' + uid(), period: ex.period, metric: 'carbon.green', value: s, source: 'Simulated', ...(ex.site ? { site: ex.site } : {}), by: 'Champ', at: Date.now(),
+      note: str('Simulated solar used on site: grid use ' + Math.round(Number(g.value) * 1e6 / days) / 1000 + ' kWh a day, ' + Math.round(f * 100) + '% of the day\'s use in daylight met by the panels' + (gen != null ? ', ' + so.solarKw + ' kW system makes about ' + r4(gen) + ' MWh this month' : '') + '. Not bought: Scope 2 is unchanged.', 300) }); });
+  return n;
+}
+// 🧹 bills filed before the checks existed: the same bill twice (a different account wording), and solar export read as renewable electricity
+export function tidyBills(x) {
+  x.records = x.records || []; x.billLog = x.billLog || []; let fixed = 0; const r4 = (v) => Math.round(v * 10000) / 10000;
+  const seen = new Map(); x.billLog.slice().forEach((e) => { const sig = String(e.sig || '').split('|'), id = [e.metric, e.site || '', sig[2] || '', sig[3] || '', JSON.stringify(Object.entries(e.parts || {}).map(([p, v]) => [p, r4(v)]))].join('#');
+    if (!seen.has(id)) { seen.set(id, e); return; }
+    Object.entries(e.parts || {}).forEach(([p, val]) => { const i = x.records.findIndex((r) => r.period === p && r.metric === e.metric && (r.site || '') === (e.site || '') && r.source === 'Bill'); if (i < 0) return;
+      const nv = r4(Number(x.records[i].value) - val); if (nv <= 1e-6) x.records.splice(i, 1); else x.records[i] = { ...x.records[i], value: nv, note: str((x.records[i].note || '') + ' · the same bill filed twice, counted once', 200) }; });
+    x.billLog = x.billLog.filter((q) => q !== e); fixed++; });
+  const key = (r, m) => m + '|' + r.period + '|' + (r.site || '');
+  const idx = new Map(x.records.map((r) => [key(r, r.metric), r]));
+  x.records.forEach((r) => { if (r.metric !== 'carbon.green' || r.source !== 'Bill') return; const el = idx.get(key(r, 'carbon.elec'));
+    if (idx.has(key(r, 'resources.solarExport')) || !(el && Number(r.value) > Number(el.value) + 1e-9)) return;
+    r.metric = 'resources.solarExport'; r.note = str((r.note || '') + ' · moved: it was the solar exported, read as renewable', 200); fixed++;
+    x.billLog.forEach((e) => { if (e.metric === 'carbon.green' && (e.site || '') === (r.site || '') && (e.parts || {})[r.period] != null) e.metric = 'resources.solarExport'; }); });
+  return fixed;
+}
+const TIDY = 3;
 export async function analyse(key) {
-  key = keyOf(key); const v = await get(key), reps = await reportsOf(key);
+  key = keyOf(key); let v = await get(key);
+  if (v && v.tidied !== TIDY) v = (await kv.update('svault:' + key, (x) => { if (!x) return x; tidyBills(x); simulateSolar(x); x.tidied = TIDY; x.rev = (x.rev || 0) + 1; return x; }, () => null)) || v;
+  const reps = await reportsOf(key);
   if (!v && !reps.length) return { error: 'Nothing for this organisation yet', code: 404 };
   const fyStart = (v && v.fyStart) || 1, recs = (v && v.records) || [], latest = reps.slice().sort((a, b) => (yearOfReport(b) || 0) - (yearOfReport(a) || 0))[0] || null;
   // months gathered, by financial year
@@ -244,7 +290,7 @@ export async function analyse(key) {
       // keep the latest report's factors and settings (factor fields start with f + a capital, plus the factor set, GWP and base year); clear every other number, then fill what the months supply
       const KEEP = /^(f[A-Z]|fset$|refGwp$|baseYear$|baseT$)/;
       ['carbon', 'scope3', 'resources', 'workforce', 'community'].forEach((sec) => Object.keys(e[sec]).forEach((k) => { if (!KEEP.test(k) && typeof e[sec][k] === 'number') delete e[sec][k]; }));
-      METRICS.forEach(([f, , , how]) => { const [s, k] = f.split('.'), L = R.filter((r) => r.metric === f); if (s === 'org') delete e[s][k]; if (!L.length) return; const t = L.reduce((a, r) => a + r.value, 0); (e[s] = e[s] || {})[k] = how === 'avg' ? t / L.length : t; });
+      METRICS.forEach(([f, , , how]) => { const [s, k] = f.split('.'), L = R.filter((r) => r.metric === f && r.source !== 'Simulated'); if (s === 'org') delete e[s][k]; if (!L.length) return; const t = L.reduce((a, r) => a + r.value, 0); (e[s] = e[s] || {})[k] = how === 'avg' ? t / L.length : t; });
       ['renewPct', 'divertPct'].forEach((k) => delete e.resources[k]); ['ltifr', 'trainHrs'].forEach((k) => delete e.workforce[k]); e.bills = []; e.avoid = []; e.credits = [];
     }
     const c = E.compute(E.clean(e)), m = measures(e, c);
@@ -358,7 +404,7 @@ export async function moveRecords(key, { metric, periods, to }, by) {
       if (j >= 0) { x.records[j] = { ...x.records[j], value: Math.round((Number(x.records[j].value) + Number(r.value)) * 10000) / 10000, note: str((x.records[j].note ? x.records[j].note + ' + ' : '') + 'moved from Not allocated', 200), by: str(by, 80), at: Date.now() }; r._gone = true; }
       else { r.site = site; r.note = str((r.note ? r.note + ' · ' : '') + 'moved from Not allocated', 200); r.by = str(by, 80); r.at = Date.now(); }
       moved++; });
-    x.records = x.records.filter((r) => !r._gone); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
+    x.records = x.records.filter((r) => !r._gone); simulateSolar(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
   }, () => null);
   if (err) return err;
   await touchIndex(v).catch(() => {});
@@ -395,8 +441,9 @@ export async function addBill(key, body, by) {
     const auto = body.siteId == null && !lines.some((l) => l.siteId) ? siteForBill(x, merged, body.currency) : null;
     const ch = body.charges && typeof body.charges === 'object' ? body.charges : null, el = merged.find((l) => l.metric === 'carbon.elec');
     if (ch && num(ch.total) != null && el && !merged.some((l) => l.metric === 'cost.elec')) merged.push({ ...el, metric: 'cost.elec', value: Math.round(num(ch.total) * 100) / 100, sig: ['cost.elec', el.account.toLowerCase(), el.from, el.to].join('|') });   // no site chosen: matched, as in the review
-    merged.forEach((l) => { const sig = l.sig; if (x.billSigs.includes(sig)) { skipped++; return; } x.billSigs.push(sig); added++;
-      const site = siteOk(x, l.metric, l.siteId || (auto && auto.id) || '') || '';
+    merged.forEach((l) => { const sig = l.sig, site = siteOk(x, l.metric, l.siteId || (auto && auto.id) || '') || '';
+      if (x.billSigs.includes(sig) || x.billLog.some((e) => { const q = String(e.sig || '').split('|'); return e.metric === l.metric && (e.site || '') === site && q[2] === l.from && q[3] === l.to && Math.abs(Object.values(e.parts || {}).reduce((t, v) => t + v, 0) - l.value) < 1e-6; })) { skipped++; return; }   // the same bill again, even with the account written differently
+      x.billSigs.push(sig); added++;
       if (site && l.account) { const so = (x.sites || []).find((q) => q.id === site); if (so && !so.meter) so.meter = str(l.account, 60); }
       if (site && l.metric === 'carbon.elec' && ch && (num(ch.rate) != null || num(ch.supply) != null)) { const so = (x.sites || []).find((q) => q.id === site);   // the site learns its tariff from the bill, for the months without one
         if (so) { if (num(ch.rate) != null) so.rate = money(ch.rate); if (num(ch.supply) != null) so.supply = money(ch.supply); if (ch.currency) so.currency = str(ch.currency, 3).toUpperCase(); so.tariffNote = str('From the bill ' + (file || '') + ' (' + l.from + ' to ' + l.to + ')', 200); } }   // the site learns its meter, so the next bill matches by it
@@ -406,7 +453,7 @@ export async function addBill(key, body, by) {
       Object.entries(part).forEach(([p, val]) => { months.add(p); const i = x.records.findIndex((r) => r.period === p && r.metric === l.metric && (r.site || '') === site), old = i >= 0 ? Number(x.records[i].value) || 0 : 0;
         const rec = { id: i >= 0 ? x.records[i].id : 'R' + uid(), period: p, metric: l.metric, value: Math.round((old + val) * 10000) / 10000, source: 'Bill', note: str(((i >= 0 && x.records[i].note) ? x.records[i].note + ' + ' : '') + (file || 'bill') + (l.site ? ' (' + l.site + ')' : ''), 200), file, by: str(by, 80), at: Date.now(), ...(site ? { site } : {}) };
         if (i >= 0) x.records[i] = rec; else x.records.push(rec); }); });
-    x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
+    simulateSolar(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
   }, () => null);
   if (err) return err;
   await touchIndex(v).catch(() => {});   // the figures are saved: a slow index update does not undo them
@@ -427,7 +474,7 @@ export function periodMonths(e, fyStart = 1) {
 export async function forReport(e) {
   const v = await get((e.org || {}).name); if (!v || !(v.records || []).length) return null;
   const P = periodMonths(e, v.fyStart), PS = new Set(P); if (!P.length) return null;
-  const R = v.records.filter((r) => PS.has(r.period) && S12.includes(r.metric)); if (!R.length) return null;
+  const R = v.records.filter((r) => PS.has(r.period) && S12.includes(r.metric) && r.source !== 'Simulated'); if (!R.length) return null;   // own solar used on site was never bought: Scope 2 is left alone
   const main = String((e.org || {}).country || '').trim(), siteC = new Map((v.sites || []).map((s) => [s.id, String(s.country || '').trim()]));
   const sums = {}, months = {}, byC = {};
   R.forEach((r) => { sums[r.metric] = (sums[r.metric] || 0) + Number(r.value || 0); (months[r.metric] = months[r.metric] || new Set()).add(r.period);

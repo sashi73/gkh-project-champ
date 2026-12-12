@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 468,
+  "build": 469,
   "commit": "",
-  "branch": "feat/site-cost",
+  "branch": "feat/solar-sim",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-12 18:09",
+  "builtAt": "2026-12-12 18:30",
   "site": ""
 };
