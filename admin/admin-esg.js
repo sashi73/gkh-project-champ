@@ -1069,7 +1069,7 @@
     if (!M0.length && !A.length) return out;
     out.push({ t: 'h', text: 'Highlights this year' });
     if (M0.length) out.push({ t: 'stats', items: M0.slice(0, lim ? 2 : small ? 3 : 4).map(function (x) { return { v: chg(x), l: (x.short || x.label) + (x.better === 'worse' ? ' (worse)' : '') + ' vs ' + (P.prev || 'last year') }; }) });
-    if (A.length) out.push({ t: 'cards', cols: small ? 2 : 3, items: A.slice(0, lim ? 2 : small ? 4 : 6).map(function (x) { var m = x.metric && x.prev != null && x.prev !== '' && x.now != null && x.now !== '' ? x.metric + ': ' + nf(+x.prev, 2) + ' to ' + nf(+x.now, 2) + (x.unit ? ' ' + x.unit : '') : ''; return { title: x.what, text: [(x.status === 'Done' ? 'Delivered' + (x.when ? ' ' + x.when : '') : 'Under way') + (x.area ? ' · ' + x.area : '') + '.', x.result, m].filter(Boolean).join(' ') }; }) });
+    if (A.length) out.push({ t: 'cards', cols: Math.min(small ? 2 : 3, A.slice(0, lim ? 2 : small ? 4 : 6).length), items: A.slice(0, lim ? 2 : small ? 4 : 6).map(function (x) { var m = x.metric && x.prev != null && x.prev !== '' && x.now != null && x.now !== '' ? x.metric + ': ' + nf(+x.prev, 2) + ' to ' + nf(+x.now, 2) + (x.unit ? ' ' + x.unit : '') : ''; return { title: x.what, text: [(x.status === 'Done' ? 'Delivered' + (x.when ? ' ' + x.when : '') : 'Under way') + (x.area ? ' · ' + x.area : '') + '.', x.result, m].filter(Boolean).join(' ') }; }) });
     // 🖼 the photos you added to an achievement go with it in its own chapter (each set once in the document)
     if (A.length) A.slice(0, lim ? 2 : small ? 4 : 6).filter(function (x) { return ACHCOL[x.id] && !ACHSEEN[x.id]; }).slice(0, lim ? 1 : 3).forEach(function (x) { ACHSEEN[x.id] = 1; out.push(ACHCOL[x.id]); });
     return out;
@@ -1097,6 +1097,22 @@
       (lg ? '<div class="br-logo"><img id="brLogo" alt="Logo"' + (IMGC[lg] ? ' src="' + IMGC[lg] + '"' : '') + '></div>' : '') + '</div>';
   }
   function logoShrink(f) { return new Promise(function (ok) { var r0 = new FileReader(); r0.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/png')); }; im.onerror = function () { ok(null); }; im.src = r0.result; }; r0.onerror = function () { ok(null); }; r0.readAsDataURL(f); }); }
+  // ✍ the message signed off: the contact's name in a script hand, their title, and who issues the report (the CEO, or the CSO when that is
+  //    the contact's role), drawn once as a picture so every format shows it the same. Nothing when no contact name is filled in.
+  var SIGN = {}, SIGF = null;
+  function signPrep(snap) {
+    var o = snap.org || {}, nm = String(o.contact || '').trim(), role = String(o.contactRole || '').trim(), id = snap.id; delete SIGN[id]; if (!nm) return Promise.resolve();
+    var issuer = /sustainab/i.test(role) ? 'Chief Sustainability Officer' : /chief executive|\bceo\b|managing director|president/i.test(role) ? 'Chief Executive Officer' : '';
+    SIGF = SIGF || (window.FontFace ? new FontFace('Great Vibes', 'url(/assets/great-vibes.woff2)').load().then(function (f) { document.fonts.add(f); return true; }).catch(function () { return false; }) : Promise.resolve(false));
+    return SIGF.then(function () { var W = 1400, H = 420, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+      var fs = 150; g.font = fs + 'px "Great Vibes", "Segoe Script", "Brush Script MT", cursive'; while (g.measureText(nm).width > W - 120 && fs > 70) { fs -= 6; g.font = fs + 'px "Great Vibes", "Segoe Script", "Brush Script MT", cursive'; }
+      g.fillStyle = '#1b2a4a'; g.textAlign = 'left'; g.fillText(nm, 40, 190);
+      g.strokeStyle = '#1b2a4a'; g.globalAlpha = 0.35; g.lineWidth = 3; g.beginPath(); g.moveTo(40, 232); g.lineTo(Math.min(W - 40, 80 + g.measureText(nm).width), 232); g.stroke(); g.globalAlpha = 1;
+      g.font = '700 40px Poppins, Arial, sans-serif'; g.fillStyle = '#111'; g.fillText(nm, 40, 296);
+      g.font = '500 32px Poppins, Arial, sans-serif'; g.fillStyle = '#475569'; g.fillText([role, o.name].filter(Boolean).join(', '), 40, 344);
+      if (issuer) { g.font = 'italic 500 28px Poppins, Arial, sans-serif'; g.fillText('Issued by the ' + issuer, 40, 390); }
+      SIGN[id] = { t: 'image', url: cv.toDataURL('image/png'), iw: W, ih: H, maxH: 30, sig: 1 }; });
+  }
   // ⚖ the closing pages of both documents: the disclaimer (the client and Global Knowledge House) and the back cover, made before the document
   var CLOSE = {}, GKHG = null;
   function closingPrep(snap) {
@@ -1113,10 +1129,13 @@
     return Promise.all([lg ? imgLoad(id, lg).then(loadImg) : Promise.resolve(null), loadImg(back && back.u), GKHG].concat(circ.map(loadImg))).then(function (L) {
       var logo = L[0], bg = L[1], globe = L[2], C0 = L.slice(3).filter(Boolean), W = 1240, H = 1754, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d');
       var gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, T0.ink); gr.addColorStop(1, T0.accent); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      if (bg) { var k = Math.max(W / bg.width, H / bg.height), sw = W / k, sh = H / k; g.globalAlpha = 0.55; g.drawImage(bg, (bg.width - sw) / 2, (bg.height - sh) / 2, sw, sh, 0, 0, W, H); g.globalAlpha = 1; var ov = g.createLinearGradient(0, 0, 0, H); ov.addColorStop(0, 'rgba(0,0,0,.15)'); ov.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = ov; g.fillRect(0, 0, W, H); }
-      g.save(); g.globalAlpha = 0.13; g.fillStyle = '#fff'; [[620, 140, 260], [860, 330, 200], [90, 960, 260], [980, 1460, 180], [1100, 1600, 140]].forEach(function (q, i) { g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0] + q[2], q[1]); g.lineTo(q[0] + q[2] - q[2] * 0.45, q[1] + q[2] * 0.55); g.lineTo(q[0] - q[2] * 0.45, q[1] + q[2] * 0.55); g.closePath(); if (i % 2) { g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); } else g.fill(); }); g.restore();   // light parallelograms, as in the sample
+      if (bg) { var k = Math.max(W / bg.width, H / bg.height), sw = W / k, sh = H / k; g.drawImage(bg, (bg.width - sw) / 2, (bg.height - sh) / 2, sw, sh, 0, 0, W, H);   // the photo as it is: no tint; only a soft shade at the very bottom so the credit line reads
+        var ov = g.createLinearGradient(0, H - 260, 0, H); ov.addColorStop(0, 'rgba(0,0,0,0)'); ov.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = ov; g.fillRect(0, H - 260, W, 260); }
+      g.save(); g.globalAlpha = bg ? 0 : 0.13; g.fillStyle = '#fff'; [[620, 140, 260], [860, 330, 200], [90, 960, 260], [980, 1460, 180], [1100, 1600, 140]].forEach(function (q, i) { g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0] + q[2], q[1]); g.lineTo(q[0] + q[2] - q[2] * 0.45, q[1] + q[2] * 0.55); g.lineTo(q[0] - q[2] * 0.45, q[1] + q[2] * 0.55); g.closePath(); if (i % 2) { g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); } else g.fill(); }); g.restore();   // light parallelograms, as in the sample
       // the logo, or a wordmark of the name
-      if (logo) { var lk = Math.min(640 / logo.width, 260 / logo.height); g.drawImage(logo, (W - logo.width * lk) / 2, 640 - logo.height * lk / 2, logo.width * lk, logo.height * lk); }
+      if (logo) { var lk = Math.min(640 / logo.width, 260 / logo.height), lw = logo.width * lk, lh = logo.height * lk, px = 56, py = 44, bx = (W - lw) / 2 - px, by = 640 - lh / 2 - py, bw = lw + 2 * px, bh = lh + 2 * py, rr = 28;   // the logo on a white panel: clear on any photo
+        g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 36; g.shadowOffsetY = 8; g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.moveTo(bx + rr, by); g.arcTo(bx + bw, by, bx + bw, by + bh, rr); g.arcTo(bx + bw, by + bh, bx, by + bh, rr); g.arcTo(bx, by + bh, bx, by, rr); g.arcTo(bx, by, bx + bw, by, rr); g.closePath(); g.fill(); g.restore();
+        g.drawImage(logo, (W - lw) / 2, 640 - lh / 2, lw, lh); }
       else { g.fillStyle = '#fff'; g.textAlign = 'center'; var fs = 96, nm = name.toUpperCase(); g.font = 'italic 800 ' + fs + 'px Poppins, Arial, sans-serif'; while (g.measureText(nm).width > 980 && fs > 40) { fs -= 4; g.font = 'italic 800 ' + fs + 'px Poppins, Arial, sans-serif'; } g.fillText(nm, W / 2, 660); g.fillStyle = T0.light; g.fillRect(W / 2 - Math.min(490, g.measureText(nm).width / 2), 684, Math.min(980, g.measureText(nm).width), 6);
         if (o.tagline) { g.fillStyle = '#fff'; g.font = '500 34px Poppins, Arial, sans-serif'; g.fillText(String(o.tagline).toUpperCase().split('').join(String.fromCharCode(8202)), W / 2, 744); } }
       // round photos from the report
@@ -1126,6 +1145,7 @@
       if (globe) g.drawImage(globe, 60, 1610, 70, 70 * globe.height / globe.width);
       g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '700 24px Poppins, Arial, sans-serif'; ['DESIGNED & DEVELOPED BY', 'GLOBAL KNOWLEDGE HOUSE'].forEach(function (t, i) { g.fillText(t, 146, 1640 + i * 32); });
       CLOSE[id] = { disclaimer: dis, back: { url: cv.toDataURL('image/jpeg', 0.9), w: W, h: H } };
+      return signPrep(snap);
     }).catch(function () { CLOSE[id] = { disclaimer: dis, back: null }; });
   }
   // the conclusion when the narrative was written before it had one: put together from the figures
@@ -1810,7 +1830,7 @@
     var ch = function (title, kicker, blocks) { return { no: ++n, title: title, kicker: kicker, blocks: blocks.filter(Boolean) }; };
     var miss = 'Write the narrative with ✨ AI in the Statement tab, or type it in the Word file.';
     var C = [
-      ch('Message from leadership', 'Our commitment', [T(S.leadership_message, miss)]),
+      ch('Message from leadership', 'Our commitment', [T(S.leadership_message, miss), SIGN[V.e.id] || null]),
       ch('About this statement', 'Basis of preparation', [T(S.basis_of_preparation), { t: 'kv', rows: [['Organisation', X.o.name || ''], ['Reporting period', X.o.from && X.o.to ? dt(X.o.from) + ' to ' + dt(X.o.to) : X.o.year || ''], ['Boundary', (X.o.boundary || '') + (X.o.entities ? ': ' + X.o.entities : '')], ['Standards', X.std.join('; ') || 'Not chosen yet'], ['Assurance', X.asText], ['Contact', X.contact || '[to confirm: contact for this statement]']] }]),
       ch('Governance and strategy', 'How we manage sustainability', [T(S.governance), govTable(X.e), T(S.strategy)]),
       ch('Material topics', 'What matters most', [T(S.materiality), (S.material_topics || []).length ? { t: 'table', head: ['Topic', 'Pillar', 'Why it matters'], rows: S.material_topics.map(function (x) { return [{ t: x.topic, b: true }, { t: x.pillar, center: true }, x.why]; }), widths: [2, 0.6, 4], noTr: nl }
@@ -1849,7 +1869,7 @@
       fileBase: docName(X.o, 'ESG Report', lang) };
     var C = D.chapters;
     C.push(part(1, 'Introduction and strategy', 'Who we are, how this report is prepared, what matters most and where we are heading.', [['01', 'Message from the CEO'], ['02', 'About this report'], ['03', 'Our organisation'], ['04', 'Sustainability strategy'], ['05', 'Stakeholder engagement'], ['06', 'Materiality']]));
-    C.push(ch('Message from the CEO', 'Leadership', [{ t: 'stats', items: D.stats }, T(S.ceo_message, miss)], 'Our year in sustainability'));
+    C.push(ch('Message from the CEO', 'Leadership', [{ t: 'stats', items: D.stats }, T(S.ceo_message, miss), SIGN[V.e.id] || null], 'Our year in sustainability'));
     C.push(ch('About this report', 'Basis of preparation', [T(S.about_report, miss), { t: 'kv', title: 'Reporting basis', rows: D.meta.concat(((V.calc || {}).size || {}).sme ? [['Reporting pathway', V.calc.size.label + ' company: ' + V.calc.size.pathway]] : []).concat([['Factor set', em.setLabel], ['Scoring method', c.method], ['Contact', X.contact || '[to confirm: contact for this report]']]) }], 'Period, boundary, standards and assurance'));
     C.push(ch('Our organisation', 'Profile', [T(S.organisation_profile, X.o.about || miss)], 'What we do and where'));
     C.push(ch('Sustainability strategy', 'Strategy', [T(S.strategy, miss)], 'Our pillars and priorities'));

@@ -1,7 +1,7 @@
 {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 476,
-  "date": "2026-12-13 01:57",
-  "branch": "fix/report-tokens"
+  "build": 477,
+  "date": "2026-12-13 02:21",
+  "branch": "fix/highlight-cols"
 }

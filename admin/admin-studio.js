@@ -344,7 +344,7 @@
       y += h + 5;
     }
     function cards(b) {
-      var colsN = b.cols || 2, gap = 4, w = (CW - gap * (colsN - 1)) / colsN, items = b.items || [];
+      var items = b.items || [], colsN = Math.max(1, Math.min(b.cols || 2, items.length)), gap = 4, w = (CW - gap * (colsN - 1)) / colsN;
       for (var i = 0; i < items.length; i += colsN) {
         var row = items.slice(i, i + colsN), hs = row.map(function (c) { fnt('r', 8.2); var tl = doc.splitTextToSize(clean(c.text || '').replace(/\*\*/g, ''), w - 10); fnt('b', 9.5); var hl = doc.splitTextToSize(clean(c.title || ''), w - 10 - (c.tag ? 22 : 0)); return { tl: tl, hl: hl, h: 7 + hl.length * 4.4 + tl.length * 3.7 + 4 }; }), h = Math.max.apply(null, hs.map(function (x) { return x.h; }));
         need(h + gap);
@@ -514,7 +514,7 @@
             kids.push(P(rich(p.t), { spacing: { after: 110, line: 290 } })); }); return; }
         if (b.t === 'h') return H3(b.text);
         if (b.t === 'stats') { kids.push(statTable(b.items)); gap(140); return; }
-        if (b.t === 'cards') { var n = b.cols || 2, w = Math.floor(TW / n), ws = []; for (var q = 0; q < n; q++) ws.push(q === n - 1 ? TW - w * (n - 1) : w); var rows = [];
+        if (b.t === 'cards') { var n = Math.max(1, Math.min(b.cols || 2, (b.items || []).length)), w = Math.floor(TW / n), ws = []; for (var q = 0; q < n; q++) ws.push(q === n - 1 ? TW - w * (n - 1) : w); var rows = [];
           for (var i = 0; i < b.items.length; i += n) rows.push(new X.TableRow({ cantSplit: true, children: ws.map(function (wd, k) { var c = b.items[i + k]; return new X.TableCell({ width: { size: wd, type: X.WidthType.DXA }, shading: c ? shade(c.dark ? C.ink : C.cream) : undefined,
             borders: { top: { style: X.BorderStyle.SINGLE, size: 24, color: 'FFFFFF' }, bottom: { style: X.BorderStyle.SINGLE, size: 24, color: 'FFFFFF' }, right: { style: X.BorderStyle.SINGLE, size: 24, color: 'FFFFFF' }, left: c ? { style: X.BorderStyle.SINGLE, size: 24, color: HEX(C.gold) } : NB }, margins: { top: 120, bottom: 120, left: 180, right: 140 },
             children: c ? [P([T(c.title, { bold: true, size: 20, color: HEX(c.dark ? C.gold2 : C.ink) })].concat(c.tag ? [T('   ' + c.tag.toUpperCase(), { bold: true, size: 13, color: HEX(C.goldD) })] : []), { spacing: { after: 60 } }), P(rich(c.text || '', { size: 17, color: c.dark ? HEX(C.onDark) : HEX(C.text) }), { spacing: { after: 0, line: 270 } })] : [P(T(''))] }); }) }));
@@ -664,7 +664,7 @@
     var tbl = function (b) { if (!b.rows || !b.rows.length) return b.empty ? '<div class="call">' + esc(b.empty) + '</div>' : ''; return '<table><thead><tr>' + b.head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + b.rows.map(function (r) { return '<tr>' + r.map(cell).join('') + '</tr>'; }).join('') + '</tbody></table>' + (b.note ? '<p class="cap" style="text-transform:none">' + esc(b.note) + '</p>' : ''); };
     var blk = function (b) {
       if (b.t === 'p') return md(b.text); if (b.t === 'h') return '<h3>' + esc(b.text) + '</h3>'; if (b.t === 'stats') return stats(b.items);
-      if (b.t === 'cards') return '<div class="cards" style="grid-template-columns:repeat(' + (b.cols || 2) + ',1fr)">' + b.items.map(function (c) { return '<div class="card' + (c.dark ? ' dark' : '') + '">' + (c.tag ? '<span class="tag">' + esc(c.tag) + '</span>' : '') + '<b>' + esc(c.title) + '</b>' + md(c.text || '') + '</div>'; }).join('') + '</div>';
+      if (b.t === 'cards') return '<div class="cards" style="grid-template-columns:repeat(' + Math.max(1, Math.min(b.cols || 2, (b.items || []).length)) + ',1fr)">' + b.items.map(function (c) { return '<div class="card' + (c.dark ? ' dark' : '') + '">' + (c.tag ? '<span class="tag">' + esc(c.tag) + '</span>' : '') + '<b>' + esc(c.title) + '</b>' + md(c.text || '') + '</div>'; }).join('') + '</div>';
       if (b.t === 'callout') return '<div class="call' + (b.dark ? ' dark' : '') + '">' + (b.title ? '<b class="t">' + esc(b.title) + '</b>' : '') + md(b.text) + '</div>';
       if (b.t === 'table') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + tbl(b);
       if (b.t === 'kv') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + tbl({ head: b.head || ['', ''], rows: b.rows.map(function (r) { return [{ t: r[0], b: true }, r[1]]; }) });
