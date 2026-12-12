@@ -483,4 +483,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 472 | 1.0.472| 2026-12-12 22:04| fix/site-currency| `2b5160e` | Sites show the currency of their tariff (MYR for TNB) |
 | 473 | 1.0.473| 2026-12-12 22:29| fix/site-currency| `31e1d0f` | Site currency, typing fix, solar export on card, topic fill reading (#303) |
 | 474 | 1.0.474| 2026-12-12 22:48| feat/policy-import| `a069dcc` | Policies: import several at once, Improve on every policy, approved policies count as on record (#304) |
-| 475 | 1.0.475 | 2026-12-12 23:05 | feat/solar-avoid | _this commit_ | _see git log_ |
+| 475 | 1.0.475| 2026-12-12 23:05| feat/solar-avoid| `720c450` | Avoided emissions: solar lines from Data by month (+ Ask Champ button); audit leaves simulated figures out (#305) |
+| 476 | 1.0.476 | 2026-12-13 01:57 | fix/report-tokens | _this commit_ | _see git log_ |

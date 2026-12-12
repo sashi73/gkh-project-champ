@@ -1070,9 +1070,11 @@
     out.push({ t: 'h', text: 'Highlights this year' });
     if (M0.length) out.push({ t: 'stats', items: M0.slice(0, lim ? 2 : small ? 3 : 4).map(function (x) { return { v: chg(x), l: (x.short || x.label) + (x.better === 'worse' ? ' (worse)' : '') + ' vs ' + (P.prev || 'last year') }; }) });
     if (A.length) out.push({ t: 'cards', cols: small ? 2 : 3, items: A.slice(0, lim ? 2 : small ? 4 : 6).map(function (x) { var m = x.metric && x.prev != null && x.prev !== '' && x.now != null && x.now !== '' ? x.metric + ': ' + nf(+x.prev, 2) + ' to ' + nf(+x.now, 2) + (x.unit ? ' ' + x.unit : '') : ''; return { title: x.what, text: [(x.status === 'Done' ? 'Delivered' + (x.when ? ' ' + x.when : '') : 'Under way') + (x.area ? ' · ' + x.area : '') + '.', x.result, m].filter(Boolean).join(' ') }; }) });
+    // 🖼 the photos you added to an achievement go with it in its own chapter (each set once in the document)
+    if (A.length) A.slice(0, lim ? 2 : small ? 4 : 6).filter(function (x) { return ACHCOL[x.id] && !ACHSEEN[x.id]; }).slice(0, lim ? 1 : 3).forEach(function (x) { ACHSEEN[x.id] = 1; out.push(ACHCOL[x.id]); });
     return out;
   }
-  var D_LIM = 0;
+  var D_LIM = 0, ACHSEEN = {};
   function yearReview(kind) {
     var P = (PROG[V.e.id] || {}).progress, S = ((V.docs[kind] || {}).sections) || {}, nl = false, small = kind !== 'report', A = (V.e.achieve || []).filter(function (x) { return x.what; });
     var B = [S.year_in_review ? { t: 'p', text: S.year_in_review, noTr: (((V.docs[kind] || {}).lang) || 'en') === DL } : null];   // already in the document's language only when the narrative was written in it
@@ -1083,7 +1085,7 @@
       B.push({ t: 'table', title: P.now + ' against ' + pv, head: ['Pillar', 'Measure', pv, P.now, 'Change'], rows: P.items.slice(0, small ? (D_LIM ? 6 : 10) : 24).map(function (x) { return [PILN[x.pillar] || '', { t: x.label, b: true }, { t: nf(x.prev, 2) + (x.unit ? ' ' + x.unit : ''), right: true }, { t: nf(x.now, 2) + (x.unit ? ' ' + x.unit : ''), right: true }, { t: chg(x), right: true, rag: x.better === 'better' ? 'G' : x.better === 'worse' ? 'R' : 'A' }]; }) });
     }
     if (!small) { var AD = A.filter(function (x) { return x.story || ACHCOL[x.id]; }).slice(0, 10);   // 🏁 the achievements in detail: their photos and stories (the full report)
-      if (AD.length) { B.push({ t: 'h', text: 'Our achievements in detail' }); AD.forEach(function (x) { if (ACHCOL[x.id]) B.push(ACHCOL[x.id]); else B.push({ t: 'h', text: x.what }); if (x.story) B.push({ t: 'p', text: x.story, noTr: false }); }); } }
+      AD = AD.filter(function (x) { return x.story || !ACHSEEN[x.id]; }); if (AD.length) { B.push({ t: 'h', text: 'Our achievements in detail' }); AD.forEach(function (x) { if (ACHCOL[x.id] && !ACHSEEN[x.id]) { ACHSEEN[x.id] = 1; B.push(ACHCOL[x.id]); } else B.push({ t: 'h', text: x.what }); if (x.story) B.push({ t: 'p', text: x.story, noTr: false }); }); } }   // photos already shown in a chapter are not repeated
     if (!(P && (P.prev || P.items.length)) && !(PROG[V.e.id] && PROG[V.e.id].failed)) B.push({ t: 'callout', title: 'The first year measured', text: 'There is no earlier year to compare with yet, so this year is the baseline that next year\'s progress will be measured against.' });
     return B.filter(Boolean);
   }
@@ -1592,8 +1594,8 @@
         [/^Metrics, targets/, [7, 13]], [/^Greenhouse gas/, [13]], [/^Energy$/, [7, 13]], [/^Water and waste/, [6, 12, 14]], [/^Biodiversity/, [14, 15]], [/^Avoided emissions/, [7, 9, 13]], [/^Carbon pricing/, [13, 17]], [/^Our people/, [4, 8]], [/^Health and safety/, [3, 8]],
         [/^Diversity, equity/, [5, 10]], [/^Human rights/, [8, 10, 16]], [/^Communities, suppliers/, [1, 11, 17]], [/^Governance performance/, [16]]].forEach(function (x) { strip(x[0], x[1]); });
       add(/^Message from the CEO/, [scopes, pillars]);
+      ACHSEEN = {}; [[/^Climate governance and strategy/, ['C']], [/^Greenhouse gas emissions/, ['E']], [/^Our people/, ['S']], [/^Governance of sustainability/, ['G']]].forEach(function (x) { if (find(x[0])) first(x[0], highlights(x[1], false)); });   // chapters first: their achievements take their photos, the review shows the rest
       { var iC = D.chapters.indexOf(find(/^Message from the CEO/)); if (iC >= 0) D.chapters.splice(iC + 1, 0, { no: 0, title: 'The year in review', kicker: 'Progress', blocks: yearReview('report') }); }
-      [[/^Climate governance and strategy/, ['C']], [/^Greenhouse gas emissions/, ['E']], [/^Our people/, ['S']], [/^Governance of sustainability/, ['G']]].forEach(function (x) { first(x[0], highlights(x[1], false)); });
       add(/^Materiality$/, [matrixImg(X)]);
       add(/^Greenhouse gas emissions/, [s1, s2, vsSector, s3bar]);
       add(/^Energy$/, [renew]);
@@ -1619,8 +1621,8 @@
     }
     if (!rep) {   // the year in review and each pillar's highlights stay in every version of the statement, compact ones included (shorter when the page limit bites)
       D_LIM = D._lim || 0;
+      ACHSEEN = {}; [[/^Environment and climate/, ['C', 'E']], [/^Social$/, ['S']], [/^Governance performance/, ['G']]].forEach(function (x) { if (find(x[0])) first(x[0], highlights(x[1], true, D._lim)); });
       { var iL = D.chapters.indexOf(find(/^Message from leadership/)); if (iL >= 0) D.chapters.splice(iL + 1, 0, { no: 0, title: 'The year in review', kicker: 'Progress', blocks: yearReview('statement') }); }
-      [[/^Environment and climate/, ['C', 'E']], [/^Social$/, ['S']], [/^Governance performance/, ['G']]].forEach(function (x) { first(x[0], highlights(x[1], true, D._lim)); });
       D_LIM = 0; var n1 = 0; D.chapters.forEach(function (x) { if (!x.divider) x.no = ++n1; });   // number the chapters again after the insert
     }
     return D;
