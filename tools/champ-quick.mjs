@@ -679,6 +679,19 @@ try {
       ok('CostSim', '💲 electricity cost estimated where no bill gave it: the site\'s own tariff, else the published one (AER DMO 2026-27 by NSW network from the bill\'s postcode, TNB in Malaysia), less the solar exported at the feed-in rate; a bill\'s charges are kept',
         n === 3 && a && a.source === 'Simulated' && Math.abs(a.value - (331.6 * 0.3373 + 30 * 1.85 - 850.7 * 0.05)) < 0.01 && /Endeavour/.test(a.note) && b && Math.abs(b.value - (1000 * 0.4443 + 31 * 0.33)) < 0.01 && c.value === 50 && c.source === 'Bill' && d && Math.abs(d.value - (100 * 0.3 + 30)) < 0.01,
         JSON.stringify([n, a, b && b.value, c, d && d.value])); }
+    // ☀ avoided emissions from Data by month: solar exported is avoided (others use it), own solar used on site is a Scope 2 reduction, each at its country's grid factor
+    { const E = await import(pathToFileURL(path.join(SITE, 'netlify/lib/esg.mjs')).href);
+      const e = { avoid: [{ id: 'old', name: 'Rooftop solar', cat: 'Renewable energy', status: 'Planned', qty: null }, { id: 'led', name: 'LED for customers', cat: 'Product or service that cuts customer emissions', qty: 10, base: 100, sol: 0 }] };
+      const L = E.solarAvoid(e, [{ country: 'Australia', exported: 7.7, used: 2.8, months: 12 }]), ex = L.find((x) => /exported/.test(x.name)), us = L.find((x) => /used on site/.test(x.name)), e2 = { ...e, avoid: L }, a = E.avoided(e2), again = E.solarAvoid(e2, [{ country: 'Australia', exported: 8, used: 3, months: 12 }]);
+      const fx = E.FACTOR_SETS[E.fsetFor('Australia')].elec;
+      ok('SolarAvoid', '☀ the solar lines in Avoided emissions come from Data by month: exported solar is an avoided emission at the country grid factor and takes over the blank Rooftop solar line; solar used on site is listed as a reduction at own sites, never added to the avoided total; redone without duplicates',
+        ex && ex.id === 'old' && ex.qty === 7.7 && Math.abs(ex.base - fx * 1000) < 0.1 && ex.auto === 'vault' && us && us.where === E.AVOID_WHERE[0] && !L.some((x) => x.name === 'Rooftop solar') && L.some((x) => x.id === 'led')
+          && Math.abs(a.total - (1 + 7.7 * fx)) < 0.02 && a.own.length === 1 && again.length === 3 && again.find((x) => /exported/.test(x.name)).qty === 8,
+        JSON.stringify([ex, us && us.qty, a.total, a.ownT, again.length])); }
+    { const B = await import(pathToFileURL(path.join(SITE, 'netlify/lib/esg-bumi.mjs')).href);
+      const e = { org: { year: 2026, from: '2026-01-01', to: '2026-12-31' }, carbon: { green: 0.15 } }, v = { fyStart: 1, records: [{ period: '2026-12', metric: 'carbon.green', value: 0.15, source: 'Manual' }, { period: '2026-09', metric: 'carbon.green', value: 2.67, source: 'Simulated' }] };
+      const f = B.findings(e, v).find((x) => x.metric === 'carbon.green');
+      ok('AuditSimulated', '🔎 the audit leaves Champ\'s estimates (simulated own solar) out of the vault total, so renewable bought in the report matches the evidence', f && !/apart/.test(f.msg || ''), JSON.stringify(f)); }
     // ⚖ human rights by jurisdiction: the Indigenous items count only where the main country of operation recognises Indigenous peoples
     { const E = await import(pathToFileURL(path.join(SITE, 'netlify/lib/esg.mjs')).href);
       const base = { workforce: { fte: 100, women: 40, mgmt: 10, womenMgmt: 4, safetyTrain: 96, ltifr: 0.4, trainHrs: 24, payGap: 4, under18: 0 }, rights: { hrPolicy: 'Yes', antiDisc: 'Yes', sWhistle: 'Yes', psycho: 'Yes', childLabour: 'Yes', modernSlavery: 'Yes', livingWage: 'Yes' }, community: {} };

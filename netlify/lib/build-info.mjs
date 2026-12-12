@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 474,
+  "build": 475,
   "commit": "",
-  "branch": "feat/policy-import",
+  "branch": "feat/solar-avoid",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-12 22:48",
+  "builtAt": "2026-12-12 23:05",
   "site": ""
 };

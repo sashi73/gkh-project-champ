@@ -385,12 +385,23 @@ function cleanAchieve(L) {
 function cleanAvoid(L) {
   return arr(L, 60).map((x) => { x = x && typeof x === 'object' ? x : {}; const q = num(x.qty), b = num(x.base), s0 = num(x.sol), at = num(x.attr);
     return { id: str(x.id, 20).replace(/[^A-Za-z0-9]/g, '') || uid(), name: str(x.name, 120), cat: AVOID_CATS.includes(x.cat) ? x.cat : 'Other', baseline: str(x.baseline, 240), unit: str(x.unit, 30), qty: q, base: b, sol: s0, attr: at == null ? 100 : Math.max(0, Math.min(100, at)),
-      status: AVOID_STATUS.includes(x.status) ? x.status : 'Delivered', verify: AVOID_VERIFY.includes(x.verify) ? x.verify : 'Estimate', sdg: str(x.sdg, 60), sdgAuto: x.sdgAuto && str(x.sdg, 60) ? 1 : undefined, note: str(x.note, 400), where: AVOID_WHERE.includes(x.where) ? x.where : '' }; }).filter((x) => x.name);
+      status: AVOID_STATUS.includes(x.status) ? x.status : 'Delivered', verify: AVOID_VERIFY.includes(x.verify) ? x.verify : 'Estimate', sdg: str(x.sdg, 60), sdgAuto: x.sdgAuto && str(x.sdg, 60) ? 1 : undefined, note: str(x.note, 400), where: AVOID_WHERE.includes(x.where) ? x.where : '', auto: x.auto === 'vault' ? 'vault' : undefined }; }).filter((x) => x.name);
 }
 function cleanCredits(L) {
   return arr(L, 40).map((x) => { x = x && typeof x === 'object' ? x : {};
     return { id: str(x.id, 20).replace(/[^A-Za-z0-9]/g, '') || uid(), project: str(x.project, 140), type: CREDIT_TYPES.includes(x.type) ? x.type : 'Avoidance credit', registry: str(x.registry, 60), vintage: str(x.vintage, 10), t: num(x.t), cost: num(x.cost), purpose: str(x.purpose, 200),
       std: CREDIT_STANDARDS.includes(x.std) ? x.std : '', ccp: ['Yes', 'No', 'Unknown'].includes(x.ccp) ? x.ccp : 'Unknown', ca: ['Yes', 'No', 'Not needed', 'Unknown'].includes(x.ca) ? x.ca : 'Unknown', use: CREDIT_USES.includes(x.use) ? x.use : 'Not decided', scheme: str(x.scheme, 20) }; }).filter((x) => x.project);
+}
+// ☀ the solar lines worked out from Data by month, one pair per country: solar exported displaces grid electricity others use (an avoided
+// emission, WBCSD 2023); solar used on site is a reduction already inside Scope 2 (listed, never added to the avoided total). Each at that
+// country's grid factor. Lines Champ made before are redone; a solar line typed without a quantity (the Rooftop solar template) is taken over.
+export function solarAvoid(e, solar) {
+  const keep = (e.avoid || []).filter((x) => x.auto !== 'vault'), out = [], blank = keep.findIndex((x) => /solar/i.test(x.name || '') && x.qty == null);
+  const taken = blank >= 0 ? keep.splice(blank, 1)[0] : null;
+  (solar || []).forEach((c) => { const k = fsetFor(placeCountry(c.country)), F = FACTOR_SETS[k] || FACTOR_SETS.IPCC, base = r2(F.elec * 1000, 1), m = c.months + ' month' + (c.months === 1 ? '' : 's');
+    if (c.exported > 0) out.push({ id: (out.length === 0 && taken ? taken.id : uid()), name: 'Solar exported to the grid' + (solar.length > 1 ? ' (' + c.country + ')' : ''), cat: 'Renewable energy', baseline: 'Grid electricity in ' + c.country + ' (' + F.label + ')', unit: 'MWh', qty: r2(c.exported, 4), base, sol: 0, attr: 100, status: 'Delivered', verify: 'Estimate', sdg: 'SDG 7, SDG 13', note: 'From Data by month (' + m + '): the solar your panels sent to the grid displaces grid electricity that others use.', where: AVOID_WHERE[1], auto: 'vault' });
+    if (c.used > 0) out.push({ id: uid(), name: 'Own solar used on site' + (solar.length > 1 ? ' (' + c.country + ')' : ''), cat: 'Renewable energy', baseline: 'Grid electricity in ' + c.country + ' (' + F.label + ')', unit: 'MWh', qty: r2(c.used, 4), base, sol: 0, attr: 100, status: 'Delivered', verify: 'Estimate', sdg: 'SDG 7, SDG 13', note: 'Simulated from the daily grid use (' + m + '). Already lowers Scope 2: a reduction at your own sites, not an avoided emission.', where: AVOID_WHERE[0], auto: 'vault' }); });
+  return keep.concat(out);
 }
 export function avoided(e) {
   const all0 = (e.avoid || []).map((x) => { const v = x.qty != null && x.base != null ? (x.qty * (x.base - (x.sol || 0)) / 1000) * (x.attr == null ? 1 : x.attr / 100) : null; return { ...x, t: v == null ? null : r2(v, 2), own: ownSaving(x) }; });
