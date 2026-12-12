@@ -471,4 +471,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 460 | 1.0.460| 2026-12-12 08:37| fix/matfill-single| `c3bd23b` | Material topic fill: read a single-topic answer (the AI returns the topic itself, not a list), and retry a failed AI call once (#291) |
 | 461 | 1.0.461| 2026-12-12 08:39| fix/css-location| `d28acfe` | WIP: vault sites, vehicles and site-aware months (server) |
 | 462 | 1.0.462| 2026-12-12 08:54| feat/site-detail| `d32082e` | Vault months: optional detail by site and vehicle; Excel-style grid (#293) |
-| 463 | 1.0.463 | 2026-12-12 11:26 | fix/vault-toolbar | _this commit_ | _see git log_ |
+| 463 | 1.0.463| 2026-12-12 11:26| fix/vault-toolbar| `930b940` | Vault months: tidy toolbar (compact detail switch, tools grouped, Ask Champ bottom right); sites and vehicles as compact cards without sidew |
+| 464 | 1.0.464 | 2026-12-12 11:28 | radar-brief-global | _this commit_ | _see git log_ |

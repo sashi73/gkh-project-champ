@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 463,
+  "build": 464,
   "commit": "",
-  "branch": "fix/vault-toolbar",
+  "branch": "radar-brief-global",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-12 11:26",
+  "builtAt": "2026-12-12 11:28",
   "site": ""
 };
