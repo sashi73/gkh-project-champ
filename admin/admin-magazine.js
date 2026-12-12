@@ -190,6 +190,7 @@
       P.plan = plan; var jobs = [{ k: 'cover', q: plan.cover }].concat((plan.chapters || []).map(function (c) { return { k: c.i, q: c.q }; })), n = jobs.length, done = 0;
       var sets = D.photoSets || { gen: own, E: [], S: [], G: [] }, gen = (sets.gen || []).slice(), pil = { E: (sets.E || []).slice(), S: (sets.S || []).slice(), G: (sets.G || []).slice() };
       var take = function (i, u) { P.ch[i] = u; jobs = jobs.filter(function (j) { return j.k !== i; }); };
+      if (sets.leader) (D.chapters || []).forEach(function (c, i) { if (/^Message from/i.test(c.title || '') && !P.ch[i]) take(i, sets.leader); });   // the CEO's (or CSO's) portrait opens their message
       if (gen.length) { P.cover = gen.shift(); jobs.shift(); }   // your photos: the cover first
       var hasParts = (D.chapters || []).some(function (c) { return c.divider; });
       // 1. each chapter takes a photo from its own group (Environment, Social, Governance) while there are some
