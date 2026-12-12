@@ -404,3 +404,28 @@ export async function addBill(key, body, by) {
   await touchIndex(v).catch(() => {});   // the figures are saved: a slow index update does not undo them
   return { vault: v, added, skipped, replaced, months: months.size };
 }
+
+// ⇩ the report's Scope 1 and 2 inputs from Data by month: the months of the report's period, added up per measure, with the electricity
+// split by the country of each site (a figure not allocated to a site counts in the main country). Only measures with at least one month are taken.
+const S12 = ['carbon.elec', 'carbon.green', 'carbon.diesel', 'carbon.petrol', 'carbon.jet', 'carbon.lpg', 'carbon.gas', 'carbon.refrig'];
+export function periodMonths(e, fyStart = 1) {
+  const o = (e && e.org) || {}, ym = (d) => (/^\d{4}-\d{2}/.test(String(d || '')) ? String(d).slice(0, 7) : null);
+  let a = ym(o.from), b = ym(o.to);
+  if (!a || !b) { const y = yearOfReport(e); if (!y) return []; const s = fyStart || 1; b = b || (s === 1 ? y + '-12' : y + '-' + String(s - 1).padStart(2, '0')); a = a || (s === 1 ? y + '-01' : (y - 1) + '-' + String(s).padStart(2, '0')); }
+  const out = []; let [y, m] = a.split('-').map(Number); const [y2, m2] = b.split('-').map(Number);
+  for (let i = 0; i < 36 && (y < y2 || (y === y2 && m <= m2)); i++) { out.push(y + '-' + String(m).padStart(2, '0')); m++; if (m > 12) { m = 1; y++; } }
+  return out;
+}
+export async function forReport(e) {
+  const v = await get((e.org || {}).name); if (!v || !(v.records || []).length) return null;
+  const P = periodMonths(e, v.fyStart), PS = new Set(P); if (!P.length) return null;
+  const R = v.records.filter((r) => PS.has(r.period) && S12.includes(r.metric)); if (!R.length) return null;
+  const main = String((e.org || {}).country || '').trim(), siteC = new Map((v.sites || []).map((s) => [s.id, String(s.country || '').trim()]));
+  const sums = {}, months = {}, byC = {};
+  R.forEach((r) => { sums[r.metric] = (sums[r.metric] || 0) + Number(r.value || 0); (months[r.metric] = months[r.metric] || new Set()).add(r.period);
+    if (r.metric === 'carbon.elec' || r.metric === 'carbon.green') { const c = (r.site && siteC.get(r.site)) || main || 'Main country', o = byC[c] = byC[c] || { elec: 0, green: 0 }; o[r.metric === 'carbon.elec' ? 'elec' : 'green'] += Number(r.value || 0); } });
+  const r4 = (x) => Math.round(x * 10000) / 10000, values = {}; Object.keys(sums).forEach((k) => { values[k] = r4(sums[k]); });
+  if (values['carbon.elec'] != null && values['carbon.green'] == null) values['carbon.green'] = 0;   // the bills show no renewable bought
+  const other = Object.entries(byC).filter(([c]) => c.toLowerCase() !== main.toLowerCase() && c !== 'Main country').map(([c, o]) => c + ' · ' + r4(o.elec) + ' · ' + r4(o.green));
+  return { key: v.key, name: v.name, months: P.length, have: Object.fromEntries(Object.entries(months).map(([k, s]) => [k, s.size])), values, byCountry: Object.fromEntries(Object.entries(byC).map(([c, o]) => [c, { elec: r4(o.elec), green: r4(o.green) }])), elecOther: values['carbon.elec'] != null ? other.join('\n') : null };
+}

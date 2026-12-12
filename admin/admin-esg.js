@@ -175,7 +175,7 @@
       }).catch(function (er) { go.disabled = false; go.textContent = 'Set up the project'; fail(er); });
     };
   }
-  function load(id) { return api('esgGet', { id: id }).then(function (d) { V.id = d.entity.id; V.e = d.entity; V.calc = d.calc; V.cover = d.cover; V.docs = DOCS[d.entity.id] = d.docs || {}; V.project = d.project || null; return brandPrep(V.e).catch(function () { /* the magazine falls back to a GKH style */ }); }); }
+  function load(id) { return api('esgGet', { id: id }).then(function (d) { V.id = d.entity.id; V.e = d.entity; V.vaultFill = d.vaultFill || null; V.calc = d.calc; V.cover = d.cover; V.docs = DOCS[d.entity.id] = d.docs || {}; V.project = d.project || null; return brandPrep(V.e).catch(function () { /* the magazine falls back to a GKH style */ }); }); }
   // after an AI job: copy the server's document history, log and insights onto the report object the form uses (never replace it)
   function mergeMeta(ent) { return api('esgGet', { id: ent.id }).then(function (d) { ent.docs = d.entity.docs; ent.log = d.entity.log; ent.insights = d.entity.insights; DOCS[ent.id] = Object.assign(DOCS[ent.id] || {}, d.docs || {}); }); }
   function entityPage(id, tab) {
@@ -408,6 +408,15 @@
   ['euTaxTurnElig', 'euTaxTurnAlign', 'euTaxCapex', 'euTaxCapexElig', 'euTaxCapexAlign', 'euTaxOpex', 'euTaxOpexMat', 'euTaxOpexElig', 'euTaxOpexAlign', 'euTaxThreshold', 'euTaxActs', 'euTaxNote'].forEach(function (k) { ONLY['org.' + k] = isEUe; });
   var evOn = function (e) { return ((e && e.certs) || {}).ecovadis !== 'Not applicable'; };   // EcoVadis not applicable: its score and scorecard date are hidden
   ONLY['certs.ecovadisScore'] = evOn; ONLY['certs.ecovadisDate'] = evOn;
+  ONLY['carbon.fromVault'] = function () { return !!V.vaultFill; };   // shown once the vault has months for this report's period
+  // ⇩ the Scope 1 and 2 card while its inputs come from Data by month: what came, how many months, and each country's electricity
+  function vaultBanner() { var f = V.vaultFill; if (!f) return '';
+    var lab = { elec: 'Electricity', green: 'Renewable bought', diesel: 'Diesel', petrol: 'Petrol', jet: 'Jet fuel', lpg: 'LPG', gas: 'Natural gas', refrig: 'Refrigerant' }, full = Object.keys(f.have).every(function (k) { return f.have[k] >= f.months; });
+    if (!f.on) return '<div class="esg-vf off">⇩ Data by month has figures for this period (' + esc(f.name) + '). The inputs below are typed on this card: choose <b>Data by month</b> in “Scope 1 and 2 inputs from” to use them.</div>';
+    return '<div class="esg-vf' + (full ? '' : ' part') + '">⇩ <b>From Data by month</b> (<a href="#svault/' + esc(f.key) + '/data">' + esc(f.name) + '</a>): ' + Object.keys(f.have).map(function (k) { return esc(lab[k.split('.')[1]] || k) + ' ' + f.have[k] + '/' + f.months + ' months'; }).join(' · ') +
+      (Object.keys(f.byCountry || {}).length ? '<br>Electricity by country: ' + Object.keys(f.byCountry).map(function (c) { var o = f.byCountry[c]; return esc(c) + ' ' + nf(o.elec, 2) + ' MWh' + (o.green ? ' (' + nf(o.green, 2) + ' renewable)' : ''); }).join(' · ') : '') +
+      (full ? '' : '<br><b>Some months are still missing</b>: the totals cover only the months gathered. Add the missing bills, or choose “Typed on this card” to type the year’s figures.') + '</div>'; }
+  function vaultLocked(k) { var f = V.vaultFill; return !!(f && f.on && (f.values['carbon.' + k] != null || (k === 'elecOther' && f.elecOther != null))); }
   function onlyRefresh() { document.querySelectorAll('[data-only]').forEach(function (el) { var f = ONLY[el.getAttribute('data-only')]; if (f) el.hidden = !f(V.e); }); }
   function field(sec, f) {
     var k = f[0], label = f[1], t = f[2], opts = f[3], hint = f[4], v = (V.e[sec] || {})[k], unit = typeof opts === 'string' ? opts : t === 'p' ? '%' : '', id = 'ef-' + sec + '-' + k, ctl;
@@ -434,6 +443,7 @@
       ctl = '<span class="esg-efrow">' + ctl + '<button type="button" class="btn btn-sm esg-find" data-basecalc="1" title="Work out the base-year Scope 1 and 2 (location- and market-based)" aria-label="Work out the base-year emissions">🧮</button></span>'; }
     if (isEf) ctl = '<span class="esg-efrow">' + ctl + '<button type="button" class="btn btn-sm esg-find" data-find="' + fk + '" title="Find a factor in the library" aria-label="Find ' + esc(label) + ' in the emission factor library">🔎</button></span>';
     var only = ONLY[sec + '.' + k];
+    if (sec === 'carbon' && vaultLocked(k)) ctl = ctl.replace(/<(input|textarea)( )/, '<$1 readonly title="From Data by month: change it there, or choose Typed on this card" class="esg-vlock" ');   // ⇩ follows the vault while the link is on
     return '<label class="esg-f' + (t === 'l' ? ' full' : '') + '" for="' + id + '"' + (only ? ' data-only="' + sec + '.' + k + '"' + (only(V.e) ? '' : ' hidden') : '') + '><span>' + esc(label) + '</span>' + ctl + (src ? '<small class="esg-efsrc">📚 ' + esc(src.label) + '</small>' : hint ? '<small class="muted">' + esc(hint) + '</small>' : '') + '</label>';
   }
   var INTRO = { org: 'Who is reporting, for what period, and how. This becomes the basis of preparation in the statement and the report.',
@@ -453,7 +463,7 @@
     var sub = (V.subs || {})[sec] || 'data'; if (!SUB.some(function (x) { return x[0] === sub; })) sub = 'data';
     if (sub === 'library') return subBar(SUB, sub, s.title) + libraryCard(sec);
     var left = sub === 'bills' ? billsCard() : sub === 'factors' ? '<div class="card"><h3 style="margin:0 0 4px">Emission factors</h3><p class="muted" style="margin:0 0 12px;font-size:13px">Indicative defaults are shown in grey: leave a factor blank to use the set\'s value, or type your own. Check them against the current official set before you report.</p><div class="esg-form">' + facs.map(function (f) { return field(sec, f); }).join('') + '</div></div>'
-      : '<div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">' + esc(s.title) + '</h3><span class="sp"></span><button class="btn btn-sm" type="button" data-import="1">📥 Import from a spreadsheet</button></div><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(INTRO[sec] || '') + '</p><div class="esg-form">' + acts.map(function (f) { return field(sec, f); }).join('') + '</div></div>';
+      : '<div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">' + esc(s.title) + '</h3><span class="sp"></span><button class="btn btn-sm" type="button" data-import="1">📥 Import from a spreadsheet</button></div><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(INTRO[sec] || '') + '</p>' + (sec === 'carbon' ? vaultBanner() : '') + '<div class="esg-form">' + acts.map(function (f) { return field(sec, f); }).join('') + '</div></div>';
     return (SUB.length > 1 ? subBar(SUB, sub, s.title) : '') + '<div class="esg-split"><div>' + left + '</div><div><div class="card esg-res" id="esgRes">' + results(sec) + '</div>' + (p ? insightCard(p) : '') + '</div></div>';
   }
   /* ---------- 📚 the emission factor library: every published factor, searchable by country, kind and source; one press fills the field ---------- */

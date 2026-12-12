@@ -474,4 +474,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 463 | 1.0.463| 2026-12-12 11:26| fix/vault-toolbar| `930b940` | Vault months: tidy toolbar (compact detail switch, tools grouped, Ask Champ bottom right); sites and vehicles as compact cards without sidew |
 | 464 | 1.0.464| 2026-12-12 11:28| radar-brief-global| `3993351` | ESG Radar brief: worldwide ESG and sustainability news, varied by region and theme, with sourced climate context on why disclosure matters;  |
 | 465 | 1.0.465| 2026-12-12 11:48| feat/site-country-state| `582bab6` | Sites: country is a type-to-search box; state or region is a list of that country's states (short forms like NSW matched); meter field expla |
-| 466 | 1.0.466 | 2026-12-12 13:07 | fix/bills-sites-solar | _this commit_ | _see git log_ |
+| 466 | 1.0.466| 2026-12-12 13:07| fix/bills-sites-solar| `5c1cbbb` | Bills: solar export kept as its own measure (never renewable bought), each bill matched to a site (meter/NMI, address, currency) and shown i |
+| 467 | 1.0.467 | 2026-12-12 13:18 | feat/report-from-vault | _this commit_ | _see git log_ |
