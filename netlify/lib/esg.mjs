@@ -1000,7 +1000,6 @@ const REPORT = [
   { ask: 'Write PART G (reporting standards) of a full ESG Report of about 60 pages, for the standards the organisation chose (standards_chosen). Keys: "standards_overview" (300-380 words: why these standards, how they fit together, e.g. IFRS S2 for climate (AASB S2 only for an Australian entity), GRI for impacts, ESRS for double materiality, Bursa common indicators), ' +
     '"alignment" (one item per chosen standard {"standard":"","how_applied":"140-200 words","gaps":"","next_steps":""}), "sasb_metrics" (4-8 items {"metric":"","value":"from the data or Not yet measured","unit":"","note":""} for the organisation\'s industry), "assurance_readiness" (240-320 words: from results.assurance).' }
 ];
-const cap = (kind) => kind === 'report' ? Math.max(30000, Math.min(100000, Number(process.env.AI_ESG_MAX_TOKENS || 100000) || 100000)) : Math.max(12000, Math.min(40000, Number(process.env.AI_ESG_STATEMENT_TOKENS || 28000) || 28000));
 export async function writeDoc(id, kind, lang, by) {
   kind = kind === 'report' ? 'report' : 'statement';
   const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };
@@ -1008,9 +1007,9 @@ export async function writeDoc(id, kind, lang, by) {
   try { await checkLimit(); } catch (err) { return { error: err.message }; }
   const PARTS = (kind === 'report' ? REPORT : STATEMENT).map((p) => (govCodeFor(e) ? p : { ...p, ask: p.ask.replace(GOVCODE_ASK, '') })), F = facts(e), PG = await progress(e).catch(() => null);
   F.results.progress_vs_previous_year = PG && (PG.prev || PG.items.length) ? { previous_year: PG.prev || 'from the Achievements register only', this_year: PG.now, improved: PG.improved, worse: PG.worse, esg_progress_index: PG.index, index_change_pct: PG.indexYoy, target_path: PG.target || undefined, measures: PG.items.map((x) => ({ measure: x.label, pillar: x.pillar, unit: x.unit, previous: x.prev, now: x.now, change: x.change == null ? null : x.change + (x.kind === 'points' ? ' points' : '%'), result: x.better })) } : 'No previous year to compare with yet';
-  const budget = cap(kind), inTok = Math.ceil(JSON.stringify(F).length / 3.6) + 900;
-  const perOut0 = Math.floor((budget - PARTS.length * inTok) / PARTS.length), perOut = Math.max(3000, Math.min(8000, Math.floor((budget - PARTS.length * inTok) / PARTS.length)));
-  if (perOut0 < 3000) return { error: 'There is too much data for the AI budget of ' + budget.toLocaleString('en-AU') + ' tokens (' + PARTS.length + ' parts need about ' + (PARTS.length * (inTok + 3000)).toLocaleString('en-AU') + '). Raise AI_ESG_' + (kind === 'report' ? 'MAX' : 'STATEMENT') + '_TOKENS, or shorten the long text fields.' };
+  // 🧮 the budget is worked out, not capped: every part gets the AI's full writing room (16,000 tokens asked; the call steps down to what the
+  // model allows) on top of the organisation's data it reads, so a long report is never refused for being long
+  const inTok = Math.ceil(JSON.stringify(F).length / 3.6) + 900, perOut = kind === 'report' ? 16000 : 12000, budget = PARTS.length * (inTok + perOut);
   const pol = await LEARN.policy(kind).catch(() => ({ v: 'v0', vName: 'Baseline', rules: [], text: '' }));   // 🧠 the variant and the learned rules for this writing
   const L = LANG[lang] ? lang : 'en', sys = BASE + pol.text + (L !== 'en' ? ` Write every value in ${LANG[L]} (natural, professional ${LANG[L]}; JSON keys stay in English; keep standard names such as IFRS S2, GRI 305, ESRS E1 and units as they are). That includes the short values in tables (ratings such as High or Medium, horizons such as Short or Long, risk types such as Transition policy, statuses such as In place or Planned): write them in ${LANG[L]} too. Acronyms (CBAM, GHG, SAF), Scope 1/2/3, ISO and GRI numbers and tCO2e stay in English.` : '');
   // every part is asked for; a part that fails or comes back empty is asked again (up to twice, while there is time), so the whole document gets written

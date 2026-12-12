@@ -21,7 +21,7 @@ The section menu works like a project's, in six groups:
 There are two documents, both made in the same designed format as the project charter and plan (the document studio, PDF and Word):
 
 - **Sustainability Statement**: under 10 pages. The AI writes 2 parts (budget `AI_ESG_STATEMENT_TOKENS`, default 28,000). If the PDF runs over 10 pages, the layout steps down: charts first, then the long tables.
-- **ESG Report**: about 60 pages in 6 parts plus appendices. The AI writes 7 parts at once (budget `AI_ESG_MAX_TOKENS`, default and maximum 100,000).
+- **ESG Report**: about 60 pages in 6 parts plus appendices. The AI writes 7 parts at once (no fixed budget: each part gets the model's full writing room on top of the data it reads, worked out for each report).
 
 The AI is the console's own DeepSeek (`LLM_API_KEY`). There are no API keys in the browser.
 
