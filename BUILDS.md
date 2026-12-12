@@ -476,4 +476,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 465 | 1.0.465| 2026-12-12 11:48| feat/site-country-state| `582bab6` | Sites: country is a type-to-search box; state or region is a list of that country's states (short forms like NSW matched); meter field expla |
 | 466 | 1.0.466| 2026-12-12 13:07| fix/bills-sites-solar| `5c1cbbb` | Bills: solar export kept as its own measure (never renewable bought), each bill matched to a site (meter/NMI, address, currency) and shown i |
 | 467 | 1.0.467| 2026-12-12 13:18| feat/report-from-vault| `78c9519` | Report Scope 1 and 2 from Data by month (period totals, electricity by site country, a source note naming the factor set; Typed on this card |
-| 468 | 1.0.468 | 2026-12-12 18:09 | feat/site-cost | _this commit_ | _see git log_ |
+| 468 | 1.0.468| 2026-12-12 18:09| feat/site-cost| `4017326` | Electricity cost per site: from bill charges or site tariff (TNB preset) (#299) |
+| 469 | 1.0.469 | 2026-12-12 18:30 | feat/solar-sim | _this commit_ | _see git log_ |

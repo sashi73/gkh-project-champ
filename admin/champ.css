@@ -2082,3 +2082,5 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 .esg-vf.part{border-color:#e8cf8e;background:#fdf6e3}.esg-vf.off{background:#f6f5f2;border-color:#e2ded6;color:#555}
 .esg-vlock,input.esg-vlock[readonly]{background:#f1f6f2!important;color:#1d4a3a}
 .sv-preset{display:flex!important;align-items:flex-end}
+
+.sv-c.src-simulated{background:repeating-linear-gradient(135deg,rgba(214,158,46,.08) 0 6px,rgba(214,158,46,.16) 6px 12px);border:1px dashed rgba(214,158,46,.7);font-style:italic}.sv-src.simulated::before{background:rgba(214,158,46,.18);border:1px dashed rgba(214,158,46,.8)}
