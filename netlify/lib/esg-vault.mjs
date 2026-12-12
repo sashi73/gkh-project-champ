@@ -8,6 +8,8 @@
 import * as kv from './kv.mjs';
 import * as E from './esg.mjs';
 import * as LR from './lawreg.mjs';
+import { COUNTRIES } from './countries.mjs';
+import { STATES, STATE_ABBR } from './states.mjs';
 
 const str = (s, n = 300) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
 const num = (v) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/,/g, '')); return Number.isFinite(n) ? n : null; };
@@ -273,7 +275,7 @@ export async function analyse(key) {
   const need = lastFull && tgtT != null && T.tgtYear > lastFull.fy && lastFull.actual > 0 ? r2((1 - Math.pow(tgtT / lastFull.actual, 1 / (T.tgtYear - lastFull.fy))) * 100, 1) : null;
   const done = lastFull && baseT && tgtT != null && baseT !== tgtT ? r2(((baseT - lastFull.actual) / (baseT - tgtT)) * 100, 0) : null;
   const sofar = lastFull && baseT && lastFull.fy > baseYear ? r2((1 - Math.pow(lastFull.actual / baseT, 1 / (lastFull.fy - baseYear))) * 100, 1) : null;
-  return { key, name: (v && v.name) || (latest && latest.org.name) || key, fyStart, method: INDEX_METHOD, metrics: METRICS, detailGroups: DETAIL, siteKinds: SITE_KINDS, vehKinds: VEH_KINDS, vehFuels: VEH_FUELS, orgEntities: latest ? LR.entitiesOf(latest) : [], help: METRIC_HELP, currency: (latest && latest.org && latest.org.currency) || "", folders: FOLDERS, vault: v, reports: reps.map((e) => ({ id: e.id, year: e.org.year, fy: yearOfReport(e) })),
+  return { key, name: (v && v.name) || (latest && latest.org.name) || key, fyStart, method: INDEX_METHOD, metrics: METRICS, detailGroups: DETAIL, siteKinds: SITE_KINDS, vehKinds: VEH_KINDS, vehFuels: VEH_FUELS, orgEntities: latest ? LR.entitiesOf(latest) : [], countries: COUNTRIES.map((c) => [c[0], c[1]]), states: STATES, stateAbbr: STATE_ABBR, help: METRIC_HELP, currency: (latest && latest.org && latest.org.currency) || "", folders: FOLDERS, vault: v, reports: reps.map((e) => ({ id: e.id, year: e.org.year, fy: yearOfReport(e) })),
     rows: rows.map((r) => ({ ...r, m: Object.fromEntries(Object.entries(r.m).map(([k, x]) => [k, typeof x === 'number' ? r2(x, 3) : x])) })), base: base ? base.fy : null, index: idx,
     target: { ...T, scope: sc, baseYear, baseT: r2(baseT, 1), tgtT: r2(tgtT, 1), track, needPct: need, achievedPct: done, ratePct: sofar, latest: lastFull ? lastFull.fy : null } };
 }
