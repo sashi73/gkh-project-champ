@@ -113,7 +113,7 @@ function siteOk(v, metric, site) {
 const money = (v) => { const n = num(v); return n != null && n >= 0 && n < 1e5 ? Math.round(n * 1e5) / 1e5 : null; };
 const area = (v) => { const n = num(v); return n != null && n >= 0 && n < 1e8 ? n : null; };
 function cleanSite(x, old) { return { id: old ? old.id : 'S' + uid(), name: str(x.name, 80) || 'Site', country: str(x.country, 60), state: str(x.state, 60), kind: SITE_KINDS.includes(x.kind) ? x.kind : 'Office', area: area(x.area), meter: str(x.meter, 60), entity: str(x.entity, 120), note: str(x.note, 200), retired: !!x.retired, at: Date.now(),
-  rate: money(x.rate), supply: money(x.supply), currency: str(x.currency, 3).toUpperCase(), tariffNote: str(x.tariffNote, 200),
+  rate: money(x.rate), supply: money(x.supply), currency: str(x.currency, 3).toUpperCase(), tariffNote: str(x.tariffNote, 200), fit: money(x.fit),
   solarKw: num(x.solarKw) > 0 && num(x.solarKw) < 100000 ? Math.round(num(x.solarKw) * 100) / 100 : null, dayShare: num(x.dayShare) >= 5 && num(x.dayShare) <= 95 ? Math.round(num(x.dayShare)) : null }; }
 function cleanVeh(x, old) { const c = String(x.card4 || '').replace(/\D/g, '').slice(-4);   // a fuel card is kept by its last four digits only
   const yr = num(x.year); return { id: old ? old.id : 'V' + uid(), name: str(x.name, 80) || 'Vehicle', rego: str(x.rego, 20).toUpperCase(), kind: VEH_KINDS.includes(x.kind) ? x.kind : 'Car', fuel: VEH_FUELS.some((f) => f[0] === x.fuel) ? x.fuel : 'Diesel', own: ['Owned', 'Leased', 'Hired'].includes(x.own) ? x.own : 'Owned',
@@ -129,7 +129,7 @@ export async function saveSetup(key, body, by) {
     if (Array.isArray(body.vehicles)) { const old = new Map((x.vehicles || []).map((s) => [s.id, s])), kept = body.vehicles.slice(0, 500).map((s) => cleanVeh(s || {}, old.get(s && s.id)));
       (x.vehicles || []).forEach((s) => { if (!kept.some((k) => k.id === s.id) && used.has(s.id)) kept.push({ ...s, retired: true }); }); x.vehicles = kept; }
     (x.vehicles || []).forEach((k) => { if (k.site && !(x.sites || []).some((s) => s.id === k.site)) k.site = ''; });
-    simulateSolar(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
+    simulateSolar(x); simulateCost(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
   }, () => null);
   if (err) return err;
   await touchIndex(v);
@@ -154,7 +154,7 @@ export async function saveData(key, body, by) {
     });
     if (body.target) x.target = cleanTarget(body.target);
     if (body.fyStart != null) x.fyStart = Math.max(1, Math.min(12, Number(body.fyStart) || 1));
-    simulateSolar(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
+    simulateSolar(x); simulateCost(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
   }, () => null);
   if (err) return err;
   await touchIndex(v);
@@ -256,6 +256,40 @@ export function simulateSolar(x) {
       note: str('Simulated solar used on site: grid use ' + Math.round(Number(g.value) * 1e6 / days) / 1000 + ' kWh a day, ' + Math.round(f * 100) + '% of the day\'s use in daylight met by the panels' + (gen != null ? ', ' + so.solarKw + ' kW system makes about ' + r4(gen) + ' MWh this month' : '') + '. Not bought: Scope 2 is unchanged.', 300) }); });
   return n;
 }
+
+// 💲 published tariffs, for a site with no tariff of its own (per kWh and per day, tax included). Australia: the AER Default Market Offer
+// 2026-27 flat-rate caps (1 Jul 2026 to 30 Jun 2027) and IPART's 2026-27 all-day solar feed-in benchmark (3.4 to 6.5 c/kWh, mid-point 5).
+// Malaysia: TNB RP4 from 1 Jul 2025 (44.43 sen/kWh up to 1,500 kWh a month, RM10 a month retail charge); TNB pays no feed-in on net metering.
+const TARIFFS = {
+  ausgrid: { rate: 0.3314, supply: 1.66, fit: 0.05, currency: 'AUD', src: 'AER Default Market Offer 2026-27, Ausgrid flat rate (33.14 c/kWh, $1.66 a day); IPART feed-in benchmark mid-point 5 c/kWh' },
+  endeavour: { rate: 0.3373, supply: 1.85, fit: 0.05, currency: 'AUD', src: 'AER Default Market Offer 2026-27, Endeavour Energy flat rate (33.73 c/kWh, $1.85 a day); IPART feed-in benchmark mid-point 5 c/kWh' },
+  essential: { rate: 0.3501, supply: 2.72, fit: 0.05, currency: 'AUD', src: 'AER Default Market Offer 2026-27, Essential Energy flat rate (35.01 c/kWh, $2.72 a day); IPART feed-in benchmark mid-point 5 c/kWh' },
+  energex: { rate: 0.2797, supply: 1.92, fit: 0.05, currency: 'AUD', src: 'AER Default Market Offer 2026-27, Energex flat rate (27.97 c/kWh, $1.92 a day)' },
+  sapn: { rate: 0.4190, supply: 1.80, fit: 0.05, currency: 'AUD', src: 'AER Default Market Offer 2026-27, SA Power Networks flat rate (41.90 c/kWh)' },
+  tnb: { rate: 0.4443, supply: 0.33, fit: 0, currency: 'MYR', src: 'TNB tariff from 1 Jul 2025 (RP4): 44.43 sen/kWh up to 1,500 kWh a month, RM10 a month retail charge; AFA changes monthly' } };
+function nswZone(pc) { if ((pc >= 2500 && pc <= 2535) || (pc >= 2555 && pc <= 2574) || (pc >= 2745 && pc <= 2786) || (pc >= 2115 && pc <= 2118) || (pc >= 2145 && pc <= 2179)) return 'endeavour'; if (pc >= 2000 && pc <= 2339) return 'ausgrid'; return 'essential'; }
+export function tariffOf(x, so) {
+  if (!so) return null; if (so.rate != null || so.supply != null) return { rate: so.rate || 0, supply: so.supply || 0, fit: so.fit || 0, currency: so.currency || '', src: so.tariffNote || 'the site\'s tariff' };
+  const c = String(so.country || '').toLowerCase(), st = String(so.state || '').toLowerCase();
+  if (c === 'malaysia' && !/sabah|sarawak/.test(st)) return TARIFFS.tnb;
+  if (c !== 'australia') return null;
+  if (/queensland|^qld/.test(st)) return TARIFFS.energex; if (/south australia|^sa$/.test(st)) return TARIFFS.sapn;
+  if (/new south wales|^nsw/.test(st)) { const txt = (x.records || []).filter((r) => r.site === so.id && r.source === 'Bill').map((r) => r.note || '').join(' ') + ' ' + (so.note || ''), m = txt.match(/\bNSW\s*(2\d{3})\b/i) || txt.match(/\b(2\d{3})\b/);
+    const z = m ? nswZone(+m[1]) : 'ausgrid'; return { ...TARIFFS[z], src: TARIFFS[z].src + (m ? ' (postcode ' + m[1] + ')' : ' (no postcode on the bills: check the network)') }; }
+  return null;
+}
+// the month's electricity cost estimated where no bill gave it: kWh bought × rate + days × daily charge − solar exported × feed-in
+export function simulateCost(x) {
+  x.records = (x.records || []).filter((r) => !(r.metric === 'cost.elec' && r.source === 'Simulated'));
+  const at = new Map(); x.records.forEach((r) => at.set(r.metric + '|' + r.period + '|' + (r.site || ''), r)); let n = 0;
+  (x.sites || []).forEach((so) => { const t = tariffOf(x, so); if (!t) return;
+    x.records.filter((r) => r.metric === 'carbon.elec' && r.site === so.id && Number(r.value) > 0).forEach((g) => { const k = '|' + g.period + '|' + so.id; if (at.has('cost.elec' + k)) return;
+      const y = +g.period.slice(0, 4), mo = +g.period.slice(5, 7), days = new Date(Date.UTC(y, mo, 0)).getUTCDate(), kwh = Number(g.value) * 1000, ex = at.get('resources.solarExport' + k), exk = ex ? Number(ex.value) * 1000 : 0;
+      const v = Math.round((kwh * t.rate + days * t.supply - exk * (t.fit || 0)) * 100) / 100; n++;
+      x.records.push({ id: 'R' + uid(), period: g.period, metric: 'cost.elec', value: v, source: 'Simulated', site: so.id, by: 'Champ', at: Date.now(),
+        note: str('Estimated ' + (t.currency || '') + ': ' + Math.round(kwh) + ' kWh × ' + t.rate + ' + ' + days + ' days × ' + t.supply + (exk && t.fit ? ' − ' + Math.round(exk) + ' kWh exported × ' + t.fit : '') + '. From ' + t.src + '. Upload the bill to replace it with the charges.', 300) }); }); });
+  return n;
+}
 // 🧹 bills filed before the checks existed: the same bill twice (a different account wording), and solar export read as renewable electricity
 export function tidyBills(x) {
   x.records = x.records || []; x.billLog = x.billLog || []; let fixed = 0; const r4 = (v) => Math.round(v * 10000) / 10000;
@@ -272,10 +306,10 @@ export function tidyBills(x) {
     x.billLog.forEach((e) => { if (e.metric === 'carbon.green' && (e.site || '') === (r.site || '') && (e.parts || {})[r.period] != null) e.metric = 'resources.solarExport'; }); });
   return fixed;
 }
-const TIDY = 3;
+const TIDY = 4;
 export async function analyse(key) {
   key = keyOf(key); let v = await get(key);
-  if (v && v.tidied !== TIDY) v = (await kv.update('svault:' + key, (x) => { if (!x) return x; tidyBills(x); simulateSolar(x); x.tidied = TIDY; x.rev = (x.rev || 0) + 1; return x; }, () => null)) || v;
+  if (v && v.tidied !== TIDY) v = (await kv.update('svault:' + key, (x) => { if (!x) return x; tidyBills(x); simulateSolar(x); simulateCost(x); x.tidied = TIDY; x.rev = (x.rev || 0) + 1; return x; }, () => null)) || v;
   const reps = await reportsOf(key);
   if (!v && !reps.length) return { error: 'Nothing for this organisation yet', code: 404 };
   const fyStart = (v && v.fyStart) || 1, recs = (v && v.records) || [], latest = reps.slice().sort((a, b) => (yearOfReport(b) || 0) - (yearOfReport(a) || 0))[0] || null;
@@ -404,7 +438,7 @@ export async function moveRecords(key, { metric, periods, to }, by) {
       if (j >= 0) { x.records[j] = { ...x.records[j], value: Math.round((Number(x.records[j].value) + Number(r.value)) * 10000) / 10000, note: str((x.records[j].note ? x.records[j].note + ' + ' : '') + 'moved from Not allocated', 200), by: str(by, 80), at: Date.now() }; r._gone = true; }
       else { r.site = site; r.note = str((r.note ? r.note + ' · ' : '') + 'moved from Not allocated', 200); r.by = str(by, 80); r.at = Date.now(); }
       moved++; });
-    x.records = x.records.filter((r) => !r._gone); simulateSolar(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
+    x.records = x.records.filter((r) => !r._gone); simulateSolar(x); simulateCost(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
   }, () => null);
   if (err) return err;
   await touchIndex(v).catch(() => {});
@@ -426,7 +460,7 @@ export async function addBill(key, body, by) {
   const v = await kv.update('svault:' + key, (x) => {
     if (!x) { err = { error: 'Open the vault first', code: 404 }; return x; }
     added = 0; skipped = 0; replaced = 0; months = new Set();   // counted again on each attempt: only the save that lands is reported
-    x.billSigs = x.billSigs || []; x.records = x.records || [];
+    x.billSigs = x.billSigs || []; x.records = (x.records || []).filter((r) => r.source !== 'Simulated');   // estimates out first: a bill replaces them, never adds to them
     if (x.billSigs.length + merged.length > 20000) { err = { error: 'This vault has 20,000 bill lines on record: ask GKH to archive older years before adding more.', code: 400 }; return x; }   // signatures are never dropped, so a bill can never count twice
     x.billLog = x.billLog || [];
     if (body.replace) {   // ♻ filed wrongly: what this bill added before comes out first (by its own log; a bill from before the log, by its file), then it goes in again
@@ -453,7 +487,7 @@ export async function addBill(key, body, by) {
       Object.entries(part).forEach(([p, val]) => { months.add(p); const i = x.records.findIndex((r) => r.period === p && r.metric === l.metric && (r.site || '') === site), old = i >= 0 ? Number(x.records[i].value) || 0 : 0;
         const rec = { id: i >= 0 ? x.records[i].id : 'R' + uid(), period: p, metric: l.metric, value: Math.round((old + val) * 10000) / 10000, source: 'Bill', note: str(((i >= 0 && x.records[i].note) ? x.records[i].note + ' + ' : '') + (file || 'bill') + (l.site ? ' (' + l.site + ')' : ''), 200), file, by: str(by, 80), at: Date.now(), ...(site ? { site } : {}) };
         if (i >= 0) x.records[i] = rec; else x.records.push(rec); }); });
-    simulateSolar(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
+    simulateSolar(x); simulateCost(x); x.rev = (x.rev || 0) + 1; x.updated = Date.now(); return x;
   }, () => null);
   if (err) return err;
   await touchIndex(v).catch(() => {});   // the figures are saved: a slow index update does not undo them
