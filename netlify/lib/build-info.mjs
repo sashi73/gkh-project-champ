@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 478,
+  "build": 479,
   "commit": "",
-  "branch": "feat/leader-photo",
+  "branch": "feat/radar-styles",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-13 02:39",
+  "builtAt": "2026-12-13 10:32",
   "site": ""
 };

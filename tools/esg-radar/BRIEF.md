@@ -38,3 +38,7 @@ The build refuses en or em dashes and missing keys, and warns if the card text r
 - Subject: `ESG Radar NN · <headline without the full stop>`.
 - One email per recipient list, recipients in Bcc, sent from Sashi's Gmail, To: Sashi.
 - The LinkedIn post (text and card) goes to Sashi only, by email, subject `LinkedIn ready · ESG Radar NN`. The scheduled task "ESG Radar LinkedIn post" picks it up a few minutes later and posts it on Sashi's LinkedIn from his Chrome, tagging his list. So the LinkedIn text must be ready to publish as it is: no notes to Sashi inside the post text (put those after a line `----` and `Notes for Sashi (not for posting):`, which the posting task leaves out).
+
+
+## Look
+The card changes every day: build.mjs picks one of five palettes (forest, ocean, ember, slate, dusk) and one of three layouts (stack, banner, rail) from the edition number, so no two days in a row look alike. Leave "palette" and "layout" out of the content file unless a story calls for a particular look. If the build warns that the card overflows, shorten the text and build again.
