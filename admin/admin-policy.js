@@ -50,13 +50,13 @@
       (fnow[0] !== 'all' ? '<p class="pol-fnote">Showing <b>' + shown.length + '</b>: ' + esc(fnow[1].toLowerCase()) + '. <button type="button" class="linkbtn" data-polf="all">Show all ' + cnt.all + '</button></p>' : '');
     el.innerHTML = '<div class="row" style="align-items:flex-start;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h3 style="margin:0">📜 Policies</h3><p class="muted" style="margin:4px 0 0;font-size:13px">The organisation\'s policies, from the code of conduct, whistleblowing and anti-bribery to health and safety, human rights, the environment and privacy, ranked by how much they matter for this organisation. Champ writes any of them: formal policy style, tailored to its data, laws from its country, ready for legal review and board approval.' + (need ? ' <b>' + need + ' marked as not in place.</b>' : '') + (d.fit && d.fit.level === 'optional' ? ' <span class="muted">Board-level policies are optional for an unlisted company of this size: start with the ones recommended for every company.</span>' : '') + '</p></div>' +
       '<label class="pol-lang">Language <select id="polLang" data-noi18n>' + langs.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === S.lang ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label></div>' +
-      summary + '<div class="table-wrap" style="margin-top:10px"><table class="tbl pol-tbl"><thead><tr><th>Policy</th><th style="width:15%">Your data says</th><th style="width:22%">Champ\'s draft</th><th style="width:30%"></th></tr></thead><tbody>' +
+      summary + '<div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn btn-sm btn-gold" id="polImport" title="Bring in the organisation\'s existing policies at once: each is matched, rated against good practice and can be improved">⬆ Import our policies</button></div>' + '<div class="table-wrap" style="margin-top:10px"><table class="tbl pol-tbl"><thead><tr><th>Policy</th><th style="width:15%">Your data says</th><th style="width:22%">Champ\'s draft</th><th style="width:30%"></th></tr></thead><tbody>' +
       (shown.length ? '' : '<tr><td colspan="4" class="muted">None in this group.</td></tr>') + shown.map(function (p) { var L = latest[p.id], r = REC[d.onRecord[p.id] || ''] || REC[''], busy = S.busy[p.id];
         return '<tr' + (p.tier === 'optional' ? ' class="pol-opt"' : '') + '><td><b>' + esc(p.title) + '</b> <span class="pol-nh" data-note-fld="pol_' + esc(p.id) + '" data-note-name="' + esc(p.title) + '"></span><span class="pol-tier pol-t-' + esc(p.tier || 'good') + '">' + esc(p.label || '') + '</span><br><small class="muted">' + esc(p.covers) + '</small>' + (p.note ? '<br><small class="pol-note">⚖️ ' + esc(p.note) + '</small>' : '') + '</td><td><span class="pol-pill ' + r[1] + '">' + r[0] + '</span></td>' +
           '<td>' + (L ? '<span class="pol-pill ' + (L.status === 'Approved' ? 'pol-ok' : 'pol-dr') + '">' + esc(L.status) + '</span> v' + esc(L.version) + '<br><small class="muted">' + (L.source === 'uploaded' ? '⬆ Uploaded' + (L.file ? ': ' + esc(L.file) : '') + '<br>' : '') + esc(new Date(L.at).toLocaleDateString('en-GB')) + ' · ' + (L.words || 0).toLocaleString() + ' words' + (L.lang && L.lang !== 'en' ? ' · ' + esc(L.lang) : '') + '</small>' : '<small class="muted">None yet</small>') + '</td>' +
           '<td class="pol-act">' + (busy ? '<span class="muted">' + (busy === 'review' ? '🔎 Reviewing… about a minute' : busy === 'up' ? '⬆ Reading the file…' : busy === 'amend' ? '✨ Amending… about a minute' : '✨ Writing… about a minute') + '</span>' : '<button type="button" class="btn btn-sm' + (!L && d.onRecord[p.id] !== 'yes' ? ' btn-gold' : '') + '" data-polw="' + p.id + '">' + (L ? '✨ New version' : '✨ Write it') + '</button>') +
           (busy ? '' : ' <button type="button" class="btn btn-sm" data-polup="' + p.id + '" title="Upload the organisation\'s own policy (PDF, Word or text): Champ keeps its wording and reviews it against good practice">⬆ Upload ours</button>') + (L && !busy ? ' <button type="button" class="btn btn-sm' + (L.score != null ? ' pol-scb ' + (L.score >= 80 ? 'pol-sc-ok' : L.score >= 60 ? 'pol-sc-mid' : 'pol-sc-low') : '') + '" data-polrv="' + esc(L.id) + '" data-has="' + (L.score != null ? 1 : '') + '">' + (L.score != null ? '🔎 Good practice ' + L.score + '/100' : '🔎 Review') + '</button>' : '') +
-          (L ? ' <button type="button" class="btn btn-sm" data-polo="' + esc(L.id) + '">Open</button> <button type="button" class="btn btn-sm" data-polword="' + esc(L.id) + '">Word</button> <button type="button" class="btn btn-sm" data-polpdf="' + esc(L.id) + '">PDF</button>' : '') + '</td></tr>'; }).join('') +
+          (L && !busy ? ' <button type="button" class="btn btn-sm" data-polimp="' + esc(L.id) + '" title="Champ reviews it against good practice (if not done yet) and writes an improved draft version with every gap added; your wording is kept">✨ Improve</button>' : '') + (L ? ' <button type="button" class="btn btn-sm" data-polo="' + esc(L.id) + '">Open</button> <button type="button" class="btn btn-sm" data-polword="' + esc(L.id) + '">Word</button> <button type="button" class="btn btn-sm" data-polpdf="' + esc(L.id) + '">PDF</button>' : '') + '</td></tr>'; }).join('') +
       '</tbody></table></div><p class="muted" style="font-size:12.5px;margin:8px 0 0">Champ never invents names, hotlines, amounts or dates: it leaves them as [bracketed] items to complete. Laws are cited only from Champ\'s checked list for the country. Every draft needs legal review before the board approves it.</p>';
     wireRows();
     if (M.esgNotes && M.esgNotes.fields) M.esgNotes.fields();   // 🗒 Bumi's and the team's notes on each policy
@@ -69,6 +69,8 @@
     el.querySelectorAll('[data-polw]').forEach(function (b) { b.onclick = function () { writeOne(b.getAttribute('data-polw')); }; });
     el.querySelectorAll('[data-polo]').forEach(function (b) { b.onclick = function () { open(b.getAttribute('data-polo')); }; });
     el.querySelectorAll('[data-polup]').forEach(function (b) { b.onclick = function () { uploadOne(b.getAttribute('data-polup')); }; });
+    var pi = document.getElementById('polImport'); if (pi) pi.onclick = importMany;
+    el.querySelectorAll('[data-polimp]').forEach(function (b) { b.onclick = function () { improveOne(b.getAttribute('data-polimp')); }; });
     el.querySelectorAll('[data-polrv]').forEach(function (b) { b.onclick = function () { var pid = b.getAttribute('data-polrv'); if (b.getAttribute('data-has')) getP(pid).then(function (p) { showReview(p, p.review); }).catch(failed); else reviewOne(pid); }; });
     el.querySelectorAll('[data-polword]').forEach(function (b) { b.onclick = function () { getP(b.getAttribute('data-polword')).then(word).catch(failed); }; });
     el.querySelectorAll('[data-polpdf]').forEach(function (b) { b.onclick = function () { getP(b.getAttribute('data-polpdf')).then(pdf).catch(failed); }; });
@@ -96,9 +98,9 @@
         .catch(function (e) { delete S.busy[type]; draw(); failed(e); });
     };
   }
-  function reviewOne(pid, type) {
+  function reviewOne(pid, type, then) {
     var id = S.id; type = type || String(pid || '').split('-')[0]; S.busy[type] = 'review'; draw();
-    M.esgBg({ mode: 'esgPolicyReview', esg: id, pid: pid }, function (r) { delete S.busy[type]; if (S.id !== id) return; refresh(); getP(pid).then(function (p) { showReview(p, r.review); }).catch(failed); },
+    M.esgBg({ mode: 'esgPolicyReview', esg: id, pid: pid }, function (r) { delete S.busy[type]; if (S.id !== id) return; refresh(); getP(pid).then(function (p) { if (then) then(p, r.review); else showReview(p, r.review); }).catch(failed); },
       function (e) { delete S.busy[type]; draw(); failed(e); });
   }
   // ✨ amended with the ticked gaps: a new draft version, every other word kept; the changes are listed when it opens
@@ -106,6 +108,36 @@
     var id = S.id, type = p.type; S.busy[type] = 'amend'; draw();
     M.esgBg({ mode: 'esgPolicyAmend', esg: id, pid: p.id, gaps: gaps }, function (r) { delete S.busy[type]; if (S.id !== id) return; refresh(); toast('✨ ' + r.policy.title + ' v' + r.policy.version + ' drafted with ' + r.changes.length + ' change' + (r.changes.length === 1 ? '' : 's')); open(r.policy.id); },
       function (e) { delete S.busy[type]; draw(); failed(e); });
+  }
+  // ✨ improve in one press: the good-practice review (done first if there is none), then a new draft with every gap added
+  function improveOne(pid) {
+    var go = function (p, R) { var g = ((R || p.review || {}).gaps) || []; if (!g.length) { toast('✓ ' + p.title + ' already meets good practice: nothing to add'); return showReview(p, R || p.review); } amendOne(p, g); };
+    getP(pid).then(function (p) { if (p.review && p.review.gaps) go(p, p.review); else reviewOne(pid, p.type, go); }).catch(failed);
+  }
+  // ⬆ the organisation's existing policies brought in together: each file matched to a policy in the library by its title, checked, then uploaded and reviewed
+  function guessType(name, text) { var lib = S.d.library || [], hay = (String(name).replace(/\.[a-z0-9]+$/i, '') + ' ' + String(text || '').slice(0, 400)).toLowerCase().replace(/[^a-z0-9 ]+/g, ' '), best = null, bs = 0;
+    var STOP = { policy: 1, and: 1, the: 1, of: 1, management: 1, iso: 1, our: 1 };
+    lib.forEach(function (x) { var w = x.title.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (t) { return t.length > 2 && !STOP[t]; }); if (!w.length) return;
+      var sc = w.filter(function (t) { return hay.indexOf(t) >= 0; }).length / w.length; if (sc > bs) { bs = sc; best = x.id; } });
+    return bs >= 0.5 ? best : ''; }
+  function importMany() {
+    M.modal('<h2>⬆ Import our policies</h2><p class="muted" style="margin:4px 0 10px">Choose the organisation\'s existing policies (several at once). Champ matches each to a policy in the library by its title, keeps the wording as it is, rates it against good practice, and offers ✨ Improve on each.</p>' +
+      '<label class="full">Policies (PDF with text, Word .docx or text)<input type="file" id="pmF" multiple accept=".pdf,.docx,.txt,.md,.html,.htm"></label><div id="pmList" style="margin-top:10px"></div>' +
+      '<label class="cr-chk" style="margin-top:8px"><input type="checkbox" id="pmA"> These are approved and in force</label>' +
+      '<div class="actions" style="justify-content:flex-end"><button class="btn" data-close type="button">Cancel</button><button class="btn btn-gold" id="pmGo" type="button" disabled>Import and review</button></div>');
+    var rows = [], lib = (S.d.library || []).slice().sort(function (a, b) { return a.title.localeCompare(b.title); });
+    var drawList = function () { M.$('#pmList').innerHTML = rows.length ? '<table class="tbl"><thead><tr><th>File</th><th>Which policy is it?</th></tr></thead><tbody>' + rows.map(function (r, i) { return '<tr><td>' + esc(r.f.name) + (r.reading ? ' <small class="muted">reading…</small>' : '') + '</td><td><select data-pmt="' + i + '"><option value="">Skip this file</option>' + lib.map(function (x) { return '<option value="' + x.id + '"' + (x.id === r.type ? ' selected' : '') + '>' + esc(x.title) + '</option>'; }).join('') + '</select></td></tr>'; }).join('') + '</tbody></table>' : '';
+      M.$('#pmGo').disabled = !rows.some(function (r) { return r.type && !r.reading; });
+      document.querySelectorAll('[data-pmt]').forEach(function (sl) { sl.onchange = function () { rows[+sl.getAttribute('data-pmt')].type = sl.value; drawList(); }; }); };
+    M.$('#pmF').onchange = function () { rows = Array.prototype.slice.call(this.files || []).slice(0, 30).map(function (f) { return { f: f, type: guessType(f.name), reading: true }; }); drawList();
+      rows.forEach(function (r) { (M.fileText ? M.fileText(r.f) : Promise.reject(new Error('no reader'))).then(function (x) { r.text = (x && x.text) || ''; if (!r.type) r.type = guessType(r.f.name, r.text); }).catch(function () { r.text = ''; }).then(function () { r.reading = false; drawList(); }); }); };
+    M.$('#pmGo').onclick = function () { var ok = M.$('#pmA').checked, id = S.id, todo = rows.filter(function (r) { return r.type && r.text; }); if (!todo.length) return toast('Nothing readable to import', true); M.closeModal();
+      todo.forEach(function (r) { S.busy[r.type] = 'up'; }); draw();
+      todo.reduce(function (pr, r) { return pr.then(function () { return api('esgPolicyUpload', { id: id, type: r.type, text: r.text, file: r.f.name, version: '', status: ok ? 'Approved' : 'Draft', approvedOn: '', approvedBy: '' })
+        .then(function (x) { delete S.busy[r.type]; applySync(x.synced); r.pid = x.policy.id; }).catch(function (e) { delete S.busy[r.type]; toast(r.f.name + ': ' + e.message, true); }); }); }, Promise.resolve())
+        .then(function () { return refresh(); }).then(function () { var done = todo.filter(function (r) { return r.pid; }); toast('⬆ ' + done.length + ' polic' + (done.length === 1 ? 'y' : 'ies') + ' imported: Champ is rating each against good practice');
+          done.reduce(function (pr, r) { return pr.then(function () { return new Promise(function (res) { reviewOne(r.pid, r.type, function () { res(); }); setTimeout(res, 150000); }); }); }, Promise.resolve()).then(function () { refresh(); }); });
+    };
   }
   function changesHtml(p) {
     var C = p.changes || []; if (!C.length) return '';
