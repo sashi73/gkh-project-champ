@@ -2055,3 +2055,20 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 .sv-c.sv-ro{background:#f4f4f2;color:#555;cursor:not-allowed}
 .sv-regw{max-height:60vh;overflow:auto}
 .sv-reg{min-width:900px}.sv-reg td{padding:4px}.sv-reg input,.sv-reg select{width:100%;min-width:70px;box-sizing:border-box;font-size:13px;padding:5px 6px}
+/* the vault's toolbar: tabs, then the tools in one tidy group; Ask Champ at the bottom right */
+.sv-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.sv-det{display:inline-flex!important;align-items:center;gap:7px;white-space:nowrap;font-size:13px;font-weight:600;color:inherit;border:1px solid var(--line,#d9d6cf);border-radius:999px;padding:5px 12px 5px 9px;cursor:pointer;background:#fff;line-height:1.2}
+.sv-det input[type=checkbox]{width:16px!important;height:16px;padding:0;margin:0;flex:none;border-radius:4px;accent-color:#0F9F8F}
+.sv-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px}
+/* the sites and vehicles register: a compact card per item, no sideways scrolling */
+#modal .modal-card:has(.sv-regw){max-width:min(980px,96vw)}
+.sv-regw{max-height:62vh;overflow:auto;padding-right:2px}
+.sv-rlist{display:flex;flex-direction:column;gap:8px;margin:0 0 8px}
+.sv-rcard{position:relative;border:1px solid var(--line,#e2ded6);border-radius:12px;padding:10px 40px 10px 12px;background:#fbfaf7}
+.sv-rgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}
+.sv-rf{display:flex!important;flex-direction:column;gap:3px;margin:0;font-size:11.5px;font-weight:600;color:#6b6760}
+.sv-rf.w2{grid-column:span 2}
+.sv-rf input,.sv-rf select{width:100%;box-sizing:border-box;font-size:13.5px;padding:6px 8px;border-radius:8px}
+.sv-rx{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line,#ddd);background:#fff;cursor:pointer;font-size:12px;line-height:1;color:#8a2a1c}
+.sv-rh{margin:16px 0 4px;font-size:15px}
+@media (max-width:720px){.sv-rgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
