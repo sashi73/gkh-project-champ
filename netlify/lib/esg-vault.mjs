@@ -20,7 +20,7 @@ export const keyOf = (name) => String(name || '').toLowerCase().normalize('NFKD'
 
 // the data gathered month by month: [field, label, unit, how a year adds up]
 export const METRICS = [
-  ['carbon.elec', 'Electricity bought', 'MWh', 'sum', 'Energy'], ['carbon.green', 'Renewable electricity', 'MWh', 'sum', 'Energy'], ['resources.energyMWh', 'Total energy used', 'MWh', 'sum', 'Energy'], ['resources.solarExport', 'Solar exported to the grid', 'MWh', 'sum', 'Energy'],
+  ['carbon.elec', 'Electricity bought', 'MWh', 'sum', 'Energy'], ['carbon.green', 'Renewable electricity', 'MWh', 'sum', 'Energy'], ['resources.energyMWh', 'Total energy used', 'MWh', 'sum', 'Energy'], ['resources.solarExport', 'Solar exported to the grid', 'MWh', 'sum', 'Energy'], ['cost.elec', 'Electricity cost', 'local currency', 'sum', 'Energy'],
   ['carbon.diesel', 'Diesel', 'L', 'sum', 'Fuels'], ['carbon.petrol', 'Petrol', 'L', 'sum', 'Fuels'], ['carbon.jet', 'Jet fuel', 'L', 'sum', 'Fuels'], ['carbon.lpg', 'LPG', 'L', 'sum', 'Fuels'], ['carbon.gas', 'Natural gas', 'GJ', 'sum', 'Fuels'], ['carbon.refrig', 'Refrigerant top-up', 'kg', 'sum', 'Fuels'],
   ['resources.waterWd', 'Water withdrawn', 'm3', 'sum', 'Water and waste'], ['resources.wasteT', 'Waste generated', 't', 'sum', 'Water and waste'], ['scope3.landfill', 'Waste to landfill', 't', 'sum', 'Water and waste'], ['scope3.recycled', 'Waste recycled', 't', 'sum', 'Water and waste'],
   ['scope3.freight', 'Freight', 'tonne-km', 'sum', 'Value chain'], ['scope3.air', 'Flights', 'passenger-km', 'sum', 'Value chain'], ['scope3.car', 'Business car travel', 'km', 'sum', 'Value chain'], ['scope3.hotel', 'Hotel nights', 'nights', 'sum', 'Value chain'], ['scope3.purch', 'Purchased goods and services', 'k$', 'sum', 'Value chain'], ['scope3.supplierT', 'Supplier emissions (your share)', 'tCO2e', 'sum', 'Value chain'],
@@ -31,6 +31,7 @@ export const METRIC_HELP = {
   'carbon.elec': 'All grid electricity bought in the month, in MWh (1 MWh = 1,000 kWh), from the bills or the meter readings. It gives Scope 2 emissions (location-based and market-based) and energy use.',
   'carbon.green': 'The part of the electricity bought that is covered by renewable contracts or certificates (green tariff, PPA, RECs) in MWh. It lowers market-based Scope 2 only.',
   'resources.energyMWh': 'All energy used, from fuels and electricity, in MWh. Leave it blank and it is worked out from the fuels and electricity (shown greyed). It gives energy intensity.',
+  'cost.elec': 'What the electricity cost in the month, in the site\'s own currency: from the bill (usage, supply charge, less any solar credit), or worked out from the site\'s tariff (greyed) when there is no bill. Optional.',
   'resources.solarExport': 'Electricity from your own solar panels sent to the grid (the "solar export" or feed-in line on the bill). Kept for the record: it is not renewable electricity you bought and does not reduce Scope 2.',
   'carbon.diesel': 'Diesel burnt in vehicles, generators and equipment you own or control, in litres. Scope 1.', 'carbon.petrol': 'Petrol burnt in vehicles and equipment you own or control, in litres. Scope 1.',
   'carbon.jet': 'Jet fuel (Jet A-1) burnt in aircraft you operate, in litres. Scope 1.', 'carbon.lpg': 'LPG used in forklifts, kitchens or heating, in litres. Scope 1.', 'carbon.gas': 'Natural gas used, in GJ, as on the gas bill. Scope 1.',
@@ -93,7 +94,7 @@ export async function open(key, name, by) {
 // is typed per site (and per vehicle for the liquid fuels), beside a "Not allocated" figure for the rest; the month's total is always the
 // sum of them all, so the report, the index and the target are the same whichever way the data is kept.
 export const DETAIL = {
-  energy: { cat: 'Energy', label: 'by site', metrics: ['carbon.elec', 'carbon.green', 'resources.energyMWh', 'resources.solarExport'] },
+  energy: { cat: 'Energy', label: 'by site', metrics: ['carbon.elec', 'carbon.green', 'resources.energyMWh', 'resources.solarExport', 'cost.elec'] },
   fuels: { cat: 'Fuels', label: 'by site and vehicle', metrics: ['carbon.diesel', 'carbon.petrol', 'carbon.jet', 'carbon.lpg', 'carbon.gas', 'carbon.refrig'], vehicles: ['carbon.diesel', 'carbon.petrol', 'carbon.lpg', 'carbon.jet'] },
   water: { cat: 'Water and waste', label: 'by site', metrics: ['resources.waterWd', 'resources.wasteT', 'scope3.landfill', 'scope3.recycled'] } };
 export const SITE_KINDS = ['Office', 'Warehouse or depot', 'Plant or factory', 'Retail store', 'Data centre', 'Laboratory', 'Site or project', 'Residential or accommodation', 'Other'];
@@ -109,8 +110,10 @@ function siteOk(v, metric, site) {
   const veh = (v.vehicles || []).find((x) => x.id === site); if (veh && (DETAIL[g].vehicles || []).includes(metric) && fuelMetric(veh.fuel) === metric) return site;
   return null;
 }
+const money = (v) => { const n = num(v); return n != null && n >= 0 && n < 1e5 ? Math.round(n * 1e5) / 1e5 : null; };
 const area = (v) => { const n = num(v); return n != null && n >= 0 && n < 1e8 ? n : null; };
-function cleanSite(x, old) { return { id: old ? old.id : 'S' + uid(), name: str(x.name, 80) || 'Site', country: str(x.country, 60), state: str(x.state, 60), kind: SITE_KINDS.includes(x.kind) ? x.kind : 'Office', area: area(x.area), meter: str(x.meter, 60), entity: str(x.entity, 120), note: str(x.note, 200), retired: !!x.retired, at: Date.now() }; }
+function cleanSite(x, old) { return { id: old ? old.id : 'S' + uid(), name: str(x.name, 80) || 'Site', country: str(x.country, 60), state: str(x.state, 60), kind: SITE_KINDS.includes(x.kind) ? x.kind : 'Office', area: area(x.area), meter: str(x.meter, 60), entity: str(x.entity, 120), note: str(x.note, 200), retired: !!x.retired, at: Date.now(),
+  rate: money(x.rate), supply: money(x.supply), currency: str(x.currency, 3).toUpperCase(), tariffNote: str(x.tariffNote, 200) }; }
 function cleanVeh(x, old) { const c = String(x.card4 || '').replace(/\D/g, '').slice(-4);   // a fuel card is kept by its last four digits only
   const yr = num(x.year); return { id: old ? old.id : 'V' + uid(), name: str(x.name, 80) || 'Vehicle', rego: str(x.rego, 20).toUpperCase(), kind: VEH_KINDS.includes(x.kind) ? x.kind : 'Car', fuel: VEH_FUELS.some((f) => f[0] === x.fuel) ? x.fuel : 'Diesel', own: ['Owned', 'Leased', 'Hired'].includes(x.own) ? x.own : 'Owned',
     card4: c.length === 4 ? c : '', cardCo: str(x.cardCo, 40), site: str(x.site, 24), year: yr > 1950 && yr < 2100 ? yr : null, note: str(x.note, 200), retired: !!x.retired, at: Date.now() }; }
@@ -241,7 +244,7 @@ export async function analyse(key) {
       // keep the latest report's factors and settings (factor fields start with f + a capital, plus the factor set, GWP and base year); clear every other number, then fill what the months supply
       const KEEP = /^(f[A-Z]|fset$|refGwp$|baseYear$|baseT$)/;
       ['carbon', 'scope3', 'resources', 'workforce', 'community'].forEach((sec) => Object.keys(e[sec]).forEach((k) => { if (!KEEP.test(k) && typeof e[sec][k] === 'number') delete e[sec][k]; }));
-      METRICS.forEach(([f, , , how]) => { const [s, k] = f.split('.'), L = R.filter((r) => r.metric === f); if (s === 'org') delete e[s][k]; if (!L.length) return; const t = L.reduce((a, r) => a + r.value, 0); e[s][k] = how === 'avg' ? t / L.length : t; });
+      METRICS.forEach(([f, , , how]) => { const [s, k] = f.split('.'), L = R.filter((r) => r.metric === f); if (s === 'org') delete e[s][k]; if (!L.length) return; const t = L.reduce((a, r) => a + r.value, 0); (e[s] = e[s] || {})[k] = how === 'avg' ? t / L.length : t; });
       ['renewPct', 'divertPct'].forEach((k) => delete e.resources[k]); ['ltifr', 'trainHrs'].forEach((k) => delete e.workforce[k]); e.bills = []; e.avoid = []; e.credits = [];
     }
     const c = E.compute(E.clean(e)), m = measures(e, c);
@@ -303,7 +306,7 @@ export async function readAnyBill(text, file, key) {
   if (!llmSetup()) return { error: 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.' };
   try { await checkLimit(); } catch (e) { return { error: e.message }; }
   text = String(text || '').slice(0, 24000); if (text.replace(/\s/g, '').length < 40) return { error: '“' + str(file, 120) + '” has no readable text, even after OCR. Try a clearer scan or a photo in good light.' };
-  const r = await llmJson([{ role: 'system', content: BILL_SYS2 }, { role: 'user', content: JSON.stringify({ task: 'Keys: "supplier":"", "kind_of_bill":"", "lines":[{"kind":"one of: ' + Object.keys(BILL_KINDS).join(', ') + '","qty":number,"unit":"kWh, MWh, GJ, MJ, m3, kL, L, t or kg as printed","from":"YYYY-MM-DD","to":"YYYY-MM-DD","site":"site or supply address","account":"account, NMI or meter number","cost":number or null,"currency":"AUD…"}], "warnings":["anything unclear, under 20 words each"]', file: str(file, 120), bill_text: text }) }],
+  const r = await llmJson([{ role: 'system', content: BILL_SYS2 }, { role: 'user', content: JSON.stringify({ task: 'Keys: "supplier":"", "kind_of_bill":"", "lines":[{"kind":"one of: ' + Object.keys(BILL_KINDS).join(', ') + '","qty":number,"unit":"kWh, MWh, GJ, MJ, m3, kL, L, t or kg as printed","from":"YYYY-MM-DD","to":"YYYY-MM-DD","site":"site or supply address","account":"account, NMI or meter number","cost":number or null,"currency":"AUD…"}], "charges":{"total":"the total of the bill for this supply in the period, tax included, a credit as a negative number, or null","currency":"AUD…","rate_per_kwh":"the usage rate per kWh (or per unit), or null","daily_supply":"the supply or service charge per day, or null"}, "warnings":["anything unclear, under 20 words each"]', file: str(file, 120), bill_text: text }) }],
     { maxTokens: 1800, timeoutMs: 120000, temperature: 0 }).catch((e) => ({ error: e.message }));
   if (r.error) return { error: r.error };
   await usage(1, r.used || 0).catch(() => {});
@@ -323,7 +326,8 @@ export async function readAnyBill(text, file, key) {
   const last = lines.reduce((a, l) => (l.to > a ? l.to : a), '').slice(0, 7);
   // 🏢 which of the vault's sites this bill is for (its meter or NMI, the address, the currency): a guess the review shows and the user can change
   let guess = null; if (key) { const v = await kv.get('svault:' + keyOf(key)).catch(() => null); if (v) guess = siteForBill(v, lines, str(d.currency || (lines[0] || {}).currency, 3)); }
-  return { supplier: str(d.supplier, 120), kind: str(d.kind_of_bill, 60), lines, months: alloc, site: guess, period: last || null, folder: lines.some((l) => /water|waste/.test(l.kind)) ? 'water' : lines.some((l) => /diesel|petrol|lpg|jet/.test(l.kind)) ? 'fuel' : 'energy', warnings, tokens: r.used || 0 };
+  const ch = d.charges && typeof d.charges === 'object' ? d.charges : {}, charges = { total: num(ch.total), currency: str(ch.currency || (lines[0] || {}).currency, 3).toUpperCase(), rate: num(ch.rate_per_kwh), supply: num(ch.daily_supply) };
+  return { supplier: str(d.supplier, 120), kind: str(d.kind_of_bill, 60), lines, months: alloc, site: guess, charges, period: last || null, folder: lines.some((l) => /water|waste/.test(l.kind)) ? 'water' : lines.some((l) => /diesel|petrol|lpg|jet/.test(l.kind)) ? 'fuel' : 'energy', warnings, tokens: r.used || 0 };
 }
 
 // 🏢 a bill matched to a site: its account, NMI or supply point to a site's meter; else the supply address to a site's name, state or
@@ -388,10 +392,14 @@ export async function addBill(key, body, by) {
       else replaced = old.length;
       x.billSigs = x.billSigs.filter((g) => !sigs.has(g) && !gone.has(g));
     }
-    const auto = body.siteId == null && !lines.some((l) => l.siteId) ? siteForBill(x, merged, body.currency) : null;   // no site chosen: matched, as in the review
+    const auto = body.siteId == null && !lines.some((l) => l.siteId) ? siteForBill(x, merged, body.currency) : null;
+    const ch = body.charges && typeof body.charges === 'object' ? body.charges : null, el = merged.find((l) => l.metric === 'carbon.elec');
+    if (ch && num(ch.total) != null && el && !merged.some((l) => l.metric === 'cost.elec')) merged.push({ ...el, metric: 'cost.elec', value: Math.round(num(ch.total) * 100) / 100, sig: ['cost.elec', el.account.toLowerCase(), el.from, el.to].join('|') });   // no site chosen: matched, as in the review
     merged.forEach((l) => { const sig = l.sig; if (x.billSigs.includes(sig)) { skipped++; return; } x.billSigs.push(sig); added++;
       const site = siteOk(x, l.metric, l.siteId || (auto && auto.id) || '') || '';
-      if (site && l.account) { const so = (x.sites || []).find((q) => q.id === site); if (so && !so.meter) so.meter = str(l.account, 60); }   // the site learns its meter, so the next bill matches by it
+      if (site && l.account) { const so = (x.sites || []).find((q) => q.id === site); if (so && !so.meter) so.meter = str(l.account, 60); }
+      if (site && l.metric === 'carbon.elec' && ch && (num(ch.rate) != null || num(ch.supply) != null)) { const so = (x.sites || []).find((q) => q.id === site);   // the site learns its tariff from the bill, for the months without one
+        if (so) { if (num(ch.rate) != null) so.rate = money(ch.rate); if (num(ch.supply) != null) so.supply = money(ch.supply); if (ch.currency) so.currency = str(ch.currency, 3).toUpperCase(); so.tariffNote = str('From the bill ' + (file || '') + ' (' + l.from + ' to ' + l.to + ')', 200); } }   // the site learns its meter, so the next bill matches by it
       const a = Date.parse(l.from + 'T00:00:00Z'), b = Date.parse(l.to + 'T00:00:00Z'), days = Math.round((b - a) / 864e5) + 1, part = {};
       for (let t = a; t <= b; t += 864e5) { const p = new Date(t).toISOString().slice(0, 7); part[p] = (part[p] || 0) + l.value / days; }
       x.billLog.push({ sig, file, metric: l.metric, site, parts: part, at: Date.now() }); if (x.billLog.length > 20000) x.billLog = x.billLog.slice(-20000);
