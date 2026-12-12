@@ -515,6 +515,8 @@ async function handle(req, context) {
       case 'esgGet': { const E = await import('../lib/esg.mjs'); let e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
         // ⇩ Scope 1 and 2 from Data by month: while "Take from Data by month" is on (the default once the vault has months for this period), the inputs follow it
         let vf = null; try { const SV = await import('../lib/esg-vault.mjs'); vf = await SV.forReport(e); } catch (x) { console.log('vault for report: ' + x.message); }
+        try { const SV2 = await import('../lib/esg-vault.mjs'), sol = await SV2.solarFor(e); if (sol.length) { const na = E.solarAvoid(e, sol), auto = (L) => JSON.stringify((L || []).filter((x) => x.auto === 'vault').map((x) => [x.name, x.qty, x.base]));   // ☀ the solar lines in Avoided emissions follow Data by month
+          if (auto(na) !== auto(e.avoid) || (e.avoid || []).length !== na.length) { const r = await E.save(e.id, { patch: { avoid: na }, source: 'Data by month' }, 'Data by month').catch(() => null); if (r && r.entity) e = r.entity; } } } catch (x) { console.log('solar avoid: ' + x.message); }
         if (vf) { const c0 = e.carbon || {}; vf.on = c0.fromVault !== 'Typed on this card';
           if (vf.on) { const nx = { ...c0 }; Object.entries(vf.values).forEach(([k, val]) => { nx[k.split('.')[1]] = val; }); if (vf.elecOther != null) nx.elecOther = vf.elecOther;
             const keys = [...Object.keys(vf.values).map((k) => k.split('.')[1]), 'elecOther'];

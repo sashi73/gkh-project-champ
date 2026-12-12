@@ -497,6 +497,14 @@ export async function addBill(key, body, by) {
 // ⇩ the report's Scope 1 and 2 inputs from Data by month: the months of the report's period, added up per measure, with the electricity
 // split by the country of each site (a figure not allocated to a site counts in the main country). Only measures with at least one month are taken.
 const S12 = ['carbon.elec', 'carbon.green', 'carbon.diesel', 'carbon.petrol', 'carbon.jet', 'carbon.lpg', 'carbon.gas', 'carbon.refrig'];
+// ☀ solar exported and own solar used in the report's period, by country (a figure with no site counts in the main country)
+export async function solarFor(e) {
+  const v = await get((e.org || {}).name); if (!v || !(v.records || []).length) return [];
+  const PS = new Set(periodMonths(e, v.fyStart)), main = String((e.org || {}).country || '').trim() || 'Main country', siteC = new Map((v.sites || []).map((q) => [q.id, String(q.country || '').trim()])), by = {};
+  v.records.forEach((r) => { if (!PS.has(r.period)) return; const ex = r.metric === 'resources.solarExport', us = r.metric === 'carbon.green' && r.source === 'Simulated'; if (!ex && !us) return;
+    const c = (r.site && siteC.get(r.site)) || main, o = by[c] = by[c] || { country: c, exported: 0, used: 0, ms: new Set() }; o[ex ? 'exported' : 'used'] += Number(r.value || 0); o.ms.add(r.period); });
+  return Object.values(by).map((o) => ({ country: o.country, exported: o.exported, used: o.used, months: o.ms.size }));
+}
 export function periodMonths(e, fyStart = 1) {
   const o = (e && e.org) || {}, ym = (d) => (/^\d{4}-\d{2}/.test(String(d || '')) ? String(d).slice(0, 7) : null);
   let a = ym(o.from), b = ym(o.to);

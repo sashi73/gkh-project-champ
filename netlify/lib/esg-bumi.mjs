@@ -90,8 +90,9 @@ export function findings(e, vault) {
     docs = ((vault && vault.docs) || []).filter((d) => d.period && fyOf(d.period, fyStart) === fy);
   V.METRICS.forEach(([f, label, unit, how]) => {
     const [sec, k] = f.split('.'), v = Number((e[sec] || {})[k]);
+    // Champ's estimates (own solar used on site, cost from a tariff) are left out: they are neither in the report's figure nor evidence
     if (!Number.isFinite(v) || v === 0) return;   // nothing entered: nothing to question
-    const L = recs.filter((r) => r.metric === f), u = unit ? ' ' + unit : '';
+    const L = recs.filter((r) => r.metric === f && r.source !== 'Simulated'), u = unit ? ' ' + unit : '';
     const base = { metric: f, label, sec, unit, report: v };
     if (!L.length) { out.push({ ...base, c: 'R', kind: 'No evidence', vault: null, months: 0, msg: label + ' is reported as ' + fmt(v) + u + ' for ' + (fy || 'the year') + ', but the Sustainability Vault has nothing behind it. Please file the bills, invoices or meter readings and enter the months.' }); return; }
     const t = L.reduce((a, r) => a + r.value, 0), vv = how === 'avg' ? t / L.length : t, months = new Set(L.map((r) => r.period)).size, issues = [];

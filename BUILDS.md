@@ -482,4 +482,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 471 | 1.0.471| 2026-12-12 20:02| fix/evidence-folder| `fbf53b9` | File evidence opens on the folder you are viewing; bill reading on by default only in bill folders (#302) |
 | 472 | 1.0.472| 2026-12-12 22:04| fix/site-currency| `2b5160e` | Sites show the currency of their tariff (MYR for TNB) |
 | 473 | 1.0.473| 2026-12-12 22:29| fix/site-currency| `31e1d0f` | Site currency, typing fix, solar export on card, topic fill reading (#303) |
-| 474 | 1.0.474 | 2026-12-12 22:48 | feat/policy-import | _this commit_ | _see git log_ |
+| 474 | 1.0.474| 2026-12-12 22:48| feat/policy-import| `a069dcc` | Policies: import several at once, Improve on every policy, approved policies count as on record (#304) |
+| 475 | 1.0.475 | 2026-12-12 23:05 | feat/solar-avoid | _this commit_ | _see git log_ |
