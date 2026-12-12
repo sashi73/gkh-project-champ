@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 465,
+  "build": 466,
   "commit": "",
-  "branch": "feat/site-country-state",
+  "branch": "fix/bills-sites-solar",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-12 11:48",
+  "builtAt": "2026-12-12 13:07",
   "site": ""
 };

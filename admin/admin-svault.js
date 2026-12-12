@@ -132,6 +132,9 @@
   function activeVeh() { return (((V.A && V.A.vault) || {}).vehicles || []).filter(function (x) { return !x.retired; }); }
   var fuelM = function (f) { return ((((V.A && V.A.vehFuels) || []).filter(function (x) { return x[0] === f; })[0]) || [])[1] || ''; };
   function cellIn(m, mo, r, site, ro) { return '<td><input class="sv-c' + (r ? ' has src-' + r.source.toLowerCase() : '') + (ro ? ' sv-ro' : '') + '" inputmode="decimal" data-m="' + m[0] + '" data-p="' + mo.p + '"' + (site ? ' data-site="' + esc(site) + '"' : '') + (ro ? ' readonly tabindex="-1"' : '') + ' value="' + (r ? esc(String(r.value)) : '') + '" title="' + esc(ro || (r ? r.source + ' · ' + r.by + ' · ' + when(r.at) + (r.note ? ' · ' + r.note : '') : 'No data for ' + mo.l)) + '" aria-label="' + esc(m[1] + ', ' + mo.l) + '"></td>'; }
+  var EC = { 'carbon.diesel': 0.0386, 'carbon.petrol': 0.0342, 'carbon.jet': 0.0367, 'carbon.lpg': 0.0257 };   // GJ per litre, as in the report
+  function energyCalc(R, p, site) { var t = 0, any = false; R.forEach(function (r) { if (r.period !== p || (site != null && (r.site || '') !== site)) return; var v = Number(r.value) || 0;
+    if (r.metric === 'carbon.elec') { t += v; any = true; } else if (EC[r.metric]) { t += v * EC[r.metric] / 3.6; any = true; } else if (r.metric === 'carbon.gas') { t += v / 3.6; any = true; } }); return any ? Math.round(t * 10000) / 10000 : null; }
   function metricRows(m, months, byKey, R, on, vault) {
     var hp = (V.A.help || {})[m[0]], all = R.filter(function (r) { return r.metric === m[0]; }), G = detailGroup(), canDetail = G && G.metrics.indexOf(m[0]) >= 0;
     var head = function (label, sub, n, extra) { return '<th scope="row"' + (extra || '') + '><b>' + label + '</b>' + (hp && !sub ? ' <button type="button" class="sv-q" data-svhelp="' + esc(m[0]) + '" aria-expanded="false" title="What is this?">?</button>' : '') + '<small class="muted">' + (sub ? esc(sub) : esc(unitOf(m[2]))) + ' · ' + n + '/12</small></th>'; };
@@ -140,6 +143,7 @@
     var helpRow = hp ? '<tr class="sv-help" data-help-for="' + esc(m[0]) + '" hidden><td colspan="' + (months.length + 2) + '">' + esc(hp) + '</td></tr>' : '';
     if (!(on && canDetail)) {   // one figure for the month; a month that also has site figures shows its total and is changed with the detail on
       var vals = [], cells = months.map(function (mo) { var t = monthTot(mo), lump = byKey[m[0] + '|' + mo.p + '|'], split = all.some(function (r) { return r.period === mo.p && r.site; }); vals.push(t);
+        if (m[0] === 'resources.energyMWh' && t == null) { var ec = energyCalc(R, mo.p, null); if (ec != null) { vals.push(ec); vals.splice(vals.length - 2, 1); return cellIn(m, mo, null, '', '').replace('<input ', '<input placeholder="' + nf(ec, 2) + '" '); } }
         return split ? cellIn(m, mo, { value: Math.round(t * 1e4) / 1e4, source: 'Manual', by: '', at: 0 }, '', 'The total of the sites for ' + mo.l + ': switch on Detail to change it') : cellIn(m, mo, lump, '', ''); }).join('');
       return '<tr>' + head(esc(m[1]), '', vals.filter(function (x) { return x != null; }).length) + cells + '<td class="r"><b>' + yr(vals) + '</b></td></tr>' + helpRow;
     }
@@ -147,9 +151,12 @@
     if ((G.vehicles || []).indexOf(m[0]) >= 0) subs = subs.concat(activeVeh().filter(function (x) { return fuelM(x.fuel) === m[0]; }).map(function (x) { return { id: x.id, name: '🚗 ' + x.name + (x.rego ? ' (' + x.rego + ')' : ''), note: [x.kind, x.card4 ? 'card ••' + x.card4 : ''].filter(Boolean).join(' · ') }; }));
     // a retired site or vehicle that still has figures this year keeps its row, so the total adds up
     var seen = {}; subs.forEach(function (x) { seen[x.id] = 1; }); all.forEach(function (r) { if (r.site && !seen[r.site] && months.some(function (mo) { return mo.p === r.period; })) { seen[r.site] = 1; var o = (vault.sites || []).concat(vault.vehicles || []).filter(function (x) { return x.id === r.site; })[0]; subs.push({ id: r.site, name: (o ? o.name : 'Removed') + ' (retired)', note: '' }); } });
-    var tv = months.map(monthTot);
-    var out = '<tr class="sv-tot">' + head(esc(m[1]), '', tv.filter(function (x) { return x != null; }).length) + tv.map(function (t) { return '<td class="r sv-tc">' + (t == null ? '' : nf(t, 2)) + '</td>'; }).join('') + '<td class="r"><b>' + yr(tv) + '</b></td></tr>';
-    subs.forEach(function (x) { var vals = []; out += '<tr class="sv-sub">' + head(esc(x.name), x.note || unitOf(m[2]), months.filter(function (mo) { return byKey[m[0] + '|' + mo.p + '|' + x.id]; }).length) + months.map(function (mo) { var r = byKey[m[0] + '|' + mo.p + '|' + x.id]; vals.push(r ? r.value : null); return cellIn(m, mo, r, x.id, ''); }).join('') + '<td class="r">' + yr(vals) + '</td></tr>'; });
+    var tv = months.map(monthTot), calcd = m[0] === 'resources.energyMWh' ? months.map(function (mo, i) { return tv[i] == null ? energyCalc(R, mo.p, null) : null; }) : [];
+    if (m[0] === 'resources.energyMWh') tv = tv.map(function (t, i) { return t == null ? calcd[i] : t; });
+    var out = '<tr class="sv-tot">' + head(esc(m[1]), '', tv.filter(function (x) { return x != null; }).length) + tv.map(function (t, i) { return '<td class="r sv-tc' + (calcd[i] != null ? ' sv-calc" title="Worked out from electricity and fuels, as in the report' : '') + '">' + (t == null ? '' : nf(t, 2)) + '</td>'; }).join('') + '<td class="r"><b>' + yr(tv) + '</b></td></tr>';
+    var mv = function (x) { if (x.id || !all.some(function (r) { return !r.site && months.some(function (mo) { return mo.p === r.period; }); })) return ''; var dests = subs.filter(function (q) { return q.id; }); if (!dests.length) return '';
+      return ' <select class="sv-mv" data-mv="' + esc(m[0]) + '" title="Move this year\'s Not allocated figures for ' + esc(m[1]) + ' onto a site"><option value="">↪ Move to…</option>' + dests.map(function (q) { return '<option value="' + esc(q.id) + '">' + esc(q.name.replace(/^🚗 /, '')) + '</option>'; }).join('') + '</select>'; };
+    subs.forEach(function (x) { var vals = []; out += '<tr class="sv-sub">' + head(esc(x.name) + mv(x), x.note || unitOf(m[2]), months.filter(function (mo) { return byKey[m[0] + '|' + mo.p + '|' + x.id]; }).length) + months.map(function (mo) { var r = byKey[m[0] + '|' + mo.p + '|' + x.id]; vals.push(r ? r.value : null); var c = cellIn(m, mo, r, x.id, ''); if (!r && m[0] === 'resources.energyMWh') { var ec = energyCalc(R, mo.p, x.id); if (ec != null) c = c.replace('<input ', '<input placeholder="' + nf(ec, 2) + '" '); } return c; }).join('') + '<td class="r">' + yr(vals) + '</td></tr>'; });
     return out + helpRow;
   }
   // 🏢🚗 the register of sites and vehicles: typed once, then each gets its own row in the months
@@ -351,25 +358,26 @@
   }
   function aiBill(text, file) {
     var id = 'sb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), t0 = Date.now();
-    return fetch('/.netlify/functions/planai-background', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-MBS-Admin': '1' }, body: JSON.stringify({ id: id, mode: 'svBill', text: text, file: file }) })
+    return fetch('/.netlify/functions/planai-background', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-MBS-Admin': '1' }, body: JSON.stringify({ id: id, mode: 'svBill', text: text, file: file, key: V.key }) })
       .then(function (r) { if (r.status === 401 || r.status === 403) throw new Error('Your session has ended. Sign in again.'); if (r.status !== 202 && !r.ok) throw new Error('Could not start the AI (' + r.status + ')'); })
       .then(function poll() { return new Promise(function (res) { setTimeout(res, 2500); }).then(function () { return api('esgAiStatus', { id: id }); }).then(function (d) { if (d.status === 'done' && d.esg) return d.esg; if (d.status === 'error') throw new Error(d.error || 'The AI could not read the bill'); if (Date.now() - t0 > 240000) throw new Error('Reading the bill is taking too long. Try again.'); return poll(); }); });
   }
   // the bill as read: what goes into which month, for the user to check before it is added
   function billReview(f, r) {
     return new Promise(function (res) {
-      var lines = r.lines || [], mm = {}; (r.months || []).forEach(function (m) { (mm[m.period] = mm[m.period] || {})[m.metric] = m.value; });
+      var sites = (((V.A || {}).vault || {}).sites || []).filter(function (x) { return !x.retired; }), lines = r.lines || [], mm = {}; (r.months || []).forEach(function (m) { (mm[m.period] = mm[m.period] || {})[m.metric] = m.value; });
       var mets = lines.map(function (l) { return l.metric; }).filter(function (x, i, a) { return a.indexOf(x) === i; }), lab = function (k) { var l = lines.filter(function (x) { return x.metric === k; })[0]; return l ? l.label + ' (' + l.unit + ')' : k; };
       M.modal('<h2>📄 ' + esc(f.name) + '</h2><p class="muted" style="margin:4px 0 10px">' + esc([r.supplier, r.kind].filter(Boolean).join(' · ') || 'Bill') + (r.ocr ? ' · read with OCR, so check the figures' : '') + '</p>' +
         (lines.length ? '<table class="tbl"><thead><tr><th>What</th><th class="r">On the bill</th><th class="r">Into the vault</th><th>Period</th><th>Site or account</th></tr></thead><tbody>' + lines.map(function (l) { return '<tr><td><b>' + esc(l.label) + '</b></td><td class="r">' + nf(l.qty, 3) + ' ' + esc(l.qtyUnit) + '</td><td class="r">' + nf(l.value, 4) + ' ' + esc(l.unit) + '</td><td>' + esc(l.from) + ' to ' + esc(l.to) + '</td><td>' + esc([l.site, l.account].filter(Boolean).join(' · ')) + '</td></tr>'; }).join('') + '</tbody></table>' +
           '<h4 style="margin:14px 0 6px">Spread over the months (by days)</h4><table class="tbl"><thead><tr><th>Month</th>' + mets.map(function (k) { return '<th class="r">' + esc(lab(k)) + '</th>'; }).join('') + '</tr></thead><tbody>' + Object.keys(mm).sort().map(function (p) { return '<tr><td>' + p + '</td>' + mets.map(function (k) { return '<td class="r">' + (mm[p][k] == null ? '' : nf(mm[p][k], 4)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '<p>No quantities could be read from this bill.</p>') +
         ((r.warnings || []).length ? '<p class="muted" style="font-size:12.5px;margin:10px 0 0">⚠ ' + r.warnings.map(esc).join('<br>⚠ ') + '</p>' : '') +
+        (lines.length && sites.length ? '<label class="sv-brsite">🏢 Site <select id="brSite"><option value="">Not allocated</option>' + sites.map(function (x) { return '<option value="' + esc(x.id) + '"' + (r.site && r.site.id === x.id ? ' selected' : '') + '>' + esc(x.name) + (x.country ? ' · ' + esc(x.country) : '') + '</option>'; }).join('') + '</select>' + (r.site ? '<small class="muted">Matched by ' + esc(r.site.how) + '</small>' : '<small class="muted">No match found: choose the site, or leave it Not allocated</small>') + '</label>' : '') +
         '<p class="muted" style="font-size:12.5px;margin:10px 0 0">The figures are added to what is already in those months (another meter or site), and the same bill is never added twice.</p>' +
         '<div class="actions" style="justify-content:flex-end"><button class="btn" type="button" id="brFile">File only</button>' + (lines.length ? '<button class="btn btn-gold" type="button" id="brAdd">Add the figures and file it</button>' : '') + '</div>');
       var done = false, settle = function (v) { if (!done) { done = true; res(v); } }, md = document.getElementById('modal');
       if (md) md.addEventListener('close', function () { settle(false); }, { once: true });   // Escape or ✕: filed without figures, and the next file carries on
       var close = function (v) { settle(v); var m = document.getElementById('modal'); if (M.closeModal) M.closeModal(); else if (m && m.close) m.close(); };
-      $('#brFile').onclick = function () { close(false); }; if ($('#brAdd')) $('#brAdd').onclick = function () { close(true); };
+      $('#brFile').onclick = function () { close(false); }; if ($('#brAdd')) $('#brAdd').onclick = function () { var sl = $('#brSite'); r.siteId = sl ? sl.value : null; close(true); };
     });
   }
   function uploadBox() {
@@ -384,7 +392,14 @@
           .then(function (r) { say(''); return billReview(f, r).then(function (add) { if (r.period) per = r.period; return add ? r : null; }); })
           .catch(function (e) { say(''); toast(f.name + ': ' + (e.message || 'could not be read') + ' (filed without figures)'); return null; });
         // the evidence is kept first; its figures go in only once the file is safely filed
-        var addFigures = function (r) { if (!r) return null; return api('esgVaultAddBill', { key: V.key, file: f.name, lines: r.lines }).then(function (z) { added += z.added || 0; if (z.skipped) toast(f.name + ': ' + z.skipped + ' line(s) were already in the vault, so not added again'); }, function (e) { toast(f.name + ' is filed, but adding its figures did not confirm (' + (e.message || 'error') + '). Check Data by month; filing the bill again is safe, because a bill is never added twice.'); }); };
+        var addFigures = function (r) { if (!r) return null; var body0 = Object.assign({ key: V.key, file: f.name, lines: r.lines }, r.siteId != null ? { siteId: r.siteId } : {});
+          return api('esgVaultAddBill', body0).then(function (z) { added += z.added || 0; if (!z.skipped) return;
+            // ♻ already in the vault: offer to replace what it added before (a bill filed on the wrong site, or read wrongly)
+            return new Promise(function (res) { M.modal('<h2>♻ ' + esc(f.name) + ' is already in the vault</h2><p style="margin:8px 0">' + z.skipped + ' line' + (z.skipped === 1 ? ' was' : 's were') + ' added from this bill before, so ' + (z.skipped === 1 ? 'it was' : 'they were') + ' not added again. If it was filed on the wrong site or read wrongly, replace what it added with these figures.</p>' +
+              '<div class="actions" style="justify-content:flex-end"><button class="btn" type="button" id="rpKeep">Keep as it is</button><button class="btn btn-gold" type="button" id="rpGo">Replace with these figures</button></div>');
+              var fin = function () { if (M.closeModal) M.closeModal(); res(); };
+              $('#rpKeep').onclick = fin;
+              $('#rpGo').onclick = function () { this.disabled = true; api('esgVaultAddBill', Object.assign({}, body0, { replace: true })).then(function (z2) { added += z2.added || 0; toast('♻ ' + f.name + ': replaced (' + (z2.added || 0) + ' line' + (z2.added === 1 ? '' : 's') + ' filed again)'); fin(); }, function (e) { toast(f.name + ': ' + (e.message || 'could not replace'), true); fin(); }); }; }); }, function (e) { toast(f.name + ' is filed, but adding its figures did not confirm (' + (e.message || 'error') + '). Check Data by month; filing the bill again is safe, because a bill is never added twice.'); }); };
         return read.then(function (rd) {
         var b64 = function () { return new Promise(function (res, rej) { var rd = new FileReader(); rd.onload = function () { res(String(rd.result).replace(/^data:[^,]*,/, '')); }; rd.onerror = rd.onabort = function () { rej(new Error('Could not read ' + f.name)); }; rd.readAsDataURL(f); }); };
         return api('esgVaultUrl', { key: V.key, name: f.name }).then(function (u) {
@@ -422,6 +437,8 @@
     var dt = $('#svDet'); if (dt) dt.onchange = function () { var G = detailGroup(), on = dt.checked, d = {}; d[G.id] = on; flush(); api('esgVaultSetup', { key: V.key, detail: d }).then(function (r) { V.A.vault = r.vault; body(); toast(on ? '🏢 Detail ' + G.label + ' is on' + (activeSites().length ? '' : ': add your sites first') : 'Detail off: one figure a month, as before (the site figures are kept and counted)'); if (on && !activeSites().length && !activeVeh().length) sitesModal(G.id); }).catch(fail); };
     var ss = $('#svSites'); if (ss) ss.onclick = function () { sitesModal((detailGroup() || {}).id); };
     var cv = $('#svCsv'); if (cv) cv.onclick = csvTab;
+    b.querySelectorAll('[data-mv]').forEach(function (sl) { sl.onchange = function () { var to = sl.value; if (!to) return; var mt = sl.getAttribute('data-mv'), per = fyMonths(V.fy, V.A.fyStart).map(function (mo) { return mo.p; }); sl.disabled = true; flush();
+      api('esgVaultMove', { key: V.key, metric: mt, periods: per, to: to }).then(function (r) { V.A.vault = r.vault; toast('↪ ' + r.moved + ' month' + (r.moved === 1 ? '' : 's') + ' moved to ' + sl.options[sl.selectedIndex].text); body(); }).catch(function (e) { sl.disabled = false; fail(e); }); }; });
     var fy = $('#svFy'); if (fy) fy.onchange = function () { flush(); V.fy = Number(this.value); body(); };
     b.querySelectorAll('[data-cat]').forEach(function (x) { x.onclick = function () { V.cat = x.getAttribute('data-cat'); body(); }; });
     var sa = $('#svAsk'); if (sa) sa.onclick = askTab;
