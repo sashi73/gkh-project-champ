@@ -2081,3 +2081,4 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 .esg-vf{border:1px solid #bfd8c8;background:#eef6f0;border-radius:10px;padding:9px 12px;font-size:13px;line-height:1.5;margin:0 0 12px}
 .esg-vf.part{border-color:#e8cf8e;background:#fdf6e3}.esg-vf.off{background:#f6f5f2;border-color:#e2ded6;color:#555}
 .esg-vlock,input.esg-vlock[readonly]{background:#f1f6f2!important;color:#1d4a3a}
+.sv-preset{display:flex!important;align-items:flex-end}
