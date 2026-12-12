@@ -478,4 +478,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 467 | 1.0.467| 2026-12-12 13:18| feat/report-from-vault| `78c9519` | Report Scope 1 and 2 from Data by month (period totals, electricity by site country, a source note naming the factor set; Typed on this card |
 | 468 | 1.0.468| 2026-12-12 18:09| feat/site-cost| `4017326` | Electricity cost per site: from bill charges or site tariff (TNB preset) (#299) |
 | 469 | 1.0.469| 2026-12-12 18:30| feat/solar-sim| `41f293c` | Solar used on site simulated from daily grid use; tidy duplicated bills and misread solar export; hide empty Not allocated (#300) |
-| 470 | 1.0.470 | 2026-12-12 19:01 | feat/cost-sim | _this commit_ | _see git log_ |
+| 470 | 1.0.470| 2026-12-12 19:01| feat/cost-sim| `21acf47` | Electricity cost estimated per site from its tariff or the published one, less solar feed-in (#301) |
+| 471 | 1.0.471 | 2026-12-12 20:02 | fix/evidence-folder | _this commit_ | _see git log_ |

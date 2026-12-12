@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 470,
+  "build": 471,
   "commit": "",
-  "branch": "feat/cost-sim",
+  "branch": "fix/evidence-folder",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-12 19:01",
+  "builtAt": "2026-12-12 20:02",
   "site": ""
 };
