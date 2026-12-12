@@ -1099,19 +1099,21 @@
   function logoShrink(f) { return new Promise(function (ok) { var r0 = new FileReader(); r0.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/png')); }; im.onerror = function () { ok(null); }; im.src = r0.result; }; r0.onerror = function () { ok(null); }; r0.readAsDataURL(f); }); }
   // ✍ the message signed off: the contact's name in a script hand, their title, and who issues the report (the CEO, or the CSO when that is
   //    the contact's role), drawn once as a picture so every format shows it the same. Nothing when no contact name is filled in.
-  var SIGN = {}, SIGF = null;
+  var SIGN = {};
   function signPrep(snap) {
     var o = snap.org || {}, nm = String(o.contact || '').trim(), role = String(o.contactRole || '').trim(), id = snap.id; delete SIGN[id]; if (!nm) return Promise.resolve();
     var issuer = /sustainab/i.test(role) ? 'Chief Sustainability Officer' : /chief executive|\bceo\b|managing director|president/i.test(role) ? 'Chief Executive Officer' : '';
-    SIGF = SIGF || (window.FontFace ? new FontFace('Great Vibes', 'url(/assets/great-vibes.woff2)').load().then(function (f) { document.fonts.add(f); return true; }).catch(function () { return false; }) : Promise.resolve(false));
-    return SIGF.then(function () { var W = 1400, H = 420, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-      var fs = 150; g.font = fs + 'px "Great Vibes", "Segoe Script", "Brush Script MT", cursive'; while (g.measureText(nm).width > W - 120 && fs > 70) { fs -= 6; g.font = fs + 'px "Great Vibes", "Segoe Script", "Brush Script MT", cursive'; }
-      g.fillStyle = '#1b2a4a'; g.textAlign = 'left'; g.fillText(nm, 40, 190);
-      g.strokeStyle = '#1b2a4a'; g.globalAlpha = 0.35; g.lineWidth = 3; g.beginPath(); g.moveTo(40, 232); g.lineTo(Math.min(W - 40, 80 + g.measureText(nm).width), 232); g.stroke(); g.globalAlpha = 1;
-      g.font = '700 40px Poppins, Arial, sans-serif'; g.fillStyle = '#111'; g.fillText(nm, 40, 296);
-      g.font = '500 32px Poppins, Arial, sans-serif'; g.fillStyle = '#475569'; g.fillText([role, o.name].filter(Boolean).join(', '), 40, 344);
-      if (issuer) { g.font = 'italic 500 28px Poppins, Arial, sans-serif'; g.fillText('Issued by the ' + issuer, 40, 390); }
-      SIGN[id] = { t: 'image', url: cv.toDataURL('image/png'), iw: W, ih: H, maxH: 30, sig: 1 }; });
+    // a corporate sign-off, not a signature: a short rule, the name in spaced capitals, the title and organisation, and who issues it
+    var ready = document.fonts && document.fonts.load ? Promise.all(['600 40px Poppins', '400 30px Poppins', 'italic 400 26px Poppins'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
+    return ready.then(function () { var W = 1200, H = 300, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+      var ink = '#1b2a4a', grey = '#5b6472', x = 8;
+      g.fillStyle = ink; g.fillRect(x, 22, 90, 6);
+      var nf = 56; g.font = '600 56px Poppins, Arial, sans-serif'; try { g.letterSpacing = '8px'; } catch (e) {} while (g.measureText(nm.toUpperCase()).width > W - 30 && nf > 30) { nf -= 2; g.font = '600 ' + nf + 'px Poppins, Arial, sans-serif'; } g.fillStyle = ink; g.textBaseline = 'alphabetic'; g.fillText(nm.toUpperCase(), x, 102);
+      try { g.letterSpacing = '0px'; } catch (e) {}
+      g.font = '400 40px Poppins, Arial, sans-serif'; g.fillStyle = '#2b3340'; g.fillText(role || 'Leadership', x, 164);
+      g.fillStyle = grey; g.fillText(o.name || '', x, 218);
+      if (issuer) { g.font = 'italic 400 32px Poppins, Arial, sans-serif'; g.fillStyle = grey; g.fillText('Issued by the ' + issuer, x, 276); }
+      SIGN[id] = { t: 'image', url: cv.toDataURL('image/png'), iw: W, ih: H, maxH: 24, sig: 1 }; });
   }
   // ⚖ the closing pages of both documents: the disclaimer (the client and Global Knowledge House) and the back cover, made before the document
   var CLOSE = {}, GKHG = null;

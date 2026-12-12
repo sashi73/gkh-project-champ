@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 480,
+  "build": 481,
   "commit": "",
-  "branch": "feat/radar-six",
+  "branch": "fix/portrait-signoff",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-13 10:40",
+  "builtAt": "2026-12-13 10:58",
   "site": ""
 };

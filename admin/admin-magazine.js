@@ -161,9 +161,12 @@
         var lst = (ch.list || []).length ? '<div class="bl">' + (ch.list || []).map(function (x) { return esc(Array.isArray(x) ? x.filter(Boolean).join(' ') : x); }).join(' · ') + '</div>' : ch.blurb ? '<div class="bl">' + esc(ch.blurb) + '</div>' : '';
         var bg = st === 'canopy' ? '<div class="arch" style="' + fill(ph) + '"></div>' : st === 'aurora' ? (ph ? '<div class="ph" style="' + fill(ph) + '"></div>' : '<div class="ph night"></div>') + '<div class="aur"></div>' : st === 'signal' ? '<div class="pic mono" style="' + fill(ph) + '"></div>' : '<div class="ph" style="' + fill(ph) + '"></div>' + (st === 'horizon' ? '<div class="diag"></div>' : st === 'atlas' || st === 'brand' ? '<div class="sh"></div>' : '');
         o.push('<section class="pg op" id="mgc-' + i + '">' + bg + '<div class="hl">' + esc(ch.part || '') + '</div><h2>' + esc(ch.title) + '</h2>' + lst + '</section>'); return; }
+      var isLead = P.lead === i, lph = isLead ? ph : ''; if (isLead) ph = '';   // 👤 the leader's portrait is never cropped into a band: it sits whole beside the message, any shape
       var tabStyle = st === 'national' ? 'background:' + tabColour[pi % 4] : (st === 'horizon' || st === 'atlas') && ph ? 'background-image:url(' + ph + ')' : '';
       var tab = '<div class="tab' + ((st === 'horizon' || st === 'atlas') && !ph ? ' nophoto' : '') + '" style="' + tabStyle + '">' + (LG ? '<span class="tl"><img src="' + LG + '" alt=""></span>' : '') + '<small>' + esc(ch.kicker || D.short || '') + '</small><h2>' + esc(ch.title) + '</h2></div>';
+      var fig = lph ? '<figure class="lport" style="float:left;margin:4px 22px 10px 0;max-width:42%"><img src="' + lph + '" alt="" style="display:block;max-width:100%;max-height:105mm;width:auto;height:auto;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12)"></figure>' : '';
       var inner = (ch.lead ? '<p class="lead">' + esc(ch.lead) + '</p>' : '') + blocks(D, ch, md, WD);
+      if (fig) { var k = inner.search(/<p[ >]/); inner = k >= 0 ? inner.slice(0, k) + fig + inner.slice(k) : fig + inner; }
       var photoIn = ph && (st === 'national') ? '<div class="strip" style="background-image:url(' + ph + ')"></div>' : ph && (st === 'canopy' || st === 'aurora' || st === 'signal' || st === 'brand') ? '<div class="inph' + (st === 'signal' ? ' mono' : '') + '" style="background-image:url(' + ph + ')"></div>' : '';
       // a short chapter (little text, no table or figure) lets the next one follow on the same page: no near-empty pages
       var next = chs[i + 1], short = !(photoIn && st !== 'national') && inner.replace(/data:[^"')]+/g, '').length < 1600 && !/<table|class="fig[" ]|class="cards"/.test(inner) && next && !next.divider;
@@ -190,7 +193,7 @@
       P.plan = plan; var jobs = [{ k: 'cover', q: plan.cover }].concat((plan.chapters || []).map(function (c) { return { k: c.i, q: c.q }; })), n = jobs.length, done = 0;
       var sets = D.photoSets || { gen: own, E: [], S: [], G: [] }, gen = (sets.gen || []).slice(), pil = { E: (sets.E || []).slice(), S: (sets.S || []).slice(), G: (sets.G || []).slice() };
       var take = function (i, u) { P.ch[i] = u; jobs = jobs.filter(function (j) { return j.k !== i; }); };
-      if (sets.leader) (D.chapters || []).forEach(function (c, i) { if (/^Message from/i.test(c.title || '') && !P.ch[i]) take(i, sets.leader); });   // the CEO's (or CSO's) portrait opens their message
+      if (sets.leader) (D.chapters || []).forEach(function (c, i) { if (/^Message from/i.test(c.title || '') && !P.ch[i]) { take(i, sets.leader); P.lead = i; } });   // the CEO's (or CSO's) portrait opens their message
       if (gen.length) { P.cover = gen.shift(); jobs.shift(); }   // your photos: the cover first
       var hasParts = (D.chapters || []).some(function (c) { return c.divider; });
       // 1. each chapter takes a photo from its own group (Environment, Social, Governance) while there are some
