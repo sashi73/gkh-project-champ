@@ -153,6 +153,16 @@ const CITY_ISO = { hamburg: 'DE', berlin: 'DE', munich: 'DE', frankfurt: 'DE', p
 const WORDS = [...COUNTRIES.map((c) => [c[0].toLowerCase(), c[1]]), ['uk', 'GB'], ['united kingdom', 'GB'], ['england', 'GB'], ['usa', 'US'], ['uae', 'AE'], ['ksa', 'SA'], ['czechia', 'CZ'], ...Object.entries(CITY_ISO)].filter((w) => w[0].length > 2 || /^(uk|usa|uae|ksa)$/.test(w[0]));
 const RX = new RegExp('(?:^|[^\\p{L}])(' + WORDS.map((w) => esc(w[0])).sort((a, b) => b.length - a.length).join('|') + ')(?![\\p{L}])', 'giu');
 const ISO_OF = Object.fromEntries(WORDS);
+// 🏢 the entities listed in the organisation (one a line: "Coral Sky Airways Sdn Bhd · Malaysia"), each with its country when the line names one
+export function entitiesOf(e) {
+  const o = (e && e.org) || {}, out = [], seen = new Set(), add = (name, country) => { name = String(name || '').trim().slice(0, 120); const k = name.toLowerCase(); if (name.length > 1 && !seen.has(k)) { seen.add(k); out.push({ name, country }); } };
+  const cn = (iso) => (iso && NAME[iso]) || '';
+  if (o.name) add(o.name, (countryOf(o.country) || [])[0] || String(o.country || ''));
+  String(o.entities || '').split(/\r?\n|;/).forEach((line) => { const L = line.replace(/^[\s•▪●\-–*\d.)]+/, '').trim(); if (!L) return;
+    const m = [...L.matchAll(RX)].map((x) => ISO_OF[x[1].toLowerCase()]).filter(Boolean)[0], name = L.split(/\s[·|\-–—]\s|\s\(|,\s|:\s/)[0];
+    add(name, cn(m)); });
+  return out.slice(0, 40);
+}
 export function countriesOf(e) {
   const o = (e && e.org) || {}, c = countryOf(o.country), out = c ? [c[1]] : [];
   for (const m of String(o.entities || '').matchAll(RX)) { const iso = ISO_OF[m[1].toLowerCase()]; if (iso && !out.includes(iso)) out.push(iso); }
