@@ -511,9 +511,20 @@ async function handle(req, context) {
         const r = action === 'esgBenchAdd' ? await B.add(body, who) : await B.edit(body); if (r.error) return bad(r.error, 400); return out(200, await B.summary()); }
       case 'esgFactors': { const F = await import('../lib/esg-factors.mjs'); return out(200, { factors: F.EF_LIBRARY }); }
       case 'esgList': { const E = await import('../lib/esg.mjs'); return out(200, { ents: await E.list() }); }
-      case 'esgGet': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
+      case 'esgGet': { const E = await import('../lib/esg.mjs'); let e = await E.get(body.id); if (!e) return bad('This reporting entity was not found', 404);
+        // ⇩ Scope 1 and 2 from Data by month: while "Take from Data by month" is on (the default once the vault has months for this period), the inputs follow it
+        let vf = null; try { const SV = await import('../lib/esg-vault.mjs'); vf = await SV.forReport(e); } catch (x) { console.log('vault for report: ' + x.message); }
+        if (vf) { const c0 = e.carbon || {}; vf.on = c0.fromVault !== 'Typed on this card';
+          if (vf.on) { const nx = { ...c0 }; Object.entries(vf.values).forEach(([k, val]) => { nx[k.split('.')[1]] = val; }); if (vf.elecOther != null) nx.elecOther = vf.elecOther;
+            const keys = [...Object.keys(vf.values).map((k) => k.split('.')[1]), 'elecOther'];
+            if (keys.some((k) => String(nx[k] == null ? '' : nx[k]) !== String(c0[k] == null ? '' : c0[k]))) { const r = await E.save(e.id, { patch: { carbon: nx }, source: 'Data by month' }, 'Data by month').catch(() => null); if (r && r.entity) e = r.entity;
+              try { const EN = await import('../lib/esg-notes.mjs'), FS = (E.FACTOR_SETS[(e.carbon || {}).fset] || {}).label || 'the factors typed on this card', lab = { elec: 'electricity bought', green: 'renewable bought', diesel: 'diesel', petrol: 'petrol', jet: 'jet fuel', lpg: 'LPG', gas: 'natural gas', refrig: 'refrigerant' };
+                const txt = 'Scope 1 and 2 inputs taken from Data by month (' + vf.name + '): ' + Object.entries(vf.have).map(([k, n]) => lab[k.split('.')[1]] + ' ' + n + ' of ' + vf.months + ' months').join(', ') + '. Electricity by country: ' + Object.entries(vf.byCountry).map(([cty, o]) => cty + ' ' + o.elec + ' MWh (renewable ' + o.green + ')').join('; ') + '. Emission factor set: ' + FS + '; each country\'s electricity uses its own grid factor. #datasource';
+                const L = ((await EN.list(e.id).catch(() => ({ notes: [] }))).notes || []).find((n) => n.fld === 'vault_s12' && !n.done);
+                if (L) await EN.set(e.id, L.id, { text: txt }, null, 'Data by month').catch(() => {}); else await EN.add(e.id, { sec: 'carbon', c: 'G', fld: 'vault_s12', fldName: 'Scope 1 and 2 data source', text: txt }, 'Data by month', '').catch(() => {}); } catch (x) { console.log('vault note: ' + x.message); } } } }
+
         const [st, rp, pj] = await Promise.all([E.lastDoc(e.id, 'statement'), E.lastDoc(e.id, 'report'), import('../lib/esg-project.mjs').then((m) => m.linkOf(e.id)).catch(() => null)]);
-        return out(200, { entity: e, calc: E.compute(e), cover: E.coverage(e).by, docs: { statement: st, report: rp }, project: pj && pj.core ? { core: pj.core, name: pj.name, missing: !(await import('../lib/plan.mjs').then((m) => m.get(pj.core)).catch(() => null)) } : null }); }
+        return out(200, { entity: e, vaultFill: vf, calc: E.compute(e), cover: E.coverage(e).by, docs: { statement: st, report: rp }, project: pj && pj.core ? { core: pj.core, name: pj.name, missing: !(await import('../lib/plan.mjs').then((m) => m.get(pj.core)).catch(() => null)) } : null }); }
       case 'esgConBulk': {   // 🧑‍💼 consultants and contractors for one ESG report, or every one (and their projects' stakeholders)
         if (ctx.scope || !(ctx.owner || ['CEO', 'CFO', 'PMO Director'].includes(ctx.role))) return bad('Adding consultants to every report is for the super user, the CEO, the CFO and the PMO Director.', 403);
         const E = await import('../lib/esg.mjs'), EC = await import('../lib/esg-control.mjs'), EP = await import('../lib/esg-project.mjs');
