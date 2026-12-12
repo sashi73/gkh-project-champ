@@ -282,7 +282,7 @@ export function tariffOf(x, so) {
 export function simulateCost(x) {
   x.records = (x.records || []).filter((r) => !(r.metric === 'cost.elec' && r.source === 'Simulated'));
   const at = new Map(); x.records.forEach((r) => at.set(r.metric + '|' + r.period + '|' + (r.site || ''), r)); let n = 0;
-  (x.sites || []).forEach((so) => { const t = tariffOf(x, so); if (!t) return;
+  (x.sites || []).forEach((so) => { const t = tariffOf(x, so); if (!t) return; if (!so.currency && t.currency) so.currency = t.currency;   // the site takes the currency of the tariff it is priced on
     x.records.filter((r) => r.metric === 'carbon.elec' && r.site === so.id && Number(r.value) > 0).forEach((g) => { const k = '|' + g.period + '|' + so.id; if (at.has('cost.elec' + k)) return;
       const y = +g.period.slice(0, 4), mo = +g.period.slice(5, 7), days = new Date(Date.UTC(y, mo, 0)).getUTCDate(), kwh = Number(g.value) * 1000, ex = at.get('resources.solarExport' + k), exk = ex ? Number(ex.value) * 1000 : 0;
       const v = Math.round((kwh * t.rate + days * t.supply - exk * (t.fit || 0)) * 100) / 100; n++;
