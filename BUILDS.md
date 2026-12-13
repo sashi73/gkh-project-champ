@@ -498,4 +498,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 487 | 1.0.487| 2026-12-14 09:05| db-size| `eadae19` | Database size: read-only Postgres measure (tables, stores, records, biggest) in Data & backups (#317) |
 | 488 | 1.0.488| 2026-12-14 10:02| cover-logo-date| `0a66063` | Statement cover: organisation name larger, logo small in the top right corner, issue date (DD Month YYYY) in place of the industry line (#31 |
 | 489 | 1.0.489| 2026-12-14 10:18| review-carry| `5c4a8ba` | Review desk done once: decisions (kept, filled in, edited, removed) carry into every new version, given to the AI and applied again after wr |
-| 490 | 1.0.490 | 2026-12-14 10:27 | cover-tidy | _this commit_ | _see git log_ |
+| 490 | 1.0.490| 2026-12-14 10:27| cover-tidy| `595b834` | Canopy cover: smaller logo in the top right corner; title and date below the arched photo, never over it (#320) |
+| 491 | 1.0.491 | 2026-12-14 10:51 | review-settle | _this commit_ | _see git log_ |
