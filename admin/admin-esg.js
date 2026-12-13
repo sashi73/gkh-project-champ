@@ -1099,21 +1099,25 @@
   function logoShrink(f) { return new Promise(function (ok) { var r0 = new FileReader(); r0.onload = function () { var im = new Image(); im.onload = function () { var k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/png')); }; im.onerror = function () { ok(null); }; im.src = r0.result; }; r0.onerror = function () { ok(null); }; r0.readAsDataURL(f); }); }
   // ✍ the message signed off: the contact's name in a script hand, their title, and who issues the report (the CEO, or the CSO when that is
   //    the contact's role), drawn once as a picture so every format shows it the same. Nothing when no contact name is filled in.
-  var SIGN = {};
+  var SIGN = {}, SIGF = null;
+  // the message's own closing lines (the name, title, organisation, a date), which the sign-off replaces
+  // a table the AI wrote in Markdown (| a | b | lines) is set as a real table between the paragraphs around it
+  function mdTables(v, noTr) { var L = String(v).split('\n'), out = [], buf = [], i = 0, row = function (l) { return l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim().replace(/\*\*/g, ''); }); };
+    var flush = function () { var t = buf.join('\n').trim(); if (t) out.push({ t: 'p', text: t, noTr: noTr }); buf = []; };
+    while (i < L.length) { var l = L[i]; if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < L.length && /^\s*\|?\s*:?-{2,}/.test(L[i + 1])) { flush(); var head = row(l), rows = []; i += 2; while (i < L.length && /^\s*\|.*\|\s*$/.test(L[i])) { var r = row(L[i]); if (r.length) { r[0] = { t: r[0], b: true }; rows.push(r); } i++; }
+        var tb = { t: 'table', head: head, rows: rows, noTr: noTr }; if (head.length === 2) tb.widths = [2.4, 3.6]; out.push(tb); continue; } buf.push(l); i++; }
+    flush(); return out.length === 1 ? out[0] : out; }
+  function noSign(t) { var o = ((V.e || {}).org) || {}, k = [o.contact, o.contactRole, o.name].filter(Boolean).map(function (x) { return String(x).trim().toLowerCase(); }); if (!t || !k.length) return t;
+    var L = String(t).replace(/\s+$/, '').split(/\n/), n = 0; while (L.length && n < 6) { var x = L[L.length - 1].trim().replace(/[.,]$/, '').toLowerCase(); if (!x || k.indexOf(x) >= 0 || /^(chief|managing|group|executive|ceo|cso|chair)/i.test(x) && x.length < 60 || /^\d{1,2}\s+\w+\s+\d{4}$|^\w+\s+\d{1,2},?\s+\d{4}$|^\d{4}-\d{2}-\d{2}$/.test(x)) { L.pop(); n++; } else break; } return L.join('\n'); }
   function signPrep(snap) {
     var o = snap.org || {}, nm = String(o.contact || '').trim(), role = String(o.contactRole || '').trim(), id = snap.id; delete SIGN[id]; if (!nm) return Promise.resolve();
     var issuer = /sustainab/i.test(role) ? 'Chief Sustainability Officer' : /chief executive|\bceo\b|managing director|president/i.test(role) ? 'Chief Executive Officer' : '';
-    // a corporate sign-off, not a signature: a short rule, the name in spaced capitals, the title and organisation, and who issues it
-    var ready = document.fonts && document.fonts.load ? Promise.all(['600 40px Poppins', '400 30px Poppins', 'italic 400 26px Poppins'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
-    return ready.then(function () { var W = 1200, H = 300, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-      var ink = '#1b2a4a', grey = '#5b6472', x = 8;
-      g.fillStyle = ink; g.fillRect(x, 22, 90, 6);
-      var nf = 56; g.font = '600 56px Poppins, Arial, sans-serif'; try { g.letterSpacing = '8px'; } catch (e) {} while (g.measureText(nm.toUpperCase()).width > W - 30 && nf > 30) { nf -= 2; g.font = '600 ' + nf + 'px Poppins, Arial, sans-serif'; } g.fillStyle = ink; g.textBaseline = 'alphabetic'; g.fillText(nm.toUpperCase(), x, 102);
-      try { g.letterSpacing = '0px'; } catch (e) {}
-      g.font = '400 40px Poppins, Arial, sans-serif'; g.fillStyle = '#2b3340'; g.fillText(role || 'Leadership', x, 164);
-      g.fillStyle = grey; g.fillText(o.name || '', x, 218);
-      if (issuer) { g.font = 'italic 400 32px Poppins, Arial, sans-serif'; g.fillStyle = grey; g.fillText('Issued by the ' + issuer, x, 276); }
-      SIGN[id] = { t: 'image', url: cv.toDataURL('image/png'), iw: W, ih: H, maxH: 24, sig: 1 }; });
+    // the sign-off: the name in an old-style copperplate script (a picture, so every format shows the same hand), sized just above the
+    // body text, then the title and organisation in the report's own small type
+    SIGF = SIGF || (window.FontFace ? new FontFace('Pinyon Script', 'url(/assets/pinyon-script.woff2)').load().then(function (f) { document.fonts.add(f); return true; }).catch(function () { return false; }) : Promise.resolve(false));
+    return SIGF.then(function () { var cv = document.createElement('canvas'), g = cv.getContext('2d'), F = '120px "Pinyon Script", "Edwardian Script ITC", "Snell Roundhand", "Segoe Script", cursive';
+      g.font = F; var tw = Math.ceil(g.measureText(nm).width), W = tw + 40, H = 170; cv.width = W; cv.height = H; g.font = F; g.fillStyle = '#1b2a4a'; g.textBaseline = 'alphabetic'; g.fillText(nm, 14, 118);
+      SIGN[id] = { t: 'signoff', name: nm, role: role, org: o.name || '', issuer: issuer, img: { url: cv.toDataURL('image/png'), w: W, h: H } }; });
   }
   // ⚖ the closing pages of both documents: the disclaimer (the client and Global Knowledge House) and the back cover, made before the document
   var CLOSE = {}, GKHG = null;
@@ -1135,9 +1139,10 @@
         var ov = g.createLinearGradient(0, H - 260, 0, H); ov.addColorStop(0, 'rgba(0,0,0,0)'); ov.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = ov; g.fillRect(0, H - 260, W, 260); }
       g.save(); g.globalAlpha = bg ? 0 : 0.13; g.fillStyle = '#fff'; [[620, 140, 260], [860, 330, 200], [90, 960, 260], [980, 1460, 180], [1100, 1600, 140]].forEach(function (q, i) { g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0] + q[2], q[1]); g.lineTo(q[0] + q[2] - q[2] * 0.45, q[1] + q[2] * 0.55); g.lineTo(q[0] - q[2] * 0.45, q[1] + q[2] * 0.55); g.closePath(); if (i % 2) { g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); } else g.fill(); }); g.restore();   // light parallelograms, as in the sample
       // the logo, or a wordmark of the name
-      if (logo) { var lk = Math.min(640 / logo.width, 260 / logo.height), lw = logo.width * lk, lh = logo.height * lk, px = 56, py = 44, bx = (W - lw) / 2 - px, by = 640 - lh / 2 - py, bw = lw + 2 * px, bh = lh + 2 * py, rr = 28;   // the logo on a white panel: clear on any photo
-        g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 36; g.shadowOffsetY = 8; g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.moveTo(bx + rr, by); g.arcTo(bx + bw, by, bx + bw, by + bh, rr); g.arcTo(bx + bw, by + bh, bx, by + bh, rr); g.arcTo(bx, by + bh, bx, by, rr); g.arcTo(bx, by, bx + bw, by, rr); g.closePath(); g.fill(); g.restore();
-        g.drawImage(logo, (W - lw) / 2, 640 - lh / 2, lw, lh); }
+      if (logo) { var lk = Math.min(440 / logo.width, 150 / logo.height), lw = logo.width * lk, lh = logo.height * lk, lx = W - 90 - lw, ly = 90;   // top right, on the photo: dark lettering turned white (colours kept) with a soft shadow, no box
+        var lc = document.createElement('canvas'); lc.width = Math.round(lw); lc.height = Math.round(lh); var lg2 = lc.getContext('2d'); lg2.drawImage(logo, 0, 0, lc.width, lc.height);
+        try { var LQ = lg2.getImageData(0, 0, lc.width, lc.height), ld = LQ.data; for (var q = 0; q < ld.length; q += 4) { if (ld[q + 3] < 10) continue; var mx = Math.max(ld[q], ld[q + 1], ld[q + 2]) / 255, mn = Math.min(ld[q], ld[q + 1], ld[q + 2]) / 255; if ((mx + mn) / 2 < 0.3) { ld[q] = ld[q + 1] = ld[q + 2] = 255; } } lg2.putImageData(LQ, 0, 0); } catch (x) {}
+        g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 22; g.shadowOffsetY = 3; g.drawImage(lc, lx, ly, lw, lh); g.restore(); }
       else { g.fillStyle = '#fff'; g.textAlign = 'center'; var fs = 96, nm = name.toUpperCase(); g.font = 'italic 800 ' + fs + 'px Poppins, Arial, sans-serif'; while (g.measureText(nm).width > 980 && fs > 40) { fs -= 4; g.font = 'italic 800 ' + fs + 'px Poppins, Arial, sans-serif'; } g.fillText(nm, W / 2, 660); g.fillStyle = T0.light; g.fillRect(W / 2 - Math.min(490, g.measureText(nm).width / 2), 684, Math.min(980, g.measureText(nm).width), 6);
         if (o.tagline) { g.fillStyle = '#fff'; g.font = '500 34px Poppins, Arial, sans-serif'; g.fillText(String(o.tagline).toUpperCase().split('').join(String.fromCharCode(8202)), W / 2, 744); } }
       // round photos from the report
@@ -1832,11 +1837,11 @@
   }
   function statementDoc(N, lang, lim) {
     var X = F(), S = (N && N.sections) || {}, nl = N && N.lang === lang, n = 0, today = new Date().toISOString().slice(0, 10);
-    var T = function (text, fb) { var v = text || fb; return v ? { t: 'p', text: v, noTr: !!text && nl } : null; };
-    var ch = function (title, kicker, blocks) { return { no: ++n, title: title, kicker: kicker, blocks: blocks.filter(Boolean) }; };
+    var T = function (text, fb) { var v = text || fb; return v ? mdTables(v, !!text && nl) : null; };
+    var ch = function (title, kicker, blocks) { return { no: ++n, title: title, kicker: kicker, blocks: [].concat.apply([], blocks.filter(Boolean)) }; };
     var miss = 'Write the narrative with ✨ AI in the Statement tab, or type it in the Word file.';
     var C = [
-      ch('Message from leadership', 'Our commitment', [T(S.leadership_message, miss), SIGN[V.e.id] || null]),
+      ch('Message from leadership', 'Our commitment', [T(SIGN[V.e.id] ? noSign(S.leadership_message) : S.leadership_message, miss), SIGN[V.e.id] || null]),
       ch('About this statement', 'Basis of preparation', [T(S.basis_of_preparation), { t: 'kv', rows: [['Organisation', X.o.name || ''], ['Reporting period', X.o.from && X.o.to ? dt(X.o.from) + ' to ' + dt(X.o.to) : X.o.year || ''], ['Boundary', (X.o.boundary || '') + (X.o.entities ? ': ' + X.o.entities : '')], ['Standards', X.std.join('; ') || 'Not chosen yet'], ['Assurance', X.asText], ['Contact', X.contact || '[to confirm: contact for this statement]']] }]),
       ch('Governance and strategy', 'How we manage sustainability', [T(S.governance), govTable(X.e), T(S.strategy)]),
       ch('Material topics', 'What matters most', [T(S.materiality), (S.material_topics || []).length ? { t: 'table', head: ['Topic', 'Pillar', 'Why it matters'], rows: S.material_topics.map(function (x) { return [{ t: x.topic, b: true }, { t: x.pillar, center: true }, x.why]; }), widths: [2, 0.6, 4], noTr: nl }
@@ -1862,11 +1867,11 @@
   function reportDoc(N, lang, lim) {
     lim = lim || 0;   // 📏 the report keeps to 100 pages: each level is a little tighter (see run() in the export)
     var X = F(), S = (N && N.sections) || {}, nl = N && N.lang === lang, n = 0, today = new Date().toISOString().slice(0, 10), em = X.em, c = X.c;
-    var T = function (text, fb) { var v = text || fb; return v ? { t: 'p', text: v, noTr: !!text && nl } : null; };
+    var T = function (text, fb) { var v = text || fb; return v ? mdTables(v, !!text && nl) : null; };
     var miss = 'This section is written by ✨ AI in the ESG report tab.';
-    var ch = function (title, kicker, blocks, blurb) { return { no: ++n, title: title, kicker: kicker, blurb: blurb, blocks: blocks.filter(Boolean) }; };
+    var ch = function (title, kicker, blocks, blurb) { return { no: ++n, title: title, kicker: kicker, blurb: blurb, blocks: [].concat.apply([], blocks.filter(Boolean)) }; };
     var part = function (no, title, blurb, list2) { return { divider: true, part: 'Part ' + no, partNo: no, title: title, blurb: blurb, list: list2 }; };
-    var tbl = function (k, head, cols, widths, title) { var L = S[k] || []; return L.length ? { t: 'table', title: title, head: head, rows: L.map(function (x) { return cols.map(function (col, i) { var v = x[col] || ''; return i === 0 ? { t: v, b: true } : v; }); }), widths: widths, noTr: nl } : null; };
+    var tbl = function (k, head, cols, widths, title) { var L = S[k] || []; return L.length ? { t: 'table', title: title, head: head, rows: L.map(function (x) { return cols.map(function (col, i) { var v = x[col] || ''; if (col === 'status' && String(v).length <= 24) v = String(v).replace(/ /g, '\u00a0');   /* "In place" on one line */ return i === 0 ? { t: v, b: true } : v; }); }), widths: widths, noTr: nl } : null; };
     var nn = function () { return ('0' + (n + 1)).slice(-2); };
     var D = { lang: lang, srcLang: (N && N.lang) || 'en', toc: true, kicker: 'ESG report', title: X.o.name || 'ESG report', short: 'ESG report', subtitle: (X.o.year ? X.o.year + ' · ' : '') + 'Environmental, social and governance report', coverNote: 'Prepared with GKH Project Champ · ' + dt(today),
       headRight: [(X.o.year || '') + draftMark(N), X.o.reg || ''], footer: 'ESG report ' + (X.o.year || '') + ' · ' + (X.o.name || '').slice(0, 70),
@@ -1875,7 +1880,7 @@
       fileBase: docName(X.o, 'ESG Report', lang) };
     var C = D.chapters;
     C.push(part(1, 'Introduction and strategy', 'Who we are, how this report is prepared, what matters most and where we are heading.', [['01', 'Message from the CEO'], ['02', 'About this report'], ['03', 'Our organisation'], ['04', 'Sustainability strategy'], ['05', 'Stakeholder engagement'], ['06', 'Materiality']]));
-    C.push(ch('Message from the CEO', 'Leadership', [{ t: 'stats', items: D.stats }, T(S.ceo_message, miss), SIGN[V.e.id] || null], 'Our year in sustainability'));
+    C.push(ch('Message from the CEO', 'Leadership', [{ t: 'stats', items: D.stats }, T(SIGN[V.e.id] ? noSign(S.ceo_message) : S.ceo_message, miss), SIGN[V.e.id] || null], 'Our year in sustainability'));
     C.push(ch('About this report', 'Basis of preparation', [T(S.about_report, miss), { t: 'kv', title: 'Reporting basis', rows: D.meta.concat(((V.calc || {}).size || {}).sme ? [['Reporting pathway', V.calc.size.label + ' company: ' + V.calc.size.pathway]] : []).concat([['Factor set', em.setLabel], ['Scoring method', c.method], ['Contact', X.contact || '[to confirm: contact for this report]']]) }], 'Period, boundary, standards and assurance'));
     C.push(ch('Our organisation', 'Profile', [T(S.organisation_profile, X.o.about || miss)], 'What we do and where'));
     C.push(ch('Sustainability strategy', 'Strategy', [T(S.strategy, miss)], 'Our pillars and priorities'));
@@ -1888,7 +1893,7 @@
       if (keep.filter(Boolean).length > 2) C[C.length - 1].blocks.push({ t: 'table', title: 'Material topics: impacts, risks and opportunities', head: H.filter(function (h, i) { return keep[i]; }), rows: R.map(function (r) { return r.filter(function (x, i) { return keep[i]; }); }), widths: W.filter(function (w, i) { return keep[i]; }), size: 7.2 }); })();
     C.push(part(2, 'Governance', 'How the organisation is directed and controlled, and how sustainability is overseen.', [['07', 'Governance of sustainability'], ['08', 'Ethics and integrity'], ['09', 'Risk management'], ['10', 'Cyber, privacy, tax and remuneration']]));
     C.push(ch('Governance of sustainability', 'Oversight', [T(S.governance_structure, miss), T(S.board_oversight), T(S.sustainability_committee), tbl('roles', ['Role', 'Responsibilities'], ['role', 'responsibilities'], [1.4, 4], 'Roles and responsibilities'), { t: 'table', title: 'Board and governance measures', head: ['Measure', 'This year'], rows: X.gov.slice(0, 5), widths: [3, 2] }, T(S.governance_code), govTable(X.e)], 'Board, committees and roles'));
-    C.push(ch('Ethics and integrity', 'Conduct', [T(S.ethics_conduct, miss), T(S.anti_corruption), T(S.whistleblowing), tbl('policies', ['Policy', 'What it covers', 'Status'], ['policy', 'covers', 'status'], [1.8, 3.6, 1], 'Policies')], 'Code of conduct, anti-corruption and speaking up'));
+    C.push(ch('Ethics and integrity', 'Conduct', [T(S.ethics_conduct, miss), T(S.anti_corruption), T(S.whistleblowing), tbl('policies', ['Policy', 'What it covers', 'Status'], ['policy', 'covers', 'status'], [2.3, 2.9, 1.2], 'Policies')], 'Code of conduct, anti-corruption and speaking up'));
     (function () { var pc = polChapter('report', X, ch, lim); if (pc) C.push(pc); })();   // 📜 the policies in place, right after ethics
     C.push(ch('Risk management', 'Risk', [T(S.risk_management, miss)], 'How sustainability and climate risks are managed'));
     C.push(ch('Cyber, privacy, tax and remuneration', 'Responsible business', [T(S.cyber_privacy, miss), T(S.tax_transparency), T(S.remuneration)], 'Protecting data, paying fair tax, rewarding performance'));
