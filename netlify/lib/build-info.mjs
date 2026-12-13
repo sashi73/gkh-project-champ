@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 481,
+  "build": 482,
   "commit": "",
-  "branch": "fix/portrait-signoff",
+  "branch": "feat/policy-owner-list",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-13 10:58",
+  "builtAt": "2026-12-13 11:26",
   "site": ""
 };
