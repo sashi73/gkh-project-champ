@@ -688,6 +688,14 @@ try {
         ex && ex.id === 'old' && ex.qty === 7.7 && Math.abs(ex.base - fx * 1000) < 0.1 && ex.auto === 'vault' && us && us.where === E.AVOID_WHERE[0] && !L.some((x) => x.name === 'Rooftop solar') && L.some((x) => x.id === 'led')
           && Math.abs(a.total - (1 + 7.7 * fx)) < 0.02 && a.own.length === 1 && again.length === 3 && again.find((x) => /exported/.test(x.name)).qty === 8,
         JSON.stringify([ex, us && us.qty, a.total, a.ownT, again.length])); }
+    { const E = await import(pathToFileURL(path.join(SITE, 'netlify/lib/esg.mjs')).href);
+      const old = { decided: [{ type: 'edit', from: 'The OHS Policy (v1.0) was approved on [to confirm: approval date].', to: 'The OHS Policy (v1.0) was approved on 3 March 2026.' }],
+        reviewed: [{ type: 'accept', from: 'This is our first year of measurement, so 2026 is the base year and no restatements are recorded.', to: '' }, { type: 'remove', from: 'We hold ISO 14001 certification across all sites.', to: '' }] };
+      const DEC = E.decisionsOf(old), S = { social: 'Training reached 100%. The OHS Policy (v1.0) was approved on [to confirm: approval date]. We hold ISO 14001 certification across all sites. Staff grew.', basis: 'This is our first year of measurement, so 2026 is the base year and no restatements are recorded.' };
+      const C = [{ key: 'basis', quote: 'This is our first year of measurement, so 2026 is the base year and no restatements are recorded.', why: 'Restatements are not recorded' }, { key: 'social', quote: 'Staff grew.', why: 'x' }];
+      const r = E.carryDecisions(S, C, DEC);
+      ok('ReviewCarry', '🔁 review decisions carry into every new version: a [to confirm] the person filled in gets their sentence, a removed statement stays out, and a statement they kept is not flagged again, so the review desk is done once',
+        DEC.length === 3 && /3 March 2026/.test(S.social) && !/to confirm/.test(S.social) && !/ISO 14001/.test(S.social) && /Staff grew/.test(S.social) && r.checks.length === 1 && r.checks[0].quote === 'Staff grew.' && r.n === 3, JSON.stringify([S, r])); }
     { const B = await import(pathToFileURL(path.join(SITE, 'netlify/lib/esg-bumi.mjs')).href);
       const e = { org: { year: 2026, from: '2026-01-01', to: '2026-12-31' }, carbon: { green: 0.15 } }, v = { fyStart: 1, records: [{ period: '2026-12', metric: 'carbon.green', value: 0.15, source: 'Manual' }, { period: '2026-09', metric: 'carbon.green', value: 2.67, source: 'Simulated' }] };
       const f = B.findings(e, v).find((x) => x.metric === 'carbon.green');

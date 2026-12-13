@@ -1488,14 +1488,14 @@
     return n ? '<div class="row" style="gap:10px;align-items:center;margin:8px 0 4px;flex-wrap:wrap"><button type="button" class="btn btn-gold" id="dReview">✅ Open the review desk (' + n + ' to work through)</button><small class="muted">Keep, fill in, edit, let Champ suggest, or remove each statement. Your decisions go straight into the PDF, Word and Magazine' + (done ? ' · ' + done + ' decided so far' : '') + '.</small></div>' : ''; }
   function releaseBox(N) {
     if (!N) return ''; var c = V.calc || {}, kf = c.kf || {}, as = c.assurance || {}, B = [];
-    if (N.toConfirm) B.push(N.toConfirm + ' statement' + (N.toConfirm === 1 ? '' : 's') + ' still marked “to confirm”: fill in the data, then write the report again');
+    if (N.toConfirm) B.push(N.toConfirm + ' statement' + (N.toConfirm === 1 ? '' : 's') + ' still marked “to confirm”: fill them in on the review desk (no need to write again)');
     if ((N.checks || []).length) B.push(N.checks.length + ' statement' + (N.checks.length === 1 ? '' : 's') + ' flagged by the checks below');
     if (N.rev != null && N.rev < V.e.rev) B.push('the data changed after the text was written');
     (kf.warnings || []).forEach(function (w) { B.push(w); });
     if (as.level && as.level !== 'None yet' && !/Completed/.test(as.status || '')) B.push('assurance is ' + String(as.status || 'not started').toLowerCase() + ': the report must say it is not yet assured');
     var fixed = (N.fixed || []).length;
-    return B.length ? '<div class="esg-gaps" role="status" style="margin:10px 0;border-color:#e9a3a0;background:#fdf0ef"><b>🚦 Not ready for public release.</b> Documents carry DRAFT on every page until these are cleared:<ul style="margin:6px 0 0">' + B.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (fixed ? '<small class="muted">Champ already corrected ' + fixed + ' thing' + (fixed === 1 ? '' : 's') + ' itself (labels, repeated sentences, part letters).</small>' : '') + '</div>'
-      : '<div class="esg-chk ok" role="status">🚦 <b>Ready for public release:</b> nothing left to confirm, no open checks, and the text matches the current data.</div>';
+    return B.length ? '<div class="esg-gaps" role="status" style="margin:10px 0;border-color:#e9a3a0;background:#fdf0ef"><b>🚦 Not ready for public release.</b> Documents carry DRAFT on every page until these are cleared:<ul style="margin:6px 0 0">' + B.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (fixed ? '<small class="muted">Champ already corrected ' + fixed + ' thing' + (fixed === 1 ? '' : 's') + ' itself (labels, repeated sentences, part letters).</small>' : '') + (N.carried ? '<br><small class="muted">🔁 ' + N.carried + ' of your earlier review decisions were applied again to this version, so they are not asked twice.</small>' : '') + '</div>'
+      : '<div class="esg-chk ok" role="status">🚦 <b>Ready for public release:</b> nothing left to confirm, no open checks, and the text matches the current data.' + (N.carried ? ' <small class="muted">(' + N.carried + ' earlier review decisions applied again)</small>' : '') + '</div>';
   }
   // 🔗 where a flagged statement is fixed: the tab by the part of the report it comes from, the field by the words it is about
   var FIXTAB = [[/contact|about_report|boundary|organisation|profile|basis_of/, 'org'], [/material/, 'material'], [/achiev|year_in_review|highlight/, 'achieve'],

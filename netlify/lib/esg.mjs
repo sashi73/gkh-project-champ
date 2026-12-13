@@ -1011,6 +1011,11 @@ export async function writeDoc(id, kind, lang, by) {
   // model allows) on top of the organisation's data it reads, so a long report is never refused for being long
   const inTok = Math.ceil(JSON.stringify(F).length / 3.6) + 900, perOut = kind === 'report' ? 16000 : 12000, budget = PARTS.length * (inTok + perOut);
   const pol = await LEARN.policy(kind).catch(() => ({ v: 'v0', vName: 'Baseline', rules: [], text: '' }));   // 🧠 the variant and the learned rules for this writing
+  // ✅ what the person already decided on the review desk of earlier versions (kept, filled in, edited, removed): given to the AI and
+  // applied again after writing, so the same statements never come back for review
+  const old0 = await kv.get('esgdoc:' + e.id + ':' + kind).catch(() => null), DEC = decisionsOf(old0);
+  if (DEC.length) F.review_decisions = { note: 'The person reviewed earlier versions of this document. Treat the facts in "confirmed" as confirmed data and reuse that wording where the topic comes up (no [to confirm] for those facts); never write the statements in "removed".',
+    confirmed: DEC.filter((d) => d.type !== 'remove').map((d) => d.to || d.from).filter(Boolean).slice(-80), removed: DEC.filter((d) => d.type === 'remove').map((d) => d.from).slice(-40) };
   const L = LANG[lang] ? lang : 'en', sys = BASE + pol.text + (L !== 'en' ? ` Write every value in ${LANG[L]} (natural, professional ${LANG[L]}; JSON keys stay in English; keep standard names such as IFRS S2, GRI 305, ESRS E1 and units as they are). That includes the short values in tables (ratings such as High or Medium, horizons such as Short or Long, risk types such as Transition policy, statuses such as In place or Planned): write them in ${LANG[L]} too. Acronyms (CBAM, GHG, SAF), Scope 1/2/3, ISO and GRI numbers and tCO2e stay in English.` : '');
   // every part is asked for; a part that fails or comes back empty is asked again (up to twice, while there is time), so the whole document gets written
   const t0 = Date.now(), keysOf = (p) => [...new Set([...p.ask.matchAll(/"([a-z][a-z0-9_]{2,})"\s*\(/g)].map((m) => m[1]))], textKeys = (p) => [...new Set([...p.ask.matchAll(/"([a-z][a-z0-9_]{2,})"\s*\(\d+-\d+ words/g)].map((m) => m[1]))];
@@ -1053,7 +1058,8 @@ export async function writeDoc(id, kind, lang, by) {
   let nesyFix = 0; if (840000 - (Date.now() - t0) > 300000) { const fb = NESY.factBase(F, PG), chk = NESY.integrity(sections, fb); if (chk.flagged.length) { const rp = await NESY.repair(sections, chk.flagged, F, PG, L).catch(() => ({ fixed: 0, used: 0 })); nesyFix = rp.fixed; tokens += rp.used || 0; } }
   const checks = await sourceCheck(sections, F, L, t0).catch(() => ({ items: [], used: 0 }));
   tokens += checks.used || 0; checks.items = consistency(sections, F, e).concat(checks.items || []).slice(0, 80); rec0fix = fixed;
-  const rec = { at: Date.now(), by: str(by, 60), kind, ver: 0, lang: L, tokens, cap: budget, parts: PARTS.length, checks: checks.items, fixed: rec0fix, toConfirm: Object.values(sections).reduce((a, v) => a + (JSON.stringify(v || '').match(/\[to confirm/gi) || []).length, 0), checkedBy: checks.by, partial: [lost.length ? lost.length + ' of ' + PARTS.length + ' parts could not be written in full: ' + lost.join('; ') : '', kept.length ? 'the AI could not rewrite ' + kept.join(', ') : '', cut ? cut + ' part' + (cut === 1 ? ' was' : 's were') + ' cut short by the token limit' : ''].filter(Boolean).join('; '), method: METHOD, std: e.std || [], rev: keptRev != null && keptRev < e.rev ? keptRev : e.rev, sections };   // text kept from an older version keeps the older data version, so the out-of-date warning shows
+  const carry = carryDecisions(sections, checks.items, DEC); checks.items = carry.checks;
+  const rec = { at: Date.now(), by: str(by, 60), kind, ver: 0, lang: L, tokens, cap: budget, parts: PARTS.length, checks: checks.items, fixed: rec0fix, decided: DEC, carried: carry.n, toConfirm: Object.values(sections).reduce((a, v) => a + (JSON.stringify(v || '').match(/\[to confirm/gi) || []).length, 0), checkedBy: checks.by, partial: [lost.length ? lost.length + ' of ' + PARTS.length + ' parts could not be written in full: ' + lost.join('; ') : '', kept.length ? 'the AI could not rewrite ' + kept.join(', ') : '', cut ? cut + ' part' + (cut === 1 ? ' was' : 's were') + ' cut short by the token limit' : ''].filter(Boolean).join('; '), method: METHOD, std: e.std || [], rev: keptRev != null && keptRev < e.rev ? keptRev : e.rev, sections };   // text kept from an older version keeps the older data version, so the out-of-date warning shows
   // 🧠 an episode on Champ's learning trajectory: its automatic reward now, the person's 👍 / 👎 later
   // 📚 the report on the benchmark scorecard, against its peers among the best published reports; it is part of the reward
   const bm = await benchOf(e, rec, PG).catch(() => null);
@@ -1556,6 +1562,29 @@ export async function champFacts(openId) {
 // it is decided; the text is changed only where `from` is found exactly.
 const deepReplace = (v, from, to) => { let hit = false; const go = (x) => { if (hit) return x; if (typeof x === 'string') { const i = x.indexOf(from); if (i >= 0) { hit = true; return x.slice(0, i) + to + x.slice(i + from.length); } return x; } if (Array.isArray(x)) return x.map(go); if (x && typeof x === 'object') { const o = {}; Object.keys(x).forEach((k) => { o[k] = go(x[k]); }); return o; } return x; }; const r = go(v); return { v: r, hit }; };
 const tidyText = (v) => { const go = (x) => typeof x === 'string' ? x.replace(/[ \t]{2,}/g, ' ').replace(/ +([.,;:])/g, '$1').replace(/\n{3,}/g, '\n\n').replace(/^\s+|\s+$/g, '') : Array.isArray(x) ? x.map(go) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, go(y)])) : x; return go(v); };
+// 🔁 the review desk's decisions outlive the version they were made on: each new version starts from every earlier decision
+const words = (t) => new Set(String(t || '').toLowerCase().replace(/\[to confirm[^\]]*\]/g, ' tbc ').replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter((w) => w.length > 2));
+const alike = (a, b) => { const A = words(a), B = words(b); if (!A.size || !B.size) return false; let n = 0; A.forEach((w) => { if (B.has(w)) n++; }); return n / (A.size + B.size - n) >= 0.72; };
+export function decisionsOf(doc) {
+  const L = ((doc && doc.decided) || []).concat((doc && doc.reviewed) || []).filter((d) => d && (d.from || d.to)), seen = new Map();
+  L.forEach((d) => { const k = String(d.from || d.to).toLowerCase().replace(/\s+/g, ' ').trim(); seen.delete(k); seen.set(k, { type: d.type, from: String(d.from || '').slice(0, 300), to: String(d.to || '').slice(0, 300), at: d.at || 0 }); });   // the latest decision on a statement wins
+  return [...seen.values()].slice(-300);
+}
+// applied to newly written text: a [to confirm] sentence the person filled in gets their sentence, a removed one goes, and a check on a
+// statement they kept or wrote themselves is not raised again
+export function carryDecisions(sections, checks, DEC) {
+  let n = 0; if (!DEC || !DEC.length) return { checks: checks || [], n };
+  const fills = DEC.filter((d) => d.from && /\[to confirm/i.test(d.from) && d.type !== 'remove'), gone = DEC.filter((d) => d.type === 'remove' && d.from), ok = DEC.filter((d) => d.type !== 'remove');
+  const fixSentence = (x) => { if (gone.some((d) => alike(x, d.from))) { n++; return ''; }
+    if (/\[to confirm/i.test(x)) { const f = fills.find((d) => alike(x, d.from)); if (f) { n++; return f.to || f.from.replace(/\s*\[to confirm[^\]]*\]/gi, ''); } }
+    return x; };
+  const exact = (v) => { DEC.forEach((d) => { if (d.from && d.from.length > 25 && v.includes(d.from) && (d.type === 'remove' || (/\[to confirm/i.test(d.from) && d.to !== d.from))) { v = v.split(d.from).join(d.type === 'remove' ? '' : d.to); n++; } }); return v; };
+  const go = (v) => typeof v === 'string' ? (/\[to confirm/i.test(v) || gone.length ? exact(v).split(/(\n+)/).map((para) => /^\n+$/.test(para) ? para : para.split(/(?<=[.!?]["”’')]?)\s+(?=[A-Z0-9"“‘(\[])/).map((t) => fixSentence(t.trim())).filter(Boolean).join(' ')).join('').replace(/[ \t]{2,}/g, ' ').trim() : v)
+    : Array.isArray(v) ? v.map(go) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, y]) => [k, go(y)])) : v;
+  Object.keys(sections).forEach((k) => { sections[k] = go(sections[k]); });
+  const left = (checks || []).filter((c) => { const q = c.quote || c.text || ''; if (q && ok.some((d) => alike(q, d.to || d.from) || alike(q, d.from))) { n++; return false; } return true; });
+  return { checks: left, n };
+}
 export async function docEdit(id, kind, ops, by) {
   const key = 'esgdoc:' + String(id).replace(/[^A-Z0-9]/gi, '') + ':' + (kind === 'report' ? 'report' : 'statement'), res = [];
   const d = await kv.update(key, (doc) => {
