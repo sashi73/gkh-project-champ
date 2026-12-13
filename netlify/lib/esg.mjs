@@ -1550,3 +1550,38 @@ export async function champFacts(openId) {
     if (n) formula = { size_band: n.size && n.size.label, pathway: n.size && n.size.pathway, stage: n.stage && (n.stage.icon + ' ' + n.stage.name + (n.stage.next ? ' (' + n.stage.next.togo + ' points to ' + n.stage.next.name + ')' : '')), working: n.working, C_coverage: n.C, I_integrity: n.I, G_gates: n.G, Q_quality: n.Q, target: n.target, claims: n.claims, verified: n.verified, unproven_examples: (n.flagged || []).slice(0, 5).map((c) => ({ sentence: c.s, figures_not_in_data: c.miss })), broken_rules: (n.gates || []).filter((g) => !g.ok).map((g) => g.rule + ' (−' + Math.round(g.pen * 100) + ')') }; }
   return { entities: L.map((x) => ({ name: x.name, year: x.year, industry: x.industry, esg_score: x.esg, total_tCO2e: x.total, standards: x.std })), open: open ? Object.assign(facts(open), { formula }) : null };
 }
+
+// ✅ the review desk: the person's decisions on flagged statements and [to confirm] items, applied to the saved text so the documents
+// rebuild without writing again. ops: { type: 'edit' | 'remove' | 'accept', key, from, to, check: { key, quote } }. A check is cleared once
+// it is decided; the text is changed only where `from` is found exactly.
+const deepReplace = (v, from, to) => { let hit = false; const go = (x) => { if (hit) return x; if (typeof x === 'string') { const i = x.indexOf(from); if (i >= 0) { hit = true; return x.slice(0, i) + to + x.slice(i + from.length); } return x; } if (Array.isArray(x)) return x.map(go); if (x && typeof x === 'object') { const o = {}; Object.keys(x).forEach((k) => { o[k] = go(x[k]); }); return o; } return x; }; const r = go(v); return { v: r, hit }; };
+const tidyText = (v) => { const go = (x) => typeof x === 'string' ? x.replace(/[ \t]{2,}/g, ' ').replace(/ +([.,;:])/g, '$1').replace(/\n{3,}/g, '\n\n').replace(/^\s+|\s+$/g, '') : Array.isArray(x) ? x.map(go) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, go(y)])) : x; return go(v); };
+export async function docEdit(id, kind, ops, by) {
+  const key = 'esgdoc:' + String(id).replace(/[^A-Z0-9]/gi, '') + ':' + (kind === 'report' ? 'report' : 'statement'), res = [];
+  const d = await kv.update(key, (doc) => {
+    if (!doc || !doc.sections) return doc; const S = doc.sections;
+    (Array.isArray(ops) ? ops : []).slice(0, 200).forEach((op) => {
+      const type = ['edit', 'remove', 'accept'].includes(op.type) ? op.type : 'accept', from = str(op.from, 4000), to = type === 'remove' ? '' : str(op.to, 4000);
+      let hit = type === 'accept' && !from;
+      if (from && type !== 'accept') { const keys = op.key && S[op.key] != null ? [op.key].concat(Object.keys(S).filter((k) => k !== op.key)) : Object.keys(S);
+        for (const k of keys) { const r = deepReplace(S[k], from, to); if (r.hit) { S[k] = tidyText(r.v); hit = true; break; } } }
+      if (type === 'accept' && from && to && from !== to) { for (const k of Object.keys(S)) { const r = deepReplace(S[k], from, to); if (r.hit) { S[k] = tidyText(r.v); hit = true; break; } } }
+      if (type === 'accept' && from && (!to || from === to)) hit = true;
+      if (hit && op.check) doc.checks = (doc.checks || []).filter((c) => !(c.key === op.check.key && c.quote === op.check.quote));
+      res.push({ ok: hit, type });
+      if (hit) doc.reviewed = (doc.reviewed || []).concat([{ type, key: str(op.key, 60), from: from.slice(0, 300), to: to.slice(0, 300), at: Date.now(), by: str(by, 60) }]).slice(-400);
+    });
+    doc.toConfirm = Object.values(S).reduce((a, v) => a + (JSON.stringify(v || '').match(/\[to confirm/gi) || []).length, 0); doc.edited = Date.now();
+    return doc;
+  }, () => null);
+  if (!d) return { error: 'No written document to review yet', code: 404 };
+  return { doc: d, results: res };
+}
+// ✨ one sentence put right by the AI: from the organisation's data and the reason it was flagged; never a figure the data does not give
+export async function sentenceFix(id, item) {
+  const e = await get(id); if (!e) return { error: 'Not found', code: 404 };
+  const F = facts(e), sys = 'You correct one sentence of an ESG report so it says only what the organisation\'s data supports. Keep the meaning and the tone (formal, plain, first person plural). Use only figures and facts in DATA. Where the data does not give something, leave it out rather than guess; never write [to confirm]. No em or en dashes. Answer JSON: {"text": "the corrected sentence or sentences", "note": "what you changed, one short line"}.';
+  const r = await llmJson([{ role: 'system', content: sys }, { role: 'user', content: JSON.stringify({ SENTENCE: str(item.text, 2000), WHY_FLAGGED: str(item.why, 400), SECTION: str(item.key, 60), DATA: F }).slice(0, 60000) }], { maxTokens: 700, timeoutMs: 90000, temperature: 0.2 });
+  const t = r && r.data && str(r.data.text, 2000).replace(/\s*[—–]\s*/g, ', ');
+  return t ? { text: t, note: str(r.data.note, 200), used: r.used || 0 } : { error: 'The AI did not suggest a version: edit it yourself' };
+}

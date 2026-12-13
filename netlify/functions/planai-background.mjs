@@ -169,6 +169,11 @@ async function run(req) {
       if (!r.error) await A.audit(session.u, body.mode === 'esgAsk' ? `ESG: asked AI (${r.tokens} tokens)` : `ESG: AI suggestions for ${body.what} (${r.tokens} tokens)`).catch(() => {});
       return ok();
     }
+    if (body.mode === 'esgSentenceFix') {   // ✨ the review desk: one flagged sentence rewritten from the data
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const E = await import('../lib/esg.mjs'), r = await E.sentenceFix(String(body.esg || '').slice(0, 24), body.item || {}).catch((e) => ({ error: e.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() }); return ok();
+    }
     if (body.mode === 'esgDoc' || body.mode === 'esgInsight') {   // 🌿 ESG: the Sustainability Statement or ESG Report narrative, or a pillar's recommendations (anyone signed in; not tied to a project)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs'), eid = String(body.esg || '').slice(0, 24);
