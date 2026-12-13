@@ -112,6 +112,8 @@
       '.mgsc{position:absolute;left:0;right:0;height:0;z-index:6;pointer-events:none}.mgsc b{position:absolute;right:.8mm;top:-3.6mm;font:800 10.5pt/1 var(--hf);color:#111;background:#fff;border-radius:2mm;padding:1mm 1.8mm;box-shadow:0 .3mm 1.2mm rgba(0,0,0,.25)}' +
       '.mgsc.br{border-top:.5mm dashed rgba(120,120,120,.55)}.mg-measure .mgsc{display:none}@media print{.mgsc{display:none!important}}' +
       'html{scroll-behavior:smooth}.toc li>a{cursor:pointer;border-radius:1.5mm;transition:background .15s}.toc li>a:hover,.toc li>a:focus-visible{background:rgba(255,255,255,.35);text-decoration:underline;outline:none}@media print{.toc li>a:hover{background:none;text-decoration:none}}';
+    // 🏢 the cover: the organisation's name large enough to read, its logo small and neat in the top right corner
+    c += '.cv>.org{font-size:12pt!important;letter-spacing:.18em!important;right:70mm!important;line-height:1.35}.cv .cvlogo{position:absolute;right:14mm;top:7mm;height:11mm;max-width:48mm;z-index:6;display:flex;justify-content:flex-end}.cv .cvlogo img{height:100%;width:auto;max-width:48mm;object-fit:contain;filter:drop-shadow(0 .3mm 1mm rgba(0,0,0,.45))}';
     return c;
   }
 
@@ -136,7 +138,7 @@
   // ---- the whole document. P: { cover: url, ch: { chapter index: url } } (the photos); art: the drawn artwork when there is no photo
   function build(D, st, P, md, WD) {
     P = P || { ch: {} }; var o = [], fill = function (u) { return u ? 'background-image:url(' + u + ')' : 'background:var(--grad)'; }, ART = D._art || {};
-    var cover = P.cover || (ART.cover && ART.cover.url) || '', yr = (String(D.subtitle || '').match(/(FY)?\d{4}/) || [''])[0], name = D.title || '';
+    var cover = P.cover || (ART.cover && ART.cover.url) || '', yr = D.year || (String(D.subtitle || '').match(/(FY)?\d{4}/) || [''])[0], name = D.title || '';
     var LG = st === 'brand' && BRAND && BRAND.logoUrl ? BRAND.logoUrl : '';   // the client's complete logo
     var foot = function () { return D.footer ? '<div class="ft">' + (LG ? '<img src="' + LG + '" alt="">' : '') + esc(D.footer) + '</div>' : ''; };   // the page number is on every page (paginate)
     if (st === 'national') o.push('<section class="pg cv"><div class="ph" style="' + fill(cover) + '"></div><div class="band"></div><div class="org">' + esc(name) + '</div><h1>' + esc(D.kicker || 'Sustainability Report') + (yr ? '<br>' + esc(yr) : '') + '</h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
@@ -146,7 +148,7 @@
     else if (st === 'aurora') o.push('<section class="pg cv">' + (cover ? '<div class="ph" style="' + fill(cover) + '"></div>' : '<div class="ph night"></div>') + '<div class="aur"></div><div class="org">' + esc(name) + '</div><h1><span>' + esc(D.kicker || 'ESG Report') + '</span><b>' + esc(yr) + '</b></h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
     else if (st === 'brand') o.push('<section class="pg cv"><div class="ph" style="' + fill(cover) + '"></div>' + ((BRAND || {}).layout === 'photo' || !(BRAND || {}).layout ? '<div class="sh"></div>' : '') + (LG ? '<div class="lg' + ((BRAND || {}).layout === 'paper' ? ' bare' : '') + '"><img src="' + LG + '" alt="' + esc(name) + '"></div>' : '') + '<div class="org">' + esc(LG ? '' : name) + '</div><h1>' + esc(D.kicker || 'ESG Report') + (yr ? ' <span class="yr">' + esc(yr) + '</span>' : '') + '</h1><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
     else o.push('<section class="pg cv"><div class="pic mono' + (cover ? '' : ' art') + '"' + (cover ? ' style="' + fill(cover) + '"' : '') + '></div><h1>' + esc(D.kicker || 'ESG Report') + '</h1><div class="yr">' + esc(yr || '') + '</div><div class="org">' + esc(name) + '</div><div class="sub">' + esc(D.subtitle || '') + '</div></section>');
-    var cvExtra = (D.coverNote ? '<div class="cvnote">' + esc(D.coverNote) + '</div>' : '') + ((D.headRight || []).filter(Boolean).length ? '<div class="cvhead">' + (D.headRight || []).filter(Boolean).map(esc).join('<br>') + '</div>' : '');
+    var cvExtra = (D.coverLogo && st !== 'brand' ? '<div class="cvlogo"><img src="' + D.coverLogo + '" alt="' + esc(name) + '"></div>' : '') + (D.coverNote ? '<div class="cvnote">' + esc(D.coverNote) + '</div>' : '') + ((D.headRight || []).filter(Boolean).length ? '<div class="cvhead">' + (D.headRight || []).filter(Boolean).map(esc).join('<br>') + '</div>' : '');
     o[0] = o[0].replace(/<\/section>$/, cvExtra + '</section>');   // the cover keeps its notes (draft, narrative version)
     var chs = D.chapters || [];
     if (D.toc !== false) {
@@ -358,7 +360,7 @@
   // the file name Chrome offers when saving: "Coral Sky Airways ESG Report 2026 (English)"
   function fileTitle(D) {
     if (D.fileBase) return D.fileBase;   // the document's own name, the same as its PDF and Word files
-    var kind = String(D.kicker || 'Report').replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }).replace(/^Esg\b/, 'ESG'), yr = (String(D.subtitle || '').match(/(19|20)\d{2}/) || [''])[0];
+    var kind = String(D.kicker || 'Report').replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }).replace(/^Esg\b/, 'ESG'), yr = (String(D.year || '').match(/(19|20)\d{2}/) || String(D.subtitle || '').match(/(19|20)\d{2}/) || [''])[0];
     var L = (window.ChampI18n && window.ChampI18n.langs) || [], code = D.lang || 'en', nm = (L.filter(function (x) { return x[0] === code; })[0] || [code, code === 'en' ? 'English' : code])[1];
     return [D.title, kind, yr].filter(Boolean).join(' ') + ' (' + nm + ')';
   }
