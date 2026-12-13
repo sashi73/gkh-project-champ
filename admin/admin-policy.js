@@ -30,7 +30,7 @@
       S0[di].defs = defs; }
     return S0;
   }
-  var control = function (p) { return [['Organisation', p.org || ''], ['Policy owner', p.owner || '[Role responsible for this Policy]'], ['Version', p.version], ['Status', p.status], ['Approved by', p.approvedBy || '[Board of Directors]'], ['Date approved', p.approvedOn ? day(p.approvedOn) : '[Date]'], ['Next review', p.reviewOn ? day(p.reviewOn) : '[Date, at least every two years]']]; };
+  var control = function (p) { return [['Organisation', p.org || '']].concat(regOf() ? [['Registration No.', regOf().replace(/^registration no\.?\s*/i, '')]] : []).concat([ ['Policy owner', p.owner || '[Role responsible for this Policy]'], ['Version', p.version], ['Status', p.status], ['Approved by', p.approvedBy || '[Board of Directors]'], ['Date approved', p.approvedOn ? day(p.approvedOn) : '[Date]'], ['Next review', p.reviewOn ? day(p.reviewOn) : '[Date, at least every two years]']]); };
   var DRAFT_NOTE = 'DRAFT FOR LEGAL REVIEW. Prepared with GKH Project Champ from the organisation\'s data. Complete the [bracketed] items, have it reviewed by a qualified legal adviser in each jurisdiction where it applies, and approve it before use.';
 
   /* ---------- the panel under the governance code register ---------- */
@@ -216,12 +216,12 @@
     var ink = cand[0] || [11, 42, 91], acc = [hexRgb(v.a1), hexRgb(v.a2), hexRgb(v.a3)].filter(function (c) { return c && lumOf(c) >= 0.2 && lumOf(c) <= 0.8 && c.join() !== ink.join(); })[0] || [196, 154, 74];
     var B = { ink: ink, acc: acc, tint: mixRgb(ink, [255, 255, 255], 0.9), logo: null };
     return (M.esg && M.esg.logoOf ? M.esg.logoOf(e) : Promise.resolve(null)).then(function (u) { if (!u) return B;
-      return new Promise(function (res) { var im = new Image(); im.onload = function () { try { var k = Math.min(1, 600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); var g2 = c.getContext('2d'); g2.drawImage(im, 0, 0, c.width, c.height); B.logo = { png: c.toDataURL('image/png'), w: c.width, h: c.height }; try { var D = g2.getImageData(0, 0, c.width, c.height).data, L = 0, N = 0, T = 0; for (var q = 0; q < D.length; q += 16) { if (D[q + 3] > 40) { L += (0.2126 * D[q] + 0.7152 * D[q + 1] + 0.0722 * D[q + 2]) / 255; N++; } else T++; } B.logo.light = N > 0 && L / N > 0.62; B.logo.clear = T > N * 0.15; } catch (x) {}   /* a light logo (white lettering) sits straight on the dark banner; a dark one on a white panel */ } catch (x) { /* no logo */ } res(B); }; im.onerror = function () { res(B); }; im.src = u; }); }).catch(function () { return B; });
+      return new Promise(function (res) { var im = new Image(); im.onload = function () { try { var k = Math.min(1, 600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); var g2 = c.getContext('2d'); g2.drawImage(im, 0, 0, c.width, c.height); B.logo = { png: c.toDataURL('image/png'), w: c.width, h: c.height }; try { var D = g2.getImageData(0, 0, c.width, c.height).data, L = 0, N = 0, T = 0; for (var q = 0; q < D.length; q += 16) { if (D[q + 3] > 40) { L += (0.2126 * D[q] + 0.7152 * D[q + 1] + 0.0722 * D[q + 2]) / 255; N++; } else T++; } B.logo.light = N > 0 && L / N > 0.62; B.logo.clear = T > N * 0.15; } catch (x) {} try { var c3 = document.createElement('canvas'); c3.width = c.width; c3.height = c.height; var g3 = c3.getContext('2d'); g3.drawImage(c, 0, 0); var Q = g3.getImageData(0, 0, c3.width, c3.height), d3 = Q.data; for (var q3 = 0; q3 < d3.length; q3 += 4) { if (d3[q3 + 3] < 10) continue; var mx = Math.max(d3[q3], d3[q3 + 1], d3[q3 + 2]) / 255, mn = Math.min(d3[q3], d3[q3 + 1], d3[q3 + 2]) / 255; if ((mx + mn) / 2 < 0.3) { d3[q3] = d3[q3 + 1] = d3[q3 + 2] = 255; } } g3.putImageData(Q, 0, 0); B.logo.dark = c3.toDataURL('image/png'); } catch (x) {}   /* for the dark banner: the dark lettering turned white, the colours kept, so the logo sits on the blue with no box */   /* a light logo (white lettering) sits straight on the dark banner; a dark one on a white panel */ } catch (x) { /* no logo */ } res(B); }; im.onerror = function () { res(B); }; im.src = u; }); }).catch(function () { return B; });
   }
   // the policy's own name (the company and its number are shown separately, in small type) and the registration number
   var shortTitle = function (p) { var x = String(p.title || '').replace(/\s*\((?:company\s+)?(?:registration|reg\.?|company)\s*(?:no\.?|number)?[^)]*\)/ig, '').trim(), first = String(p.org || '').trim().toLowerCase().split(/\s+/)[0] || '', m = x.match(/^(.*?)\s+[\u2014\u2013-]\s+(.+)$/) || x.match(/^(.*?)\s*[:|]\s+(.+)$/); if (m && first && m[2].toLowerCase().indexOf(first) >= 0) x = m[1]; return x.trim() || p.title; };
   var regOf = function () { var r = String(((S.ent || {}).org || {}).reg || '').trim(); return r ? (/^(reg|company|registration)/i.test(r) ? r : 'Registration No. ' + r) : ''; };
-  var subline = function (p) { return 'Version ' + p.version + ' · ' + p.status + (p.approvedOn ? ' · approved ' + day(p.approvedOn) : ''); };
+  var subline = function (p) { return 'Version ' + p.version + ' · ' + (p.status === 'Approved' && p.approvedOn ? 'Approved ' + day(p.approvedOn) : p.status); };   // approved once, with its date
   var signRows = function (p) { return [['Approved by', p.approvedBy || '', '', p.approvedOn ? day(p.approvedOn) : ''], ['Policy owner', p.owner || '', '', '']]; };
   var UNCTRL = 'Uncontrolled when printed: check the current version before relying on it.';
 
@@ -236,9 +236,8 @@
       var u8 = function (d) { var b = atob(d.split(',')[1]), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
       // the cover banner
       var ban = [];
-      var title = shortTitle(p), reg = regOf(), wpanel = B.logo && !(B.logo.light && B.logo.clear), logoRow = null;
-      if (B.logo) { var lh = 52, lw = Math.min(190, Math.round(lh * B.logo.w / B.logo.h)), img = new X.Paragraph({ children: [new X.ImageRun({ type: 'png', data: u8(B.logo.png), transformation: { width: lw, height: Math.round(lw * B.logo.h / B.logo.w) } })], spacing: { after: wpanel ? 0 : 280 } });
-        if (wpanel) logoRow = new X.TableRow({ children: [cell([img], W, { fill: 'FFFFFF', b: NB, pad: 240 })] }); else ban.push(img); }
+      var title = shortTitle(p), reg = regOf(), logoRow = null;
+      if (B.logo) { var lh = 34, lw = Math.min(150, Math.round(lh * B.logo.w / B.logo.h)); ban.push(new X.Paragraph({ alignment: X.AlignmentType.RIGHT, children: [new X.ImageRun({ type: 'png', data: u8(B.logo.dark || B.logo.png), transformation: { width: lw, height: Math.round(lw * B.logo.h / B.logo.w) } })], spacing: { after: 200 } })); }
       if (p.org) ban.push(new X.Paragraph({ bidirectional: rtl, spacing: { after: 280 }, children: [run(p.org, { size: 20, bold: true, color: 'FFFFFF' })].concat(reg ? [run('   ' + reg, { size: 15, color: 'CDD6E4' })] : []) }));
       ban.push(para(title, { spacing: { after: 120, line: 260 } }, { size: 46, bold: true, color: 'FFFFFF' }));
       ban.push(para(subline(p), { spacing: { after: 60 } }, { size: 20, color: 'FFFFFF' }));
@@ -286,11 +285,11 @@
       // the cover: the organisation's banner, the title, and the document control table
       // the cover: logo, the company name with its registration number in small type, then the policy's own name
       var title = shortTitle(p), reg = regOf(); J.setFont('helvetica', 'bold'); J.setFontSize(26); var TL = J.splitTextToSize(title, W - 2 * m);
-      var lgH = B.logo ? 46 : 0, lgW = B.logo ? Math.min(200, lgH * B.logo.w / B.logo.h) : 0, lgHt = B.logo ? lgW * B.logo.h / B.logo.w : 0, panel = B.logo && !(B.logo.light && B.logo.clear);
-      var BH = Math.max(230, 40 + (B.logo ? lgHt + (panel ? 20 : 0) + 30 : 0) + (p.org ? 26 : 0) + 12 + TL.length * 30 + 40);
+      var lgH = 30, lgW = B.logo ? Math.min(150, lgH * B.logo.w / B.logo.h) : 0, lgHt = B.logo ? lgW * B.logo.h / B.logo.w : 0;
+      var BH = Math.max(190, 64 + (p.org ? 30 : 0) + TL.length * 30 + 46);
       col(INK, 'Fill'); J.rect(0, 0, W, BH, 'F'); col(ACC, 'Fill'); J.rect(0, BH, W, 5, 'F');
-      var ty = 40;
-      if (B.logo) { if (panel) { J.setFillColor(255, 255, 255); J.roundedRect(m - 10, ty, lgW + 20, lgHt + 20, 5, 5, 'F'); J.addImage(B.logo.png, 'PNG', m, ty + 10, lgW, lgHt); ty += lgHt + 20; } else { J.addImage(B.logo.png, 'PNG', m, ty, lgW, lgHt); ty += lgHt; } ty += 30; }
+      if (B.logo) J.addImage(B.logo.dark || B.logo.png, 'PNG', W - m - lgW, 30, lgW, lgHt);   // top right, on the blue
+      var ty = 30 + Math.max(lgHt, 14) + 30;
       if (p.org) { J.setFont('helvetica', 'bold'); J.setFontSize(10.5); J.setTextColor(255, 255, 255); J.text(p.org, m, ty); if (reg) { var ow = J.getTextWidth(p.org); J.setFont('helvetica', 'normal'); J.setFontSize(8); J.setTextColor(205, 214, 228); J.text(reg, m + ow + 8, ty); } ty += 34; }
       J.setFont('helvetica', 'bold'); J.setFontSize(26); J.setTextColor(255, 255, 255); TL.forEach(function (l) { J.text(l, m, ty); ty += 30; });
       J.setFont('helvetica', 'normal'); J.setFontSize(10.5); J.setTextColor(225, 231, 240); J.text(subline(p), m, ty + 2);
