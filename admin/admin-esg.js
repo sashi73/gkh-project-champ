@@ -1689,10 +1689,14 @@
     return Promise.all([api('esgVaultGet', { key: k0 }).then(function (a) { TREND[k0] = a; }, function () { TREND[k0] = null; }), loadSdg(), loadProg(snap.id), api('esgPolicyStatus', { id: snap.id }).then(function (d) { POLX[snap.id] = d; }, function () { POLX[snap.id] = null; }), loadPhotos(snap.id).then(function () { return closingPrep(snap); }), achCollages({ id: snap.id, achieve: (snap.e || {}).achieve })])
       .then(words).then(function () { return makeDoc2(kind, fmt, lang, build, say, snap, win); }).then(function (r) { DL = 'en'; return r; }, function (e) { DL = 'en'; say(''); if (win) win.close(); fail(e); });
   }
+  // 🏢 the logo for the cover's top right corner, on a dark cover: dark lettering turned white (colours kept), as on the back cover
+  function coverLogo(e) { var lg = ((e || {}).brand || {}).logo; if (!lg) return Promise.resolve('');
+    return imgLoad(e.id, lg).then(function (u) { if (!u) return ''; return new Promise(function (ok) { var im = new Image(); im.onload = function () { try { var k = Math.min(1, 600 / im.width, 240 / im.height), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); var g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
+      var Q = g.getImageData(0, 0, c.width, c.height), d = Q.data; for (var q = 0; q < d.length; q += 4) { if (d[q + 3] < 10) continue; var mx = Math.max(d[q], d[q + 1], d[q + 2]) / 255, mn = Math.min(d[q], d[q + 1], d[q + 2]) / 255; if ((mx + mn) / 2 < 0.3) d[q] = d[q + 1] = d[q + 2] = 255; } g.putImageData(Q, 0, 0); ok(c.toDataURL('image/png')); } catch (x) { ok(u); } }; im.onerror = function () { ok(''); }; im.src = u; }); }); }
   function makeDoc2(kind, fmt, lang, build, say, snap, win) {
     if (fmt === 'mag') { var Dm = build(0); Dm.industry = snap.org.industry || ''; Dm.country = snap.org.country || '';   // 📰 printed from its own tab; not filed (the vault keeps the PDF and Word)
       if (!win) return fail(new Error('Allow pop-ups for this site to open the magazine edition.'));
-      say('Designing the magazine edition…'); return brandPrep(V.e).catch(function () {}).then(function () { return M.mag.make(Dm, win, MAGST, say); }).then(function (r) { say(''); toast('Magazine edition open in a new tab, ' + r.photos + ' photo' + (r.photos === 1 ? '' : 's') + ': choose “Save as PDF”'); }); }
+      say('Designing the magazine edition…'); return Promise.all([brandPrep(V.e).catch(function () {}), coverLogo(snap.e).then(function (u) { if (u) Dm.coverLogo = u; }, function () {})]).then(function () { return M.mag.make(Dm, win, MAGST, say); }).then(function (r) { say(''); toast('Magazine edition open in a new tab, ' + r.photos + ' photo' + (r.photos === 1 ? '' : 's') + ': choose “Save as PDF”'); }); }
     if (fmt === 'preview') { var Dp = build(0); say('Laying out the first pages…');   // 👁 the first two pages in the chosen colour scheme, in a window here
       return M.studio._.fonts().then(function () { return M.studio.translate(Dp); }).then(function () { return M.studio._.prep(Dp); }).then(function () { say('');
         var h = M.studio.html(Dp), pages = h.split('<div class="pg'), two = (pages.slice(0, 3).join('<div class="pg') + '</body></html>').replace('</style>', '.pg{max-height:297mm}</style>');   // two pages at most, also for a statement that flows on one long page
@@ -1862,8 +1866,8 @@
       (function () { var K = conclusionOf(X, S); return ch('Conclusion', 'Conclusion', [T(S.conclusion, K.conclusion), { t: 'callout', title: 'Looking Ahead', text: K.ahead, big: true, noTr: !!S.looking_ahead && nl }]); })(),
       ch('Content index', 'Standards', [lim < 2 && X.idx.length ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7 } : { t: 'table', head: ['Standard', 'Coverage'], rows: (X.e.std || []).map(function (s) { return [(SC.std[s] || {}).name || s, { t: (X.c.coverage[s] || 0) + '%', right: true }]; }), widths: [4, 1] }])
     ];
-    return { lang: lang, srcLang: (N && N.lang) || 'en', flow: true, cover: 'band', kicker: 'Sustainability statement', title: X.o.name || 'Sustainability statement', subtitle: [X.o.year, X.o.industry].filter(Boolean).join(' · '), short: 'Sustainability statement',
-      headRight: [(X.o.year || '') + draftMark(N), 'Issued ' + dt(today)], footer: 'Sustainability statement · ' + (X.o.name || '').slice(0, 70),
+    return { lang: lang, srcLang: (N && N.lang) || 'en', flow: true, cover: 'band', kicker: 'Sustainability statement', title: X.o.name || 'Sustainability statement', subtitle: dt(today), year: X.o.year || '', short: 'Sustainability statement',   // the cover carries the issue date (DD Month YYYY)
+      headRight: [(X.o.year || '') + draftMark(N)], footer: 'Sustainability statement · ' + (X.o.name || '').slice(0, 70),
       stats: [{ v: nf(X.em.s12), l: 'tCO2e Scope 1 and 2 (location-based)' }, { v: nf(X.em.total), l: 'tCO2e Scope 1, 2 and 3' }, { v: X.c.soc.womenPct != null ? X.c.soc.womenPct + '%' : '–', l: 'Women in workforce' }, { v: X.c.readiness + '%', l: 'Report readiness' }],
       chapters: C.filter(Boolean), fileBase: docName(X.o, 'Sustainability Statement', lang) };
   }

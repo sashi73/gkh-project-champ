@@ -495,4 +495,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 484 | 1.0.484| 2026-12-13 12:03| fix/policy-cover-2| `17bafe4` | Policy cover: logo top right on the blue (dark lettering turned white, no box), registration number beside the name and in Document control, |
 | 485 | 1.0.485| 2026-12-13 12:24| fix/signoff-script| `874e55a` | Report: script sign-off sized to the text (Pinyon Script) without the AI's duplicate closing; Markdown tables set as real tables; In place k |
 | 486 | 1.0.486| 2026-12-13 13:15| feat/review-desk| `d65e6e0` | Review desk: every flagged statement and [to confirm] in a full-screen grid (keep, fill in, edit, Champ suggests, remove, CSV), saved to the |
-| 487 | 1.0.487 | 2026-12-14 09:05 | db-size | _this commit_ | _see git log_ |
+| 487 | 1.0.487| 2026-12-14 09:05| db-size| `eadae19` | Database size: read-only Postgres measure (tables, stores, records, biggest) in Data & backups (#317) |
+| 488 | 1.0.488 | 2026-12-14 10:02 | cover-logo-date | _this commit_ | _see git log_ |
