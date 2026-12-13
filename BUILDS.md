@@ -489,4 +489,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 478 | 1.0.478| 2026-12-13 02:39| feat/leader-photo| `bb9ef92` | Report: upload the CEO's (or CSO's) photo to open their message instead of a stock photo (#308) |
 | 479 | 1.0.479| 2026-12-13 10:32| feat/radar-styles| `ea4ec36` | ESG Radar: a different palette and layout every day (5 x 3), email in the same colours (#309) |
 | 480 | 1.0.480| 2026-12-13 10:40| feat/radar-six| `194bf0e` | ESG Radar: six distinct templates (editorial, banner, rail, poster, orbit, timeline) (#310) |
-| 481 | 1.0.481 | 2026-12-13 10:58 | fix/portrait-signoff | _this commit_ | _see git log_ |
+| 481 | 1.0.481| 2026-12-13 10:58| fix/portrait-signoff| `b07e2c5` | Report: CEO/CSO portrait shown whole beside the message; corporate sign-off instead of a script signature (#311) |
+| 482 | 1.0.482 | 2026-12-13 11:26 | feat/policy-owner-list | _this commit_ | _see git log_ |
