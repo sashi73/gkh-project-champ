@@ -992,6 +992,22 @@ async function handle(req, context) {
       }
 
       // ---------- where the data lives: Blobs or Postgres (README-POSTGRES.txt), super user only ----------
+      case 'dbSize': {   // 📏 how big the database (Postgres) is: read-only, super user only
+        if (!ctx.owner) return bad('Only the super user can see the database size.', 403);
+        if (!env('CHAMP_DATABASE_URL')) return out(200, { database: false });
+        const { q } = await import('../lib/storage.mjs');
+        try {
+          const [t] = await q(`SELECT pg_database_size(current_database())::bigint AS total, pg_total_relation_size('champ_kv')::bigint AS kv, pg_total_relation_size('champ_files')::bigint AS files`);
+          const kv = await q(`SELECT store, count(*)::int AS records, coalesce(sum(pg_column_size(val)),0)::bigint AS bytes FROM champ_kv GROUP BY store ORDER BY 3 DESC`);
+          const fl = await q(`SELECT store, count(*)::int AS files, coalesce(sum(octet_length(data)),0)::bigint AS bytes FROM champ_files GROUP BY store ORDER BY 3 DESC`);
+          const big = await q(`SELECT store, key, pg_column_size(val)::bigint AS bytes FROM champ_kv ORDER BY 3 DESC LIMIT 8`);
+          const n = (x) => Number(x) || 0;
+          return out(200, { database: true, at: Date.now(), total: n(t.total), kvTable: n(t.kv), filesTable: n(t.files),
+            records: kv.reduce((a, r) => a + r.records, 0), files: fl.reduce((a, r) => a + r.files, 0),
+            stores: kv.map((r) => ({ store: r.store, records: r.records, bytes: n(r.bytes) })), fileStores: fl.map((r) => ({ store: r.store, files: r.files, bytes: n(r.bytes) })),
+            biggest: big.map((r) => ({ store: r.store, key: String(r.key).slice(0, 60), bytes: n(r.bytes) })) });
+        } catch (e) { return bad('The database could not be measured: ' + String((e && e.message) || e).slice(0, 200), 502); }
+      }
       case 'dbMoveStatus': {
         if (!ctx.owner) return bad('Only the super user can move the data.', 403);
         const { blobStore, usingPostgres, dbSecond } = await import('../lib/storage.mjs'), adm = await blobStore(A.ADMIN), rd = (k) => adm.get(k, { type: 'json' }).catch(() => null);
