@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 486,
+  "build": 487,
   "commit": "",
-  "branch": "feat/review-desk",
+  "branch": "db-size",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-13 13:15",
+  "builtAt": "2026-12-14 09:05",
   "site": ""
 };
