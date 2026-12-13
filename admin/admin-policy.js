@@ -19,7 +19,7 @@
   var libsDocx = function () { return load('vendor/docx.iife.js?v=951', function () { return !!window.docx; }); };
   var libsPdf = function () { return load('vendor/jspdf.umd.min.js?v=252', function () { return !!window.jspdf; }).then(function () { return load('vendor/jspdf.plugin.autotable.min.js?v=384', function () { return !!(window.jspdf && window.jspdf.jsPDF.API.autoTable); }); }); };
   var day = function (d) { if (!d) return ''; var x = new Date(d + 'T00:00:00'); return isNaN(x) ? d : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); };
-  var fileOf = function (p, ext) { return (String(p.org || 'Company').replace(/[^\w\- ]+/g, '').trim() + ' ' + p.title + ' v' + p.version).replace(/\s+/g, '-') + '.' + ext; };
+  var fileOf = function (p, ext) { return (String(p.org || 'Company').replace(/[^\w\- ]+/g, '').trim() + ' ' + shortTitle(p) + ' v' + p.version).replace(/\s+/g, '-') + '.' + ext; };
   var save = function (blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); };
 
   // the document as numbered parts: definitions go into the Definitions section (or after Scope when there is none)
@@ -182,7 +182,7 @@
   function open(pid) {
     getP(pid).then(function (p) {
       var rtl = RTL[p.lang] ? ' dir="rtl"' : '', P = parts(p);
-      M.modal('<div class="pol-ed"><h3 style="margin:0 0 2px">📜 ' + esc(p.title) + '</h3><p class="muted" style="margin:0 0 10px;font-size:13px">' + esc(p.org) + ' · version ' + esc(p.version) + ' · written ' + esc(new Date(p.at).toLocaleString('en-GB')) + (p.editedBy ? ' · last edited by ' + esc(p.editedBy) : '') + '</p>' +
+      M.modal('<div class="pol-ed"><h3 style="margin:0 0 2px">📜 ' + esc(shortTitle(p)) + '</h3><p class="muted" style="margin:0 0 10px;font-size:13px">' + esc(p.org) + ' · version ' + esc(p.version) + ' · written ' + esc(new Date(p.at).toLocaleString('en-GB')) + (p.editedBy ? ' · last edited by ' + esc(p.editedBy) : '') + '</p>' +
         ROLELISTS + '<div class="pol-meta"><label>Status<select id="peSt">' + STATUS.map(function (s) { return '<option' + (s === p.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label><label>Policy owner<input id="peOw" list="polOwners" autocomplete="off" maxlength="120" value="' + esc(p.owner || '') + '" placeholder="e.g. Company Secretary"></label><label>Approved by<input id="peAb" list="polApprovers" autocomplete="off" maxlength="120" value="' + esc(p.approvedBy || '') + '" placeholder="e.g. Board of Directors"></label><label>Date approved<input id="peAo" type="date" value="' + esc(p.approvedOn || '') + '"></label><label>Next review<input id="peRo" type="date" value="' + esc(p.reviewOn || '') + '"></label></div>' +
         (p.status !== 'Approved' ? '<p class="pol-warn">' + esc(DRAFT_NOTE) + '</p>' : '') + changesHtml(p) +
         ((p.laws && (p.laws.national.length || p.laws.international.length)) ? '<details style="margin:6px 0"><summary style="cursor:pointer;font-weight:600;font-size:13px">Laws and frameworks Champ allowed it to cite</summary><ul style="font-size:12.5px;margin:4px 0 0 18px;padding:0">' + p.laws.national.concat(p.laws.international).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></details>' : '') +
@@ -216,8 +216,11 @@
     var ink = cand[0] || [11, 42, 91], acc = [hexRgb(v.a1), hexRgb(v.a2), hexRgb(v.a3)].filter(function (c) { return c && lumOf(c) >= 0.2 && lumOf(c) <= 0.8 && c.join() !== ink.join(); })[0] || [196, 154, 74];
     var B = { ink: ink, acc: acc, tint: mixRgb(ink, [255, 255, 255], 0.9), logo: null };
     return (M.esg && M.esg.logoOf ? M.esg.logoOf(e) : Promise.resolve(null)).then(function (u) { if (!u) return B;
-      return new Promise(function (res) { var im = new Image(); im.onload = function () { try { var k = Math.min(1, 600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); B.logo = { png: c.toDataURL('image/png'), w: c.width, h: c.height }; } catch (x) { /* no logo */ } res(B); }; im.onerror = function () { res(B); }; im.src = u; }); }).catch(function () { return B; });
+      return new Promise(function (res) { var im = new Image(); im.onload = function () { try { var k = Math.min(1, 600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); var g2 = c.getContext('2d'); g2.drawImage(im, 0, 0, c.width, c.height); B.logo = { png: c.toDataURL('image/png'), w: c.width, h: c.height }; try { var D = g2.getImageData(0, 0, c.width, c.height).data, L = 0, N = 0, T = 0; for (var q = 0; q < D.length; q += 16) { if (D[q + 3] > 40) { L += (0.2126 * D[q] + 0.7152 * D[q + 1] + 0.0722 * D[q + 2]) / 255; N++; } else T++; } B.logo.light = N > 0 && L / N > 0.62; B.logo.clear = T > N * 0.15; } catch (x) {}   /* a light logo (white lettering) sits straight on the dark banner; a dark one on a white panel */ } catch (x) { /* no logo */ } res(B); }; im.onerror = function () { res(B); }; im.src = u; }); }).catch(function () { return B; });
   }
+  // the policy's own name (the company and its number are shown separately, in small type) and the registration number
+  var shortTitle = function (p) { var x = String(p.title || '').replace(/\s*\((?:company\s+)?(?:registration|reg\.?|company)\s*(?:no\.?|number)?[^)]*\)/ig, '').trim(), first = String(p.org || '').trim().toLowerCase().split(/\s+/)[0] || '', m = x.match(/^(.*?)\s+[\u2014\u2013-]\s+(.+)$/) || x.match(/^(.*?)\s*[:|]\s+(.+)$/); if (m && first && m[2].toLowerCase().indexOf(first) >= 0) x = m[1]; return x.trim() || p.title; };
+  var regOf = function () { var r = String(((S.ent || {}).org || {}).reg || '').trim(); return r ? (/^(reg|company|registration)/i.test(r) ? r : 'Registration No. ' + r) : ''; };
   var subline = function (p) { return 'Version ' + p.version + ' · ' + p.status + (p.approvedOn ? ' · approved ' + day(p.approvedOn) : ''); };
   var signRows = function (p) { return [['Approved by', p.approvedBy || '', '', p.approvedOn ? day(p.approvedOn) : ''], ['Policy owner', p.owner || '', '', '']]; };
   var UNCTRL = 'Uncontrolled when printed: check the current version before relying on it.';
@@ -233,12 +236,13 @@
       var u8 = function (d) { var b = atob(d.split(',')[1]), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
       // the cover banner
       var ban = [];
-      if (B.logo) { var lh = 56, lw = Math.min(180, Math.round(lh * B.logo.w / B.logo.h)); ban.push(new X.Paragraph({ children: [new X.ImageRun({ type: 'png', data: u8(B.logo.png), transformation: { width: lw, height: Math.round(lw * B.logo.h / B.logo.w) } })], spacing: { after: 240 } })); }
-      else if (p.org) ban.push(para(p.org, { spacing: { after: 240 } }, { size: 24, bold: true, color: 'FFFFFF' }));
-      if (B.logo && p.org) ban.push(para(p.org, { spacing: { after: 60 } }, { size: 20, color: 'FFFFFF' }));
-      ban.push(para(p.title, { spacing: { after: 120, line: 260 } }, { size: 44, bold: true, color: 'FFFFFF' }));
+      var title = shortTitle(p), reg = regOf(), wpanel = B.logo && !(B.logo.light && B.logo.clear), logoRow = null;
+      if (B.logo) { var lh = 52, lw = Math.min(190, Math.round(lh * B.logo.w / B.logo.h)), img = new X.Paragraph({ children: [new X.ImageRun({ type: 'png', data: u8(B.logo.png), transformation: { width: lw, height: Math.round(lw * B.logo.h / B.logo.w) } })], spacing: { after: wpanel ? 0 : 280 } });
+        if (wpanel) logoRow = new X.TableRow({ children: [cell([img], W, { fill: 'FFFFFF', b: NB, pad: 240 })] }); else ban.push(img); }
+      if (p.org) ban.push(new X.Paragraph({ bidirectional: rtl, spacing: { after: 280 }, children: [run(p.org, { size: 20, bold: true, color: 'FFFFFF' })].concat(reg ? [run('   ' + reg, { size: 15, color: 'CDD6E4' })] : []) }));
+      ban.push(para(title, { spacing: { after: 120, line: 260 } }, { size: 46, bold: true, color: 'FFFFFF' }));
       ban.push(para(subline(p), { spacing: { after: 60 } }, { size: 20, color: 'FFFFFF' }));
-      kids.push(new X.Table({ width: { size: W, type: X.WidthType.DXA }, columnWidths: [W], rows: [new X.TableRow({ children: [cell(ban, W, { fill: INK, b: NB, pad: 420 })] }), new X.TableRow({ height: { value: 90, rule: X.HeightRule.EXACT }, children: [cell([new X.Paragraph({ children: [] })], W, { fill: ACC, b: NB, pad: 0 })] })] }));
+      kids.push(new X.Table({ width: { size: W, type: X.WidthType.DXA }, columnWidths: [W], rows: (logoRow ? [logoRow] : []).concat([new X.TableRow({ children: [cell(ban, W, { fill: INK, b: NB, pad: 420 })] }), new X.TableRow({ height: { value: 90, rule: X.HeightRule.EXACT }, children: [cell([new X.Paragraph({ children: [] })], W, { fill: ACC, b: NB, pad: 0 })] })]) }));
       if (p.status !== 'Approved') kids.push(para(DRAFT_NOTE, { spacing: { before: 200, after: 120 } }, { size: 18, bold: true, color: 'B91C1C' }));
       kids.push(para('Document control', { spacing: { before: 320, after: 120 }, keepNext: true }, { size: 26, bold: true, color: INK }));
       kids.push(new X.Table({ width: { size: W, type: X.WidthType.DXA }, columnWidths: [2700, W - 2700], rows: control(p).map(function (r) { return new X.TableRow({ children: [cell([para(r[0], { spacing: { after: 0 } }, { size: 19, bold: true, color: INK })], 2700, { fill: TINT }), cell([para(r[1], { spacing: { after: 0 } }, { size: 19 })], W - 2700)] }); }) }));
@@ -255,10 +259,10 @@
       var SW = [2000, 2900, 2600, W - 7500], hd = ['Role', 'Name', 'Signature', 'Date'];
       body.push(new X.Table({ width: { size: W, type: X.WidthType.DXA }, columnWidths: SW, rows: [new X.TableRow({ tableHeader: true, children: hd.map(function (h, k) { return cell([para(h, { spacing: { after: 0 } }, { size: 19, bold: true, color: 'FFFFFF' })], SW[k], { fill: INK }); }) })].concat(signRows(p).map(function (r) { return new X.TableRow({ height: { value: 640, rule: X.HeightRule.ATLEAST }, children: r.map(function (t, k) { return cell([para(t, { spacing: { after: 0 } }, { size: 19, bold: !k })], SW[k]); }) }); })) }));
       var small = { size: 16, color: '6B7280' };
-      var head = new X.Header({ children: [new X.Paragraph({ bidirectional: rtl, tabStops: [{ type: X.TabStopType.RIGHT, position: W }], border: { bottom: { style: X.BorderStyle.SINGLE, size: 12, color: INK, space: 4 } }, children: [run((p.org ? p.org + ' · ' : '') + p.title, { size: 16, bold: true, color: INK }), run('\t' + (p.status !== 'Approved' ? 'DRAFT · ' : '') + 'Version ' + p.version, { size: 16, color: p.status !== 'Approved' ? 'B91C1C' : '6B7280', bold: p.status !== 'Approved' })] })] });
+      var head = new X.Header({ children: [new X.Paragraph({ bidirectional: rtl, tabStops: [{ type: X.TabStopType.RIGHT, position: W }], border: { bottom: { style: X.BorderStyle.SINGLE, size: 12, color: INK, space: 4 } }, children: [run((p.org ? p.org + ' · ' : '') + shortTitle(p), { size: 16, bold: true, color: INK }), run('\t' + (p.status !== 'Approved' ? 'DRAFT · ' : '') + 'Version ' + p.version, { size: 16, color: p.status !== 'Approved' ? 'B91C1C' : '6B7280', bold: p.status !== 'Approved' })] })] });
       var foot = new X.Footer({ children: [new X.Paragraph({ bidirectional: rtl, tabStops: [{ type: X.TabStopType.RIGHT, position: W }], border: { top: { style: X.BorderStyle.SINGLE, size: 6, color: ACC, space: 4 } }, children: [run(UNCTRL, small), run('\tPage ', small), new X.TextRun({ children: [X.PageNumber.CURRENT], font: F, size: 16, color: '6B7280' }), run(' of ', small), new X.TextRun({ children: [X.PageNumber.TOTAL_PAGES], font: F, size: 16, color: '6B7280' })] })] });
       var page = { margin: { top: 1200, bottom: 1200, left: 1300, right: 1300 } };
-      var doc = new X.Document({ creator: p.org || 'Company', title: p.title, styles: { default: { document: { run: { font: F, size: 22 } } } },
+      var doc = new X.Document({ creator: p.org || 'Company', title: shortTitle(p), styles: { default: { document: { run: { font: F, size: 22 } } } },
         sections: [{ properties: { page: page }, footers: { default: foot }, children: kids }, { properties: { page: page }, headers: { default: head }, footers: { default: foot }, children: body }] });
       return X.Packer.toBlob(doc).then(function (b) { save(b, fileOf(p, 'docx')); toast('📄 Word file downloaded'); });
     });
@@ -267,8 +271,8 @@
   /* ---------- 📕 PDF: drawn directly for Latin-script languages; others open the print view (Save as PDF) ---------- */
   function htmlOf(p) {
     var rtl = RTL[p.lang], P = parts(p);
-    return '<!doctype html><html lang="' + esc(p.lang || 'en') + '"' + (rtl ? ' dir="rtl"' : '') + '><head><meta charset="utf-8"><title>' + esc(p.title) + '</title><style>body{font-family:Arial,"Noto Sans",sans-serif;color:#1f2937;max-width:760px;margin:28px auto;padding:0 20px;font-size:11pt;line-height:1.5}h1{color:#0b2a5b;font-size:22pt;margin:0 0 14px}h2{color:#0b2a5b;font-size:13pt;margin:20px 0 8px;break-after:avoid}.org{color:#555}.warn{color:#b91c1c;font-weight:700;font-size:9.5pt}table{border-collapse:collapse;width:100%;margin:8px 0}td{border:1px solid #d1d5db;padding:5px 8px;vertical-align:top;font-size:10pt}td:first-child{background:#eef1f5;font-weight:700;width:32%}.cl{display:flex;gap:10px;margin:0 0 6px}.cl b{flex:0 0 42px;font-weight:400}@page{margin:22mm}</style></head><body>' +
-      '<div class="org">' + esc(p.org || '') + '</div><h1>' + esc(p.title) + '</h1>' + (p.status !== 'Approved' ? '<p class="warn">' + esc(DRAFT_NOTE) + '</p>' : '') +
+    return '<!doctype html><html lang="' + esc(p.lang || 'en') + '"' + (rtl ? ' dir="rtl"' : '') + '><head><meta charset="utf-8"><title>' + esc(shortTitle(p)) + '</title><style>body{font-family:Arial,"Noto Sans",sans-serif;color:#1f2937;max-width:760px;margin:28px auto;padding:0 20px;font-size:11pt;line-height:1.5}h1{color:#0b2a5b;font-size:22pt;margin:0 0 14px}h2{color:#0b2a5b;font-size:13pt;margin:20px 0 8px;break-after:avoid}.org{color:#555}.warn{color:#b91c1c;font-weight:700;font-size:9.5pt}table{border-collapse:collapse;width:100%;margin:8px 0}td{border:1px solid #d1d5db;padding:5px 8px;vertical-align:top;font-size:10pt}td:first-child{background:#eef1f5;font-weight:700;width:32%}.cl{display:flex;gap:10px;margin:0 0 6px}.cl b{flex:0 0 42px;font-weight:400}@page{margin:22mm}</style></head><body>' +
+      '<div class="org">' + esc(p.org || '') + (regOf() ? ' <small>' + esc(regOf()) + '</small>' : '') + '</div><h1>' + esc(shortTitle(p)) + '</h1>' + (p.status !== 'Approved' ? '<p class="warn">' + esc(DRAFT_NOTE) + '</p>' : '') +
       '<table>' + control(p).map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>' + (p.purpose ? '<p>' + esc(p.purpose) + '</p>' : '') +
       P.map(function (s, i) { return '<h2>' + (i + 1) + '. ' + esc(s.h) + '</h2>' + s.clauses.map(function (c, j) { return '<div class="cl"><b>' + (i + 1) + '.' + (j + 1) + '</b><span>' + esc(c) + '</span></div>'; }).join('') + (s.defs ? '<table>' + s.defs.map(function (d) { return '<tr><td>' + esc(d.term) + '</td><td>' + esc(d.meaning) + '</td></tr>'; }).join('') + '</table>' : ''); }).join('') + '</body></html>';
   }
@@ -280,12 +284,16 @@
       var room = function (h) { if (y + h > H - bot) { J.addPage(); y = top; } };
       var text = function (t, o) { o = o || {}; J.setFont('helvetica', o.bold ? 'bold' : o.italic ? 'italic' : 'normal'); J.setFontSize(o.size || 10.5); col(o.color || TX, 'Text'); var x = o.x || m, L = J.splitTextToSize(String(t), (o.w || (W - 2 * m)) - (x - m)); L.forEach(function (l) { room(o.lh || lh); J.text(l, x, y); y += o.lh || lh; }); };
       // the cover: the organisation's banner, the title, and the document control table
-      var BH = 228; col(INK, 'Fill'); J.rect(0, 0, W, BH, 'F'); col(ACC, 'Fill'); J.rect(0, BH, W, 5, 'F');
-      var ty = 64;
-      if (B.logo) { var bh = 56, bw = Math.min(190, bh * B.logo.w / B.logo.h), ih = bw * B.logo.h / B.logo.w; J.setFillColor(255, 255, 255); J.roundedRect(m - 10, 34, bw + 20, Math.max(ih, 20) + 20, 6, 6, 'F'); J.addImage(B.logo.png, 'PNG', m, 44, bw, ih); ty = 44 + ih + 40; if (p.org) { J.setFont('helvetica', 'normal'); J.setFontSize(10.5); J.setTextColor(255, 255, 255); J.text(p.org, m, ty); ty += 26; } }
-      else if (p.org) { J.setFont('helvetica', 'bold'); J.setFontSize(12); J.setTextColor(255, 255, 255); J.text(p.org, m, ty); ty += 50; }
-      J.setFont('helvetica', 'bold'); J.setFontSize(25); J.setTextColor(255, 255, 255); var TL = J.splitTextToSize(p.title, W - 2 * m); if (ty + TL.length * 29 > BH - 30) ty = Math.max(56, BH - 30 - TL.length * 29 - 4); TL.forEach(function (l) { J.text(l, m, ty); ty += 29; });
-      J.setFont('helvetica', 'normal'); J.setFontSize(10.5); J.text(subline(p), m, Math.min(ty + 2, BH - 18));
+      // the cover: logo, the company name with its registration number in small type, then the policy's own name
+      var title = shortTitle(p), reg = regOf(); J.setFont('helvetica', 'bold'); J.setFontSize(26); var TL = J.splitTextToSize(title, W - 2 * m);
+      var lgH = B.logo ? 46 : 0, lgW = B.logo ? Math.min(200, lgH * B.logo.w / B.logo.h) : 0, lgHt = B.logo ? lgW * B.logo.h / B.logo.w : 0, panel = B.logo && !(B.logo.light && B.logo.clear);
+      var BH = Math.max(230, 40 + (B.logo ? lgHt + (panel ? 20 : 0) + 30 : 0) + (p.org ? 26 : 0) + 12 + TL.length * 30 + 40);
+      col(INK, 'Fill'); J.rect(0, 0, W, BH, 'F'); col(ACC, 'Fill'); J.rect(0, BH, W, 5, 'F');
+      var ty = 40;
+      if (B.logo) { if (panel) { J.setFillColor(255, 255, 255); J.roundedRect(m - 10, ty, lgW + 20, lgHt + 20, 5, 5, 'F'); J.addImage(B.logo.png, 'PNG', m, ty + 10, lgW, lgHt); ty += lgHt + 20; } else { J.addImage(B.logo.png, 'PNG', m, ty, lgW, lgHt); ty += lgHt; } ty += 30; }
+      if (p.org) { J.setFont('helvetica', 'bold'); J.setFontSize(10.5); J.setTextColor(255, 255, 255); J.text(p.org, m, ty); if (reg) { var ow = J.getTextWidth(p.org); J.setFont('helvetica', 'normal'); J.setFontSize(8); J.setTextColor(205, 214, 228); J.text(reg, m + ow + 8, ty); } ty += 34; }
+      J.setFont('helvetica', 'bold'); J.setFontSize(26); J.setTextColor(255, 255, 255); TL.forEach(function (l) { J.text(l, m, ty); ty += 30; });
+      J.setFont('helvetica', 'normal'); J.setFontSize(10.5); J.setTextColor(225, 231, 240); J.text(subline(p), m, ty + 2);
       y = BH + 40;
       if (p.status !== 'Approved') { text(DRAFT_NOTE, { bold: true, size: 9, color: [185, 28, 28], lh: 12 }); y += 8; }
       text('Document control', { bold: true, size: 13, color: INK, lh: 18 }); y += 2;
