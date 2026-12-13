@@ -113,7 +113,9 @@
       '.mgsc.br{border-top:.5mm dashed rgba(120,120,120,.55)}.mg-measure .mgsc{display:none}@media print{.mgsc{display:none!important}}' +
       'html{scroll-behavior:smooth}.toc li>a{cursor:pointer;border-radius:1.5mm;transition:background .15s}.toc li>a:hover,.toc li>a:focus-visible{background:rgba(255,255,255,.35);text-decoration:underline;outline:none}@media print{.toc li>a:hover{background:none;text-decoration:none}}';
     // 🏢 the cover: the organisation's name large enough to read, its logo small and neat in the top right corner
-    c += '.cv>.org{font-size:12pt!important;letter-spacing:.18em!important;right:70mm!important;line-height:1.35}.cv .cvlogo{position:absolute;right:14mm;top:7mm;height:11mm;max-width:48mm;z-index:6;display:flex;justify-content:flex-end}.cv .cvlogo img{height:100%;width:auto;max-width:48mm;object-fit:contain;filter:drop-shadow(0 .3mm 1mm rgba(0,0,0,.45))}';
+    c += '.cv>.org{font-size:12pt!important;letter-spacing:.18em!important;right:70mm!important;line-height:1.35}.cv .cvlogo{position:absolute;right:9mm;top:6mm;height:6.5mm;max-width:30mm;z-index:6;display:flex;justify-content:flex-end}.cv .cvlogo img{height:100%;width:auto;max-width:30mm;object-fit:contain;filter:drop-shadow(0 .3mm 1mm rgba(0,0,0,.45))}';
+    // the canopy cover: the title sits below the arched photo, never over it
+    if (st === 'canopy') c += '.cv h1{top:216mm!important;bottom:auto!important;width:182mm!important;font-size:38pt!important}.cv .sub{top:236mm!important;bottom:auto!important}';
     return c;
   }
 
