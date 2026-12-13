@@ -186,7 +186,7 @@ export async function write(e, facts, { type, lang, iso, by }) {
   const d = r.data || {}, sections = cleanSections(d.sections), defs = cleanDefs(d.defs);
   if (sections.length < 4) return { error: 'The AI did not write a full policy. Try again.' };
   const s0 = await store(e.id), prev = s0.list.filter((x) => x.type === P.id), ver = prev.length ? (Math.max(...prev.map((x) => parseFloat(x.version) || 1)) + 0.1).toFixed(1) : '1.0';
-  const pol = { id: P.id + '-' + Date.now().toString(36), type: P.id, title: str(d.title, 160) || P.title, purpose: str(d.purpose, 1500), defs, sections, lang: L, version: ver, status: 'Draft', owner: '', approvedBy: '', approvedOn: '', reviewOn: '',
+  const pol = { id: P.id + '-' + Date.now().toString(36), type: P.id, title: cleanTitle(d.title, o.name) || P.title, purpose: str(d.purpose, 1500), defs, sections, lang: L, version: ver, status: 'Draft', owner: '', approvedBy: '', approvedOn: '', reviewOn: '',
     org: str(o.name, 160), laws, at: Date.now(), by: str(by, 60), tokens: r.used || 0 };
   pol.words = wordsOf(pol);
   await kv.update('esgpol:' + e.id, (cur) => { const s = cur || { list: [] }; s.list.push(pol); if (s.list.length > 120) s.list = s.list.slice(-120); return s; });
@@ -196,6 +196,15 @@ export async function write(e, facts, { type, lang, iso, by }) {
 // ✅ an approved policy answers its question in the report: the Code of Conduct approved → "Code of conduct published: Yes" (Ethics and risk).
 // Certification fields (ISO 27001, ISO 9001) are left alone: a policy is not a certificate.
 const YES_RE = /^(yes|formal and published|formal|integrated)$/i;
+// the policy's own name only: the AI often appends the company and its registration number ("Code of Conduct — X Sdn Bhd (Registration No. ...)"),
+// which the cover already shows in small type
+export function cleanTitle(t, org) {
+  let x = str(t, 160).replace(/\s*\((?:company\s+)?(?:registration|reg\.?|company)\s*(?:no\.?|number)?[^)]*\)/ig, '').trim();
+  const o = String(org || '').trim().toLowerCase(), first = o.split(/\s+/)[0] || '';
+  const m = x.match(/^(.*?)\s+[—–-]\s+(.+)$/) || x.match(/^(.*?)\s*[:|]\s+(.+)$/);
+  if (m && first && m[2].toLowerCase().includes(first)) x = m[1];
+  return x.replace(/\s+(?:of|for)\s+$/i, '').trim();
+}
 export function approvedPatch(e, type, sections) {
   const P = POLICIES.find((p) => p.id === type); if (!P || !P.field || P.field[0] === 'certs') return null;
   const [sec, key] = P.field, S = (sections || []).find((x) => x.id === sec), f = S && S.fields.find((x) => x[0] === key); if (!f) return null;

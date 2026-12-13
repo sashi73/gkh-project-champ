@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 482,
+  "build": 483,
   "commit": "",
-  "branch": "feat/policy-owner-list",
+  "branch": "fix/policy-cover",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-13 11:26",
+  "builtAt": "2026-12-13 11:44",
   "site": ""
 };
