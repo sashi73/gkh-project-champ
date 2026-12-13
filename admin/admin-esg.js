@@ -1519,7 +1519,7 @@
     if (!N.checks.length) return '<div class="esg-chk ok" role="status">🔎 Sources check: every statement checked is backed by your data' + (N.checkedBy ? ' (' + esc(N.checkedBy) + ')' : '') + '.</div>';
     var nm = function (k) { return k.replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); }, gaps = N.checks.filter(function (x) { return x.by === 'gap'; }).length;
     return '<details class="esg-chk" open><summary>🔎 <b>' + N.checks.length + ' statement' + (N.checks.length === 1 ? '' : 's') + ' to check before you publish</b>' + (gaps ? ' · ' + gaps + ' marked [to confirm]' : '') + '</summary>' +
-      '<p class="muted" style="font-size:12.5px;margin:6px 0">These sentences say something your data does not show. Add the data (then write it again), or edit the sentence in the Word file before publishing.</p><ol>' +
+      '<p class="muted" style="font-size:12.5px;margin:6px 0">These sentences say something your data does not show. Settle each one on the review desk (keep, fill in, edit or remove): your decisions go straight into the documents and carry into any later version, so there is no need to write again.</p><ol>' +
       N.checks.map(function (x) { var w = whereFix(x);
         return '<li><span class="pill' + (x.by === 'gap' ? ' t-amber' : x.by === 'rule' ? ' t-red' : '') + '">' + esc(nm(x.key)) + '</span> “' + esc(x.quote) + '”<small class="muted">' + esc(x.why) + '</small>' +
           (w ? '<a class="esg-fixln" href="#esg/' + esc(V.id) + '/' + w.tab + (w.f ? '?f=' + encodeURIComponent(w.f) : '') + '">→ Fix it in ' + esc(w.name) + (w.label ? ' › ' + esc(w.label) : '') + '</a>' : '') + '</li>'; }).join('') + '</ol></details>';
@@ -2123,7 +2123,14 @@
       LF = { q: '', country: '', cat: '', std: '', field: f, n: 40 }; efLoad().then(function () { if (EF.some(function (y) { return y.field === f && y.country === cty; })) LF.country = cty; V.subs = V.subs || {}; V.subs[V.tab] = 'library'; body(); var y = $('#esgBody'); if (y && y.scrollIntoView) y.scrollIntoView({ block: 'start' }); }).catch(fail); }; });
     b.querySelectorAll('[data-sub]').forEach(function (x) { x.onclick = function () { V.subs = V.subs || {}; V.subs[V.tab] = x.getAttribute('data-sub'); body(); }; });
     // 📄 documents
-    if ($('#dAi')) $('#dAi').onclick = function () { writeDoc(V.tab); };
+    // ✍ writing again makes a new draft: when this one is already settled, say so first (decisions carry over; a settled version needs no rewrite)
+    if ($('#dAi')) $('#dAi').onclick = function () { var N = V.docs && V.docs[V.tab], kind = V.tab;
+      if (!N) return writeDoc(kind);
+      var open = (N.toConfirm || 0) + (N.checks || []).length, stale = N.rev != null && N.rev < V.e.rev;
+      var msg = !open && !stale ? 'This version is reviewed and <b>ready for publication</b>: nothing is left to confirm and the text matches your data. You do not need to write it again; use PDF, Word or Magazine PDF.<br><br>Writing again makes a new draft. Your review decisions carry over and Champ settles what it can from them, but newly written sentences may still need a look.'
+        : !open ? 'Your review is done and only the data changed. Writing again updates the text to the new figures; your review decisions carry over, and only sentences that are genuinely new come to the review desk.'
+        : 'This version still has ' + open + ' item' + (open === 1 ? '' : 's') + ' to settle. Writing again will not clear them: settle them on the review desk instead (your decisions go straight into the documents).<br><br>Write a new draft anyway? Your decisions so far carry over.';
+      M.confirmBox(!open && !stale ? 'Already ready for publication' : 'Write it again?', msg, !open && !stale ? 'Write a new draft anyway' : 'Write it again', false).then(function (ok) { if (ok) writeDoc(kind); }); };
     if ($('#dReview')) $('#dReview').onclick = function () { var kind = V.tab, id = V.id; M.esgReview.open({ id: id, kind: kind, doc: V.docs[kind], whereFix: whereFix, onDoc: function (d) { if (V.id === id) V.docs[kind] = d; }, onClose: function () { if (V.id === id && V.tab === kind) body(); } }); };
     if ($('#dPdf')) $('#dPdf').onclick = function () { var w0 = M.studio && M.studio.needsPrint({ lang: $('#dLang').value }) ? window.open('', '_blank') : null; flush().then(function () { makeDoc(V.tab, 'pdf', w0); }, function (e) { if (w0) w0.close(); if (!e.shown) fail(e); }); };   // the print window opens at the click, before the waiting
     if ($('#dMag')) $('#dMag').onclick = function () { var w0 = window.open('', '_blank'); if (w0) w0.document.write('<p style="font:16px sans-serif;padding:40px">Designing the magazine edition: finding photos and laying out the pages…</p>'); flush().then(function () { makeDoc(V.tab, 'mag', w0); }, function (e) { if (w0) w0.close(); if (!e.shown) fail(e); }); };

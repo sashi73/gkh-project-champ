@@ -1059,6 +1059,10 @@ export async function writeDoc(id, kind, lang, by) {
   const checks = await sourceCheck(sections, F, L, t0).catch(() => ({ items: [], used: 0 }));
   tokens += checks.used || 0; checks.items = consistency(sections, F, e).concat(checks.items || []).slice(0, 80); rec0fix = fixed;
   const carry = carryDecisions(sections, checks.items, DEC); checks.items = carry.checks;
+  // 🔁 what the exact matching missed (the AI words things differently each time) is settled from the same decisions by meaning
+  if (DEC.length && 840000 - (Date.now() - t0) > 90000) { const rs = await settleByMeaning(sections, checks.items, DEC, L).catch(() => null); if (rs) { checks.items = rs.checks; carry.n += rs.n; tokens += rs.used || 0; } }
+  // a flag on a [to confirm] sentence that has since been settled goes with it
+  if (DEC.length) { const flat = JSON.stringify(sections); checks.items = checks.items.filter((c) => !/\[to confirm/i.test(c.quote || '') || flat.includes(JSON.stringify(String(c.quote).slice(0, 50)).slice(1, -1))); }
   const rec = { at: Date.now(), by: str(by, 60), kind, ver: 0, lang: L, tokens, cap: budget, parts: PARTS.length, checks: checks.items, fixed: rec0fix, decided: DEC, carried: carry.n, toConfirm: Object.values(sections).reduce((a, v) => a + (JSON.stringify(v || '').match(/\[to confirm/gi) || []).length, 0), checkedBy: checks.by, partial: [lost.length ? lost.length + ' of ' + PARTS.length + ' parts could not be written in full: ' + lost.join('; ') : '', kept.length ? 'the AI could not rewrite ' + kept.join(', ') : '', cut ? cut + ' part' + (cut === 1 ? ' was' : 's were') + ' cut short by the token limit' : ''].filter(Boolean).join('; '), method: METHOD, std: e.std || [], rev: keptRev != null && keptRev < e.rev ? keptRev : e.rev, sections };   // text kept from an older version keeps the older data version, so the out-of-date warning shows
   // 🧠 an episode on Champ's learning trajectory: its automatic reward now, the person's 👍 / 👎 later
   // 📚 the report on the benchmark scorecard, against its peers among the best published reports; it is part of the reward
@@ -1584,6 +1588,30 @@ export function carryDecisions(sections, checks, DEC) {
   Object.keys(sections).forEach((k) => { sections[k] = go(sections[k]); });
   const left = (checks || []).filter((c) => { const q = c.quote || c.text || ''; if (q && ok.some((d) => alike(q, d.to || d.from) || alike(q, d.from))) { n++; return false; } return true; });
   return { checks: left, n };
+}
+// the sentences of the text that still carry a [to confirm] marker, with the section they are in
+function markedSentences(sections) { const out = [];
+  const go = (v, key) => { if (typeof v === 'string') { if (/\[to confirm/i.test(v)) v.split(/\n+/).forEach((para) => para.split(/(?<=[.!?]["”’')]?)\s+(?=[A-Z0-9"“‘(\[])/).forEach((t) => { t = t.trim(); if (/\[to confirm/i.test(t) && !out.some((o) => o.text === t)) out.push({ key, text: t }); })); }
+    else if (Array.isArray(v)) v.forEach((x) => go(x, key)); else if (v && typeof v === 'object') Object.values(v).forEach((x) => go(x, key)); };
+  Object.keys(sections).forEach((k) => go(sections[k], k)); return out; }
+// 🔁 the AI reads each new [to confirm] and each new flag against the person's earlier decisions: answered by them (their own
+// sentence, or a placeholder of the same kind they removed) it is settled now; anything genuinely new stays for review
+export async function settleByMeaning(sections, checks, DEC, L) {
+  const marks = markedSentences(sections).slice(0, 40), cks = (checks || []).slice(0, 40);
+  if (!marks.length && !cks.length) return { checks: checks || [], n: 0, used: 0 };
+  const confirmed = DEC.filter((d) => d.type !== 'remove').map((d) => d.to || d.from).filter(Boolean).slice(-120), removed = DEC.filter((d) => d.type === 'remove').map((d) => d.from).slice(-60);
+  const sys = 'You help finish the review of a sustainability report. The person already reviewed an earlier version: CONFIRMED are statements they wrote or approved (facts they vouch for); REMOVED are statements or placeholders they deleted. ' +
+    'For each item in MARKED (a sentence with a [to confirm: ...] placeholder): if CONFIRMED answers the placeholder, give the sentence with the placeholder replaced by that answer ("replace", same language and wording otherwise); if the person removed a placeholder asking for the same thing, give the sentence with that placeholder and the words that depend on it taken out so it still reads well, or an empty text if nothing is left ("drop"); otherwise "keep". ' +
+    'For each item in FLAGGED (a sentence a check questioned): "clear" if a CONFIRMED statement says the same thing (the person already vouched for it), otherwise "keep". Use only what CONFIRMED and REMOVED say; never invent a fact. No em or en dashes. ' +
+    'Answer JSON: {"marked":[{"i":0,"action":"replace|drop|keep","text":""}],"flagged":[{"i":0,"action":"clear|keep"}]}';
+  const r = await llmJson([{ role: 'system', content: sys }, { role: 'user', content: JSON.stringify({ LANGUAGE: L, CONFIRMED: confirmed, REMOVED: removed, MARKED: marks.map((m, i) => ({ i, text: m.text })), FLAGGED: cks.map((c, i) => ({ i, text: c.quote, why: c.why })) }).slice(0, 90000) }], { maxTokens: 6000, timeoutMs: 120000, temperature: 0.1 });
+  const d = (r && r.data) || {}; let n = 0;
+  (Array.isArray(d.marked) ? d.marked : []).forEach((x) => { const m = marks[Number(x && x.i)]; if (!m || !x || !['replace', 'drop'].includes(x.action)) return;
+    let to = str(x.text, 2000).replace(/\s*[—–]\s*/g, ', ').trim(); if (x.action === 'replace' && (!to || /\[to confirm/i.test(to))) return;
+    if (/\[to confirm/i.test(to)) return; const rr = deepReplace(sections[m.key], m.text, to); if (rr.hit) { sections[m.key] = tidyText(rr.v); n++; } });
+  const clear = new Set((Array.isArray(d.flagged) ? d.flagged : []).filter((x) => x && x.action === 'clear').map((x) => Number(x.i)));
+  const left = cks.filter((c, i) => !clear.has(i)).concat((checks || []).slice(40)); n += cks.length - cks.filter((c, i) => !clear.has(i)).length;
+  return { checks: left, n, used: r.used || 0 };
 }
 export async function docEdit(id, kind, ops, by) {
   const key = 'esgdoc:' + String(id).replace(/[^A-Z0-9]/gi, '') + ':' + (kind === 'report' ? 'report' : 'statement'), res = [];
