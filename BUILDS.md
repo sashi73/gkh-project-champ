@@ -496,4 +496,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 485 | 1.0.485| 2026-12-13 12:24| fix/signoff-script| `874e55a` | Report: script sign-off sized to the text (Pinyon Script) without the AI's duplicate closing; Markdown tables set as real tables; In place k |
 | 486 | 1.0.486| 2026-12-13 13:15| feat/review-desk| `d65e6e0` | Review desk: every flagged statement and [to confirm] in a full-screen grid (keep, fill in, edit, Champ suggests, remove, CSV), saved to the |
 | 487 | 1.0.487| 2026-12-14 09:05| db-size| `eadae19` | Database size: read-only Postgres measure (tables, stores, records, biggest) in Data & backups (#317) |
-| 488 | 1.0.488 | 2026-12-14 10:02 | cover-logo-date | _this commit_ | _see git log_ |
+| 488 | 1.0.488| 2026-12-14 10:02| cover-logo-date| `0a66063` | Statement cover: organisation name larger, logo small in the top right corner, issue date (DD Month YYYY) in place of the industry line (#31 |
+| 489 | 1.0.489 | 2026-12-14 10:18 | review-carry | _this commit_ | _see git log_ |
