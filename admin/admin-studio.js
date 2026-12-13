@@ -390,6 +390,11 @@
       if (!im.bare) { stroke(C.line); doc.setLineWidth(0.25); doc.roundedRect(ML, y, CW, h + 4, 2, 2, 'S'); }   // a transparent picture (the SDG wheel) has no frame
       doc.addImage(im.url, /^data:image\/png/.test(im.url) ? 'PNG' : 'JPEG', ML + (CW - w) / 2, y + 2, w, h); y += h + 8;
     }
+    // the closing sign-off: the name in script (a picture just taller than the text), then the title, organisation and who issues it
+    function signoff(b) { var im = b.img || {}, h = 8.5, w = im.h ? h * im.w / im.h : 0; need(h + 18); y += 2;
+      if (im.url) { doc.addImage(im.url, 'PNG', ML - 1, y - 1, w, h); y += h + 1.5; } else { fnt('b', 11); col(C.ink); doc.text(clean(b.name), ML, y + 4); y += 7; }
+      if (b.role) { fnt('b', 8.5); col(C.ink); doc.text(clean(b.role), ML, y); y += 3.9; } if (b.org) { fnt('r', 8.5); col(C.muted); doc.text(clean(b.org), ML, y); y += 3.9; }
+      if (b.issuer) { fnt('i', 7.5); col(C.muted); doc.text('Issued by the ' + b.issuer, ML, y); y += 3.6; } y += 4; }
     function sign(b) {
       if (b.intro) { need(10); fnt('r', 8.5); col(C.muted); var il = doc.splitTextToSize(clean(b.intro), CW); doc.text(il, ML, y); y += il.length * 3.9 + 3; }
       var w = (CW - 4) / 2, h = 30; (b.rows || []).forEach(function (r, i) { if (i % 2 === 0) need(h + 4); var x0 = ML + (i % 2) * (w + 4);
@@ -401,7 +406,7 @@
     }
     function block(b) {
       if (b.t === 'p') return text(b); if (b.t === 'h') return h3(b.text); if (b.t === 'stats') return stats(b.items); if (b.t === 'cards') return cards(b); if (b.t === 'callout') return callout(b);
-      if (b.t === 'table') { if (b.title) h3(b.title); return table(b); } if (b.t === 'kv') { if (b.title) h3(b.title); return kv(b); } if (b.t === 'chart' || b.t === 'image') return image(b); if (b.t === 'sign') { if (b.title) h3(b.title); return sign(b); }
+      if (b.t === 'table') { if (b.title) h3(b.title); return table(b); } if (b.t === 'kv') { if (b.title) h3(b.title); return kv(b); } if (b.t === 'chart' || b.t === 'image') return image(b); if (b.t === 'signoff') return signoff(b); if (b.t === 'sign') { if (b.title) h3(b.title); return sign(b); }
       if (b.t === 'break') { newPage(true); y = 20; } if (b.t === 'space') y += b.h || 4;
     }
 
@@ -522,6 +527,8 @@
         if (b.t === 'callout') { kids.push(box([].concat(b.title ? [P(T(b.title, { bold: true, size: 20, color: HEX(b.dark ? C.gold2 : C.goldD) }))] : []).concat([P(rich(b.text || '', { size: 18, color: b.dark ? HEX(C.onDark) : HEX(C.text) }), { spacing: { after: 0, line: 280 } })]), b.dark ? C.ink : C.tint, { bar: 1, pad: 140 })); gap(140); return; }
         if (b.t === 'table') { if (b.title) H3(b.title); return wtable(b); }
         if (b.t === 'kv') { if (b.title) H3(b.title); return wtable({ head: b.head || ['Item', 'Detail'], rows: b.rows.map(function (r) { return [{ t: r[0], b: true }, r[1]]; }), widths: b.widths || [1, 2.4] }); }
+        if (b.t === 'signoff') { var si = b.img || {}; if (si.url) kids.push(P(img({ url: si.url, w: si.w, h: si.h, png: si.url }, Math.round(32 * si.w / si.h), 'png'), { spacing: { before: 120, after: 20 } })); else kids.push(P(T(b.name, { bold: true, size: 24 })));
+          if (b.role) kids.push(P(T(b.role, { bold: true, size: 18 }), { spacing: { after: 0 } })); if (b.org) kids.push(P(T(b.org, { size: 18, color: HEX(C.muted) }), { spacing: { after: 0 } })); if (b.issuer) kids.push(P(T('Issued by the ' + b.issuer, { italics: true, size: 16, color: HEX(C.muted) }))); gap(80); return; }
         if (b.t === 'chart' || b.t === 'image') { if (!b._img) return; if (b.title) kids.push(P(T(b.title.toUpperCase(), { bold: true, size: 15, color: HEX(C.muted) }), { spacing: { before: 120 } })); kids.push(P(img(b._img, Math.min(640, b.wpx || 640), b._img.png ? 'png' : 'jpg'), { alignment: X.AlignmentType.CENTER })); gap(80); return; }
         if (b.t === 'sign') { if (b.title) H3(b.title); if (b.intro) kids.push(P(T(b.intro, { color: HEX(C.muted), size: 17 })));
           var sw = [2800, 2800, 2600, 1438]; kids.push(new X.Table({ visuallyRightToLeft: RTL,  width: { size: TW, type: X.WidthType.DXA }, columnWidths: sw, borders: NOB, rows: [new X.TableRow({ tableHeader: true, children: [WD('role'), WD('name'), WD('signature'), WD('date')].map(function (h, i) { return new X.TableCell({ width: { size: sw[i], type: X.WidthType.DXA }, shading: shade(C.ink), borders: NOB, margins: { top: 80, bottom: 80, left: 100, right: 100 }, children: [P(T(h, { bold: true, color: HEX(C.gold2), size: 15 }), { spacing: { after: 0 } })] }); }) })]
@@ -668,6 +675,7 @@
       if (b.t === 'callout') return '<div class="call' + (b.dark ? ' dark' : '') + '">' + (b.title ? '<b class="t">' + esc(b.title) + '</b>' : '') + md(b.text) + '</div>';
       if (b.t === 'table') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + tbl(b);
       if (b.t === 'kv') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + tbl({ head: b.head || ['', ''], rows: b.rows.map(function (r) { return [{ t: r[0], b: true }, r[1]]; }) });
+      if (b.t === 'signoff') return '<div class="sgn" style="margin:14px 0 6px">' + (b.img && b.img.url ? '<img src="' + b.img.url + '" alt="' + esc(b.name) + '" style="height:8.5mm;width:auto;display:block;margin-left:-1mm">' : '<b>' + esc(b.name) + '</b>') + (b.role ? '<div style="font-weight:600;font-size:.9em">' + esc(b.role) + '</div>' : '') + (b.org ? '<div style="font-size:.9em;opacity:.75">' + esc(b.org) + '</div>' : '') + (b.issuer ? '<div style="font-size:.8em;font-style:italic;opacity:.7">Issued by the ' + esc(b.issuer) + '</div>' : '') + '</div>';
       if ((b.t === 'chart' || b.t === 'image') && b._img) return '<div class="fig' + (b._img.bare ? ' bare' : '') + '">' + (b.title ? '<div class="cap">' + esc(b.title) + '</div>' : '') + '<img src="' + b._img.url + '"></div>';
       if (b.t === 'sign') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + (b.intro ? '<p>' + esc(b.intro) + '</p>' : '') + '<div class="sign">' + (b.rows || []).map(function (r) { return '<div class="sg"><small>' + esc(r.role) + '</small><br><b>' + esc(r.name || ' ') + '</b><div class="ln"><span>' + esc(WD('signature')) + '</span><span style="flex:.6">' + esc(WD('date')) + '</span></div></div>'; }).join('') + '</div>';
       return '';
