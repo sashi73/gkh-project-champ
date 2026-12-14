@@ -1728,6 +1728,7 @@
       var cachePut = function (h, u) { return idbDo('readwrite', function (st) { return st.put(u, 'mag:' + h); }).catch(function () {}); };
       var fetchPhoto = function (h) { return cacheGet(h).then(function (u) { return u || M.api('esgMagPhoto', { id: snap.id, h: h }).then(function (r) { if (r && r.url) cachePut(h, r.url); return r && r.url; }, function () { return null; }); }); };
       var layoutLoad = M.api('esgMagLayout', { id: snap.id, kind: kind }).then(function (r) { lay = r || { slots: {} }; var keys = Object.keys(lay.slots || {}); Dm.pins = {};
+        Object.keys(PS0.pins || {}).forEach(function (k) { if (k.indexOf(pre) === 0) Dm.pins[k.slice(pre.length)] = PS0.pins[k]; });   // swaps made before the layout was kept on the server, then the server's layout over them
         return Promise.all(keys.map(function (k) { return fetchPhoto(lay.slots[k]).then(function (u) { if (u) Dm.pins[k] = u; }); })); }, function () {
         Dm.pins = {}; Object.keys(PS0.pins || {}).forEach(function (k) { if (k.indexOf(pre) === 0) Dm.pins[k.slice(pre.length)] = PS0.pins[k]; }); });   // offline: the swaps kept in this browser
       var keepSlot = function (slot, u) { return M.api('esgMagPhotoPut', { id: snap.id, kind: kind, slot: slot, data: u }).then(function (r) { if (r && r.h) { lay.slots[slot] = r.h; cachePut(r.h, u); } return r; }); };
