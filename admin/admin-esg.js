@@ -1624,6 +1624,37 @@
         note: A.method + '. Base year = 100; ten measures weighted (emissions intensity 30%, Scope 3 10%, renewables 10%, energy, water and waste 5% each, LTIFR 10%, women in management 7.5%, training 7.5%, governance 10%).' });
     return B.filter(Boolean);
   }
+  // 🔤 Acronyms and abbreviations: every one the finished text uses, as an appendix of both documents (kept when a report is shortened,
+  //    translated with the rest). Meanings come from this checked list, or from the text itself where it spells one out, e.g.
+  //    "Malaysian Code on Corporate Governance (MCCG)"; an acronym with neither is left out rather than guessed.
+  var ACRO = { AASB: 'Australian Accounting Standards Board', ACE: 'ACE Market of Bursa Malaysia (Access, Certainty, Efficiency)', AI: 'Artificial intelligence', ASX: 'Australian Securities Exchange', ASIC: 'Australian Securities and Investments Commission',
+    AUD: 'Australian dollar', BRSR: 'Business Responsibility and Sustainability Reporting (India)', CBAM: 'Carbon Border Adjustment Mechanism', CDP: 'CDP, the global environmental disclosure system (formerly the Carbon Disclosure Project)', CEO: 'Chief Executive Officer', CFO: 'Chief Financial Officer',
+    CO2: 'Carbon dioxide', CO2e: 'Carbon dioxide equivalent', COP: 'Conference of the Parties (UN climate conference)', CSDS: 'China Sustainability Disclosure Standards', CSO: 'Chief Sustainability Officer', CSR: 'Corporate social responsibility', CSRD: 'Corporate Sustainability Reporting Directive (EU)',
+    DEI: 'Diversity, equity and inclusion', DMA: 'Double materiality assessment', EFRAG: 'European Financial Reporting Advisory Group', EPD: 'Environmental Product Declaration', ESG: 'Environmental, social and governance', ESRS: 'European Sustainability Reporting Standards',
+    EU: 'European Union', EUDR: 'EU Deforestation Regulation', FY: 'Financial year', GDPR: 'General Data Protection Regulation (EU)', GHG: 'Greenhouse gas', GHGP: 'Greenhouse Gas Protocol', GJ: 'Gigajoule', GRI: 'Global Reporting Initiative', GWh: 'Gigawatt hour', GWP: 'Global warming potential',
+    HKEX: 'Hong Kong Exchanges and Clearing', HSE: 'Health, safety and environment', IEC: 'International Electrotechnical Commission', IFC: 'International Finance Corporation', IFRS: 'IFRS Foundation standards (International Financial Reporting Standards)', IPCC: 'Intergovernmental Panel on Climate Change',
+    IRO: 'Impacts, risks and opportunities', ISAE: 'International Standard on Assurance Engagements', ISO: 'International Organization for Standardization', ISSA: 'International Standard on Sustainability Assurance', ISSB: 'International Sustainability Standards Board', IT: 'Information technology',
+    KPI: 'Key performance indicator', kWh: 'Kilowatt hour', LPG: 'Liquefied petroleum gas', LTIFR: 'Lost time injury frequency rate', MCCG: 'Malaysian Code on Corporate Governance', MSCI: 'MSCI, the index and ratings provider', MWh: 'Megawatt hour', MYR: 'Malaysian ringgit',
+    NDC: 'Nationally determined contribution (Paris Agreement)', NGER: 'National Greenhouse and Energy Reporting (Australia)', NGO: 'Non-governmental organisation', NSRF: 'National Sustainability Reporting Framework (Malaysia)', NZ: 'New Zealand', OHS: 'Occupational health and safety',
+    PCAF: 'Partnership for Carbon Accounting Financials', PDPA: 'Personal Data Protection Act', PMI: 'Project Management Institute', PMIS: 'Project management information system', PPA: 'Power purchase agreement', PPE: 'Personal protective equipment', RE100: 'RE100, the global initiative of businesses committed to 100% renewable electricity',
+    REC: 'Renewable energy certificate', RM: 'Ringgit Malaysia', SASB: 'Sustainability Accounting Standards Board', SBTi: 'Science Based Targets initiative', SC: 'Securities Commission Malaysia', SDG: 'Sustainable Development Goal (United Nations)', SDGs: 'Sustainable Development Goals (United Nations)',
+    SEC: 'Securities and Exchange Commission (US)', SFDR: 'Sustainable Finance Disclosure Regulation (EU)', SGX: 'Singapore Exchange', SME: 'Small and medium-sized enterprise', TCFD: 'Task Force on Climate-related Financial Disclosures', tCO2e: 'Tonnes of carbon dioxide equivalent',
+    TNFD: 'Taskforce on Nature-related Financial Disclosures', TPT: 'Transition Plan Taskforce', TRIFR: 'Total recordable injury frequency rate', UK: 'United Kingdom', UN: 'United Nations', UNGC: 'United Nations Global Compact', UNGP: 'UN Guiding Principles on Business and Human Rights', US: 'United States',
+    USD: 'US dollar', VSME: 'Voluntary Sustainability Reporting Standard for SMEs (EU)', WBCSD: 'World Business Council for Sustainable Development', WHS: 'Work health and safety', WRI: 'World Resources Institute' };
+  function acronyms(D) {
+    if (!D || !D.chapters || D.chapters.some(function (c) { return /^Appendix: acronyms/i.test(c.title || ''); })) return D;
+    var text = [], walk = function (v, k) { if (typeof v === 'string') { if (!/^(data:|https?:|blob:)/.test(v) && k !== 'url' && k !== 'img') text.push(v); } else if (Array.isArray(v)) v.forEach(function (x) { walk(x); }); else if (v && typeof v === 'object') Object.keys(v).forEach(function (kk) { walk(v[kk], kk); }); };
+    walk(D.chapters); var all = text.join('\n'), found = {}, defined = {};
+    // spelled out in the text: "Words Of The Name (ABC)", where the name's capitals begin with the acronym's letters
+    all.replace(/((?:[A-Z][\w'’\-]*\s+(?:(?:of|on|for|and|the|in|to|de)\s+)*){1,10})\(([A-Z][A-Za-z0-9&]{1,9})\)/g, function (m, name, ab) { var caps = name.trim().split(/\s+/).filter(function (w) { return /^[A-Z]/.test(w); }).map(function (w) { return w[0]; }).join('');
+      if (!defined[ab] && caps.length >= 2 && caps.indexOf(ab.replace(/[^A-Z]/g, '').slice(0, 2)) >= 0) defined[ab] = name.trim().replace(/\s+(of|on|for|and|the|in|to)$/i, ''); return m; });
+    (all.match(/\b(?:tCO2e|CO2e|CO2|kWh|MWh|GWh|SBTi|RE100|SDGs|[A-Z]{2,6})\b/g) || []).forEach(function (t) { if (ACRO[t] || defined[t]) found[t] = ACRO[t] || defined[t]; });
+    var rows = Object.keys(found).sort(function (a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); }).map(function (k) { return [{ t: k, b: true }, found[k]]; });
+    if (rows.length < 3) return D;
+    var no = D.chapters.reduce(function (m, c) { return Math.max(m, +c.no || 0); }, 0) + 1;
+    D.chapters.push({ no: no, title: 'Appendix: acronyms and abbreviations', kicker: 'Appendix', blocks: [{ t: 'table', head: ['Acronym', 'Meaning'], rows: rows, widths: [1.2, 4] }] });
+    return D;
+  }
   function enrich(D, kind) {
     var X = F(), c = X.c, em = X.em, e = X.e, w = e.workforce || {}, rs = e.resources || {}, cb = e.carbon || {}, s3 = e.scope3 || {}, P = c.price, rep = kind === 'report', small = !rep;
     var find = function (re) { return D.chapters.filter(function (x) { return !x.divider && re.test(x.title); })[0]; };
@@ -1707,7 +1738,7 @@
     THEME = $('#dTheme').value || 'forest';
     var snap = { e: V.e, docs: V.docs, N: V.docs[kind], org: JSON.parse(JSON.stringify(V.e.org || {})), id: V.e.id },   // the organisation as it was when the document started: filing never reads a later edit
       same = function () { if (V.e !== snap.e) throw new Error('Another report was opened while this one was being prepared. Go back to it and make the document again.'); };
-    var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }).slice(0, kind === 'report' && lim >= 3 ? 0 : kind === 'report' && lim >= 2 ? 4 : 99); D0.closing = CLOSE[snap.id] || null; var PS = photoSet(snap.id); D0.photoSets = { leader: (PS.leader || [])[0] ? PS.leader[0].u : '', gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return enrich(D0, kind); };
+    var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }).slice(0, kind === 'report' && lim >= 3 ? 0 : kind === 'report' && lim >= 2 ? 4 : 99); D0.closing = CLOSE[snap.id] || null; var PS = photoSet(snap.id); D0.photoSets = { leader: (PS.leader || [])[0] ? PS.leader[0].u : '', gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return acronyms(enrich(D0, kind)); };
     say('Gathering the figures…'); DL = lang || 'en'; DONE = {};
     var words = function () { if (DL === 'en' || !window.ChampI18n) return null; WANT = {}; try { build(0); } catch (x) { /* the real build reports it */ } var L = Object.keys(WANT); WANT = null;   // the words of the charts, asked for once
       return L.length ? window.ChampI18n.strings(L.concat(SC.sdgs || []), DL).catch(function () { return null; }) : null; };

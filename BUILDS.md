@@ -508,4 +508,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 497 | 1.0.497| 2026-12-15 01:11| lead-lang| `f335a0e` | Magazine: the leader's message is found before translation, so every language gets the CEO portrait like English; CEO message without the fi |
 | 498 | 1.0.498| 2026-12-15 01:34| mag-layout| `7724e3c` | Report photos and the magazine photo layout kept on the server (R2): the library syncs to every computer; the first English magazine keeps i |
 | 499 | 1.0.499| 2026-12-15 01:45| mag-layout-pins| `a64b5b1` | Magazine layout: swaps made before the server layout are kept and saved with it (#329) |
-| 500 | 1.0.500 | 2026-12-15 02:47 | ldr-fix | _this commit_ | _see git log_ |
+| 500 | 1.0.500| 2026-12-15 02:47| ldr-fix| `4188aaa` | Magazine: the leader flag no longer shows as 'true' (it used the chapter's lead field); the leader's message opens with a bold first letter  |
+| 501 | 1.0.501 | 2026-12-15 03:03 | acronyms | _this commit_ | _see git log_ |
