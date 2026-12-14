@@ -1866,8 +1866,8 @@
       (function () { var K = conclusionOf(X, S); return ch('Conclusion', 'Conclusion', [T(S.conclusion, K.conclusion), { t: 'callout', title: 'Looking Ahead', text: K.ahead, big: true, noTr: !!S.looking_ahead && nl }]); })(),
       ch('Content index', 'Standards', [lim < 2 && X.idx.length ? { t: 'table', head: ['Standard', 'Reference', 'Disclosure', 'Status'], rows: X.idx, widths: [0.9, 1.1, 3.4, 0.9], size: 7 } : { t: 'table', head: ['Standard', 'Coverage'], rows: (X.e.std || []).map(function (s) { return [(SC.std[s] || {}).name || s, { t: (X.c.coverage[s] || 0) + '%', right: true }]; }), widths: [4, 1] }])
     ];
-    return { lang: lang, srcLang: (N && N.lang) || 'en', flow: true, cover: 'band', kicker: 'Sustainability statement', title: X.o.name || 'Sustainability statement', subtitle: dt(today), year: X.o.year || '', short: 'Sustainability statement',   // the cover carries the issue date (DD Month YYYY)
-      headRight: [(X.o.year || '') + draftMark(N)], footer: 'Sustainability statement · ' + (X.o.name || '').slice(0, 70),
+    return { lang: lang, srcLang: (N && N.lang) || 'en', flow: true, cover: 'band', kicker: 'Sustainability Statement', title: X.o.name || 'Sustainability Statement', subtitle: dt(today), year: X.o.year || '', short: 'Sustainability Statement',   // the cover carries the issue date (DD Month YYYY)
+      headRight: [draftMark(N).replace(/^ · /, '')], footer: 'Sustainability Statement · ' + (X.o.name || '').slice(0, 70),
       stats: [{ v: nf(X.em.s12), l: 'tCO2e Scope 1 and 2 (location-based)' }, { v: nf(X.em.total), l: 'tCO2e Scope 1, 2 and 3' }, { v: X.c.soc.womenPct != null ? X.c.soc.womenPct + '%' : '–', l: 'Women in workforce' }, { v: X.c.readiness + '%', l: 'Report readiness' }],
       chapters: C.filter(Boolean), fileBase: docName(X.o, 'Sustainability Statement', lang) };
   }
