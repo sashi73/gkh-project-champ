@@ -9,7 +9,7 @@
 //    every language, uses the same photos in the same places.
 import * as kv from './kv.mjs';
 
-const KINDS = /^(statement|report)$/, SLOT = /^(cover|ch:\d{1,3})$/, HASH = /^[a-f0-9]{24}$/, MAX = 1600000;
+const KINDS = /^(statement|report)$/, SLOT = /^(cover|ahead|ch:\d{1,3})$/, HASH = /^[a-f0-9]{24}$/, MAX = 1600000;
 const GROUPS = { gen: 10, E: 10, S: 10, G: 10, leader: 1, back: 1 };
 const cleanId = (id) => String(id || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24);
 const filesKey = (id) => 'esgmagfiles:' + id, libKey = (id) => 'esgmaglib:' + id, layoutKey = (id, kind) => 'esgmag:' + id + ':' + kind;

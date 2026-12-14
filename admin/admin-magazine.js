@@ -53,6 +53,14 @@
       '.ph{position:absolute;inset:0;background-size:cover;background-position:center}.ft{position:absolute;bottom:7mm;right:12mm;font-size:7pt;opacity:.75}.hd{display:flex;justify-content:space-between;font-size:7pt;letter-spacing:.04em;padding:8mm 14mm 0;opacity:.8}' +
       'h1,h2,h3,h4{font-family:var(--hf);margin:0}p{margin:0 0 2.6mm;text-align:justify;hyphens:auto}.body{padding:8mm 14mm 16mm}.body h3{font-size:12pt;margin:6mm 0 2.5mm;color:var(--a1)}.body h4{font-size:10pt;margin:3mm 0 1.5mm}ul{padding-left:5mm;margin:0 0 3mm}li{margin-bottom:1mm}' +
       '.lead{font-size:11pt;font-weight:300;line-height:1.5;margin-bottom:4mm}.cols{columns:2;column-gap:7mm}.cols>*{break-inside:avoid-column}' +
+      '.ahead{position:relative;margin:9mm 3mm 8mm 0;break-inside:avoid;page-break-inside:avoid}.ahd-back{position:absolute;inset:0;transform:translate(3mm,3mm) rotate(.6deg);border-radius:6mm;background:linear-gradient(135deg,var(--a4),var(--a2));opacity:.55}' +
+      '.ahd-card{position:relative;border-radius:6mm;overflow:hidden;color:#fff;background:linear-gradient(140deg,var(--a1) 0%,var(--a1) 25%,var(--a2) 100%);box-shadow:0 1.2mm 0 rgba(0,0,0,.12),0 7mm 16mm rgba(0,0,0,.28)}' +
+      '.ahd-top{position:relative;height:42mm;background:center/cover no-repeat;display:flex;align-items:flex-end;padding:0 8mm 5mm}.ahd-top:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.55) 100%)}.ahd-top.nop{height:24mm;background:linear-gradient(120deg,var(--a1),var(--a2))}.ahd-top.nop:after{background:none}' +
+      '.ahd-glow{position:absolute;right:-12mm;top:-16mm;width:58mm;height:58mm;border-radius:50%;background:radial-gradient(circle,var(--a4) 0%,transparent 68%);opacity:.55;z-index:1}' +
+      '.ahd-t{position:relative;z-index:2;font-family:var(--hf);font-size:24pt;line-height:1.05;letter-spacing:-.01em;color:#fff;text-shadow:0 .6mm 2mm rgba(0,0,0,.35)}' +
+      '.ahd-body p::first-letter{float:none!important;font:inherit!important;color:inherit!important;margin:0!important;padding:0!important;line-height:inherit!important}.ahd-body{padding:6mm 8mm 7mm;font-size:10pt;line-height:1.55}.ahd-body p{margin:0 0 3mm}.ahd-body p:last-child{margin-bottom:0}.ahd-body ul,.ahd-body ol{list-style:none;counter-reset:ahd;margin:4mm 0;padding:0;display:grid;gap:2.6mm}' +
+      '.ahd-body li{counter-increment:ahd;position:relative;margin:0;padding:3mm 4mm 3mm 13mm;background:rgba(255,255,255,.12);border:.3mm solid rgba(255,255,255,.22);border-radius:3mm;break-inside:avoid}' +
+      '.ahd-body li:before{content:counter(ahd);position:absolute;left:3.2mm;top:2.6mm;width:7mm;height:7mm;border-radius:50%;background:#fff;color:var(--a1);font:700 9.5pt/7mm var(--hf);text-align:center;box-shadow:0 .6mm 1.6mm rgba(0,0,0,.25)}' +
       '.dcap::first-letter{font-size:calc(1em + 6pt);font-weight:700;line-height:1}.stats{display:grid;gap:3mm;margin:4mm 0;break-inside:avoid}.st{padding:4mm;border-radius:3mm;background:var(--tint)}.st b{display:block;font-family:var(--hf);font-size:18pt;font-weight:800;line-height:1.1;color:var(--a1)}.st small{font-size:7.2pt;opacity:.85}' +
       '.cards{display:grid;gap:3.5mm;margin:3mm 0}.card{background:var(--tint);border-radius:3mm;padding:4mm;break-inside:avoid;border-top:1.2mm solid var(--a2)}.card b{display:block;margin-bottom:1mm}.tag{float:right;font-size:6.5pt;background:var(--a2);color:#fff;border-radius:9mm;padding:.5mm 2mm}' +
       '.call{background:var(--tint);border-left:1.6mm solid var(--a2);border-radius:2.5mm;padding:4mm 5mm;margin:3mm 0;break-inside:avoid}.call b.t{display:block;color:var(--a1);margin-bottom:1mm}.call.dark{background:var(--a1);color:#fff}.call.dark b.t{color:var(--a4)}.call.big{padding:6mm 7mm}.call.big b.t{font-size:15pt;margin-bottom:2.5mm}' +
@@ -127,6 +135,9 @@
     return (ch.blocks || []).map(function (b) {
       if (b.t === 'p') return md(b.text); if (b.t === 'h') return '<h3>' + esc(b.text) + '</h3>'; if (b.t === 'stats') return stats(b.items || []);
       if (b.t === 'cards') return '<div class="cards" style="grid-template-columns:repeat(' + Math.max(1, Math.min(b.cols || 2, (b.items || []).length)) + ',1fr)">' + (b.items || []).map(function (c) { return '<div class="card">' + (c.tag ? '<span class="tag">' + esc(c.tag) + '</span>' : '') + '<b>' + esc(c.title) + '</b>' + md(c.text || '') + '</div>'; }).join('') + '</div>';
+      // 🚀 a big callout (Looking Ahead) is a floating gradient panel: a photo header with the title, numbered steps on a raised card
+      if (b.t === 'callout' && b.big) { var aph = D._aheadPh || '';
+        return '<div class="ahead"><div class="ahd-back"></div><div class="ahd-card"><div class="ahd-top' + (aph ? '' : ' nop') + '"' + (aph ? ' style="background-image:url(' + aph + ')"' : '') + '><span class="ahd-glow"></span>' + (b.title ? '<b class="ahd-t">' + esc(b.title) + '</b>' : '') + '</div><div class="ahd-body">' + md(b.text || '') + '</div></div></div>'; }
       if (b.t === 'callout') return '<div class="call' + (b.dark ? ' dark' : '') + (b.big ? ' big' : '') + '">' + (b.title ? '<b class="t">' + esc(b.title) + '</b>' : '') + md(b.text || '') + '</div>';
       if (b.t === 'table') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + tbl(b);
       if (b.t === 'kv') return (b.title ? '<h3>' + esc(b.title) + '</h3>' : '') + tbl({ head: b.head || ['', ''], rows: (b.rows || []).map(function (r) { return [{ t: r[0], b: true }, r[1]]; }) });
@@ -139,7 +150,7 @@
 
   // ---- the whole document. P: { cover: url, ch: { chapter index: url } } (the photos); art: the drawn artwork when there is no photo
   function build(D, st, P, md, WD) {
-    P = P || { ch: {} }; var o = [], fill = function (u) { return u ? 'background-image:url(' + u + ')' : 'background:var(--grad)'; }, ART = D._art || {};
+    P = P || { ch: {} }; D._aheadPh = P.ahead || ''; var o = [], fill = function (u) { return u ? 'background-image:url(' + u + ')' : 'background:var(--grad)'; }, ART = D._art || {};
     var cover = P.cover || (ART.cover && ART.cover.url) || '', yr = D.year || (String(D.subtitle || '').match(/(FY)?\d{4}/) || [''])[0], name = D.title || '';
     var LG = st === 'brand' && BRAND && BRAND.logoUrl ? BRAND.logoUrl : '';   // the client's complete logo
     var foot = function () { return D.footer ? '<div class="ft">' + (LG ? '<img src="' + LG + '" alt="">' : '') + esc(D.footer) + '</div>' : ''; };   // the page number is on every page (paginate)
@@ -197,7 +208,7 @@
     var chs = (D.chapters || []).map(function (c) { return { title: c.title, part: c.part || '', divider: !!c.divider }; }), own = (D.photos || []).slice();
     var P = { ch: {}, credits: [], plan: null }, pins0 = D.pins || {};
     // 📐 a saved layout covers every place (the cover and every chapter): the same photos, no AI search
-    if (pins0.cover && (D.chapters || []).every(function (c, i) { return pins0['ch:' + i]; })) { P.cover = pins0.cover; (D.chapters || []).forEach(function (c, i) { P.ch[i] = pins0['ch:' + i]; if (c.ldr || /^Message from/i.test(c.title || '')) P.lead = i; }); P.plan = { source: 'layout' }; return Promise.resolve(P); }
+    if (pins0.cover && (D.chapters || []).every(function (c, i) { return pins0['ch:' + i]; })) { P.cover = pins0.cover; (D.chapters || []).forEach(function (c, i) { P.ch[i] = pins0['ch:' + i]; if (c.ldr || /^Message from/i.test(c.title || '')) P.lead = i; }); P.ahead = pins0.ahead || ''; P.plan = { source: 'layout' }; return Promise.resolve(P); }
     return M.api('esgPhotoPlan', { org: D.title, industry: D.industry || '', country: D.country || '', title: D.kicker + ' ' + (D.subtitle || ''), chapters: chs }).catch(function () { return { cover: (D.industry || '') + ' sustainability', chapters: [] }; }).then(function (plan) {
       P.plan = plan; var jobs = [{ k: 'cover', q: plan.cover }].concat((plan.chapters || []).map(function (c) { return { k: c.i, q: c.q }; })), n = jobs.length, done = 0;
       var sets = D.photoSets || { gen: own, E: [], S: [], G: [] }, gen = (sets.gen || []).slice(), pil = { E: (sets.E || []).slice(), S: (sets.S || []).slice(), G: (sets.G || []).slice() };
@@ -213,6 +224,7 @@
       // 2. general photos: the part openers (or, in a statement, the first chapters), then any chapter still without one
       (D.chapters || []).forEach(function (c, i) { if (!P.ch[i] && (c.divider || !hasParts) && gen.length) take(i, gen.shift()); });
       (D.chapters || []).forEach(function (c, i) { if (!P.ch[i] && gen.length) take(i, gen.shift()); });
+      P.ahead = pins.ahead || gen.shift() || pil.E.shift() || pil.G.shift() || pil.S.shift() || '';   // 🚀 the Looking Ahead panel's photo
       var next = 0, run = function () { var j = jobs[next++]; if (!j) return Promise.resolve();
         return M.api('esgStockPhoto', { q: j.q, i: j.k === 'cover' ? 0 : 1, skip: 0 }).then(function (r) { return shrink(r.url).then(function (u) { if (u) { if (j.k === 'cover') P.cover = u; else P.ch[j.k] = u; P.credits.push(r.credit || ''); } }); }, function () {}).then(function () { done++; if (say) say('Finding photos… ' + done + ' of ' + n); return run(); }); };
       return Promise.all([run(), run(), run(), run()]).then(function () { return P; });   // four at a time
@@ -283,6 +295,7 @@
     var d = win.document, id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), slots = {}, names = {}; P2 = P2 || { ch: {} };
     if (P2.cover) { slots[P2.cover] = 'cover'; names.cover = 'the cover'; }
     Object.keys(P2.ch || {}).forEach(function (k) { var u = P2.ch[k]; if (u && !slots[u]) { slots[u] = 'ch:' + k; names['ch:' + k] = '“' + (((D.chapters || [])[+k] || {}).title || 'this chapter') + '”'; } });
+    if (P2.ahead && !slots[P2.ahead]) { slots[P2.ahead] = 'ahead'; names.ahead = 'the Looking Ahead panel'; }
     MAGS[id] = { D: D, lib: (D.photoLib || []).slice() };
     var cfg = { id: id, file: String(fileTitle(D)).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120), slots: slots, names: names, lib: lib || [] };
     var sc = d.createElement('script'); sc.textContent = '(' + magTools.toString() + ')(' + JSON.stringify(cfg).replace(/</g, '\\u003c') + ');'; d.body.appendChild(sc);
@@ -431,8 +444,8 @@
     st = STYLES[st] ? st : 'national'; var S = M.studio._;   // 'brand' is there only once the client's style is set (setBrand)
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       win.document.open();
-      var keys = Object.keys(P.ch || {}), src = [P.cover].concat(keys.map(function (k) { return P.ch[k]; }));
-      return lightList(src, win).then(function (L) { var P2 = Object.assign({}, P, { cover: L[0], ch: {} }); keys.forEach(function (k, i) { P2.ch[k] = L[i + 1]; }); return { P: P, P2: P2 }; }, function () { return { P: P, P2: P }; });
+      var keys = Object.keys(P.ch || {}), src = [P.cover].concat(keys.map(function (k) { return P.ch[k]; }), [P.ahead]);
+      return lightList(src, win).then(function (L) { var P2 = Object.assign({}, P, { cover: L[0], ch: {}, ahead: L[keys.length + 1] || '' }); keys.forEach(function (k, i) { P2.ch[k] = L[i + 1]; }); return { P: P, P2: P2 }; }, function () { return { P: P, P2: P }; });
     }).then(function (Q) { var P = Q.P, h = build(D, st, Q.P2, S.md, S.WD);
       return lighten(h, win).then(function (h2) { win.document.write(h2); win.document.close(); return { h: h, P: P, P2: Q.P2 }; });
     }).then(function (R) { var h = R.h, P = R.P;
@@ -444,7 +457,7 @@
       return whenLaidOut(win).then(function () {
         var pages = 0; try { pages = paginate(win); } catch (e) { /* the numbers are a help: the magazine prints without them */ }
         try { win.focus(); } catch (e) { /* the tab is there */ }   // no print dialog on opening: look it over, swap photos, then Save as PDF
-        var slots = {}; if (P.cover) slots.cover = P.cover; Object.keys(P.ch || {}).forEach(function (k) { if (P.ch[k]) slots['ch:' + k] = P.ch[k]; });   // the photo in each place, to keep as the layout
+        var slots = {}; if (P.cover) slots.cover = P.cover; Object.keys(P.ch || {}).forEach(function (k) { if (P.ch[k]) slots['ch:' + k] = P.ch[k]; }); if (P.ahead) slots.ahead = P.ahead;   // the photo in each place, to keep as the layout
         return { printed: true, pages: pages, photos: Object.keys(P.ch).length + (P.cover ? 1 : 0), plan: P.plan && P.plan.source, html: h, slots: slots };
       });
     });
