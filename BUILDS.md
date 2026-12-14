@@ -503,4 +503,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 492 | 1.0.492| 2026-12-14 11:00| cover-date-bold| `cbdefc6` | Statement cover: no year in the top right (draft note only), 'Sustainability Statement' capitalised, issue date bold and larger; IFRS S2 int |
 | 493 | 1.0.493| 2026-12-14 11:26| std-checker| `7a23fa0` | Standards checker: verified reference library (every cited reference with its official source), known citation mistakes corrected in AI text |
 | 494 | 1.0.494| 2026-12-14 16:52| mag-swap| `35c15b9` | Magazine: Swap photos in the magazine tab (click any photo: your photos, from your computer, or a free photo search), choices kept for the n |
-| 495 | 1.0.495 | 2026-12-14 23:25 | mag-tools-fix | _this commit_ | _see git log_ |
+| 495 | 1.0.495| 2026-12-14 23:25| mag-tools-fix| `97b8018` | Magazine toolbar runs inside the magazine tab (Swap photos, Full screen, Save as PDF, Edit in Canva work even when the Champ tab is reloaded |
+| 496 | 1.0.496 | 2026-12-15 00:01 | report-cover-tidy | _this commit_ | _see git log_ |
