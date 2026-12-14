@@ -1892,7 +1892,7 @@
       fileBase: docName(X.o, 'ESG Report', lang) };
     var C = D.chapters;
     C.push(part(1, 'Introduction and strategy', 'Who we are, how this report is prepared, what matters most and where we are heading.', [['01', 'Message from the CEO'], ['02', 'About this report'], ['03', 'Our organisation'], ['04', 'Sustainability strategy'], ['05', 'Stakeholder engagement'], ['06', 'Materiality']]));
-    C.push(ch('Message from the CEO', 'Leadership', [{ t: 'stats', items: D.stats }, T(SIGN[V.e.id] ? noSign(S.ceo_message) : S.ceo_message, miss), SIGN[V.e.id] || null], 'Our year in sustainability'));
+    C.push(ch('Message from the CEO', 'Leadership', [T(SIGN[V.e.id] ? noSign(S.ceo_message) : S.ceo_message, miss), SIGN[V.e.id] || null], 'Our year in sustainability'));
     C.push(ch('About this report', 'Basis of preparation', [T(S.about_report, miss), { t: 'kv', title: 'Reporting basis', rows: D.meta.concat(((V.calc || {}).size || {}).sme ? [['Reporting pathway', V.calc.size.label + ' company: ' + V.calc.size.pathway]] : []).concat([['Factor set', em.setLabel], ['Scoring method', c.method], ['Contact', X.contact || '[to confirm: contact for this report]']]) }], 'Period, boundary, standards and assurance'));
     C.push(ch('Our organisation', 'Profile', [T(S.organisation_profile, X.o.about || miss)], 'What we do and where'));
     C.push(ch('Sustainability strategy', 'Strategy', [T(S.strategy, miss)], 'Our pillars and priorities'));
