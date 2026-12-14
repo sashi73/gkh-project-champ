@@ -1886,7 +1886,7 @@
     var tbl = function (k, head, cols, widths, title) { var L = S[k] || []; return L.length ? { t: 'table', title: title, head: head, rows: L.map(function (x) { return cols.map(function (col, i) { var v = x[col] || ''; if (col === 'status' && String(v).length <= 24) v = String(v).replace(/ /g, '\u00a0');   /* "In place" on one line */ return i === 0 ? { t: v, b: true } : v; }); }), widths: widths, noTr: nl } : null; };
     var nn = function () { return ('0' + (n + 1)).slice(-2); };
     var D = { lang: lang, srcLang: (N && N.lang) || 'en', toc: true, kicker: 'ESG report', title: X.o.name || 'ESG report', short: 'ESG report', subtitle: (X.o.year ? X.o.year + ' · ' : '') + 'Environmental, social and governance report', coverNote: 'Prepared with GKH Project Champ · ' + dt(today),
-      headRight: [(X.o.year || '') + draftMark(N), X.o.reg || ''], footer: 'ESG report ' + (X.o.year || '') + ' · ' + (X.o.name || '').slice(0, 70),
+      headRight: [draftMark(N).replace(/^ · /, '')], footer: 'ESG report ' + (X.o.year || '') + ' · ' + (X.o.name || '').slice(0, 70),
       meta: [['Organisation', X.o.name || ''], ['Reporting period', X.o.from && X.o.to ? dt(X.o.from) + ' to ' + dt(X.o.to) : X.o.year || ''], ['Industry', X.o.industry || ''], ['Boundary', X.o.boundary || ''], ['Assurance', X.asText], ['Standards', (X.e.std || []).map(stdShort).join(', ')]],
       stats: [{ v: nf(em.s12), l: 'tCO2e Scope 1 and 2 (location-based)' }, { v: nf(em.total), l: 'tCO2e Scope 1, 2 and 3' }, { v: c.soc.womenPct != null ? c.soc.womenPct + '%' : '–', l: 'Women in the workforce' }, { v: (X.e.workforce || {}).ltifr != null ? String(X.e.workforce.ltifr) : '–', l: 'Lost time injury frequency rate' }], chapters: [],
       fileBase: docName(X.o, 'ESG Report', lang) };

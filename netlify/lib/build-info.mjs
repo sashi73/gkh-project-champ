@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 495,
+  "build": 496,
   "commit": "",
-  "branch": "mag-tools-fix",
+  "branch": "report-cover-tidy",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-14 23:25",
+  "builtAt": "2026-12-15 00:01",
   "site": ""
 };
