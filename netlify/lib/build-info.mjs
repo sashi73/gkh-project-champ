@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 499,
+  "build": 500,
   "commit": "",
-  "branch": "mag-layout-pins",
+  "branch": "ldr-fix",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-15 01:45",
+  "builtAt": "2026-12-15 02:47",
   "site": ""
 };
