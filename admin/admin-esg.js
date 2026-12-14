@@ -1354,10 +1354,35 @@
       var old = null; if (!bad) try { old = JSON.parse(localStorage.getItem('champ-esg-photos:' + id) || 'null'); } catch (e) { old = null; }   /* moved only after the saved ones were read */
       if (Array.isArray(old) && old.length) { set.gen = old.map(function (p) { return typeof p === 'string' ? { u: p, c: '' } : p; }).filter(function (p) { return p && p.u; }).concat(set.gen).slice(0, PMAX);
         idbDo('readwrite', function (st) { return st.put(set, id); }).then(function () { try { localStorage.removeItem('champ-esg-photos:' + id); } catch (e) { /* kept: moved next time */ } }).catch(function () {}); }
-      if (!PHOTOS[id]) PHOTOS[id] = set; return PHOTOS[id]; }));
+      if (!PHOTOS[id]) PHOTOS[id] = set; pullLib(id, PHOTOS[id]); return PHOTOS[id]; }));
   }
   var photoSet = function (id) { return PHOTOS[id] || emptySet(); };
   var photosOf = function (id) { var S = photoSet(id); return S.gen.concat(S.E, S.S, S.G); };   // every photo, general first (the styles use the first three)
+  // ☁️ the photos live on the server too (the R2 bucket), so they follow the report to every computer and every member of the team.
+  //    Each photo is stored once, by its fingerprint (SHA-256, first 24 hex, the same on both sides); this browser keeps a copy.
+  var LIBG = ['gen', 'E', 'S', 'G', 'leader', 'back'], KNOWN = {}, SYNC = {};
+  var sha24 = function (u) { try { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(u)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 24); }); } catch (e) { return Promise.resolve(''); } };
+  var magCache = { get: function (h) { return idbDo('readonly', function (st) { return st.get('mag:' + h); }).catch(function () { return null; }); }, put: function (h, u) { return idbDo('readwrite', function (st) { return st.put(u, 'mag:' + h); }).catch(function () {}); } };
+  function syncLib(id, set) {   // up: new photos to the server, then the groups (a moment after the last change)
+    clearTimeout(SYNC[id]); SYNC[id] = setTimeout(function () { var K = KNOWN[id] = KNOWN[id] || {}, groups = {}, failed = false;
+      var all = []; LIBG.forEach(function (g) { groups[g] = []; (set[g] || []).forEach(function (p, i) { all.push({ g: g, i: i, p: p }); }); });
+      var next = function () { var x = all.shift(); if (!x) return Promise.resolve();
+        return sha24(x.p.u).then(function (h) { if (h && K[h]) return h; return M.api('esgPhotoLibPut', { id: id, data: x.p.u }).then(function (r) { K[r.h] = 1; magCache.put(r.h, x.p.u); return r.h; }); })
+          .then(function (h) { if (h) groups[x.g][x.i] = { h: h, c: x.p.c || '' }; }, function () { failed = true; }).then(next); };
+      next().then(function () { LIBG.forEach(function (g) { groups[g] = groups[g].filter(Boolean); }); if (failed) return;
+        return M.api('esgPhotoLibSet', { id: id, groups: groups }); }).catch(function () { /* this browser still has them; the next change tries again */ }); }, 1500);
+  }
+  function pullLib(id, local) {   // down: the server's photos replace this browser's when the server has a library; else this browser's go up
+    return M.api('esgPhotoLib', { id: id }).then(function (r) {
+      if (!r || !r.groups) { if (!local._ro && LIBG.some(function (g) { return (local[g] || []).length; })) syncLib(id, local); return; }
+      var K = KNOWN[id] = KNOWN[id] || {}, set = emptySet(); set.pins = local.pins || {};
+      return Promise.all(LIBG.map(function (g) { return Promise.all((r.groups[g] || []).map(function (q) { K[q.h] = 1;
+        return magCache.get(q.h).then(function (u) { return u || M.api('esgMagPhoto', { id: id, h: q.h }).then(function (x) { if (x && x.url) magCache.put(q.h, x.url); return x && x.url; }, function () { return null; }); }).then(function (u) { return u ? { u: u, c: q.c || '' } : null; }); }))
+        .then(function (L) { set[g] = L.filter(Boolean); }); })).then(function () {
+        var same = LIBG.every(function (g) { var a = local[g] || [], b = set[g]; return a.length === b.length && a.every(function (p, i) { return p.u === b[i].u; }); }); if (same) return;
+        PHOTOS[id] = set; if (!local._ro) idbDo('readwrite', function (st) { return st.put(set, id); }).catch(function () {}); if (V.e && V.e.id === id) redraw(); });
+    }, function () { /* offline: this browser's photos */ });
+  }
   function shrink(src) { return new Promise(function (ok) { var go = function (url) { var im = new Image(); im.onload = function () { var k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.8)); }; im.onerror = function () { ok(null); }; im.src = url; };
     if (typeof src === 'string') return go(src); var r = new FileReader(); r.onload = function () { go(r.result); }; r.onerror = function () { ok(null); }; r.readAsDataURL(src); }); }
   var PSKIP = {};
@@ -1381,19 +1406,19 @@
           '<button class="btn btn-sm" type="button" data-phadd="back">' + (bk ? 'Replace' : '＋ Upload a picture') + '</button><input type="file" data-phin="back" accept="image/*" hidden></div>' +
           (all.length ? '<p class="muted" style="font-size:12px;margin:6px 0 4px">…or pick one of the photos above:</p><div class="row" style="gap:4px;flex-wrap:wrap">' + all.slice(0, 40).map(function (p, i) { return '<button type="button" class="esg-phpick' + (bk && bk.u === p.u ? ' on' : '') + '" data-phback="' + i + '" aria-label="Use photo ' + (i + 1) + ' for the back cover"><img src="' + esc(p.u) + '" alt=""></button>'; }).join('') + '</div>' : '') + '</div>'; })() +
       (n ? '<button class="btn btn-sm" type="button" id="dPhotoClr" style="margin-top:6px">Remove all photos</button>' : '') +
-      '<p class="muted" style="font-size:12px;margin:6px 0 0">' + (st ? 'This style puts the first three General photos on the cover, the part pages and the chapter bands. ' : 'The five styles (Horizon, Canopy, Atlas, Aurora and Signal) use the first three General photos. ') + 'The magazine uses them all: Environment, Social and Governance photos go to their chapters, General ones to the cover and any chapter left; the AI finds free photos for the rest. Stock photos are free to use (Pexels, or CC0 and public-domain photos from Openverse). Photos stay in this browser.</p></div>';
+      '<p class="muted" style="font-size:12px;margin:6px 0 0">' + (st ? 'This style puts the first three General photos on the cover, the part pages and the chapter bands. ' : 'The five styles (Horizon, Canopy, Atlas, Aurora and Signal) use the first three General photos. ') + 'The magazine uses them all: Environment, Social and Governance photos go to their chapters, General ones to the cover and any chapter left; the AI finds free photos for the rest. Stock photos are free to use (Pexels, or CC0 and public-domain photos from Openverse). Photos are kept with the report (in your R2 storage), so they follow it to every computer.</p></div>';
   }
   var PGEN = {};   // a new pick, a search or "Remove" makes any photos still being prepared stale
   function wirePhotos() {
     var redraw = function () { var b = $('#dPhotoBox'); if (b) { b.outerHTML = photoBox(); wirePhotos(); } },
-      keep = function (id, set) { var ro = (PHOTOS[id] || {})._ro; PHOTOS[id] = set; if (ro) { set._ro = true; toast('These photos are used now, but this browser could not open the saved ones, so nothing is saved over them.', true); return; } idbDo('readwrite', function (st) { return st.put(set, id); }).catch(function (e) { toast('These photos are used now, but this browser could not keep them for next time' + (e && e.name === 'QuotaExceededError' ? ' (it is out of space).' : '.'), true); }); },
+      keep = function (id, set) { var ro = (PHOTOS[id] || {})._ro; PHOTOS[id] = set; syncLib(id, set); if (ro) { set._ro = true; toast('These photos are used now, but this browser could not open the saved ones, so nothing is saved over them.', true); return; } idbDo('readwrite', function (st) { return st.put(set, id); }).catch(function (e) { toast('These photos are used now, but this browser could not keep them for next time' + (e && e.name === 'QuotaExceededError' ? ' (it is out of space).' : '.'), true); }); },
       put = function (id, g, gen, L, msg) { if (PGEN[id + g] !== gen) return; var set = Object.assign(emptySet(), photoSet(id)); set[g] = (ONEPIC[g] ? L : set[g].concat(L)).slice(0, ONEPIC[g] ? 1 : PMAX); /* the back cover holds one picture: a new one replaces it */ keep(id, set); if (V.e && V.e.id === id) redraw(); if (msg) toast(msg); };
     document.querySelectorAll('[data-phadd]').forEach(function (b) { b.onclick = function () { var i = document.querySelector('[data-phin="' + b.getAttribute('data-phadd') + '"]'); if (i) i.click(); }; });
     document.querySelectorAll('[data-phin]').forEach(function (inp) { inp.onchange = function () { var id = V.e.id, g = inp.getAttribute('data-phin'), gen = PGEN[id + g] = (PGEN[id + g] || 0) + 1, room = ONEPIC[g] ? 1 : PMAX - photoSet(id)[g].length, all = [].slice.call(inp.files || []).filter(function (f) { return /^image\//.test(f.type); }), F = all.slice(0, room); if (!F.length) return;
       Promise.all(F.map(shrink)).then(function (L) { L = L.filter(Boolean); if (!L.length) { toast('Those photos could not be read: try JPG or PNG.'); return; } put(id, g, gen, L.map(function (u) { return { u: u, c: '' }; }), L.length + ' photo' + (L.length === 1 ? '' : 's') + ' added' + (all.length > room ? ' (' + (all.length - room) + ' left out: 10 per group)' : '')); }).catch(fail); }; });
     document.querySelectorAll('[data-phx]').forEach(function (b) { b.onclick = function () { var id = V.e.id, k = b.getAttribute('data-phx').split(':'), set = Object.assign(emptySet(), photoSet(id)); PGEN[id + k[0]] = (PGEN[id + k[0]] || 0) + 1; set[k[0]] = set[k[0]].slice(); set[k[0]].splice(Number(k[1]), 1); keep(id, set); redraw(); }; });
     document.querySelectorAll('[data-phback]').forEach(function (b0) { b0.onclick = function () { var id = V.e.id, p = photosOf(id)[+b0.getAttribute('data-phback')]; if (!p) return; var set = Object.assign(emptySet(), photoSet(id)); PGEN[id + 'back'] = (PGEN[id + 'back'] || 0) + 1; set.back = [{ u: p.u, c: p.c || '' }]; keep(id, set); redraw(); toast('That photo is now on the back cover'); }; });
-    var clr = $('#dPhotoClr'); if (clr) clr.onclick = function () { var id = V.e.id; M.confirmBox('Remove all photos?', 'Every photo in the four groups is removed from this browser for this report.', 'Remove all', true).then(function (ok) { if (!ok) return; PGROUPS.forEach(function (g) { PGEN[id + g[0]] = (PGEN[id + g[0]] || 0) + 1; }); keep(id, emptySet()); redraw(); }); };
+    var clr = $('#dPhotoClr'); if (clr) clr.onclick = function () { var id = V.e.id; M.confirmBox('Remove all photos?', 'Every photo in the four groups is removed from this report, on every computer.', 'Remove all', true).then(function (ok) { if (!ok) return; PGROUPS.forEach(function (g) { PGEN[id + g[0]] = (PGEN[id + g[0]] || 0) + 1; }); keep(id, emptySet()); redraw(); }); };
     document.querySelectorAll('[data-phstock]').forEach(function (sb) { sb.onclick = function () { var id = V.e.id, g = sb.getAttribute('data-phstock'), gen = PGEN[id + g] = (PGEN[id + g] || 0) + 1, qi = document.querySelector('[data-phq="' + g + '"]'), q = ((qi && qi.value) || '').trim(), k = 'q' + g + id, room = PMAX - photoSet(id)[g].length;
       if (q.length < 2) { toast('Type a few words to search for, for example "palm plantation river".'); return; } if (room < 1) return;
       var skip = PSKIP[k] === q ? (PSKIP['s' + g + id] || 0) + 1 : 0; PSKIP[k] = q; PSKIP['s' + g + id] = skip; sb.disabled = true; sb.textContent = '🖼 Finding photos…';
@@ -1695,13 +1720,26 @@
       var Q = g.getImageData(0, 0, c.width, c.height), d = Q.data; for (var q = 0; q < d.length; q += 4) { if (d[q + 3] < 10) continue; var mx = Math.max(d[q], d[q + 1], d[q + 2]) / 255, mn = Math.min(d[q], d[q + 1], d[q + 2]) / 255; if ((mx + mn) / 2 < 0.3) d[q] = d[q + 1] = d[q + 2] = 255; } g.putImageData(Q, 0, 0); ok(c.toDataURL('image/png')); } catch (x) { ok(u); } }; im.onerror = function () { ok(''); }; im.src = u; }); }); }
   function makeDoc2(kind, fmt, lang, build, say, snap, win) {
     if (fmt === 'mag') { var Dm = build(0); Dm.industry = snap.org.industry || ''; Dm.country = snap.org.country || '';
-      // 🖼 Swap photos in the magazine: your photos to choose from, and the ones you chose last time for this document, kept in this browser
-      var PS0 = photoSet(snap.id), pre = kind + '|'; Dm.pins = {}; Object.keys(PS0.pins || {}).forEach(function (k) { if (k.indexOf(pre) === 0) Dm.pins[k.slice(pre.length)] = PS0.pins[k]; });
+      // 🖼 the magazine's photo layout lives on the server (R2): every language and every computer gets the same photo in each place.
+      //    A swap changes one place; the first English magazine keeps the photos it used. Photos already fetched are kept in this browser.
+      var PS0 = photoSet(snap.id), pre = kind + '|', lang0 = (lang || 'en'), lay = { slots: {} };
       Dm.photoLib = PS0.gen.concat(PS0.E, PS0.S, PS0.G, PS0.leader || [], PS0.back || []).map(function (p) { return p.u; }).filter(function (u, i, a) { return u && a.indexOf(u) === i; });
-      Dm.onPin = function (slot, u) { var set = Object.assign(emptySet(), photoSet(snap.id)); set.pins = Object.assign({}, set.pins); if (u) set.pins[pre + slot] = u; else delete set.pins[pre + slot];
-        var ro = (PHOTOS[snap.id] || {})._ro; PHOTOS[snap.id] = set; if (ro) { set._ro = true; return; } idbDo('readwrite', function (st) { return st.put(set, snap.id); }).catch(function () { /* kept for this tab */ }); };   // 📰 printed from its own tab; not filed (the vault keeps the PDF and Word)
-      if (!win) return fail(new Error('Allow pop-ups for this site to open the magazine edition.'));
-      say('Designing the magazine edition…'); return Promise.all([brandPrep(V.e).catch(function () {}), coverLogo(snap.e).then(function (u) { if (u) Dm.coverLogo = u; }, function () {})]).then(function () { return M.mag.make(Dm, win, MAGST, say); }).then(function (r) { say(''); toast('Magazine edition open in a new tab, ' + r.photos + ' photo' + (r.photos === 1 ? '' : 's') + ': change any photo with 🖼 Swap photos, then Save as PDF'); }); }
+      var cacheGet = function (h) { return idbDo('readonly', function (st) { return st.get('mag:' + h); }).catch(function () { return null; }); };
+      var cachePut = function (h, u) { return idbDo('readwrite', function (st) { return st.put(u, 'mag:' + h); }).catch(function () {}); };
+      var fetchPhoto = function (h) { return cacheGet(h).then(function (u) { return u || M.api('esgMagPhoto', { id: snap.id, h: h }).then(function (r) { if (r && r.url) cachePut(h, r.url); return r && r.url; }, function () { return null; }); }); };
+      var layoutLoad = M.api('esgMagLayout', { id: snap.id, kind: kind }).then(function (r) { lay = r || { slots: {} }; var keys = Object.keys(lay.slots || {}); Dm.pins = {};
+        return Promise.all(keys.map(function (k) { return fetchPhoto(lay.slots[k]).then(function (u) { if (u) Dm.pins[k] = u; }); })); }, function () {
+        Dm.pins = {}; Object.keys(PS0.pins || {}).forEach(function (k) { if (k.indexOf(pre) === 0) Dm.pins[k.slice(pre.length)] = PS0.pins[k]; }); });   // offline: the swaps kept in this browser
+      var keepSlot = function (slot, u) { return M.api('esgMagPhotoPut', { id: snap.id, kind: kind, slot: slot, data: u }).then(function (r) { if (r && r.h) { lay.slots[slot] = r.h; cachePut(r.h, u); } return r; }); };
+      Dm.onPin = function (slot, u) {
+        (u ? keepSlot(slot, u) : M.api('esgMagLayoutSet', { id: snap.id, kind: kind, slots: (function () { var o = {}; o[slot] = null; return o; })() }).then(function () { delete lay.slots[slot]; }))
+          .catch(function () { toast('The photo is changed in the magazine, but Champ could not keep it for next time.', true); });
+        var set = Object.assign(emptySet(), photoSet(snap.id)); set.pins = Object.assign({}, set.pins); if (u) set.pins[pre + slot] = u; else delete set.pins[pre + slot];   // and in this browser, for when the server cannot be reached
+        var ro = (PHOTOS[snap.id] || {})._ro; PHOTOS[snap.id] = set; if (!ro) idbDo('readwrite', function (st) { return st.put(set, snap.id); }).catch(function () {}); };
+      // after an English magazine (or the first one in any language): keep the photo of every place not in the layout yet
+      var keepLayout = function (slots) { if (!slots || !(lang0 === 'en' || !Object.keys(lay.slots || {}).length)) return; var todo = Object.keys(slots).filter(function (k) { return !lay.slots[k] && /^data:image\/(jpeg|png|webp);base64,/.test(slots[k]); });
+        var next = function () { var k = todo.shift(); if (!k) return; keepSlot(k, slots[k]).then(next, next); }; next(); };
+      say('Designing the magazine edition…'); return Promise.all([brandPrep(V.e).catch(function () {}), coverLogo(snap.e).then(function (u) { if (u) Dm.coverLogo = u; }, function () {}), layoutLoad]).then(function () { return M.mag.make(Dm, win, MAGST, say); }).then(function (r) { try { keepLayout(r && r.slots); } catch (x) { /* kept next time */ } return r; }).then(function (r) { say(''); toast('Magazine edition open in a new tab, ' + r.photos + ' photo' + (r.photos === 1 ? '' : 's') + ': change any photo with 🖼 Swap photos, then Save as PDF'); }); }
     if (fmt === 'preview') { var Dp = build(0); say('Laying out the first pages…');   // 👁 the first two pages in the chosen colour scheme, in a window here
       return M.studio._.fonts().then(function () { return M.studio.translate(Dp); }).then(function () { return M.studio._.prep(Dp); }).then(function () { say('');
         var h = M.studio.html(Dp), pages = h.split('<div class="pg'), two = (pages.slice(0, 3).join('<div class="pg') + '</body></html>').replace('</style>', '.pg{max-height:297mm}</style>');   // two pages at most, also for a statement that flows on one long page
