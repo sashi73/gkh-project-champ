@@ -501,4 +501,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 490 | 1.0.490| 2026-12-14 10:27| cover-tidy| `595b834` | Canopy cover: smaller logo in the top right corner; title and date below the arched photo, never over it (#320) |
 | 491 | 1.0.491| 2026-12-14 10:51| review-settle| `83bd496` | Review done for good: reworded placeholders and flags are settled from earlier decisions by meaning; a settled document asks before writing  |
 | 492 | 1.0.492| 2026-12-14 11:00| cover-date-bold| `cbdefc6` | Statement cover: no year in the top right (draft note only), 'Sustainability Statement' capitalised, issue date bold and larger; IFRS S2 int |
-| 493 | 1.0.493 | 2026-12-14 11:26 | std-checker | _this commit_ | _see git log_ |
+| 493 | 1.0.493| 2026-12-14 11:26| std-checker| `7a23fa0` | Standards checker: verified reference library (every cited reference with its official source), known citation mistakes corrected in AI text |
+| 494 | 1.0.494 | 2026-12-14 16:52 | mag-swap | _this commit_ | _see git log_ |
