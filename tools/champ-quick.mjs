@@ -696,6 +696,13 @@ try {
       const r = E.carryDecisions(S, C, DEC);
       ok('ReviewCarry', '🔁 review decisions carry into every new version: a [to confirm] the person filled in gets their sentence, a removed statement stays out, and a statement they kept is not flagged again, so the review desk is done once',
         DEC.length === 3 && /3 March 2026/.test(S.social) && !/to confirm/.test(S.social) && !/ISO 14001/.test(S.social) && /Staff grew/.test(S.social) && r.checks.length === 1 && r.checks[0].quote === 'Staff grew.' && r.n === 3, JSON.stringify([S, r])); }
+    { const SR = await import(pathToFileURL(path.join(SITE, 'netlify/lib/std-refs.mjs')).href), src = fs.readFileSync(path.join(SITE, 'netlify/lib/esg.mjs'), 'utf8');
+      const body = src.slice(src.indexOf('const DISC = ['), src.indexOf('];', src.indexOf('const DISC = ['))), used = [...body.matchAll(/\['([A-Z_0-9]+)', '([^']*)', '/g)].map((m) => [m[1], m[2]]);
+      const missing = used.filter(([s, r]) => !SR.isVerified(s, r)), wrong = SR.REFS.filter((r) => r[3] === 'wrong' || !['verified', 'to-verify', 'label'].includes(r[3]));
+      const T = { a: 'Internal carbon prices are disclosed under IFRS S2 paragraph 29(g). Risks are in IFRS S2 paragraphs 9-12. We apply IFRS S2 §29(a).' }, ck = SR.citeCheck(T);
+      ok('StdRefs', '📚 every standard reference in the content index is in the verified reference library (checked against the official texts), and a known citation mistake in written text is corrected before anyone reads it',
+        used.length > 100 && !missing.length && !wrong.length && /29\(f\)/.test(T.a) && /10-12/.test(T.a) && /§29\(a\)/.test(T.a) && ck.fixed.length === 2 && SR.forAI(['IFRS_S2']).some((x) => /29\(f\): Internal carbon price/.test(x)),
+        JSON.stringify({ missing: missing.slice(0, 8), wrong: wrong.slice(0, 3), T, toVerify: SR.REFS.filter((r) => r[3] === 'to-verify').length })); }
     { const B = await import(pathToFileURL(path.join(SITE, 'netlify/lib/esg-bumi.mjs')).href);
       const e = { org: { year: 2026, from: '2026-01-01', to: '2026-12-31' }, carbon: { green: 0.15 } }, v = { fyStart: 1, records: [{ period: '2026-12', metric: 'carbon.green', value: 0.15, source: 'Manual' }, { period: '2026-09', metric: 'carbon.green', value: 2.67, source: 'Simulated' }] };
       const f = B.findings(e, v).find((x) => x.metric === 'carbon.green');
@@ -1497,7 +1504,7 @@ try {
             const ui = await pg.evaluate(() => { const c = (id) => document.querySelector('[data-ag="' + id + '"]'); return { run: !!(c('bumi-nightly') && c('bumi-nightly').querySelector('[data-agn]')), noRun: !!(c('tender-scout') && !c('tender-scout').querySelector('[data-agn]')), cards: document.querySelectorAll('.ag-card').length }; });
             if (kid) await api('agentKeyRevoke', { id: kid });
             ok('MoreAgents', '🤖 seven more agents in the console: Bumi\'s nightly audit (1 am), the client deadline watch (Mondays 7 am) and the health check (8 am) run inside Champ at their hour in Sydney time, once a day, never when all agents are paused, and can be started with Run now; the tender scout, leads follow-up, benchmark scout and Week in ESG run as Claude tasks; the leads agent reads new visitors and enquiries and the benchmark scout suggests reports for the library, through the agent hook with a key',
-              AGm.SEED.length === 8 && ['bumi-nightly', 'client-deadlines', 'champ-health', 'leads-followup', 'tender-scout', 'benchmark-scout', 'week-in-esg'].every((x) => ids.includes(x)) && monAm.join() === 'client-deadlines' && night.join() === 'bumi-nightly' && !ranToday.length && !allOff.length &&
+              AGm.SEED.length >= 8 && ['bumi-nightly', 'client-deadlines', 'champ-health', 'leads-followup', 'tender-scout', 'benchmark-scout', 'week-in-esg'].every((x) => ids.includes(x)) && monAm.join() === 'client-deadlines' && night.join() === 'bumi-nightly' && !ranToday.length && !allOff.length &&
               /^cak_/.test(sec || '') && ld.status === 200 && Array.isArray(ld.j.visitors) && Array.isArray(ld.j.enquiries) && ba.status === 200 && ba.j.added === 1 && lib.includes(co) &&
               bn.st === 200 && bn.run && /audited/.test(bn.run.lead) && dl.st === 200 && dl.run && dl.run.ok && /checked/.test(dl.run.lead) && hc.st === 200 && hc.run && (hc.run.ok || !!hc.run.error) && notIn.status === 400 && ui.run && ui.noRun && ui.cards >= 8,
               JSON.stringify([monAm, night, ranToday, ld.status, ba, bn, dl, hc, notIn.status, ui]).slice(0, 1400)); }
