@@ -200,8 +200,8 @@
       var take = function (i, u) { P.ch[i] = u; jobs = jobs.filter(function (j) { return j.k !== i; }); };
       // 📌 the photos you chose in the magazine (Swap photos) come first, in the same places
       var pins = D.pins || {}; if (pins.cover) { P.cover = pins.cover; jobs = jobs.filter(function (j) { return j.k !== 'cover'; }); }
-      (D.chapters || []).forEach(function (c, i) { if (pins['ch:' + i]) { take(i, pins['ch:' + i]); if (/^Message from/i.test(c.title || '')) P.lead = i; } });
-      if (sets.leader) (D.chapters || []).forEach(function (c, i) { if (/^Message from/i.test(c.title || '') && !P.ch[i]) { take(i, sets.leader); P.lead = i; } });   // the CEO's (or CSO's) portrait opens their message
+      (D.chapters || []).forEach(function (c, i) { if (pins['ch:' + i]) { take(i, pins['ch:' + i]); if (c.lead || /^Message from/i.test(c.title || '')) P.lead = i; } });
+      if (sets.leader) (D.chapters || []).forEach(function (c, i) { if ((c.lead || /^Message from/i.test(c.title || '')) && !P.ch[i]) { take(i, sets.leader); P.lead = i; } });   // the CEO's (or CSO's) portrait opens their message
       if (gen.length && !P.cover) { P.cover = gen.shift(); jobs = jobs.filter(function (j) { return j.k !== 'cover'; }); }   // your photos: the cover first
       var hasParts = (D.chapters || []).some(function (c) { return c.divider; });
       // 1. each chapter takes a photo from its own group (Environment, Social, Governance) while there are some
@@ -423,7 +423,7 @@
   }
   // 📰 make it: the same document, prepared as for the PDF (charts drawn), photos found, then printed from a new tab
   function make(D, win, st, say) {
-    (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); });   // decided in English, before the text is translated
+    (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); if (c.lead == null) c.lead = /^Message from/i.test(c.title || ''); });   // decided in English, before the text is translated (so every language gets the same pictures)
     st = STYLES[st] ? st : 'national'; var S = M.studio._;   // 'brand' is there only once the client's style is set (setBrand)
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       win.document.open();
