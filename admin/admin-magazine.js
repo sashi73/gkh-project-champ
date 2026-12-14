@@ -53,7 +53,7 @@
       '.ph{position:absolute;inset:0;background-size:cover;background-position:center}.ft{position:absolute;bottom:7mm;right:12mm;font-size:7pt;opacity:.75}.hd{display:flex;justify-content:space-between;font-size:7pt;letter-spacing:.04em;padding:8mm 14mm 0;opacity:.8}' +
       'h1,h2,h3,h4{font-family:var(--hf);margin:0}p{margin:0 0 2.6mm;text-align:justify;hyphens:auto}.body{padding:8mm 14mm 16mm}.body h3{font-size:12pt;margin:6mm 0 2.5mm;color:var(--a1)}.body h4{font-size:10pt;margin:3mm 0 1.5mm}ul{padding-left:5mm;margin:0 0 3mm}li{margin-bottom:1mm}' +
       '.lead{font-size:11pt;font-weight:300;line-height:1.5;margin-bottom:4mm}.cols{columns:2;column-gap:7mm}.cols>*{break-inside:avoid-column}' +
-      '.stats{display:grid;gap:3mm;margin:4mm 0;break-inside:avoid}.st{padding:4mm;border-radius:3mm;background:var(--tint)}.st b{display:block;font-family:var(--hf);font-size:18pt;font-weight:800;line-height:1.1;color:var(--a1)}.st small{font-size:7.2pt;opacity:.85}' +
+      '.dcap::first-letter{font-size:calc(1em + 6pt);font-weight:700;line-height:1}.stats{display:grid;gap:3mm;margin:4mm 0;break-inside:avoid}.st{padding:4mm;border-radius:3mm;background:var(--tint)}.st b{display:block;font-family:var(--hf);font-size:18pt;font-weight:800;line-height:1.1;color:var(--a1)}.st small{font-size:7.2pt;opacity:.85}' +
       '.cards{display:grid;gap:3.5mm;margin:3mm 0}.card{background:var(--tint);border-radius:3mm;padding:4mm;break-inside:avoid;border-top:1.2mm solid var(--a2)}.card b{display:block;margin-bottom:1mm}.tag{float:right;font-size:6.5pt;background:var(--a2);color:#fff;border-radius:9mm;padding:.5mm 2mm}' +
       '.call{background:var(--tint);border-left:1.6mm solid var(--a2);border-radius:2.5mm;padding:4mm 5mm;margin:3mm 0;break-inside:avoid}.call b.t{display:block;color:var(--a1);margin-bottom:1mm}.call.dark{background:var(--a1);color:#fff}.call.dark b.t{color:var(--a4)}.call.big{padding:6mm 7mm}.call.big b.t{font-size:15pt;margin-bottom:2.5mm}' +
       'table{width:100%;border-collapse:collapse;margin:2mm 0 4mm;font-size:7.6pt;break-inside:auto}th{background:var(--a1);color:#fff;text-align:left;padding:1.8mm 2.2mm;font-weight:600}td{padding:1.6mm 2.2mm;border-bottom:.2mm solid rgba(0,0,0,.12)}tr{break-inside:avoid}tr:nth-child(even) td{background:var(--tint)}' +
@@ -171,6 +171,8 @@
       var tab = '<div class="tab' + ((st === 'horizon' || st === 'atlas') && !ph ? ' nophoto' : '') + '" style="' + tabStyle + '">' + (LG ? '<span class="tl"><img src="' + LG + '" alt=""></span>' : '') + '<small>' + esc(ch.kicker || D.short || '') + '</small><h2>' + esc(ch.title) + '</h2></div>';
       var fig = lph ? '<figure class="lport" style="float:left;margin:4px 22px 10px 0;max-width:42%"><img src="' + lph + '" alt="" style="display:block;max-width:100%;max-height:105mm;width:auto;height:auto;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12)"></figure>' : '';
       var inner = (ch.lead ? '<p class="lead">' + esc(ch.lead) + '</p>' : '') + blocks(D, ch, md, WD);
+      // ✍ the leader's message opens with a larger, bold first letter (6 pt above the text)
+      if (isLead || ch.ldr) inner = inner.replace(/<p(?![^>]*class="lead")( class="([^"]*)")?([ >])/, function (m0, c1, cls, end) { return '<p class="dcap' + (cls ? ' ' + cls : '') + '"' + end; });
       if (fig) { var k = inner.search(/<p[ >]/); inner = k >= 0 ? inner.slice(0, k) + fig + inner.slice(k) : fig + inner; }
       var photoIn = ph && (st === 'national') ? '<div class="strip" style="background-image:url(' + ph + ')"></div>' : ph && (st === 'canopy' || st === 'aurora' || st === 'signal' || st === 'brand') ? '<div class="inph' + (st === 'signal' ? ' mono' : '') + '" style="background-image:url(' + ph + ')"></div>' : '';
       // a short chapter (little text, no table or figure) lets the next one follow on the same page: no near-empty pages
@@ -195,15 +197,15 @@
     var chs = (D.chapters || []).map(function (c) { return { title: c.title, part: c.part || '', divider: !!c.divider }; }), own = (D.photos || []).slice();
     var P = { ch: {}, credits: [], plan: null }, pins0 = D.pins || {};
     // 📐 a saved layout covers every place (the cover and every chapter): the same photos, no AI search
-    if (pins0.cover && (D.chapters || []).every(function (c, i) { return pins0['ch:' + i]; })) { P.cover = pins0.cover; (D.chapters || []).forEach(function (c, i) { P.ch[i] = pins0['ch:' + i]; if (c.lead || /^Message from/i.test(c.title || '')) P.lead = i; }); P.plan = { source: 'layout' }; return Promise.resolve(P); }
+    if (pins0.cover && (D.chapters || []).every(function (c, i) { return pins0['ch:' + i]; })) { P.cover = pins0.cover; (D.chapters || []).forEach(function (c, i) { P.ch[i] = pins0['ch:' + i]; if (c.ldr || /^Message from/i.test(c.title || '')) P.lead = i; }); P.plan = { source: 'layout' }; return Promise.resolve(P); }
     return M.api('esgPhotoPlan', { org: D.title, industry: D.industry || '', country: D.country || '', title: D.kicker + ' ' + (D.subtitle || ''), chapters: chs }).catch(function () { return { cover: (D.industry || '') + ' sustainability', chapters: [] }; }).then(function (plan) {
       P.plan = plan; var jobs = [{ k: 'cover', q: plan.cover }].concat((plan.chapters || []).map(function (c) { return { k: c.i, q: c.q }; })), n = jobs.length, done = 0;
       var sets = D.photoSets || { gen: own, E: [], S: [], G: [] }, gen = (sets.gen || []).slice(), pil = { E: (sets.E || []).slice(), S: (sets.S || []).slice(), G: (sets.G || []).slice() };
       var take = function (i, u) { P.ch[i] = u; jobs = jobs.filter(function (j) { return j.k !== i; }); };
       // 📌 the photos you chose in the magazine (Swap photos) come first, in the same places
       var pins = D.pins || {}; if (pins.cover) { P.cover = pins.cover; jobs = jobs.filter(function (j) { return j.k !== 'cover'; }); }
-      (D.chapters || []).forEach(function (c, i) { if (pins['ch:' + i]) { take(i, pins['ch:' + i]); if (c.lead || /^Message from/i.test(c.title || '')) P.lead = i; } });
-      if (sets.leader) (D.chapters || []).forEach(function (c, i) { if ((c.lead || /^Message from/i.test(c.title || '')) && !P.ch[i]) { take(i, sets.leader); P.lead = i; } });   // the CEO's (or CSO's) portrait opens their message
+      (D.chapters || []).forEach(function (c, i) { if (pins['ch:' + i]) { take(i, pins['ch:' + i]); if (c.ldr || /^Message from/i.test(c.title || '')) P.lead = i; } });
+      if (sets.leader) (D.chapters || []).forEach(function (c, i) { if ((c.ldr || /^Message from/i.test(c.title || '')) && !P.ch[i]) { take(i, sets.leader); P.lead = i; } });   // the CEO's (or CSO's) portrait opens their message
       if (gen.length && !P.cover) { P.cover = gen.shift(); jobs = jobs.filter(function (j) { return j.k !== 'cover'; }); }   // your photos: the cover first
       var hasParts = (D.chapters || []).some(function (c) { return c.divider; });
       // 1. each chapter takes a photo from its own group (Environment, Social, Governance) while there are some
@@ -425,7 +427,7 @@
   }
   // 📰 make it: the same document, prepared as for the PDF (charts drawn), photos found, then printed from a new tab
   function make(D, win, st, say) {
-    (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); if (c.lead == null) c.lead = /^Message from/i.test(c.title || ''); });   // decided in English, before the text is translated (so every language gets the same pictures)
+    (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); if (c.ldr == null) c.ldr = /^Message from/i.test(c.title || ''); });   // decided in English, before the text is translated (so every language gets the same pictures)
     st = STYLES[st] ? st : 'national'; var S = M.studio._;   // 'brand' is there only once the client's style is set (setBrand)
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       win.document.open();
