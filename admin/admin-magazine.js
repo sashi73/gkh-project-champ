@@ -115,7 +115,7 @@
     // 🏢 the cover: the organisation's name large enough to read, its logo small and neat in the top right corner
     c += '.cv>.org{font-size:12pt!important;letter-spacing:.18em!important;right:70mm!important;line-height:1.35}.cv .cvlogo{position:absolute;right:9mm;top:6mm;height:6.5mm;max-width:30mm;z-index:6;display:flex;justify-content:flex-end}.cv .cvlogo img{height:100%;width:auto;max-width:30mm;object-fit:contain;filter:drop-shadow(0 .3mm 1mm rgba(0,0,0,.45))}';
     // the canopy cover: the title sits below the arched photo, never over it
-    if (st === 'canopy') c += '.cv h1{top:216mm!important;bottom:auto!important;width:182mm!important;font-size:38pt!important}.cv .sub{top:236mm!important;bottom:auto!important}';
+    if (st === 'canopy') c += '.cv h1{top:216mm!important;bottom:auto!important;width:182mm!important;font-size:38pt!important}.cv .sub{top:236mm!important;bottom:auto!important;font-style:normal!important;font-weight:700!important;font-size:15pt!important;font-family:var(--bf)!important;letter-spacing:.01em;color:#f7f4ee!important}';
     return c;
   }
 

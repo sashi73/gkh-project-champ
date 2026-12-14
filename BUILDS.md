@@ -499,4 +499,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 488 | 1.0.488| 2026-12-14 10:02| cover-logo-date| `0a66063` | Statement cover: organisation name larger, logo small in the top right corner, issue date (DD Month YYYY) in place of the industry line (#31 |
 | 489 | 1.0.489| 2026-12-14 10:18| review-carry| `5c4a8ba` | Review desk done once: decisions (kept, filled in, edited, removed) carry into every new version, given to the AI and applied again after wr |
 | 490 | 1.0.490| 2026-12-14 10:27| cover-tidy| `595b834` | Canopy cover: smaller logo in the top right corner; title and date below the arched photo, never over it (#320) |
-| 491 | 1.0.491 | 2026-12-14 10:51 | review-settle | _this commit_ | _see git log_ |
+| 491 | 1.0.491| 2026-12-14 10:51| review-settle| `83bd496` | Review done for good: reworded placeholders and flags are settled from earlier decisions by meaning; a settled document asks before writing  |
+| 492 | 1.0.492 | 2026-12-14 11:00 | cover-date-bold | _this commit_ | _see git log_ |
