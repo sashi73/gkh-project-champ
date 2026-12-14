@@ -505,4 +505,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 494 | 1.0.494| 2026-12-14 16:52| mag-swap| `35c15b9` | Magazine: Swap photos in the magazine tab (click any photo: your photos, from your computer, or a free photo search), choices kept for the n |
 | 495 | 1.0.495| 2026-12-14 23:25| mag-tools-fix| `97b8018` | Magazine toolbar runs inside the magazine tab (Swap photos, Full screen, Save as PDF, Edit in Canva work even when the Champ tab is reloaded |
 | 496 | 1.0.496| 2026-12-15 00:01| report-cover-tidy| `5f69e73` | Magazine toolbar: own class names (the cover's .cv:after shading covered the toolbar, so every button opened the Canva panel), toolbar kept  |
-| 497 | 1.0.497 | 2026-12-15 01:11 | lead-lang | _this commit_ | _see git log_ |
+| 497 | 1.0.497| 2026-12-15 01:11| lead-lang| `f335a0e` | Magazine: the leader's message is found before translation, so every language gets the CEO portrait like English; CEO message without the fi |
+| 498 | 1.0.498 | 2026-12-15 01:34 | mag-layout | _this commit_ | _see git log_ |

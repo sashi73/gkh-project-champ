@@ -549,6 +549,12 @@ async function handle(req, context) {
         if (action !== 'esgAskGet') await A.audit(who, 'ESG: Ask AI ' + (action === 'esgAskClear' ? 'answers cleared' : action === 'esgAskDocAdd' ? 'document added: ' + (r.doc || {}).name : 'document deleted')).catch(() => {});
         return out(200, r); }
       case 'esgFontPut': case 'esgFontGet': { const E = await import('../lib/esg.mjs'), r = action === 'esgFontPut' ? await E.fontPut(body.id, body.data) : await E.fontGet(body.id, body.font); return r.error ? bad(r.error, r.code || 400) : out(200, r); }   // 🎨 the client's font files for their magazine style
+      case 'esgMagLayout': case 'esgMagPhotoPut': case 'esgMagLayoutSet': case 'esgMagPhoto': case 'esgPhotoLib': case 'esgPhotoLibPut': case 'esgPhotoLibSet': {   // 🖼 report photos and the magazine's photo layout, kept in R2 (netlify/lib/esg-magphotos.mjs)
+        const MP = await import('../lib/esg-magphotos.mjs');
+        const r = action === 'esgMagLayout' ? await MP.layout(body.id, body.kind) : action === 'esgMagPhotoPut' ? await MP.put(body.id, body.kind, body.slot, body.data, by)
+          : action === 'esgMagLayoutSet' ? await MP.setSlots(body.id, body.kind, body.slots) : action === 'esgPhotoLib' ? await MP.lib(body.id)
+          : action === 'esgPhotoLibPut' ? await MP.libPut(body.id, body.data) : action === 'esgPhotoLibSet' ? await MP.libSet(body.id, body.groups, by) : await MP.photo(body.id, body.h);
+        return r.error ? bad(r.error, r.code || 400) : out(200, r); }
       case 'esgImgPut': case 'esgImgGet': case 'esgImgDel': {   // 🏁 achievement photos (netlify/lib/esg.mjs)
         const E = await import('../lib/esg.mjs'), r = action === 'esgImgPut' ? await E.imgPut(body.id, body.data) : action === 'esgImgGet' ? await E.imgGet(body.id, body.img) : await E.imgDel(body.id, body.img);
         return r.error ? bad(r.error, r.code || 400) : out(200, r); }

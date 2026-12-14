@@ -193,7 +193,9 @@
     return kind(c.part) || kind(c.title); }
   function photos(D, say) {
     var chs = (D.chapters || []).map(function (c) { return { title: c.title, part: c.part || '', divider: !!c.divider }; }), own = (D.photos || []).slice();
-    var P = { ch: {}, credits: [], plan: null };
+    var P = { ch: {}, credits: [], plan: null }, pins0 = D.pins || {};
+    // 📐 a saved layout covers every place (the cover and every chapter): the same photos, no AI search
+    if (pins0.cover && (D.chapters || []).every(function (c, i) { return pins0['ch:' + i]; })) { P.cover = pins0.cover; (D.chapters || []).forEach(function (c, i) { P.ch[i] = pins0['ch:' + i]; if (c.lead || /^Message from/i.test(c.title || '')) P.lead = i; }); P.plan = { source: 'layout' }; return Promise.resolve(P); }
     return M.api('esgPhotoPlan', { org: D.title, industry: D.industry || '', country: D.country || '', title: D.kicker + ' ' + (D.subtitle || ''), chapters: chs }).catch(function () { return { cover: (D.industry || '') + ' sustainability', chapters: [] }; }).then(function (plan) {
       P.plan = plan; var jobs = [{ k: 'cover', q: plan.cover }].concat((plan.chapters || []).map(function (c) { return { k: c.i, q: c.q }; })), n = jobs.length, done = 0;
       var sets = D.photoSets || { gen: own, E: [], S: [], G: [] }, gen = (sets.gen || []).slice(), pil = { E: (sets.E || []).slice(), S: (sets.S || []).slice(), G: (sets.G || []).slice() };
@@ -440,7 +442,8 @@
       return whenLaidOut(win).then(function () {
         var pages = 0; try { pages = paginate(win); } catch (e) { /* the numbers are a help: the magazine prints without them */ }
         try { win.focus(); } catch (e) { /* the tab is there */ }   // no print dialog on opening: look it over, swap photos, then Save as PDF
-        return { printed: true, pages: pages, photos: Object.keys(P.ch).length + (P.cover ? 1 : 0), plan: P.plan && P.plan.source, html: h };
+        var slots = {}; if (P.cover) slots.cover = P.cover; Object.keys(P.ch || {}).forEach(function (k) { if (P.ch[k]) slots['ch:' + k] = P.ch[k]; });   // the photo in each place, to keep as the layout
+        return { printed: true, pages: pages, photos: Object.keys(P.ch).length + (P.cover ? 1 : 0), plan: P.plan && P.plan.source, html: h, slots: slots };
       });
     });
   }
