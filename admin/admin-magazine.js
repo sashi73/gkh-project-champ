@@ -215,70 +215,80 @@
     });
   }
 
-  // 🎨 a toolbar on the magazine tab (not printed): save it as a PDF, and the steps to open it in Canva, where every page becomes an editable page
-  function canvaBar(win, D) {
-    var d = win.document, file = String(fileTitle(D)).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);   // "Coral Sky Airways ESG Report 2026 (English)"
-    d.head.insertAdjacentHTML('beforeend', '<style>.cbar{position:fixed;top:10px;right:10px;z-index:99;display:flex;gap:6px;font:600 13px/1.2 Poppins,Arial,sans-serif}.cbar button{border:0;border-radius:9px;padding:9px 13px;cursor:pointer;font:inherit;box-shadow:0 2px 10px rgba(0,0,0,.18)}.cbar .pdf{background:#fff;color:#111}.cbar .cv{background:linear-gradient(135deg,#00C4CC,#7D2AE8);color:#fff}' +
-      '.cpop{position:fixed;top:56px;right:10px;z-index:99;width:360px;max-width:calc(100vw - 20px);max-height:calc(100vh - 70px);overflow-y:auto;box-sizing:border-box;background:#fff;color:#1f2937;border-radius:12px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 Poppins,Arial,sans-serif}.cpop h3{margin:0 0 8px;font-size:15px}.cpop ol{margin:0 0 10px;padding-left:18px}.cpop li{margin-bottom:6px}.cpop .row{display:flex;gap:6px;justify-content:flex-end}.cpop button{border:1px solid #ddd;background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer;font:inherit}.cpop button.go{background:#7D2AE8;border-color:#7D2AE8;color:#fff}' +
-      '@media print{.cbar,.cpop{display:none!important}}</style>');
-    d.body.insertAdjacentHTML('beforeend', '<div class="cbar" role="toolbar" aria-label="Magazine"><button class="pdf" type="button" id="cbPdf">🖨 Save as PDF</button><button class="cv" type="button" id="cbCanva">🎨 Edit in Canva</button></div>');
-    d.title = file;   /* the PDF is saved under this name */
-    d.getElementById('cbPdf').onclick = function () { win.print(); };
-    d.getElementById('cbCanva').onclick = function () {
-      var old = d.getElementById('cbPop'); if (old) { old.remove(); return; }
+  // 🎨 the magazine tab's toolbar (not printed): 🖼 Swap photos, ⛶ Full screen, 🖨 Save as PDF and 🎨 Edit in Canva. Its code runs
+  // INSIDE the magazine tab (a script written into it), so the buttons keep working whatever happens to the Champ tab (reloaded, in the
+  // background, closed). The magazine talks back to Champ by message only: to keep a swapped photo for next time, and to search free photos.
+  function magTools(cfg) {
+    var d = document, w = window, $ = function (id) { return d.getElementById(id); }, slots = cfg.slots || {}, names = cfg.names || {}, lib = cfg.lib || [], orig = {};
+    var esc = function (t) { return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var tell = function (m) { try { if (w.opener && !w.opener.closed) { w.opener.postMessage(Object.assign({ champMag: cfg.id }, m), '*'); return true; } } catch (e) { /* Champ is gone */ } return false; };
+    d.head.insertAdjacentHTML('beforeend', '<style>.cbar{position:fixed;top:10px;right:10px;z-index:99;display:flex;gap:6px;font:600 13px/1.2 Poppins,Arial,sans-serif}.cbar button{border:0;border-radius:9px;padding:9px 13px;cursor:pointer;font:inherit;box-shadow:0 2px 10px rgba(0,0,0,.18)}.cbar .pdf,.cbar .fs{background:#fff;color:#111}.cbar .sw{background:#E8C04A;color:#111}.cbar .cv{background:linear-gradient(135deg,#00C4CC,#7D2AE8);color:#fff}' +
+      '.cpop{position:fixed;top:56px;right:10px;z-index:99;width:360px;max-width:calc(100vw - 20px);max-height:calc(100vh - 70px);overflow-y:auto;box-sizing:border-box;background:#fff;color:#1f2937;border-radius:12px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.25);font:13px/1.5 Poppins,Arial,sans-serif}.cpop h3{margin:0 0 8px;font-size:15px;font-family:Poppins,Arial,sans-serif}.cpop ol{margin:0 0 10px;padding-left:18px}.cpop li{margin-bottom:6px}.cpop .row{display:flex;gap:6px;justify-content:flex-end}.cpop button{border:1px solid #ddd;background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer;font:inherit}.cpop button.go{background:#7D2AE8;border-color:#7D2AE8;color:#fff}' +
+      'body.swapping [data-ph]{outline:3px dashed #E8C04A;outline-offset:-3px;cursor:pointer}body.swapping [data-ph]:hover{outline-style:solid;filter:brightness(1.06)}' +
+      '.spick{position:fixed;top:0;right:0;bottom:0;z-index:100;width:380px;max-width:92vw;background:#fff;color:#1f2937;box-shadow:-8px 0 30px rgba(0,0,0,.25);font:13px/1.5 Poppins,Arial,sans-serif;display:flex;flex-direction:column}.spick header{padding:14px 16px;border-bottom:1px solid #eee}.spick h3{margin:0;font-size:15px;font-family:Poppins,Arial,sans-serif}.spick .body{overflow-y:auto;padding:12px 16px;flex:1}.spick .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 14px}.spick .grid button{border:2px solid transparent;border-radius:8px;padding:0;aspect-ratio:4/3;background:#eee center/cover no-repeat;cursor:pointer}.spick .grid button:hover,.spick .grid button:focus{border-color:#E8C04A}.spick label{font-weight:600;display:block;margin:8px 0 4px}.spick .row{display:flex;gap:6px}.spick input[type=text]{flex:1;border:1px solid #ddd;border-radius:8px;padding:7px 9px;font:inherit}.spick button.b{border:1px solid #ddd;background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer;font:inherit}.spick button.go{background:#1d4a3a;border-color:#1d4a3a;color:#fff}.spick .note{color:#6b7280;font-size:12px}.spick footer{padding:12px 16px;border-top:1px solid #eee;display:flex;gap:6px;justify-content:space-between}' +
+      '.stip{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99;background:#1f2937;color:#fff;border-radius:9px;padding:8px 14px;font:13px Poppins,Arial,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.2)}@media print{.cbar,.cpop{display:none!important}.spick,.stip{display:none!important}body.swapping [data-ph]{outline:0!important}}</style>');
+    // every photo in its place (the cover, or a chapter), so a swap changes all the copies of that photo
+    var urlOf = function (el) { if (el.tagName === 'IMG') return el.getAttribute('src'); var m = String(el.style.backgroundImage || '').match(/url\(["']?(.*?)["']?\)/); return m ? m[1] : ''; };
+    Array.prototype.forEach.call(d.querySelectorAll('[style*="background-image"], img'), function (el) { var u = urlOf(el), k = u && slots[u]; if (!k || (el.closest && el.closest('.cvlogo,.lg,.tl,.ft'))) return; el.setAttribute('data-ph', k); if (!orig[k]) orig[k] = u; });
+    var canSwap = Object.keys(orig).length > 0;
+    d.body.insertAdjacentHTML('beforeend', '<div class="cbar" role="toolbar" aria-label="Magazine">' + (canSwap ? '<button class="sw" type="button" id="cbSwap" aria-pressed="false">🖼 Swap photos</button>' : '') + '<button class="fs" type="button" id="cbFull">⛶ Full screen</button><button class="pdf" type="button" id="cbPdf">🖨 Save as PDF</button><button class="cv" type="button" id="cbCanva">🎨 Edit in Canva</button></div>');
+    var tipF = function (t) { var o = $('swTip'); if (o) o.remove(); d.body.insertAdjacentHTML('beforeend', '<div class="stip" id="swTip" role="status">' + t + '</div>'); setTimeout(function () { var x = $('swTip'); if (x && x.textContent === t) x.remove(); }, 4000); };
+    if (cfg.file) d.title = cfg.file;   /* the PDF is saved under this name */
+    var shut = function () { ['cbPop', 'swPick'].forEach(function (id) { var o = $(id); if (o) o.remove(); }); };
+    var print = function () { shut(); setTimeout(function () { w.focus(); w.print(); }, 60); };
+    $('cbPdf').onclick = print;
+    $('cbFull').onclick = function () { var e = d.documentElement; try { if (d.fullscreenElement) d.exitFullscreen(); else { var r = (e.requestFullscreen || e.webkitRequestFullscreen).call(e); if (r && r.catch) r.catch(function () { tipF('Press F11 for full screen'); }); } } catch (x) { tipF('Press F11 for full screen'); } };
+    $('cbCanva').onclick = function () { var old = $('cbPop'); if (old) { old.remove(); return; } var p = $('swPick'); if (p) p.remove();
       d.body.insertAdjacentHTML('beforeend', '<div class="cpop" id="cbPop" role="dialog" aria-label="Edit in Canva"><h3>🎨 Open this magazine in Canva</h3><ol>' +
         '<li><b>Save it as a PDF</b>: press Save as PDF, choose <i>Save as PDF</i> as the printer, paper A4, margins None, and tick <i>Background graphics</i>.</li>' +
         '<li><b>Import it into Canva</b>: on Canva\'s home page press <i>Upload</i> (or drag the PDF onto the page), or <i>Create a design › Import file</i>.</li>' +
         '<li><b>Edit it</b>: every page becomes a Canva page. Swap a photo by dragging one from <i>Uploads</i> or <i>Photos</i> onto it, and click any text to change it.</li></ol>' +
         '<p style="margin:0 0 10px;color:#6b7280;font-size:12px">Canva may set some text in a similar font; your brand fonts can be picked in Canva.</p>' +
         '<div class="row"><button type="button" id="cbClose">Close</button><button type="button" id="cbPdf2">1. Save as PDF</button><button type="button" class="go" id="cbOpen">2. Open Canva</button></div></div>');
-      d.getElementById('cbClose').onclick = function () { d.getElementById('cbPop').remove(); };
-      d.getElementById('cbPdf2').onclick = function () { win.print(); };
-      d.getElementById('cbOpen').onclick = function () { win.open('https://www.canva.com/', '_blank', 'noopener'); };
-    };
-  }
-  // 🖼 Swap photos, in the magazine itself: every photo is marked with its place (the cover, or a chapter); click one to change it to one of
-  // your photos, a photo from your computer or a free stock photo. The page changes at once; the choice is kept (D.onPin) so the next
-  // magazine of this document uses it too. Full screen for looking it over.
-  function swapBar(win, D, P2) {
-    var d = win.document, slots = {}, orig = {}; P2 = P2 || { ch: {} };
-    if (P2.cover) slots[P2.cover] = 'cover'; Object.keys(P2.ch || {}).forEach(function (k) { var u = P2.ch[k]; if (u && !slots[u]) slots[u] = 'ch:' + k; });
-    var urlOf = function (el) { if (el.tagName === 'IMG') return el.getAttribute('src'); var m = String(el.style.backgroundImage || '').match(/url\(["']?(.*?)["']?\)/); return m ? m[1] : ''; };
-    Array.prototype.forEach.call(d.querySelectorAll('[style*="background-image"], img'), function (el) { var u = urlOf(el), k = u && slots[u]; if (!k || el.closest('.cvlogo,.lg,.tl,.ft')) return; el.setAttribute('data-ph', k); if (!orig[k]) orig[k] = u; });
-    if (!Object.keys(orig).length) return;
-    var name = function (k) { if (k === 'cover') return 'the cover'; var c = (D.chapters || [])[+k.slice(3)] || {}; return '“' + (c.title || 'this chapter') + '”'; };
-    d.head.insertAdjacentHTML('beforeend', '<style>.cbar .sw{background:#E8C04A;color:#111}.cbar .fs{background:#fff;color:#111}body.swapping [data-ph]{outline:3px dashed #E8C04A;outline-offset:-3px;cursor:pointer}body.swapping [data-ph]:hover{outline-style:solid;filter:brightness(1.06)}' +
-      '.spick{position:fixed;top:0;right:0;bottom:0;z-index:100;width:380px;max-width:92vw;background:#fff;color:#1f2937;box-shadow:-8px 0 30px rgba(0,0,0,.25);font:13px/1.5 Poppins,Arial,sans-serif;display:flex;flex-direction:column}.spick header{padding:14px 16px;border-bottom:1px solid #eee}.spick h3{margin:0;font-size:15px;font-family:Poppins,Arial,sans-serif}.spick .body{overflow-y:auto;padding:12px 16px;flex:1}' +
-      '.spick .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 14px}.spick .grid button{border:2px solid transparent;border-radius:8px;padding:0;aspect-ratio:4/3;background:#eee center/cover no-repeat;cursor:pointer}.spick .grid button:hover,.spick .grid button:focus{border-color:#E8C04A}.spick label{font-weight:600;display:block;margin:8px 0 4px}.spick .row{display:flex;gap:6px}.spick input[type=text]{flex:1;border:1px solid #ddd;border-radius:8px;padding:7px 9px;font:inherit}' +
-      '.spick button.b{border:1px solid #ddd;background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer;font:inherit}.spick button.go{background:#1d4a3a;border-color:#1d4a3a;color:#fff}.spick .note{color:#6b7280;font-size:12px}.stip{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99;background:#1f2937;color:#fff;border-radius:9px;padding:8px 14px;font:13px Poppins,Arial,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.2)}@media print{.spick,.stip{display:none!important}}</style>');
-    var bar = d.querySelector('.cbar'); if (!bar) { d.body.insertAdjacentHTML('beforeend', '<div class="cbar" role="toolbar" aria-label="Magazine"></div>'); bar = d.querySelector('.cbar'); }
-    bar.insertAdjacentHTML('afterbegin', '<button class="sw" type="button" id="cbSwap" aria-pressed="false">🖼 Swap photos</button><button class="fs" type="button" id="cbFull">⛶ Full screen</button>');
-    d.getElementById('cbFull').onclick = function () { var e = d.documentElement; try { if (d.fullscreenElement) d.exitFullscreen(); else if (e.requestFullscreen) e.requestFullscreen(); } catch (x) { /* the browser said no */ } };
-    var tip = function (t) { var o = d.getElementById('swTip'); if (o) o.remove(); if (t) d.body.insertAdjacentHTML('beforeend', '<div class="stip" id="swTip" role="status">' + t + '</div>'); };
-    var on = false, cur = null, lib = (D.photoLib || []).filter(Boolean);
-    var toggle = function (v) { on = v; d.body.classList.toggle('swapping', on); d.getElementById('cbSwap').setAttribute('aria-pressed', String(on)); d.getElementById('cbSwap').textContent = on ? '✓ Done swapping' : '🖼 Swap photos'; tip(on ? 'Click any photo with a dashed outline to change it' : ''); if (!on) close(); };
-    d.getElementById('cbSwap').onclick = function () { toggle(!on); };
-    var close = function () { var p = d.getElementById('swPick'); if (p) p.remove(); cur = null; };
-    var apply = function (k, u, keep) { Array.prototype.forEach.call(d.querySelectorAll('[data-ph="' + k + '"]'), function (el) { if (el.tagName === 'IMG') el.src = u; else el.style.backgroundImage = 'url("' + u + '")'; });
-      if (keep !== false && D.onPin) try { D.onPin(k, u === orig[k] ? null : u); } catch (x) { /* kept for this tab only */ } };
-    var pick = function (k) { close(); cur = k; var stock = 0;
-      d.body.insertAdjacentHTML('beforeend', '<aside class="spick" id="swPick" role="dialog" aria-label="Change photo"><header><h3>Change the photo for ' + name(k).replace(/</g, '&lt;') + '</h3></header><div class="body">' +
+      $('cbClose').onclick = function () { $('cbPop').remove(); }; $('cbPdf2').onclick = print; $('cbOpen').onclick = function () { w.open('https://www.canva.com/', '_blank', 'noopener'); }; };
+    if (!canSwap) return;
+    var tip = function (t) { var o = $('swTip'); if (o) o.remove(); if (t) d.body.insertAdjacentHTML('beforeend', '<div class="stip" id="swTip" role="status">' + t + '</div>'); };
+    var on = false, wait = {}, seq = 0;
+    var toggle = function (v) { on = v; d.body.classList.toggle('swapping', on); $('cbSwap').setAttribute('aria-pressed', String(on)); $('cbSwap').textContent = on ? '✓ Done swapping' : '🖼 Swap photos'; tip(on ? 'Click any photo with a dashed outline to change it' : ''); if (!on) shut(); };
+    $('cbSwap').onclick = function () { toggle(!on); };
+    var put = function (k, u) { Array.prototype.forEach.call(d.querySelectorAll('[data-ph="' + k + '"]'), function (el) { if (el.tagName === 'IMG') el.src = u; else el.style.backgroundImage = 'url("' + u + '")'; }); };
+    var keep = function (k, m) { if (!tell(Object.assign({ kind: 'pin', slot: k }, m))) tip('Changed here. Open Champ again to keep it for the next magazine.'); };
+    var shrink = function (src, ok) { var im = new Image(); im.onload = function () { var k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = d.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.82)); }; im.onerror = function () { ok(null); }; im.src = src; };
+    w.addEventListener('message', function (e) { var m = e.data || {}; if (m.champMag !== cfg.id || m.kind !== 'stockRes' || !wait[m.ask]) return; wait[m.ask](m.items || []); delete wait[m.ask]; });
+    var pick = function (k) { shut(); var stock = 0;
+      d.body.insertAdjacentHTML('beforeend', '<aside class="spick" id="swPick" role="dialog" aria-label="Change photo"><header><h3>Change the photo for ' + esc(names[k] || 'this place') + '</h3></header><div class="body">' +
         (lib.length ? '<label>Your photos</label><div class="grid" id="swLib"></div>' : '<p class="note">Add your own photos under Photos for the report in Champ, and they show here.</p>') +
         '<label for="swFile">From your computer</label><input type="file" id="swFile" accept="image/*">' +
         '<label for="swQ">Find a free photo</label><div class="row"><input type="text" id="swQ" placeholder="e.g. rainforest, solar farm, team meeting"><button class="b go" type="button" id="swGo">Search</button></div><div class="grid" id="swStock"></div><p class="note" id="swCred"></p>' +
-        '</div><div style="padding:12px 16px;border-top:1px solid #eee;display:flex;gap:6px;justify-content:space-between"><button class="b" type="button" id="swReset">Use the original</button><button class="b go" type="button" id="swClose">Done</button></div></aside>');
-      var g = d.getElementById('swLib'); if (g) lib.forEach(function (u, i) { var b = d.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Your photo ' + (i + 1)); b.style.backgroundImage = 'url("' + u + '")'; b.onclick = function () { apply(k, u); }; g.appendChild(b); });
-      d.getElementById('swClose').onclick = close; d.getElementById('swReset').onclick = function () { apply(k, orig[k]); };
-      d.getElementById('swFile').onchange = function () { var f = this.files && this.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { shrink(r.result).then(function (u) { if (u) { apply(k, u); lib.unshift(u); } }); }; r.readAsDataURL(f); };
-      var search = function () { var q = d.getElementById('swQ').value.trim(); if (!q) return; var box = d.getElementById('swStock'); box.innerHTML = '<p class="note">Searching…</p>';
-        var got = [], one = function (i) { return M.api('esgStockPhoto', { q: q, i: i, skip: stock + i }).then(function (r) { return shrink(r.url).then(function (u) { if (u) got.push({ u: u, c: r.credit || '' }); }); }, function () {}); };
-        Promise.all([0, 1, 2, 3, 4, 5].map(one)).then(function () { stock += 6; box.innerHTML = got.length ? '' : '<p class="note">Nothing found: try other words.</p>';
-          got.forEach(function (p) { var b = d.createElement('button'); b.type = 'button'; b.title = p.c; b.setAttribute('aria-label', 'Free photo' + (p.c ? ': ' + p.c : '')); b.style.backgroundImage = 'url("' + p.u + '")'; b.onclick = function () { apply(k, p.u); d.getElementById('swCred').textContent = p.c ? 'Photo: ' + p.c : ''; }; box.appendChild(b); }); }); };
-      d.getElementById('swGo').onclick = search; d.getElementById('swQ').onkeydown = function (e) { if (e.key === 'Enter') search(); };
+        '</div><footer><button class="b" type="button" id="swReset">Use the original</button><button class="b go" type="button" id="swClose">Done</button></footer></aside>');
+      var g = $('swLib'); if (g) lib.forEach(function (u, i) { var b = d.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Your photo ' + (i + 1)); b.style.backgroundImage = 'url("' + u + '")'; b.onclick = function () { put(k, u); keep(k, { i: i }); }; g.appendChild(b); });
+      $('swClose').onclick = shut; $('swReset').onclick = function () { put(k, orig[k]); keep(k, { reset: true }); };
+      $('swFile').onchange = function () { var f = this.files && this.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { shrink(r.result, function (u) { if (u) { put(k, u); keep(k, { u: u }); } }); }; r.readAsDataURL(f); };
+      var search = function () { var q = $('swQ').value.trim(); if (!q) return; var box = $('swStock'), ask = ++seq; box.innerHTML = '<p class="note">Searching…</p>';
+        wait[ask] = function (items) { stock += 6; box.innerHTML = items.length ? '' : '<p class="note">Nothing found: try other words.</p>';
+          items.forEach(function (p) { var b = d.createElement('button'); b.type = 'button'; b.title = p.c || ''; b.setAttribute('aria-label', 'Free photo' + (p.c ? ': ' + p.c : '')); b.style.backgroundImage = 'url("' + p.u + '")'; b.onclick = function () { put(k, p.u); keep(k, { u: p.u }); $('swCred').textContent = p.c ? 'Photo: ' + p.c : ''; }; box.appendChild(b); }); };
+        if (!tell({ kind: 'stock', q: q, skip: stock, ask: ask })) { delete wait[ask]; box.innerHTML = '<p class="note">Free photo search works while the Champ tab is open. Open Champ again, or pick from your photos or your computer.</p>'; } };
+      $('swGo').onclick = search; $('swQ').onkeydown = function (e) { if (e.key === 'Enter') search(); };
     };
-    d.addEventListener('click', function (e) { if (!on) return; var el = e.target.closest && e.target.closest('[data-ph]'); if (!el || e.target.closest('#swPick')) return; e.preventDefault(); e.stopPropagation(); pick(el.getAttribute('data-ph')); }, true);
-    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cur) close(); });
+    d.addEventListener('click', function (e) { if (!on) return; var t = e.target; if (t.closest && (t.closest('#swPick') || t.closest('.cbar'))) return; var el = t.closest && t.closest('[data-ph]'); if (!el) return; e.preventDefault(); e.stopPropagation(); pick(el.getAttribute('data-ph')); }, true);
+    d.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
   }
+  // the magazine tab's toolbar, written into it with what it needs; Champ answers its messages while it is open
+  var MAGS = {};
+  function canvaBar(win, D, P2, lib) {
+    var d = win.document, id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), slots = {}, names = {}; P2 = P2 || { ch: {} };
+    if (P2.cover) { slots[P2.cover] = 'cover'; names.cover = 'the cover'; }
+    Object.keys(P2.ch || {}).forEach(function (k) { var u = P2.ch[k]; if (u && !slots[u]) { slots[u] = 'ch:' + k; names['ch:' + k] = '“' + (((D.chapters || [])[+k] || {}).title || 'this chapter') + '”'; } });
+    MAGS[id] = { D: D, lib: (D.photoLib || []).slice() };
+    var cfg = { id: id, file: String(fileTitle(D)).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120), slots: slots, names: names, lib: lib || [] };
+    var sc = d.createElement('script'); sc.textContent = '(' + magTools.toString() + ')(' + JSON.stringify(cfg).replace(/</g, '\\u003c') + ');'; d.body.appendChild(sc);
+  }
+  if (!M._magMsg) { M._magMsg = true;
+    window.addEventListener('message', function (e) { var m = e.data || {}, R = m && MAGS[m.champMag]; if (!R) return;
+      if (m.kind === 'pin' && R.D.onPin) { var u = m.reset ? null : m.i != null ? R.lib[m.i] : m.u; if (m.reset || (typeof u === 'string' && /^data:image\//.test(u))) try { R.D.onPin(String(m.slot).slice(0, 20), u); } catch (x) { /* kept in that tab only */ } }
+      if (m.kind === 'stock') { var q = String(m.q || '').slice(0, 80), skip = +m.skip || 0, got = [];
+        Promise.all([0, 1, 2, 3, 4, 5].map(function (i) { return M.api('esgStockPhoto', { q: q, i: i, skip: skip + i }).then(function (r) { return shrink(r.url).then(function (u) { if (u) got.push({ u: u, c: r.credit || '' }); }); }, function () {}); }))
+          .then(function () { try { e.source.postMessage({ champMag: m.champMag, kind: 'stockRes', ask: m.ask, items: got }, '*'); } catch (x) { /* the magazine tab closed */ } }); } }); }
   // 📄 paginate: work out where Chrome's print breaks the pages (A4, margins none), then put the real page numbers in the contents
   //  and a page number at the bottom right of every page but the cover and the back cover. Pages break before a cover, contents
   //  or part opener and after every page that is not a short "flow" chapter; a figure, card or table row is never split, so it
@@ -422,8 +432,11 @@
     }).then(function (Q) { var P = Q.P, h = build(D, st, Q.P2, S.md, S.WD);
       return lighten(h, win).then(function (h2) { win.document.write(h2); win.document.close(); return { h: h, P: P, P2: Q.P2 }; });
     }).then(function (R) { var h = R.h, P = R.P;
-      try { canvaBar(win, D); } catch (e) { /* the toolbar is a help, never in the way of the magazine */ }
-      try { swapBar(win, D, R.P2); } catch (e) { /* the photo swap is a help, never in the way of the magazine */ }
+      // the toolbar, with your photos to choose from as pictures in the magazine tab itself
+      return lightList((D.photoLib || []).slice(0, 60), win).catch(function () { return D.photoLib || []; }).then(function (lib) {
+        try { canvaBar(win, D, R.P2, lib); } catch (e) { /* the toolbar is a help, never in the way of the magazine */ }
+        return R; });
+    }).then(function (R) { var h = R.h, P = R.P;
       return whenLaidOut(win).then(function () {
         var pages = 0; try { pages = paginate(win); } catch (e) { /* the numbers are a help: the magazine prints without them */ }
         try { win.focus(); } catch (e) { /* the tab is there */ }   // no print dialog on opening: look it over, swap photos, then Save as PDF
@@ -439,5 +452,5 @@
     var h = build(D, STYLES[st] ? st : 'national', { ch: {} }, S.md, S.WD); if (pages === 1) h = h.replace(/<section class="pg ch[\s\S]*<\/section>/, '');
     return h;
   }
-  M.mag = { setBrand: setBrand, brand: function () { return BRAND; }, _lighten: lighten, _lightList: lightList, _fileTitle: fileTitle, paginate: paginate, styles: function () { return Object.keys(STYLES).map(function (k) { return { id: k, name: STYLES[k][0], about: STYLES[k][1] }; }); }, make: make, preview: preview, build: build, canvaBar: canvaBar, _swapBar: swapBar };
+  M.mag = { setBrand: setBrand, brand: function () { return BRAND; }, _lighten: lighten, _lightList: lightList, _fileTitle: fileTitle, paginate: paginate, styles: function () { return Object.keys(STYLES).map(function (k) { return { id: k, name: STYLES[k][0], about: STYLES[k][1] }; }); }, make: make, preview: preview, build: build, canvaBar: canvaBar };
 })();

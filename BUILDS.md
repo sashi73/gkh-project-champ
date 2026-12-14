@@ -502,4 +502,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 491 | 1.0.491| 2026-12-14 10:51| review-settle| `83bd496` | Review done for good: reworded placeholders and flags are settled from earlier decisions by meaning; a settled document asks before writing  |
 | 492 | 1.0.492| 2026-12-14 11:00| cover-date-bold| `cbdefc6` | Statement cover: no year in the top right (draft note only), 'Sustainability Statement' capitalised, issue date bold and larger; IFRS S2 int |
 | 493 | 1.0.493| 2026-12-14 11:26| std-checker| `7a23fa0` | Standards checker: verified reference library (every cited reference with its official source), known citation mistakes corrected in AI text |
-| 494 | 1.0.494 | 2026-12-14 16:52 | mag-swap | _this commit_ | _see git log_ |
+| 494 | 1.0.494| 2026-12-14 16:52| mag-swap| `35c15b9` | Magazine: Swap photos in the magazine tab (click any photo: your photos, from your computer, or a free photo search), choices kept for the n |
+| 495 | 1.0.495 | 2026-12-14 23:25 | mag-tools-fix | _this commit_ | _see git log_ |
