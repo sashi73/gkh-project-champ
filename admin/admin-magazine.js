@@ -61,6 +61,8 @@
       '.ahd-body p::first-letter{float:none!important;font:inherit!important;color:inherit!important;margin:0!important;padding:0!important;line-height:inherit!important}.ahd-body{padding:6mm 8mm 7mm;font-size:10pt;line-height:1.55}.ahd-body p{margin:0 0 3mm}.ahd-body p:last-child{margin-bottom:0}.ahd-body ul,.ahd-body ol{list-style:none;counter-reset:ahd;margin:4mm 0;padding:0;display:grid;gap:2.6mm}' +
       '.ahd-body li{counter-increment:ahd;position:relative;margin:0;padding:3mm 4mm 3mm 13mm;background:rgba(255,255,255,.12);border:.3mm solid rgba(255,255,255,.22);border-radius:3mm;break-inside:avoid}' +
       '.ahd-body li:before{content:counter(ahd);position:absolute;left:3.2mm;top:2.6mm;width:7mm;height:7mm;border-radius:50%;background:#fff;color:var(--a1);font:700 9.5pt/7mm var(--hf);text-align:center;box-shadow:0 .6mm 1.6mm rgba(0,0,0,.25)}' +
+      '.team{display:grid;gap:5mm;margin:5mm 0 6mm;break-inside:avoid}.tm{margin:0;text-align:center}.tm-ph{position:relative;aspect-ratio:4/5;border-radius:4mm;background:var(--tint) center/cover no-repeat;box-shadow:0 1.5mm 5mm rgba(0,0,0,.18)}.tm-add{display:none}' +
+      '.tm.empty .tm-ph{border:.5mm dashed var(--a2);box-shadow:none;display:flex;align-items:center;justify-content:center}.tm.empty .tm-add{display:block;color:var(--a2);font-size:9pt;font-weight:600}.tm figcaption{margin-top:2.5mm;line-height:1.3}.tm figcaption b{display:block;font-family:var(--hf);font-size:10.5pt}.tm figcaption span{display:block;font-size:8.5pt;opacity:.75}@media print{.tm.empty{display:none}}' +
       '.dcap::first-letter{font-size:calc(1em + 6pt);font-weight:700;line-height:1}.stats{display:grid;gap:3mm;margin:4mm 0;break-inside:avoid}.st{padding:4mm;border-radius:3mm;background:var(--tint)}.st b{display:block;font-family:var(--hf);font-size:18pt;font-weight:800;line-height:1.1;color:var(--a1)}.st small{font-size:7.2pt;opacity:.85}' +
       '.cards{display:grid;gap:3.5mm;margin:3mm 0}.card{background:var(--tint);border-radius:3mm;padding:4mm;break-inside:avoid;border-top:1.2mm solid var(--a2)}.card b{display:block;margin-bottom:1mm}.tag{float:right;font-size:6.5pt;background:var(--a2);color:#fff;border-radius:9mm;padding:.5mm 2mm}' +
       '.call{background:var(--tint);border-left:1.6mm solid var(--a2);border-radius:2.5mm;padding:4mm 5mm;margin:3mm 0;break-inside:avoid}.call b.t{display:block;color:var(--a1);margin-bottom:1mm}.call.dark{background:var(--a1);color:#fff}.call.dark b.t{color:var(--a4)}.call.big{padding:6mm 7mm}.call.big b.t{font-size:15pt;margin-bottom:2.5mm}' +
@@ -150,7 +152,7 @@
 
   // ---- the whole document. P: { cover: url, ch: { chapter index: url } } (the photos); art: the drawn artwork when there is no photo
   function build(D, st, P, md, WD) {
-    P = P || { ch: {} }; D._aheadPh = P.ahead || ''; var o = [], fill = function (u) { return u ? 'background-image:url(' + u + ')' : 'background:var(--grad)'; }, ART = D._art || {};
+    P = P || { ch: {} }; D._aheadPh = P.ahead || ''; D._team = P.team || []; var o = [], fill = function (u) { return u ? 'background-image:url(' + u + ')' : 'background:var(--grad)'; }, ART = D._art || {};
     var cover = P.cover || (ART.cover && ART.cover.url) || '', yr = D.year || (String(D.subtitle || '').match(/(FY)?\d{4}/) || [''])[0], name = D.title || '';
     var LG = st === 'brand' && BRAND && BRAND.logoUrl ? BRAND.logoUrl : '';   // the client's complete logo
     var foot = function () { return D.footer ? '<div class="ft">' + (LG ? '<img src="' + LG + '" alt="">' : '') + esc(D.footer) + '</div>' : ''; };   // the page number is on every page (paginate)
@@ -182,6 +184,10 @@
       var tab = '<div class="tab' + ((st === 'horizon' || st === 'atlas') && !ph ? ' nophoto' : '') + '" style="' + tabStyle + '">' + (LG ? '<span class="tl"><img src="' + LG + '" alt=""></span>' : '') + '<small>' + esc(ch.kicker || D.short || '') + '</small><h2>' + esc(ch.title) + '</h2></div>';
       var fig = lph ? '<figure class="lport" style="float:left;margin:4px 22px 10px 0;max-width:42%"><img src="' + lph + '" alt="" style="display:block;max-width:100%;max-height:105mm;width:auto;height:auto;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12)"></figure>' : '';
       var inner = (ch.lead ? '<p class="lead">' + esc(ch.lead) + '</p>' : '') + blocks(D, ch, md, WD);
+      // 👥 Our people: the consultants' photos in 2, 3 or 4 frames, with name and role; an empty frame waits for a photo (not printed)
+      if (ch.ppl && (D._team || []).length) { var caps = ((D.team || {}).items || []), tg = '<div class="team" style="grid-template-columns:repeat(' + D._team.length + ',1fr)">' + D._team.map(function (u, i) { var c = String((caps[i] || {}).c || ''), k = c.indexOf(','), nm = k > 0 ? c.slice(0, k) : c, rl = k > 0 ? c.slice(k + 1).trim() : '';
+          return '<figure class="tm' + (u ? '' : ' empty') + '"><div class="tm-ph" data-ph="team:' + i + '"' + (u ? ' style="background-image:url(' + u + ')"' : '') + '><span class="tm-add">Consultant photo</span></div>' + (nm || rl ? '<figcaption>' + (nm ? '<b>' + esc(nm) + '</b>' : '') + (rl ? '<span>' + esc(rl) + '</span>' : '') + '</figcaption>' : '') + '</figure>'; }).join('') + '</div>';
+        var kp = inner.search(/<p[ >]/); inner = kp >= 0 ? inner.slice(0, kp) + tg + inner.slice(kp) : tg + inner; }
       // ✍ the leader's message opens with a larger, bold first letter (6 pt above the text)
       if (isLead || ch.ldr) inner = inner.replace(/<p(?![^>]*class="lead")( class="([^"]*)")?([ >])/, function (m0, c1, cls, end) { return '<p class="dcap' + (cls ? ' ' + cls : '') + '"' + end; });
       if (fig) { var k = inner.search(/<p[ >]/); inner = k >= 0 ? inner.slice(0, k) + fig + inner.slice(k) : fig + inner; }
@@ -204,11 +210,15 @@
       if (/governance|ethic|board|integrity|cyber|privacy|tax|compliance/.test(t)) return 'G';
       return ''; };
     return kind(c.part) || kind(c.title); }
+  // 👥 the consultant photos for "Our people": up to four places (2, 3 or 4 shown), a photo you chose in the magazine first
+  function teamOf(D, pins) { var T = D.team || {}, n = [2, 3, 4].indexOf(+T.n) >= 0 ? +T.n : 4, out = [];
+    if (!(D.chapters || []).some(function (c) { return c.ppl; })) return [];
+    for (var i = 0; i < n; i++) out.push((pins || {})['team:' + i] || (((T.items || [])[i] || {}).u) || ''); return out; }
   function photos(D, say) {
     var chs = (D.chapters || []).map(function (c) { return { title: c.title, part: c.part || '', divider: !!c.divider }; }), own = (D.photos || []).slice();
     var P = { ch: {}, credits: [], plan: null }, pins0 = D.pins || {};
     // 📐 a saved layout covers every place (the cover and every chapter): the same photos, no AI search
-    if (pins0.cover && (D.chapters || []).every(function (c, i) { return pins0['ch:' + i]; })) { P.cover = pins0.cover; (D.chapters || []).forEach(function (c, i) { P.ch[i] = pins0['ch:' + i]; if (c.ldr || /^Message from/i.test(c.title || '')) P.lead = i; }); P.ahead = pins0.ahead || ''; P.plan = { source: 'layout' }; return Promise.resolve(P); }
+    if (pins0.cover && (D.chapters || []).every(function (c, i) { return pins0['ch:' + i]; })) { P.cover = pins0.cover; (D.chapters || []).forEach(function (c, i) { P.ch[i] = pins0['ch:' + i]; if (c.ldr || /^Message from/i.test(c.title || '')) P.lead = i; }); P.ahead = pins0.ahead || ''; P.team = teamOf(D, pins0); P.plan = { source: 'layout' }; return Promise.resolve(P); }
     return M.api('esgPhotoPlan', { org: D.title, industry: D.industry || '', country: D.country || '', title: D.kicker + ' ' + (D.subtitle || ''), chapters: chs }).catch(function () { return { cover: (D.industry || '') + ' sustainability', chapters: [] }; }).then(function (plan) {
       P.plan = plan; var jobs = [{ k: 'cover', q: plan.cover }].concat((plan.chapters || []).map(function (c) { return { k: c.i, q: c.q }; })), n = jobs.length, done = 0;
       var sets = D.photoSets || { gen: own, E: [], S: [], G: [] }, gen = (sets.gen || []).slice(), pil = { E: (sets.E || []).slice(), S: (sets.S || []).slice(), G: (sets.G || []).slice() };
@@ -225,6 +235,7 @@
       (D.chapters || []).forEach(function (c, i) { if (!P.ch[i] && (c.divider || !hasParts) && gen.length) take(i, gen.shift()); });
       (D.chapters || []).forEach(function (c, i) { if (!P.ch[i] && gen.length) take(i, gen.shift()); });
       P.ahead = pins.ahead || gen.shift() || pil.E.shift() || pil.G.shift() || pil.S.shift() || '';   // 🚀 the Looking Ahead panel's photo
+      P.team = teamOf(D, pins);
       var next = 0, run = function () { var j = jobs[next++]; if (!j) return Promise.resolve();
         return M.api('esgStockPhoto', { q: j.q, i: j.k === 'cover' ? 0 : 1, skip: 0 }).then(function (r) { return shrink(r.url).then(function (u) { if (u) { if (j.k === 'cover') P.cover = u; else P.ch[j.k] = u; P.credits.push(r.credit || ''); } }); }, function () {}).then(function () { done++; if (say) say('Finding photos… ' + done + ' of ' + n); return run(); }); };
       return Promise.all([run(), run(), run(), run()]).then(function () { return P; });   // four at a time
@@ -246,6 +257,7 @@
     // every photo in its place (the cover, or a chapter), so a swap changes all the copies of that photo
     var urlOf = function (el) { if (el.tagName === 'IMG') return el.getAttribute('src'); var m = String(el.style.backgroundImage || '').match(/url\(["']?(.*?)["']?\)/); return m ? m[1] : ''; };
     Array.prototype.forEach.call(d.querySelectorAll('[style*="background-image"], img'), function (el) { var u = urlOf(el), k = u && slots[u]; if (!k || (el.closest && el.closest('.cvlogo,.lg,.tl,.ft'))) return; el.setAttribute('data-ph', k); if (!orig[k]) orig[k] = u; });
+    Array.prototype.forEach.call(d.querySelectorAll('[data-ph]'), function (el) { var k = el.getAttribute('data-ph'); if (!(k in orig)) orig[k] = urlOf(el); });   // places marked in the page itself (e.g. empty consultant frames)
     var canSwap = Object.keys(orig).length > 0;
     d.body.insertAdjacentHTML('beforeend', '<div class="cbar" role="toolbar" aria-label="Magazine">' + (canSwap ? '<button class="mgt-sw" type="button" id="cbSwap" aria-pressed="false">🖼 Swap photos</button>' : '') + '<button class="mgt-fs" type="button" id="cbFull">⛶ Full screen</button><button class="mgt-pdf" type="button" id="cbPdf">🖨 Save as PDF</button><button class="mgt-cv" type="button" id="cbCanva">🎨 Edit in Canva</button></div>');
     var tipF = function (t) { var o = $('swTip'); if (o) o.remove(); d.body.insertAdjacentHTML('beforeend', '<div class="stip" id="swTip" role="status">' + t + '</div>'); setTimeout(function () { var x = $('swTip'); if (x && x.textContent === t) x.remove(); }, 4000); };
@@ -267,7 +279,7 @@
     var on = false, wait = {}, seq = 0;
     var toggle = function (v) { on = v; d.body.classList.toggle('swapping', on); $('cbSwap').setAttribute('aria-pressed', String(on)); $('cbSwap').textContent = on ? '✓ Done swapping' : '🖼 Swap photos'; tip(on ? 'Click any photo with a dashed outline to change it' : ''); if (!on) shut(); };
     $('cbSwap').onclick = function () { toggle(!on); };
-    var put = function (k, u) { Array.prototype.forEach.call(d.querySelectorAll('[data-ph="' + k + '"]'), function (el) { if (el.tagName === 'IMG') el.src = u; else el.style.backgroundImage = 'url("' + u + '")'; }); };
+    var put = function (k, u) { Array.prototype.forEach.call(d.querySelectorAll('[data-ph="' + k + '"]'), function (el) { if (el.tagName === 'IMG') el.src = u; else el.style.backgroundImage = u ? 'url("' + u + '")' : ''; var f = el.closest && el.closest('.tm'); if (f) f.classList.toggle('empty', !u); }); };
     var keep = function (k, m) { if (!tell(Object.assign({ kind: 'pin', slot: k }, m))) tip('Changed here. Open Champ again to keep it for the next magazine.'); };
     var shrink = function (src, ok) { var im = new Image(); im.onload = function () { var k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = d.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.82)); }; im.onerror = function () { ok(null); }; im.src = src; };
     w.addEventListener('message', function (e) { var m = e.data || {}; if (m.champMag !== cfg.id || m.kind !== 'stockRes' || !wait[m.ask]) return; wait[m.ask](m.items || []); delete wait[m.ask]; });
@@ -299,6 +311,7 @@
     if (P2.cover) { slots[P2.cover] = 'cover'; names.cover = 'the cover'; }
     Object.keys(P2.ch || {}).forEach(function (k) { var u = P2.ch[k]; if (u && !slots[u]) { slots[u] = 'ch:' + k; names['ch:' + k] = '“' + (((D.chapters || [])[+k] || {}).title || 'this chapter') + '”'; } });
     if (P2.ahead && !slots[P2.ahead]) { slots[P2.ahead] = 'ahead'; names.ahead = 'the Looking Ahead panel'; }
+    (P2.team || []).forEach(function (u, i) { names['team:' + i] = 'consultant photo ' + (i + 1); if (u && !slots[u]) slots[u] = 'team:' + i; });
     MAGS[id] = { D: D, lib: (D.photoLib || []).slice() };
     var cfg = { id: id, file: String(fileTitle(D)).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120), slots: slots, names: names, lib: lib || [] };
     var sc = d.createElement('script'); sc.textContent = '(' + magTools.toString() + ')(' + JSON.stringify(cfg).replace(/</g, '\\u003c') + ');'; d.body.appendChild(sc);
@@ -443,12 +456,12 @@
   }
   // 📰 make it: the same document, prepared as for the PDF (charts drawn), photos found, then printed from a new tab
   function make(D, win, st, say) {
-    (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); if (c.ldr == null) c.ldr = /^Message from/i.test(c.title || ''); });   // decided in English, before the text is translated (so every language gets the same pictures)
+    (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); if (c.ldr == null) c.ldr = /^Message from/i.test(c.title || ''); if (c.ppl == null) c.ppl = /^Our people\b/i.test(c.title || ''); });   // decided in English, before the text is translated (so every language gets the same pictures)
     st = STYLES[st] ? st : 'national'; var S = M.studio._;   // 'brand' is there only once the client's style is set (setBrand)
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       win.document.open();
-      var keys = Object.keys(P.ch || {}), src = [P.cover].concat(keys.map(function (k) { return P.ch[k]; }), [P.ahead]);
-      return lightList(src, win).then(function (L) { var P2 = Object.assign({}, P, { cover: L[0], ch: {}, ahead: L[keys.length + 1] || '' }); keys.forEach(function (k, i) { P2.ch[k] = L[i + 1]; }); return { P: P, P2: P2 }; }, function () { return { P: P, P2: P }; });
+      var keys = Object.keys(P.ch || {}), src = [P.cover].concat(keys.map(function (k) { return P.ch[k]; }), [P.ahead], P.team || []);
+      return lightList(src, win).then(function (L) { var P2 = Object.assign({}, P, { cover: L[0], ch: {}, ahead: L[keys.length + 1] || '', team: (P.team || []).map(function (u, i) { return u ? L[keys.length + 2 + i] || '' : ''; }) }); keys.forEach(function (k, i) { P2.ch[k] = L[i + 1]; }); return { P: P, P2: P2 }; }, function () { return { P: P, P2: P }; });
     }).then(function (Q) { var P = Q.P, h = build(D, st, Q.P2, S.md, S.WD);
       return lighten(h, win).then(function (h2) { win.document.write(h2); win.document.close(); return { h: h, P: P, P2: Q.P2 }; });
     }).then(function (R) { var h = R.h, P = R.P;
@@ -460,7 +473,7 @@
       return whenLaidOut(win).then(function () {
         var pages = 0; try { pages = paginate(win); } catch (e) { /* the numbers are a help: the magazine prints without them */ }
         try { win.focus(); } catch (e) { /* the tab is there */ }   // no print dialog on opening: look it over, swap photos, then Save as PDF
-        var slots = {}; if (P.cover) slots.cover = P.cover; Object.keys(P.ch || {}).forEach(function (k) { if (P.ch[k]) slots['ch:' + k] = P.ch[k]; }); if (P.ahead) slots.ahead = P.ahead;   // the photo in each place, to keep as the layout
+        var slots = {}; if (P.cover) slots.cover = P.cover; Object.keys(P.ch || {}).forEach(function (k) { if (P.ch[k]) slots['ch:' + k] = P.ch[k]; }); if (P.ahead) slots.ahead = P.ahead; (P.team || []).forEach(function (u, i) { if (u && /^data:/.test(u) && !((D.team || {}).items || [])[i]) slots['team:' + i] = u; });   // the photo in each place, to keep as the layout (consultant photos from the photo panel stay there)
         return { printed: true, pages: pages, photos: Object.keys(P.ch).length + (P.cover ? 1 : 0), plan: P.plan && P.plan.source, html: h, slots: slots };
       });
     });
