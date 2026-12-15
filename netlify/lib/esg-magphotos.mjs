@@ -9,8 +9,8 @@
 //    every language, uses the same photos in the same places.
 import * as kv from './kv.mjs';
 
-const KINDS = /^(statement|report)$/, SLOT = /^(cover|ahead|ch:\d{1,3})$/, HASH = /^[a-f0-9]{24}$/, MAX = 1600000;
-const GROUPS = { gen: 10, E: 10, S: 10, G: 10, leader: 1, back: 1 };
+const KINDS = /^(statement|report)$/, SLOT = /^(cover|ahead|ch:\d{1,3}|team:[0-3])$/, HASH = /^[a-f0-9]{24}$/, MAX = 1600000;
+const GROUPS = { gen: 10, E: 10, S: 10, G: 10, leader: 1, back: 1, team: 4 };
 const cleanId = (id) => String(id || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24);
 const filesKey = (id) => 'esgmagfiles:' + id, libKey = (id) => 'esgmaglib:' + id, layoutKey = (id, kind) => 'esgmag:' + id + ':' + kind;
 
@@ -49,6 +49,7 @@ export async function libSet(id, groups, by) {
   const e = await entity(id); if (!e) return { error: 'This reporting entity was not found', code: 404 };
   const F = (await obj(filesKey(e.id))) || {}, G = {};
   Object.keys(GROUPS).forEach((g) => { G[g] = (Array.isArray((groups || {})[g]) ? groups[g] : []).map((p) => ({ h: String((p && p.h) || ''), c: String((p && p.c) || '').slice(0, 200) })).filter((p) => HASH.test(p.h) && F[p.h]).slice(0, GROUPS[g]); });
+  G.teamN = [2, 3, 4].indexOf(+(groups || {}).teamN) >= 0 ? +groups.teamN : 4;   // how many consultant photos the magazine shows
   await kv.set(libKey(e.id), { groups: G, at: Date.now(), by: String(by || '').slice(0, 80) }); return { ok: true, groups: G };
 }
 
