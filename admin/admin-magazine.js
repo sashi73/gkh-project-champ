@@ -286,7 +286,10 @@
         if (!tell({ kind: 'stock', q: q, skip: stock, ask: ask })) { delete wait[ask]; box.innerHTML = '<p class="note">Free photo search works while the Champ tab is open. Open Champ again, or pick from your photos or your computer.</p>'; } };
       $('swGo').onclick = search; $('swQ').onkeydown = function (e) { if (e.key === 'Enter') search(); };
     };
-    d.addEventListener('click', function (e) { if (!on) return; var t = e.target; if (t.closest && (t.closest('#swPick') || t.closest('.cbar'))) return; var el = t.closest && t.closest('[data-ph]'); if (!el) return; e.preventDefault(); e.stopPropagation(); pick(el.getAttribute('data-ph')); }, true);
+    // the photo under the pointer, even when a shading layer, a title or a band sits on top of it (the click lands on that, not the photo)
+    var under = function (e) { var t = e.target, el = t.closest && t.closest('[data-ph]'); if (el) return el;
+      var L = d.elementsFromPoint ? d.elementsFromPoint(e.clientX, e.clientY) : []; for (var i = 0; i < L.length; i++) { if (L[i].closest && L[i].closest('#swPick,.cbar,.cpop')) return null; var p = L[i].closest && L[i].closest('[data-ph]'); if (p) return p; } return null; };
+    d.addEventListener('click', function (e) { if (!on) return; var t = e.target; if (t.closest && (t.closest('#swPick') || t.closest('.cbar') || t.closest('.cpop'))) return; var el = under(e); if (!el) return; e.preventDefault(); e.stopPropagation(); pick(el.getAttribute('data-ph')); }, true);
     d.addEventListener('keydown', function (e) { if (e.key === 'Escape') shut(); });
   }
   // the magazine tab's toolbar, written into it with what it needs; Champ answers its messages while it is open
