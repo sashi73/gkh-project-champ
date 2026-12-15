@@ -512,4 +512,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 501 | 1.0.501| 2026-12-15 03:03| acronyms| `912d905` | Acronyms and abbreviations appendix in the Statement and the Report: every acronym the finished text uses, defined from a checked list or fr |
 | 502 | 1.0.502| 2026-12-15 03:24| ahead-panel2| `8acc053` | Magazine: Looking Ahead as a floating gradient panel with a photo header, numbered step cards and a raised 3D card; its photo can be swapped |
 | 503 | 1.0.503| 2026-12-15 14:15| swap-under| `2bb26d7` | Swap photos: a click on a photo opens the picker even when a shading layer, band or title sits on top of it (#333) |
-| 504 | 1.0.504 | 2026-12-15 14:27 | team-photos | _this commit_ | _see git log_ |
+| 504 | 1.0.504| 2026-12-15 14:27| team-photos| `9bbf087` | Our people: up to four consultant photos (show 2, 3 or 4) with name and role, in the photo panel and the magazine; empty frames filled with  |
+| 505 | 1.0.505 | 2026-12-15 14:44 | team-action | _this commit_ | _see git log_ |
