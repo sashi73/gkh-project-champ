@@ -1401,7 +1401,7 @@
           (ld ? '<figure class="esg-phf"><img src="' + esc(ld.u) + '" alt="Portrait" class="esg-ph"><figcaption>' + esc(who) + '</figcaption><button type="button" class="esg-phx" data-phx="leader:0" aria-label="Remove the portrait">✕</button></figure>' : '') +
           '<button class="btn btn-sm' + (ld ? '' : ' btn-gold') + '" type="button" data-phadd="leader">' + (ld ? 'Replace' : '＋ Upload the ' + esc(who) + '\'s photo') + '</button><input type="file" data-phin="leader" accept="image/*" hidden></div></div>'; })() +
       (function () { var T = S.team || [], n = S.teamN || 4;   // 👥 our people: up to four consultant photos for the "Our people" chapter (show 2, 3 or 4)
-        return '<div class="esg-phg"><div class="esg-phh"><b>Our people: consultants in action</b> <span class="muted">' + T.length + ' of 4 · photos of your consultants at work (site visits, workshops, training), shown in the “Our people” chapter of the magazine with a short caption. Empty places show as frames you can fill with 🖼 Swap photos in the magazine.</span></div>' +
+        return '<div class="esg-phg"><div class="esg-phh"><b>Our people: consultants in action</b> <span class="muted">' + T.length + ' of 4 · photos of your consultants at work (site visits, workshops, training), shown with a short caption in “Our people” (ESG Report) and “Social” (Sustainability Statement), in the PDF, Word and magazine. In the magazine, empty places show as frames you can fill with 🖼 Swap photos.</span></div>' +
           '<label style="display:inline-flex;gap:6px;align-items:center;font-size:13px;margin:2px 0 8px">Show <select data-teamn aria-label="How many photos of consultants in action to show">' + [2, 3, 4].map(function (k) { return '<option value="' + k + '"' + (k === n ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select> photos</label>' +
           '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-start">' + T.map(function (p, i) { return '<figure class="esg-phf" style="width:150px"><img src="' + esc(p.u) + '" alt="Consultants in action, photo ' + (i + 1) + '" class="esg-ph"><input data-phcap="team:' + i + '" value="' + esc(p.c || '') + '" placeholder="Caption, e.g. Site audit in Puchong" aria-label="Caption for photo ' + (i + 1) + '" style="width:100%;font-size:11px;margin-top:3px"><button type="button" class="esg-phx" data-phx="team:' + i + '" aria-label="Remove photo ' + (i + 1) + '">✕</button></figure>'; }).join('') +
           (T.length < 4 ? '<button class="btn btn-sm" type="button" data-phadd="team">＋ Add photos of consultants at work</button><input type="file" data-phin="team" accept="image/*" multiple hidden>' : '') + '</div></div>'; })() +
@@ -1756,7 +1756,33 @@
   function coverLogo(e) { var lg = ((e || {}).brand || {}).logo; if (!lg) return Promise.resolve('');
     return imgLoad(e.id, lg).then(function (u) { if (!u) return ''; return new Promise(function (ok) { var im = new Image(); im.onload = function () { try { var k = Math.min(1, 600 / im.width, 240 / im.height), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); var g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
       var Q = g.getImageData(0, 0, c.width, c.height), d = Q.data; for (var q = 0; q < d.length; q += 4) { if (d[q + 3] < 10) continue; var mx = Math.max(d[q], d[q + 1], d[q + 2]) / 255, mn = Math.min(d[q], d[q + 1], d[q + 2]) / 255; if ((mx + mn) / 2 < 0.3) d[q] = d[q + 1] = d[q + 2] = 255; } g.putImageData(Q, 0, 0); ok(c.toDataURL('image/png')); } catch (x) { ok(u); } }; im.onerror = function () { ok(''); }; im.src = u; }); }); }
+  // 👥 the consultants in action for the PDF and Word: one picture laid out like the magazine's frames (2 side by side, 3 with a large
+  //    first photo, 4 in a grid), each with its caption, placed after the first paragraph of "Our people" (the Report) or "Social" (the Statement)
+  function teamCollage(id) {
+    var S = photoSet(id), T = (S.team || []).filter(function (p) { return p && p.u; }).slice(0, S.teamN || 4); if (!T.length) return Promise.resolve(null);
+    return Promise.all(T.map(function (p) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = p.u; }); })).then(function (I) {
+      var W = 1600, G = 28, CAP = T.some(function (p) { return p.c; }) ? 54 : 0, n = T.length, cells = [];
+      var cw2 = (W - G) / 2, h2 = Math.round(cw2 * 2 / 3);
+      if (n === 1) cells = [[0, 0, W, Math.round(W * 2 / 3)]];
+      else if (n === 2) cells = [[0, 0, cw2, h2], [cw2 + G, 0, cw2, h2]];
+      else if (n === 3) { var bw = Math.round((W - G) * 1.4 / 2.4), sw = W - G - bw, sh = Math.round(sw * 2 / 3); cells = [[0, 0, bw, sh * 2 + CAP + G], [bw + G, 0, sw, sh], [bw + G, sh + CAP + G, sw, sh]]; }
+      else cells = [[0, 0, cw2, h2], [cw2 + G, 0, cw2, h2], [0, h2 + CAP + G, cw2, h2], [cw2 + G, h2 + CAP + G, cw2, h2]];
+      var H = Math.max.apply(null, cells.map(function (c, i) { return c[1] + c[3] + (n === 3 && i === 0 ? 0 : CAP); })), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+      cells.forEach(function (c, i) { var im = I[i], x = c[0], y = c[1], w = c[2], h = c[3] - (n === 3 && i === 0 ? CAP : 0);
+        g.save(); g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, 22); else g.rect(x, y, w, h); g.clip(); g.fillStyle = '#e8eee9'; g.fillRect(x, y, w, h);
+        if (im) { var k = Math.max(w / im.width, h / im.height), dw = im.width * k, dh = im.height * k; g.drawImage(im, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); } g.restore();
+        if (T[i].c) { g.fillStyle = '#5b6470'; g.font = 'italic 26px Poppins, Arial, sans-serif'; g.textBaseline = 'top'; var t = T[i].c; while (g.measureText(t).width > w && t.length > 4) t = t.slice(0, -2); if (t !== T[i].c) t = t.replace(/\s*\S*$/, '') + '…'; g.fillText(t, x + 2, y + h + 14); } });
+      return { url: cv.toDataURL('image/jpeg', 0.86), w: W, h: H };
+    }).catch(function () { return null; });
+  }
+  function addTeam(D, img) {
+    if (!img || !D || !D.chapters) return D; var C = D.chapters, c = C.filter(function (x) { return /^Our people\b/i.test(x.title || ''); })[0] || C.filter(function (x) { return /^Social$/i.test(x.title || ''); })[0];
+    if (!c || (c.blocks || []).some(function (b) { return b.team; })) return D;
+    var B = (c.blocks || []).slice(), k = B.findIndex(function (b) { return b.t === 'p'; }); B.splice(k >= 0 ? k + 1 : 0, 0, { t: 'image', team: true, url: img.url, iw: img.w, ih: img.h, title: 'Our consultants in action', wpx: 640 }); c.blocks = B; return D;
+  }
   function makeDoc2(kind, fmt, lang, build, say, snap, win) {
+    if (fmt !== 'mag' && !build._team) return teamCollage(snap.id).then(function (img) { var b0 = build, b1 = function (lim) { return addTeam(b0(lim), img); }; b1._team = true; return makeDoc2(kind, fmt, lang, b1, say, snap, win); });
     if (fmt === 'mag') { var Dm = build(0); Dm.industry = snap.org.industry || ''; Dm.country = snap.org.country || '';
       // 🖼 the magazine's photo layout lives on the server (R2): every language and every computer gets the same photo in each place.
       //    A swap changes one place; the first English magazine keeps the photos it used. Photos already fetched are kept in this browser.

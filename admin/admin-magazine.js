@@ -456,7 +456,8 @@
   }
   // 📰 make it: the same document, prepared as for the PDF (charts drawn), photos found, then printed from a new tab
   function make(D, win, st, say) {
-    (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); if (c.ldr == null) c.ldr = /^Message from/i.test(c.title || ''); if (c.ppl == null) c.ppl = /^Our people\b/i.test(c.title || ''); });   // decided in English, before the text is translated (so every language gets the same pictures)
+    (D.chapters || []).forEach(function (c) { if (c.pil == null) c.pil = pillarOf(c); if (c.ldr == null) c.ldr = /^Message from/i.test(c.title || ''); if (c.ppl == null) c.ppl = /^Our people\b/i.test(c.title || ''); });
+    if (!(D.chapters || []).some(function (c) { return c.ppl; })) (D.chapters || []).some(function (c) { if (/^Social$/i.test(c.title || '')) { c.ppl = true; return true; } return false; });   // the Statement has no "Our people": its Social chapter takes the consultants' photos   // decided in English, before the text is translated (so every language gets the same pictures)
     st = STYLES[st] ? st : 'national'; var S = M.studio._;   // 'brand' is there only once the client's style is set (setBrand)
     return S.fonts().then(function () { return M.studio.translate(D); }).then(function () { return S.prep(D); }).then(function () { return D.noPhotos ? { ch: {} } : photos(D, say); }).then(function (P) {
       win.document.open();
