@@ -36,6 +36,7 @@ async function run(req) {
       if (cb.mode === 'agentsCron' || cb.mode === 'agentRun') {   // 🤖 the in-Champ agents (champ-agents every hour, or Run now in the Agent console)
         const AJ = await import('../lib/agent-jobs.mjs'), r = cb.mode === 'agentRun' ? { [cb.agent]: await AJ.runOne(String(cb.agent || '')) } : await AJ.runDue();
         console.log('Agents: ' + JSON.stringify(Object.keys(r)));
+        if (cb.mode === 'agentsCron' && !r.muffy) await AJ.muffyHourly().catch((e) => console.log('muffy hourly: ' + e.message));   // 🐶 the inbox and the next few emails, each hour Muffy is on
         return ok();
       }
       const W = await import('../lib/watch.mjs'), r = await W.sweep({ ai: true });
@@ -149,10 +150,11 @@ async function run(req) {
     }
     if (/^crm[A-Z]/.test(String(body.mode || ''))) {   // 🐶 CRM and Muffy (the owner only): find decision-makers, redraft, send after checking, read the inbox
       if (!ctx.owner) return refuse('Only the super user can use the CRM.');
-      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const t0crm = Date.now(); await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const C = await import('../lib/crm.mjs'), cid = String(body.id || '').replace(/[^A-Z0-9]/g, '').slice(0, 24), who = `Admin (${session.u})`;
-      const r = await (body.mode === 'crmFind' ? C.find({ n: body.n, by: who }) : body.mode === 'crmSync' ? C.sync() : body.mode === 'crmDraft' ? C.redraft(cid) : body.mode === 'crmSend' ? C.send(cid, body.f || {}, who) : body.mode === 'crmEmail' ? C.lookupEmail(cid) : body.mode === 'crmMonid' ? C.monidTest() : Promise.resolve({ error: 'Unknown CRM job' })).catch((e) => ({ error: e.message }));
+      const r = await (body.mode === 'crmFind' ? C.find({ by: who }) : body.mode === 'crmSync' ? C.sync() : body.mode === 'crmDraft' ? C.redraft(cid) : body.mode === 'crmSend' ? C.send(cid, body.f || {}, who) : body.mode === 'crmEmail' ? C.lookupEmail(cid) : body.mode === 'crmMonid' ? C.monidTest() : Promise.resolve({ error: 'Unknown CRM job' })).catch((e) => ({ error: e.message }));
       await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      if (body.mode === 'crmFind' && !r.error) await C.queue({ budgetMs: 13 * 60e3 - (Date.now() - t0crm) }).catch((e) => console.log('crm queue: ' + e.message));   // then their emails, while the page shows who was found
       if (!r.error && (body.mode === 'crmSend' || body.mode === 'crmFind')) await A.audit(session.u, body.mode === 'crmSend' ? 'CRM: outreach email sent to ' + ((r.contact || {}).name || 'a contact') : 'CRM: Muffy found ' + r.added + ' decision-makers').catch(() => {});
       return ok();
     }

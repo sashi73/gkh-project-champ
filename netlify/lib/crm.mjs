@@ -15,16 +15,16 @@ const str = (v, n = 300) => String(v == null ? '' : v).replace(/[\u0000-\u001f]+
 const nodash = (t) => String(t || '').replace(/\s*[—–]\s*/g, ', ');
 export const STATUSES = ['new', 'ready', 'linkedin', 'sent', 'replied', 'meeting', 'customer', 'bounced', 'optout', 'notnow'];
 export const COUNTRIES = ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates'];
-const DEF = { perDay: 3, countries: COUNTRIES.slice(), titles: ['Chief Sustainability Officer', 'Head of Sustainability', 'Chief Executive Officer', 'Chief Financial Officer'],
+const DEF = { perCountry: 5, countries: COUNTRIES.slice(), titles: ['Chief Sustainability Officer', 'Head of Sustainability', 'Chief Executive Officer', 'Chief Financial Officer'],
   linkedin: 'https://www.linkedin.com/in/sashi-sivam', fromName: 'Sashi Sivam', site: 'https://gkhpmo.com', auto: true, minFit: 60,
   focus: 'Introduce myself as CEO of Global Knowledge House (GKH) and architect of GKH Project Champ. Show how Champ positions the organisation as a front runner in ESG and sustainability: ISSB / IFRS S2-ready statements and reports, carbon accounting for Scope 1, 2 and 3, a verified standards library and AI that keeps the evidence and deadlines in order. Ask for a 20-minute demo.',
   signature: 'Sashi Sivam\nCEO and Co-Founder, Global Knowledge House (GKH)\nArchitect of GKH Project Champ\nSydney and Kuala Lumpur · gkhpmo.com' };
 
 // ---------- settings and contacts ----------
-export async function settings() { const s = (await kv.get(SET).catch(() => null)) || {}; return { ...DEF, ...s }; }
+export async function settings() { const s = (await kv.get(SET).catch(() => null)) || {}; delete s.perDay; const o = { ...DEF, ...s }; o.perDay = o.perCountry * o.countries.length; return o; }
 export async function saveSettings(f) {
   const cur = await settings(), n = { ...cur };
-  if (f.perDay != null) n.perDay = Math.max(1, Math.min(10, +f.perDay || 3));
+  if (f.perCountry != null) n.perCountry = Math.max(1, Math.min(8, +f.perCountry || 5));
   if (Array.isArray(f.countries)) n.countries = f.countries.map((c) => str(c, 60)).filter(Boolean).slice(0, 8);
   if (Array.isArray(f.titles)) n.titles = f.titles.map((c) => str(c, 80)).filter(Boolean).slice(0, 8);
   ['linkedin', 'fromName', 'site'].forEach((k) => { if (f[k] != null) n[k] = str(f[k], 200); });
@@ -65,7 +65,8 @@ async function monid(path, body, method = 'POST') {
   const k = env('MONID_API_KEY'); if (!k) throw new Error('Add MONID_API_KEY in Netlify (Site configuration › Environment variables), from app.monid.ai › API keys.');
   const r = await fetch('https://api.monid.ai' + path, { method, headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}), signal: AbortSignal.timeout(120000) });
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { j = { raw: t.slice(0, 500) }; }
-  if (r.status >= 400) throw new Error('Monid ' + r.status + ': ' + str((j && (j.message || j.error && (j.error.message || j.error))) || t, 300)); return j;
+  if (r.status >= 400 && j && j.runId && j.providerResponse) return j;   // the provider refused (404 none, 503 busy): readRun says so plainly
+  if (r.status >= 400) throw new Error(r.status === 503 ? 'Monid is busy: Muffy tries again tomorrow' : 'Monid ' + r.status + ': ' + str((j && (j.message || j.error && (j.error.message || j.error))) || t, 200)); return j;
 }
 // one run: { ok, status (the provider's HTTP status), output, error }; a 404 is "nothing found", a 503 "try later"
 export async function run(endpoint, body) {
@@ -130,38 +131,59 @@ export async function draftFor(c, S) {
 }
 export async function redraft(id) { const L = await all(), c = L.find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 }; const d = await draftFor(c); return save(id, { draft: d }, 'Muffy'); }
 
-// one round: for each country, one search for one of the titles (a different title each day, so the week covers them all); DeepSeek
-// reads everyone new and keeps the best few (a spread of countries); their work emails are looked up and a draft written for each.
-// Free limits: about 4 searches and 3 to 6 email lookups a day, well inside Monid's 30 a day per tool.
+// one round: for each country, a search for one of the titles (a different title each day, so the week covers them all; a second
+// title when the first gives too few), DeepSeek reads everyone new and keeps the best few per country. Their work emails are looked
+// up afterwards, a few at a time (queue below): Monid's free email lookup takes 3 a minute and up to a minute each.
 const SUST = /sustainab|esg|climate|carbon|environment/i;
-export async function find({ n, by } = {}) {
-  const S = await settings(), want = Math.max(1, Math.min(10, +n || S.perDay || 3)), day = Math.floor(Date.now() / 864e5);
-  const have = new Set((await all()).map(keyOf)), cands = [], log = [];
+export async function find({ by } = {}) {
+  const S = await settings(), per = S.perCountry, day = Math.floor(Date.now() / 864e5);
+  const have = new Set((await all()).map(keyOf)), log = [], keep = [];
   for (let ci = 0; ci < S.countries.length; ci++) {
-    const country = S.countries[ci], title = S.titles[(day + ci) % S.titles.length], loc = country === 'United Arab Emirates' ? 'United Arab Emirates' : country;
-    try { let r = await run(EP.search, SUST.test(title) ? { title, location: loc, limit: 10 } : { title, location: loc, keywords: 'sustainability', limit: 10 });
-      if (!r.ok && r.status === 404 && !SUST.test(title)) r = await run(EP.search, { title, location: loc, limit: 10 });
-      if (!r.ok) { log.push(country + ' (' + title + '): ' + (r.status === 404 ? 'nobody new' : r.error)); continue; }
-      const P = people(r.output).map((p) => ({ ...p, country })), fresh = P.filter((p) => !have.has(keyOf(p)));
-      fresh.forEach((p) => { have.add(keyOf(p)); cands.push(p); }); log.push(country + ' (' + title + '): ' + P.length + ' found, ' + fresh.length + ' new');
-    } catch (e) { log.push(country + ': ' + e.message); }
+    const country = S.countries[ci], cands = [];
+    for (let k = 0; k < 2 && cands.length < per * 2; k++) {
+      const title = S.titles[(day + ci + k) % S.titles.length];
+      try { let r = await run(EP.search, SUST.test(title) ? { title, location: country, limit: 10 } : { title, location: country, keywords: 'sustainability', limit: 10 });
+        if (!r.ok && r.status === 404 && !SUST.test(title)) r = await run(EP.search, { title, location: country, limit: 10 });
+        if (!r.ok) { log.push(country + ' (' + title + '): ' + (r.status === 404 ? 'nobody' : r.error)); continue; }
+        const P = people(r.output).map((p) => ({ ...p, country })), fresh = P.filter((p) => !have.has(keyOf(p)));
+        fresh.forEach((p) => { have.add(keyOf(p)); cands.push(p); }); log.push(country + ' (' + title + '): ' + P.length + ' found, ' + fresh.length + ' new');
+      } catch (e) { log.push(country + ': ' + e.message); }
+    }
+    if (!cands.length) continue;
+    const scored = (await analyse(cands, S).catch((e) => { log.push(country + ': reading ' + e.message); return []; })).filter((p) => p.fit >= S.minFit).sort((a, b) => b.fit - a.fit);
+    keep.push(...scored.slice(0, per));
   }
   let added = 0;
-  if (cands.length) {
-    const scored = (await analyse(cands.slice(0, 40), S)).filter((p) => p.fit >= S.minFit).sort((a, b) => b.fit - a.fit), keep = [], perC = {};
-    for (const p of scored) { if (keep.length >= want) break; if ((perC[p.country] || 0) >= Math.max(1, Math.ceil(want / 2))) continue; perC[p.country] = (perC[p.country] || 0) + 1; keep.push(p); }
-    for (const p of keep) {
-      const e = await findEmail(p).catch((x) => ({ error: x.message, retry: true }));
-      if (e.email) { p.email = e.email; p.emailVerified = e.verified; p.emailSource = 'Monid (work email)' + (e.verified ? ', verified' : ''); if (e.domain) p.website = e.domain; } else { p.emailWait = !!e.retry; p.emailNote = e.error; }
-      p.emailTries = 1; p.draft = await draftFor(p, S).catch(() => null);
-    }
-    await upd((L) => { keep.forEach((p) => { if (L.some((x) => keyOf(x) === keyOf(p))) return; const { emailNote, ...q } = p, c = { id: rid(), created: Date.now(), found: 'muffy', source: 'Monid LinkedIn search', status: q.email ? 'ready' : 'linkedin', history: [], ...q };
-      hist(c, 'Found by Muffy (fit ' + q.fit + ')' + (q.email ? '' : '; email: ' + (emailNote || 'not found'))); L.unshift(c); added++; }); });
-  }
-  // and yesterday's people whose email lookup was busy: one more try each (up to 3 tries)
-  const waiting = (await all()).filter((c) => c.emailWait && !c.email && (c.emailTries || 0) < 3 && c.created < Date.now() - 12 * 3600e3).slice(0, 3);
-  for (const c of waiting) { const r = await lookupEmail(c.id).catch(() => null); if (r && r.contact && r.contact.email) log.push('Email found for ' + c.name); }
+  await upd((L) => { keep.forEach((p) => { if (L.some((x) => keyOf(x) === keyOf(p))) return; const c = { id: rid(), created: Date.now(), found: 'muffy', source: 'Monid LinkedIn search', status: 'linkedin', history: [], ...p, emailWait: true, emailTries: 0, needDraft: true };
+    hist(c, 'Found by Muffy (fit ' + p.fit + '); work email to look up'); L.unshift(c); added++; }); });
   await kv.set('crm:lastfind', { at: Date.now(), added, log, by }); return { added, log };
+}
+
+// the email queue: people still without an email, a few at a time, spaced for Monid's free limits (3 a minute, about 28 a day here);
+// an email found gets its draft; "busy" waits an hour, "none found" stops after the third try. Runs after each find and every hour.
+export async function queue({ budgetMs = 9 * 60e3 } = {}) {
+  const t0 = Date.now(), today = new Date().toISOString().slice(0, 10), out = { looked: 0, found: 0, drafted: 0, left: 0 };
+  let day = (await kv.get('crm:monid-day').catch(() => null)) || {}; if (day.d !== today) day = { d: today, n: 0 };
+  let last = 0;
+  const todo = () => all().then((L) => L.filter((c) => c.status !== 'optout' && ((!c.email && c.emailWait && (c.emailTries || 0) < 5 && (c.nextTry || 0) <= Date.now()) || (c.needDraft && (c.email || !c.emailWait)))).sort((a, b) => (b.fit || 0) - (a.fit || 0)));
+  for (let guard = 0; guard < 40 && Date.now() - t0 < budgetMs - 90e3; guard++) {
+    const c = (await todo())[0]; if (!c) break;
+    if (!c.email && c.emailWait) {
+      if (day.n >= 28) { out.stopped = 'free daily limit reached'; break; }
+      const gap = 21000 - (Date.now() - last); if (last && gap > 0) await new Promise((ok) => setTimeout(ok, gap));
+      last = Date.now(); day.n++; out.looked++; await kv.set('crm:monid-day', day).catch(() => {});
+      const e = await findEmail(c).catch((x) => ({ error: x.message, retry: true })), limited = /429|limit/i.test(e.error || '');
+      await upd((L) => { const x = L.find((y) => y.id === c.id); if (!x) return; x.emailTries = (x.emailTries || 0) + 1;
+        if (e.email) { x.email = e.email; x.emailVerified = e.verified; x.emailSource = 'Monid (work email)' + (e.verified ? ', verified' : ''); if (e.domain && !x.website) x.website = e.domain; x.emailWait = false; x.nextTry = 0; if (x.status === 'linkedin' || x.status === 'new') x.status = 'ready'; hist(x, 'Work email found: ' + e.email + (e.verified ? ' (verified)' : ' (not verified)')); }
+        else if (e.retry || limited) { x.nextTry = Date.now() + (limited ? 12 : 1) * 3600e3; x.emailTries = Math.max(0, x.emailTries - (limited ? 1 : 0)); }
+        else { if (x.emailTries >= 3 || /No work email/.test(e.error || '')) { x.emailWait = false; hist(x, 'No work email found: reach them on LinkedIn, or add it by hand'); } else x.nextTry = Date.now() + 3600e3; } });
+      if (e.email) out.found++; if (limited) { out.stopped = 'Monid daily limit'; break; }
+      continue;
+    }
+    const d = await draftFor(c).catch(() => null);
+    await upd((L) => { const x = L.find((y) => y.id === c.id); if (!x) return; if (d && d.body) { x.draft = d; hist(x, 'Draft written by Muffy'); } x.needDraft = false; }); if (d) out.drafted++;
+  }
+  out.left = (await todo()).length; await kv.set('crm:lastqueue', { at: Date.now(), ...out }).catch(() => {}); return out;
 }
 
 // ---------- brochure: one PDF attached on request ----------
