@@ -1,0 +1,244 @@
+// GKH Project Champ: 🐶 CRM and Muffy, the outreach agent (Admin › CRM, the owner only).
+// Muffy finds the decision-makers of companies that are into ESG and sustainability (Chief Sustainability Officers, heads of
+// sustainability, CEOs and CFOs) in Australia, Malaysia, Singapore and the UAE, through Monid's people API; DeepSeek reads each one
+// and says why GKH should reach them now; Muffy keeps the best few a day and drafts the email and a LinkedIn note. Nothing is sent
+// until Sashi checks the details and presses Send: the email goes from the GKH mailbox (ceo@gkhconsultancy.com, by SMTP), with a
+// one-line opt-out. The inbox (IMAP) tells Champ who replied, which emails bounced and who opted out.
+// Settings (Netlify environment): MONID_API_KEY; CRM_SMTP_HOST, CRM_SMTP_PORT (465), CRM_SMTP_USER, CRM_SMTP_PASS; CRM_IMAP_HOST,
+// CRM_IMAP_PORT (993) (the user and password are the SMTP ones unless CRM_IMAP_USER / CRM_IMAP_PASS are set); CRM_FROM_NAME.
+import * as kv from './kv.mjs';
+import { llmJson } from './ai.mjs';
+
+const KEY = 'crm:contacts', SET = 'crm:settings', EPS = 'crm:monid-eps', BRO = 'crm:brochure';
+const env = (k) => String(process.env[k] || '').trim();
+const str = (v, n = 300) => String(v == null ? '' : v).replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n);
+const nodash = (t) => String(t || '').replace(/\s*[—–]\s*/g, ', ');
+export const STATUSES = ['new', 'ready', 'linkedin', 'sent', 'replied', 'meeting', 'customer', 'bounced', 'optout', 'notnow'];
+export const COUNTRIES = ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates'];
+const DEF = { perDay: 3, countries: COUNTRIES.slice(), titles: ['Chief Sustainability Officer', 'Head of Sustainability', 'Chief Executive Officer', 'Chief Financial Officer'],
+  linkedin: 'https://www.linkedin.com/in/sashi-sivam', fromName: 'Sashi Sivam', site: 'https://gkhpmo.com', auto: true, minFit: 60,
+  focus: 'Introduce myself as CEO of Global Knowledge House (GKH) and architect of GKH Project Champ. Show how Champ positions the organisation as a front runner in ESG and sustainability: ISSB / IFRS S2-ready statements and reports, carbon accounting for Scope 1, 2 and 3, a verified standards library and AI that keeps the evidence and deadlines in order. Ask for a 20-minute demo.',
+  signature: 'Sashi Sivam\nCEO and Co-Founder, Global Knowledge House (GKH)\nArchitect of GKH Project Champ\nSydney and Kuala Lumpur · gkhpmo.com' };
+
+// ---------- settings and contacts ----------
+export async function settings() { const s = (await kv.get(SET).catch(() => null)) || {}; return { ...DEF, ...s }; }
+export async function saveSettings(f) {
+  const cur = await settings(), n = { ...cur };
+  if (f.perDay != null) n.perDay = Math.max(1, Math.min(10, +f.perDay || 3));
+  if (Array.isArray(f.countries)) n.countries = f.countries.map((c) => str(c, 60)).filter(Boolean).slice(0, 8);
+  if (Array.isArray(f.titles)) n.titles = f.titles.map((c) => str(c, 80)).filter(Boolean).slice(0, 8);
+  ['linkedin', 'fromName', 'site'].forEach((k) => { if (f[k] != null) n[k] = str(f[k], 200); });
+  ['focus', 'signature'].forEach((k) => { if (f[k] != null) n[k] = String(f[k]).slice(0, 2000); });
+  if (f.auto != null) n.auto = !!f.auto; if (f.minFit != null) n.minFit = Math.max(0, Math.min(100, +f.minFit || 0));
+  await kv.set(SET, n); return n;
+}
+async function all() { const x = (await kv.get(KEY).catch(() => null)) || {}; return Array.isArray(x.list) ? x.list : []; }
+const upd = (fn) => kv.update(KEY, (x) => { x = x && Array.isArray(x.list) ? x : { list: [] }; fn(x.list); return x; }, { list: [] });
+const keyOf = (c) => (c.linkedin ? 'li:' + String(c.linkedin).toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '') : '') || (c.email ? 'em:' + String(c.email).toLowerCase() : '') || 'nm:' + (str(c.name, 80) + '|' + str(c.company, 80)).toLowerCase();
+const rid = () => 'C' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
+const hist = (c, what) => { c.history = (c.history || []).concat([{ at: Date.now(), what: str(what, 300) }]).slice(-60); c.lastAt = Date.now(); };
+
+export async function list() {
+  const L = await all(), S = await settings(), m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const sentM = L.filter((c) => c.sentAt && c.sentAt >= +m0).length, cust = L.filter((c) => c.status === 'customer' && (c.lastAt || 0) >= +m0).length;
+  return { list: L, settings: S, statuses: STATUSES, ready: { monid: !!env('MONID_API_KEY'), smtp: !!(env('CRM_SMTP_HOST') && env('CRM_SMTP_USER') && env('CRM_SMTP_PASS')), imap: !!(env('CRM_IMAP_HOST') || env('CRM_SMTP_HOST')), deepseek: true },
+    month: { sent: sentM, replied: L.filter((c) => c.repliedAt && c.repliedAt >= +m0).length, meetings: L.filter((c) => c.status === 'meeting').length, customers: cust, goal: 3 },
+    brochure: await brochureInfo(), lastFind: (await kv.get('crm:lastfind').catch(() => null)) || null, lastSync: (await kv.get('crm:lastsync').catch(() => null)) || null };
+}
+const FIELDS = ['name', 'title', 'company', 'country', 'city', 'email', 'phone', 'linkedin', 'website', 'notes', 'why', 'angle'];
+export async function save(id, f, by) {
+  let out = null; await upd((L) => { let c = id ? L.find((x) => x.id === id) : null;
+    if (!c) { c = { id: rid(), status: 'new', found: 'manual', created: Date.now(), history: [] }; L.unshift(c); hist(c, 'Added by ' + str(by, 80)); }
+    FIELDS.forEach((k) => { if (f[k] != null) c[k] = str(f[k], k === 'why' || k === 'notes' ? 1500 : 300); });
+    if (f.email != null) { c.email = str(f.email, 160).toLowerCase(); c.emailVerified = !!f.emailVerified; }
+    if (f.status && STATUSES.includes(f.status) && f.status !== c.status) { hist(c, 'Status: ' + c.status + ' → ' + f.status + ' (' + str(by, 60) + ')'); c.status = f.status; }
+    if (f.draft) c.draft = { subject: nodash(str(f.draft.subject, 200)), body: nodash(String(f.draft.body || '').slice(0, 6000)), li: nodash(str(f.draft.li, 600)) };
+    out = c; }); return { contact: out };
+}
+export async function remove(id) { await upd((L) => { const i = L.findIndex((x) => x.id === id); if (i >= 0) L.splice(i, 1); }); return { ok: true }; }
+
+// ---------- Monid (https://monid.ai), Simple Free Tools: free, with daily limits per workspace ----------
+// /free/linkedin/search {title, company, location, keywords, limit ≤10} → {people:[{name, headline, title, company, location, linkedinUrl}]} (a few seconds; no match = 404)
+// /free/people/enrich {url} or {firstName, lastName, companyDomain} → work email, verified, employer {name, domain} (up to a minute; none = 404; 503 = try later)
+export const EP = { search: '/free/linkedin/search', describe: '/free/people/search-by-description', email: '/free/people/enrich' };
+async function monid(path, body, method = 'POST') {
+  const k = env('MONID_API_KEY'); if (!k) throw new Error('Add MONID_API_KEY in Netlify (Site configuration › Environment variables), from app.monid.ai › API keys.');
+  const r = await fetch('https://api.monid.ai' + path, { method, headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}), signal: AbortSignal.timeout(120000) });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { j = { raw: t.slice(0, 500) }; }
+  if (r.status >= 400) throw new Error('Monid ' + r.status + ': ' + str((j && (j.message || j.error && (j.error.message || j.error))) || t, 300)); return j;
+}
+// one run: { ok, status (the provider's HTTP status), output, error }; a 404 is "nothing found", a 503 "try later"
+export async function run(endpoint, body) {
+  let j = await monid('/v1/run', { provider: 'sft', endpoint, input: { body }, maxCost: 0, tag: 'muffy' });
+  for (let i = 0; i < 40 && /^(RUNNING|PENDING|QUEUED)$/i.test(String(j.status || '')); i++) { await new Promise((ok) => setTimeout(ok, 4000)); j = await monid('/v1/runs/' + encodeURIComponent(j.runId), null, 'GET'); }
+  return readRun(j);
+}
+export function readRun(j) {
+  const st = String((j && j.status) || '').toUpperCase(), pr = (j && j.providerResponse) || {}, http = +pr.httpStatus || (st === 'COMPLETED' ? 200 : 0);
+  if (st === 'BLOCKED') return { ok: false, status: 0, error: 'Monid blocked the run: ' + str(j.reason || 'check the Monid workspace', 200) };
+  if (st && st !== 'COMPLETED') return { ok: false, status: 0, error: 'Monid run ' + st.toLowerCase() };
+  if (http >= 300) { const e = pr.error && (pr.error.error || pr.error); return { ok: false, status: http, error: str((e && (e.message || e.code)) || 'HTTP ' + http, 200) }; }
+  return { ok: true, status: 200, output: j.output };
+}
+export function people(out) {   // the people in a search reply, tidied
+  const P = (out && (out.people || out.results || out.items)) || (Array.isArray(out) ? out : []);
+  const seen = new Set();
+  return P.map((o) => ({ name: str(o.name, 80), title: str(o.title || o.headline, 160), company: str(o.company, 120), location: str(o.location, 120), headline: str(o.headline, 300),
+    linkedin: /linkedin\.com\/in\//i.test(o.linkedinUrl || '') ? str(o.linkedinUrl, 200) : '' }))
+    .filter((p) => p.name && (p.title || p.company)).filter((p) => { const k = (p.linkedin || p.name + '|' + p.company).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+export function emailOf(out) {   // the enrich reply: {email, verified, employer:{name, domain}} (read loosely: the shape may grow)
+  const o = (out && (out.person || out.result || out)) || {}, em = String(o.email || o.workEmail || o.work_email || '').trim().toLowerCase();
+  const emp = o.employer || {};
+  return { email: /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(em) ? em : '', verified: o.verified === true || /^(verified|valid|deliverable)$/i.test(String(o.verified || o.status || '')), domain: str(emp.domain || o.companyDomain, 120), employer: str(emp.name, 120) };
+}
+export async function findEmail(c) {   // one person's work email (the LinkedIn link first, else the name and company domain)
+  const body = c.linkedin ? { url: c.linkedin } : c.website ? { firstName: String(c.name).split(/\s+/)[0], lastName: String(c.name).split(/\s+/).slice(1).join(' ') || '-', companyDomain: String(c.website).replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '') } : null;
+  if (!body) return { error: 'Add their LinkedIn link or company website first.' };
+  const r = await run(EP.email, body); if (!r.ok) return { error: r.status === 404 ? 'No work email found' : r.status === 503 ? 'The email lookup is busy: Muffy tries again tomorrow' : r.error, retry: r.status === 503 || !r.status };
+  const e = emailOf(r.output); return e.email ? e : { error: 'No work email found' };
+}
+export async function lookupEmail(id) {   // the "Find email" button
+  const c = (await all()).find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 };
+  const e = await findEmail(c).catch((x) => ({ error: x.message, retry: true })); let out = null;
+  await upd((L) => { const x = L.find((y) => y.id === id); if (!x) return; x.emailTries = (x.emailTries || 0) + 1;
+    if (e.email) { x.email = e.email; x.emailVerified = e.verified; x.emailSource = 'Monid (work email)' + (e.verified ? ', verified' : ''); if (e.domain && !x.website) x.website = e.domain; if (x.status === 'linkedin' || x.status === 'new') x.status = 'ready'; hist(x, 'Work email found: ' + e.email + (e.verified ? ' (verified)' : ' (not verified)')); }
+    else { x.emailWait = !!e.retry; hist(x, 'Email lookup: ' + e.error); } out = x; });
+  return { contact: out, error: e.email ? undefined : e.error };
+}
+export async function monidTest() { const r = await run(EP.search, { title: 'Chief Sustainability Officer', location: 'Malaysia', limit: 3 }); return { ok: r.ok, error: r.error, people: r.ok ? people(r.output).length : 0 }; }
+
+// ---------- Muffy: find, read, keep the best, draft ----------
+const REG = { Australia: 'mandatory climate reporting under AASB S2 (ASRS) phased in from 2025 for large entities, with Group 2 from July 2026 and Group 3 from July 2027',
+  Malaysia: 'Bursa Malaysia\'s enhanced sustainability reporting and the National Sustainability Reporting Framework (ISSB-based) phasing in for Main and ACE Market issuers',
+  Singapore: 'SGX climate reporting aligned to ISSB for listed issuers, with large non-listed companies to follow',
+  'United Arab Emirates': 'the UAE climate law requiring emissions measurement and reporting, Net Zero 2050, and ESG disclosure guidance from SCA, ADX and DFM' };
+async function analyse(cands, S) {
+  const r = await llmJson([{ role: 'system', content: 'You are Muffy, the research agent of GKH (Global Knowledge House), an ESG consultancy whose product GKH Project Champ writes ISSB / IFRS S2-ready sustainability statements and reports, does carbon accounting (Scope 1, 2, 3) and keeps ESG evidence and deadlines in order. ' +
+      'For each candidate decide how well they fit an introduction from GKH: the person decides or strongly influences ESG reporting (Chief Sustainability Officer, head of sustainability, CEO, CFO), and their organisation is into ESG and sustainability or faces mandatory reporting. Use only what is given plus general knowledge of the country\'s rules; do not invent facts about the person. ' +
+      'Answer JSON {"people":[{"i":0,"fit":0-100,"why":"2 or 3 plain sentences: why reach this person now","angle":"the one Champ benefit to lead with"}]}. No em or en dashes.' },
+    { role: 'user', content: JSON.stringify({ rules_by_country: REG, candidates: cands.map((c, i) => ({ i, name: c.name, title: c.title, company: c.company, location: c.location, headline: c.headline, country: c.country })) }) }], { maxTokens: 3000, timeoutMs: 120000 });
+  return ((r && r.data && r.data.people) || []).map((x) => ({ ...cands[+x.i], fit: Math.max(0, Math.min(100, +x.fit || 0)), why: nodash(str(x.why, 900)), angle: nodash(str(x.angle, 300)) })).filter((x) => x.name);
+}
+export async function draftFor(c, S) {
+  S = S || await settings();
+  const r = await llmJson([{ role: 'system', content: 'Write a first outreach email and a LinkedIn connection note from ' + S.fromName + ' to the person given. Plain, warm, specific, under 170 words for the email; no hype, no prices, no em or en dashes, no "I hope this email finds you well". ' +
+      'Open with who I am in one line and why I am writing to them specifically (use the reason given). Then two or three concrete things GKH Project Champ does for an organisation like theirs, tied to their reporting rules. Mention my LinkedIn profile (' + S.linkedin + '). End with one clear ask: a 20-minute demo. Do not add a signature or an opt-out line (added after). ' +
+      'The LinkedIn note is under 280 characters. Answer JSON {"subject":"","body":"","li":""}.' },
+    { role: 'user', content: JSON.stringify({ what_to_say: S.focus, person: { name: c.name, title: c.title, company: c.company, country: c.country }, why_them: c.why, lead_with: c.angle }) }], { maxTokens: 1200, timeoutMs: 90000, temperature: 0.4 });
+  const d = (r && r.data) || {}; return { subject: nodash(str(d.subject, 160)), body: nodash(String(d.body || '').slice(0, 4000)), li: nodash(str(d.li, 300)) };
+}
+export async function redraft(id) { const L = await all(), c = L.find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 }; const d = await draftFor(c); return save(id, { draft: d }, 'Muffy'); }
+
+// one round: for each country, one search for one of the titles (a different title each day, so the week covers them all); DeepSeek
+// reads everyone new and keeps the best few (a spread of countries); their work emails are looked up and a draft written for each.
+// Free limits: about 4 searches and 3 to 6 email lookups a day, well inside Monid's 30 a day per tool.
+const SUST = /sustainab|esg|climate|carbon|environment/i;
+export async function find({ n, by } = {}) {
+  const S = await settings(), want = Math.max(1, Math.min(10, +n || S.perDay || 3)), day = Math.floor(Date.now() / 864e5);
+  const have = new Set((await all()).map(keyOf)), cands = [], log = [];
+  for (let ci = 0; ci < S.countries.length; ci++) {
+    const country = S.countries[ci], title = S.titles[(day + ci) % S.titles.length], loc = country === 'United Arab Emirates' ? 'United Arab Emirates' : country;
+    try { let r = await run(EP.search, SUST.test(title) ? { title, location: loc, limit: 10 } : { title, location: loc, keywords: 'sustainability', limit: 10 });
+      if (!r.ok && r.status === 404 && !SUST.test(title)) r = await run(EP.search, { title, location: loc, limit: 10 });
+      if (!r.ok) { log.push(country + ' (' + title + '): ' + (r.status === 404 ? 'nobody new' : r.error)); continue; }
+      const P = people(r.output).map((p) => ({ ...p, country })), fresh = P.filter((p) => !have.has(keyOf(p)));
+      fresh.forEach((p) => { have.add(keyOf(p)); cands.push(p); }); log.push(country + ' (' + title + '): ' + P.length + ' found, ' + fresh.length + ' new');
+    } catch (e) { log.push(country + ': ' + e.message); }
+  }
+  let added = 0;
+  if (cands.length) {
+    const scored = (await analyse(cands.slice(0, 40), S)).filter((p) => p.fit >= S.minFit).sort((a, b) => b.fit - a.fit), keep = [], perC = {};
+    for (const p of scored) { if (keep.length >= want) break; if ((perC[p.country] || 0) >= Math.max(1, Math.ceil(want / 2))) continue; perC[p.country] = (perC[p.country] || 0) + 1; keep.push(p); }
+    for (const p of keep) {
+      const e = await findEmail(p).catch((x) => ({ error: x.message, retry: true }));
+      if (e.email) { p.email = e.email; p.emailVerified = e.verified; p.emailSource = 'Monid (work email)' + (e.verified ? ', verified' : ''); if (e.domain) p.website = e.domain; } else { p.emailWait = !!e.retry; p.emailNote = e.error; }
+      p.emailTries = 1; p.draft = await draftFor(p, S).catch(() => null);
+    }
+    await upd((L) => { keep.forEach((p) => { if (L.some((x) => keyOf(x) === keyOf(p))) return; const { emailNote, ...q } = p, c = { id: rid(), created: Date.now(), found: 'muffy', source: 'Monid LinkedIn search', status: q.email ? 'ready' : 'linkedin', history: [], ...q };
+      hist(c, 'Found by Muffy (fit ' + q.fit + ')' + (q.email ? '' : '; email: ' + (emailNote || 'not found'))); L.unshift(c); added++; }); });
+  }
+  // and yesterday's people whose email lookup was busy: one more try each (up to 3 tries)
+  const waiting = (await all()).filter((c) => c.emailWait && !c.email && (c.emailTries || 0) < 3 && c.created < Date.now() - 12 * 3600e3).slice(0, 3);
+  for (const c of waiting) { const r = await lookupEmail(c.id).catch(() => null); if (r && r.contact && r.contact.email) log.push('Email found for ' + c.name); }
+  await kv.set('crm:lastfind', { at: Date.now(), added, log, by }); return { added, log };
+}
+
+// ---------- brochure: one PDF attached on request ----------
+async function brochureInfo() { const b = await kv.get(BRO).catch(() => null); return b && b.name ? { name: b.name, size: b.size || 0, at: b.at } : null; }
+export async function setBrochure(name, data) {   // the PDF itself in the file store; its name and size in a small record
+  if (!data) { await kv.del(BRO).catch(() => {}); await kv.del(BRO + ':file').catch(() => {}); return { brochure: null }; }
+  const m = String(data).match(/^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/); if (!m) return { error: 'Choose a PDF file.', code: 400 };
+  const buf = Buffer.from(m[1], 'base64'); if (buf.length > 4.2e6) return { error: 'The brochure is too large (up to about 4 MB).', code: 413 };
+  if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') return { error: 'That file is not a PDF.', code: 400 };
+  await kv.putFile(BRO + ':file', buf, { type: 'application/pdf' }); await kv.set(BRO, { name: (str(name, 120) || 'GKH Project Champ').replace(/[\\/:*?"<>|]/g, '') .replace(/(\.pdf)?$/i, '.pdf'), size: buf.length, at: Date.now() });
+  return { brochure: await brochureInfo() };
+}
+
+// ---------- send, after Sashi has checked the details ----------
+async function secret() {   // the opt-out links' key: set once, kept in the store (or CRM_OPTOUT_SECRET)
+  if (env('CRM_OPTOUT_SECRET')) return env('CRM_OPTOUT_SECRET');
+  let k = await kv.get('crm:secret').catch(() => null); if (k && k.s) return k.s;
+  const { randomBytes } = await import('node:crypto'); k = { s: randomBytes(24).toString('hex') }; await kv.set('crm:secret', k); return k.s;
+}
+export async function optToken(id) { const { createHmac } = await import('node:crypto'); return createHmac('sha256', await secret()).update('optout:' + id).digest('hex').slice(0, 24); }
+export async function optOut(id, t) {
+  if (!/^C[A-Z0-9]{6,20}$/.test(String(id)) || t !== await optToken(id)) return { error: 'This link is not valid.' };
+  let name = ''; await upd((L) => { const c = L.find((x) => x.id === id); if (c && c.status !== 'optout') { c.status = 'optout'; hist(c, 'Opted out by the link in the email'); name = c.name; } }); return { ok: true, name };
+}
+export async function send(id, f, by) {
+  if (!(env('CRM_SMTP_HOST') && env('CRM_SMTP_USER') && env('CRM_SMTP_PASS'))) return { error: 'Add the GKH mailbox settings in Netlify first: CRM_SMTP_HOST, CRM_SMTP_PORT, CRM_SMTP_USER and CRM_SMTP_PASS (from your web host\'s email settings).', code: 400 };
+  const L = await all(), c = L.find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 };
+  if (c.status === 'optout') return { error: 'This person opted out: Champ will not email them.', code: 400 };
+  const to = str(f.to || c.email, 160).toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(to)) return { error: 'Check the email address.', code: 400 };
+  const S = await settings(), subject = nodash(str(f.subject || (c.draft || {}).subject, 200)), body = nodash(String(f.body || (c.draft || {}).body || '').slice(0, 6000)); if (!subject || !body) return { error: 'Write the subject and the email first.', code: 400 };
+  const site = String(process.env.URL || S.site || 'https://gkhpmo.com').replace(/\/+$/, ''), link = site + '/.netlify/functions/crm-optout?c=' + id + '&t=' + await optToken(id);
+  const text = body.trim() + '\n\n' + S.signature + '\n' + S.linkedin + '\n\nIf you would rather not hear from me again, reply "unsubscribe" or use this link: ' + link;
+  const esc = (t) => String(t).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]));
+  const html = '<div style="font:14px/1.6 Arial,sans-serif;color:#1f2937;max-width:620px">' + esc(body.trim()).split(/\n{2,}/).map((p) => '<p>' + p.replace(/\n/g, '<br>') + '</p>').join('') +
+    '<p style="margin-top:18px">' + esc(S.signature).replace(/\n/g, '<br>') + '<br><a href="' + esc(S.linkedin) + '">' + esc(S.linkedin.replace(/^https?:\/\/(www\.)?/, '')) + '</a></p>' +
+    '<p style="font-size:11px;color:#6b7280;margin-top:22px">If you would rather not hear from me again, reply "unsubscribe" or <a href="' + link + '" style="color:#6b7280">opt out here</a>.</p></div>';
+  const attachments = []; if (f.brochure) { const b = await kv.get(BRO).catch(() => null), fl = b && await kv.getFile(BRO + ':file').catch(() => null); if (fl && fl.buf) attachments.push({ filename: b.name, content: fl.buf, contentType: 'application/pdf' }); }
+  const nm = (await import('nodemailer')).default, port = +env('CRM_SMTP_PORT') || 465;
+  const tr = nm.createTransport({ host: env('CRM_SMTP_HOST'), port, secure: port === 465, auth: { user: env('CRM_SMTP_USER'), pass: env('CRM_SMTP_PASS') }, connectionTimeout: 20000, greetingTimeout: 20000, socketTimeout: 30000 });
+  const from = '"' + (env('CRM_FROM_NAME') || S.fromName) + '" <' + (env('CRM_FROM') || env('CRM_SMTP_USER')) + '>';
+  let info; try { info = await tr.sendMail({ from, to, subject, text, html, attachments, headers: { 'List-Unsubscribe': '<' + link + '>, <mailto:' + (env('CRM_FROM') || env('CRM_SMTP_USER')) + '?subject=unsubscribe>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }); }
+  catch (e) { await upd((LL) => { const x = LL.find((y) => y.id === id); if (x) hist(x, 'Send failed: ' + e.message); }); return { error: 'The mail server refused: ' + str(e.message, 200), code: 502 }; }
+  let out = null; await upd((LL) => { const x = LL.find((y) => y.id === id); if (!x) return; x.email = to; x.status = 'sent'; x.sentAt = Date.now(); x.msgIds = (x.msgIds || []).concat([str(info.messageId, 200)]).slice(-10);
+    x.sends = (x.sends || []).concat([{ at: Date.now(), subject, brochure: !!attachments.length, by: str(by, 80) }]).slice(-20); hist(x, 'Email sent: “' + subject + '”' + (attachments.length ? ' with the brochure' : '')); out = x; });
+  return { contact: out, accepted: info.accepted, rejected: info.rejected };
+}
+
+// ---------- the inbox: replies, bounces and opt-outs ----------
+export function classify(m, contacts) {   // m: { from, subject, inReplyTo, references, text }
+  const from = String(m.from || '').toLowerCase(), subj = String(m.subject || ''), txt = String(m.text || '').slice(0, 20000);
+  if (/mailer-daemon|postmaster|mail delivery/i.test(from) || /undeliver|delivery status notification|returned mail|delivery has failed|failure notice|could not be delivered/i.test(subj)) {
+    const c = contacts.find((x) => x.email && new RegExp('\\b' + x.email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(txt));
+    return c ? { id: c.id, status: 'bounced', note: 'The email bounced: ' + str(subj, 120) } : null; }
+  const refs = String(m.inReplyTo || '') + ' ' + String(m.references || '');
+  const c = contacts.find((x) => (x.email && from.indexOf(x.email) >= 0) || (x.msgIds || []).some((id) => id && refs.indexOf(id) >= 0)); if (!c) return null;
+  const first = txt.split(/\n\s*(on .{5,80} wrote:|-----original message|from:)/i)[0];
+  if (/\b(unsubscribe|remove me|opt.?out|do not (contact|email)|stop emailing)\b/i.test(subj + ' ' + first)) return { id: c.id, status: 'optout', note: 'Asked not to be contacted: “' + str(subj, 100) + '”' };
+  if (/out of (the )?office|automatic reply|auto.?reply|on leave/i.test(subj)) return { id: c.id, note: 'Automatic reply: ' + str(subj, 120) };
+  return { id: c.id, status: 'replied', note: 'Replied: “' + str(subj, 120) + '”', excerpt: str(first.replace(/\s+/g, ' '), 400) };
+}
+export async function sync() {
+  const host = env('CRM_IMAP_HOST') || env('CRM_SMTP_HOST'), user = env('CRM_IMAP_USER') || env('CRM_SMTP_USER'), pass = env('CRM_IMAP_PASS') || env('CRM_SMTP_PASS');
+  if (!host || !user || !pass) return { error: 'Add the mailbox settings in Netlify (CRM_IMAP_HOST, or the SMTP ones) to read replies.', code: 400 };
+  const L = (await all()).filter((c) => c.sentAt); if (!L.length) { await kv.set('crm:lastsync', { at: Date.now(), seen: 0, changes: 0 }); return { seen: 0, changes: 0 }; }
+  const since = new Date(Math.min(...L.map((c) => c.sentAt)) - 864e5), { ImapFlow } = await import('imapflow'), { simpleParser } = await import('mailparser').catch(() => ({ simpleParser: null }));
+  const cl = new ImapFlow({ host, port: +env('CRM_IMAP_PORT') || 993, secure: (+env('CRM_IMAP_PORT') || 993) === 993, auth: { user, pass }, logger: false, socketTimeout: 60000 });
+  const found = []; let seen = 0;
+  await cl.connect(); const lock = await cl.getMailboxLock('INBOX');
+  try { for await (const msg of cl.fetch({ since }, { envelope: true, source: true }, { uid: true })) { seen++; if (seen > 400) break;
+      const env0 = msg.envelope || {}, raw = msg.source ? msg.source.toString('utf8') : '', head = raw.split(/\r?\n\r?\n/)[0] || '';
+      let text = raw.slice(head.length, head.length + 30000); if (simpleParser) { try { const p = await simpleParser(msg.source); text = (p.text || '') + '\n' + String(raw.match(/Final-Recipient:[^\n]+|Original-Recipient:[^\n]+/gi) || []).slice(0, 400); } catch (e) { /* the raw text then */ } }
+      const r = classify({ from: ((env0.from || [])[0] || {}).address || '', subject: env0.subject || '', inReplyTo: env0.inReplyTo || '', references: (head.match(/^References:(.*(\r?\n[ \t].*)*)/mi) || [])[1] || '', text: text + '\n' + raw.slice(0, 2000) }, L);
+      if (r) found.push({ ...r, at: env0.date ? +new Date(env0.date) : Date.now(), uid: msg.uid }); } }
+  finally { lock.release(); await cl.logout().catch(() => {}); }
+  let changes = 0; const RANK = { sent: 1, replied: 3, bounced: 2, optout: 9, meeting: 5, customer: 6 };
+  await upd((LL) => { found.forEach((r) => { const c = LL.find((x) => x.id === r.id); if (!c) return; const key = 'uid:' + r.uid; if ((c.seenMail || []).includes(key)) return; c.seenMail = (c.seenMail || []).concat([key]).slice(-60);
+    hist(c, r.note); if (r.excerpt) c.lastReply = { at: r.at, text: r.excerpt }; if (r.status === 'replied') c.repliedAt = c.repliedAt || r.at;
+    if (r.status && (RANK[r.status] || 0) >= (RANK[c.status] || 0) && !(c.status === 'meeting' || c.status === 'customer') || r.status === 'optout') { c.status = r.status; } changes++; }); });
+  await kv.set('crm:lastsync', { at: Date.now(), seen, changes }); return { seen, changes };
+}

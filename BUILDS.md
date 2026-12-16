@@ -514,4 +514,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 503 | 1.0.503| 2026-12-15 14:15| swap-under| `2bb26d7` | Swap photos: a click on a photo opens the picker even when a shading layer, band or title sits on top of it (#333) |
 | 504 | 1.0.504| 2026-12-15 14:27| team-photos| `9bbf087` | Our people: up to four consultant photos (show 2, 3 or 4) with name and role, in the photo panel and the magazine; empty frames filled with  |
 | 505 | 1.0.505| 2026-12-15 14:44| team-action| `65f573f` | Our people: consultants in action (landscape photos with a caption; 2 side by side, 3 with one large, 4 in a grid); styles test counts the n |
-| 506 | 1.0.506 | 2026-12-16 18:12 | team-statement | _this commit_ | _see git log_ |
+| 506 | 1.0.506| 2026-12-16 18:12| team-statement| `862dce8` | Consultants in action in the Sustainability Statement: the Social chapter takes the photos (magazine frames; PDF and Word as one laid-out pi |
+| 507 | 1.0.507 | 2026-12-16 23:11 | crm-muffy | _this commit_ | _see git log_ |
