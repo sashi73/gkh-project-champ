@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 508,
+  "build": 509,
   "commit": "",
-  "branch": "crm-bar-fix",
+  "branch": "crm-queue-fix",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-16 23:48",
+  "builtAt": "2026-12-17 00:06",
   "site": ""
 };
