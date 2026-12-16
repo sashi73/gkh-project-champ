@@ -998,6 +998,17 @@ async function handle(req, context) {
       }
 
       // ---------- where the data lives: Blobs or Postgres (README-POSTGRES.txt), super user only ----------
+      // ---------- 🐶 CRM: Muffy's decision-makers and the outreach (the owner only; finding and sending run in the background) ----------
+      case 'crmList': case 'crmSave': case 'crmDelete': case 'crmSettings': case 'crmBrochure': {
+        if (!ctx.owner) return bad('Only the super user can use the CRM.', 403);
+        const C = await import('../lib/crm.mjs'), id = String(body.id || '').replace(/[^A-Z0-9]/g, '').slice(0, 24);
+        if (action === 'crmList') return out(200, await C.list());
+        if (action === 'crmSave') { const r = await C.save(id, body.f || {}, session.u); return out(200, r); }
+        if (action === 'crmDelete') { await C.remove(id); await A.audit(session.u, 'CRM: a contact removed'); return out(200, { ok: true }); }
+        if (action === 'crmSettings') return out(200, { settings: await C.saveSettings(body.f || {}) });
+        const r = await C.setBrochure(body.name, body.data); if (r.error) return bad(r.error, r.code || 400); return out(200, r);
+      }
+
       case 'dbSize': {   // 📏 how big the database (Postgres) is: read-only, super user only
         if (!ctx.owner) return bad('Only the super user can see the database size.', 403);
         if (!env('CHAMP_DATABASE_URL')) return out(200, { database: false });

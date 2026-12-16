@@ -64,7 +64,16 @@ async function champHealth() {
   return { ok: !probs.length, lead: probs.length ? probs.length + ' thing(s) need you' : 'All clear: watch ran, tests passed, agents on time', error: probs.join('; ') };
 }
 
-const JOBS = { 'bumi-nightly': bumiNightly, 'client-deadlines': clientDeadlines, 'champ-health': champHealth };
+async function muffy() {   // 🐶 each morning: read the GKH inbox for replies, bounces and opt-outs, then find the day's decision-makers and draft for them
+  const C = await import('./crm.mjs'), S = await C.settings(), bits = [], errs = [];
+  if (process.env.CRM_SMTP_HOST || process.env.CRM_IMAP_HOST) { const y = await C.sync().catch((e) => ({ error: e.message })); if (y.error) errs.push('inbox: ' + y.error); else bits.push(y.changes + ' inbox update(s)'); }
+  let found = 0; if (S.auto && process.env.MONID_API_KEY) { const f = await C.find({ n: S.perDay, by: 'Muffy' }).catch((e) => ({ error: e.message })); if (f.error) errs.push('finding: ' + f.error); else { found = f.added; bits.push(f.added + ' new decision-maker(s) ready to check'); } }
+  else if (!process.env.MONID_API_KEY) errs.push('add MONID_API_KEY to let Muffy find people');
+  if (found) { try { const SH = await import('./shared.mjs'); await SH.sendEmail({ subject: 'Muffy: ' + found + ' decision-maker(s) ready for you in the CRM', text: 'Woof. Muffy found ' + found + ' decision-maker(s) at ESG-active companies and drafted an email for each. Check the details and send from Champ › CRM.\n\n' + bits.join('\n'), html: '<p>Woof. Muffy found <b>' + found + '</b> decision-maker(s) at ESG-active companies and drafted an email for each. Check the details and send from <b>Champ › CRM</b>.</p>' }); } catch (e) { console.log('muffy email: ' + e.message); } }
+  return { ok: !errs.length, lead: bits.join('; ') || 'Nothing new', error: errs.join('; ') };
+}
+
+const JOBS = { 'bumi-nightly': bumiNightly, 'client-deadlines': clientDeadlines, 'champ-health': champHealth, muffy };
 export async function runOne(id) { const f = JOBS[id]; if (!f) return { error: 'Not an in-Champ agent' }; const c = await AG.check(id); if (!c.go) return { skipped: true, reason: c.reason };
   let r; try { r = await f(); } catch (e) { r = { ok: false, error: e.message }; }
   await AG.report(id, r); return r; }

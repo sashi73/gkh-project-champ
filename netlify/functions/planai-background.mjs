@@ -147,6 +147,15 @@ async function run(req) {
       if (!r.error) await A.audit(session.u, `ESG: AI mapped the legal register (${r.tokens} tokens)`).catch(() => {});
       return ok();
     }
+    if (/^crm[A-Z]/.test(String(body.mode || ''))) {   // 🐶 CRM and Muffy (the owner only): find decision-makers, redraft, send after checking, read the inbox
+      if (!ctx.owner) return refuse('Only the super user can use the CRM.');
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const C = await import('../lib/crm.mjs'), cid = String(body.id || '').replace(/[^A-Z0-9]/g, '').slice(0, 24), who = `Admin (${session.u})`;
+      const r = await (body.mode === 'crmFind' ? C.find({ n: body.n, by: who }) : body.mode === 'crmSync' ? C.sync() : body.mode === 'crmDraft' ? C.redraft(cid) : body.mode === 'crmSend' ? C.send(cid, body.f || {}, who) : body.mode === 'crmEmail' ? C.lookupEmail(cid) : body.mode === 'crmMonid' ? C.monidTest() : Promise.resolve({ error: 'Unknown CRM job' })).catch((e) => ({ error: e.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      if (!r.error && (body.mode === 'crmSend' || body.mode === 'crmFind')) await A.audit(session.u, body.mode === 'crmSend' ? 'CRM: outreach email sent to ' + ((r.contact || {}).name || 'a contact') : 'CRM: Muffy found ' + r.added + ' decision-makers').catch(() => {});
+      return ok();
+    }
     if (body.mode === 'esgAchWrite') {   // ✨ the AI helps write one achievement's result and story (nothing saved until the user takes it)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs'), r = await E.achWrite(String(body.esg || '').slice(0, 24), body.ach, `Admin (${session.u})`).catch((e) => ({ error: e.message }));
