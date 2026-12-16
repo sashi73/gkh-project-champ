@@ -8,6 +8,9 @@
   var M = window.MBS; if (!M) return;
   var api = M.api, esc = M.esc, fail = M.fail, toast = M.toast, $ = M.$;
   var S = { sort: 'created', dir: -1, q: '', st: '', ct: '', open: '' };
+  try { var ss = JSON.parse(localStorage.getItem('crm-sort') || 'null'); if (ss && ss.sort) { S.sort = ss.sort; S.dir = ss.dir; } } catch (e) {}
+  var keepSort = function () { try { localStorage.setItem('crm-sort', JSON.stringify({ sort: S.sort, dir: S.dir })); } catch (e) {} };
+  var SORTS = [['created:-1', 'Newest first'], ['fit:-1', 'Best fit first'], ['fit:1', 'Lowest fit first'], ['company:1', 'Company A to Z'], ['country:1', 'Country'], ['status:1', 'Status'], ['lastAt:-1', 'Latest activity']];
   var ST = { new: ['New', '#64748b'], ready: ['Ready to send', '#2563eb'], linkedin: ['LinkedIn only', '#0a66c2'], sent: ['Sent', '#7c3aed'], replied: ['Replied', '#059669'], meeting: ['Meeting', '#d97706'], customer: ['Customer', '#15803d'], bounced: ['Bounced', '#dc2626'], optout: ['Opted out', '#991b1b'], notnow: ['Not now', '#94a3b8'] };
   var FLAG = { Australia: '🇦🇺', Malaysia: '🇲🇾', Singapore: '🇸🇬', 'United Arab Emirates': '🇦🇪' };
   var when = function (t) { return t ? new Date(t).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short' }) : ''; };
@@ -25,7 +28,7 @@
     '.crm-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.crm-bar input,.crm-bar select{padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;width:auto!important;flex:0 0 auto;margin:0}.crm-bar #crmQ{flex:1 1 220px;min-width:180px}.crm-bar .btn{flex:0 0 auto}' +
     '.crm-gridw{overflow:auto;border:1px solid #cbd5e1;border-radius:8px;max-height:64vh;background:#fff}' +
     'table.crm-grid{border-collapse:collapse;width:100%;font-size:13px;min-width:1100px}.crm-grid th{position:sticky;top:0;background:#f1f5f9;border:1px solid #d7dee8;padding:6px 8px;text-align:left;cursor:pointer;white-space:nowrap;z-index:1;user-select:none}' +
-    '.crm-grid td{border:1px solid #e3e8ef;padding:4px 8px;vertical-align:middle;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}.crm-grid tr:hover td{background:#f8fbff}.crm-grid td.rn{color:#94a3b8;text-align:right;background:#f8fafc;width:30px}' +
+    '.crm-grid th:hover{background:#e6edf6}.crm-grid th.on{background:#e0ebfa;color:#1e3a8a}.crm-ar{color:#94a3b8;font-size:11px}.crm-grid th.on .crm-ar{color:#1e3a8a}.crm-grid td{border:1px solid #e3e8ef;padding:4px 8px;vertical-align:middle;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}.crm-grid tr:hover td{background:#f8fbff}.crm-grid td.rn{color:#94a3b8;text-align:right;background:#f8fafc;width:30px}' +
     '.crm-grid td[data-ph]:empty:before{content:attr(data-ph);color:#94a3b8;font-style:italic}.crm-grid td[contenteditable]{cursor:text}.crm-grid td[contenteditable]:focus{outline:2px solid #2563eb;outline-offset:-2px;background:#fff;white-space:normal;overflow:visible}' +
     '.crm-st{border:0;border-radius:999px;padding:3px 8px;color:#fff;font:600 12px inherit;cursor:pointer}.crm-fit{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:1px 5px;font-weight:700}' +
     '.crm-dr{position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:#fff;box-shadow:-8px 0 30px rgba(15,23,42,.18);z-index:60;overflow:auto;padding:18px 22px}' +
@@ -87,9 +90,10 @@
       '<div class="crm-bar"><input id="crmQ" placeholder="Search name, company, email…" value="' + esc(S.q) + '" style="flex:1;min-width:200px">' +
         '<select id="crmSt"><option value="">All statuses</option>' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (S.st === k ? ' selected' : '') + '>' + ST[k][0] + ' (' + cnt(k) + ')</option>'; }).join('') + '</select>' +
         '<select id="crmCt"><option value="">All countries</option>' + (d.settings.countries || []).map(function (c) { return '<option' + (S.ct === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
+        '<select id="crmSort" title="Sort the list">' + SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === S.sort + ':' + S.dir ? ' selected' : '') + '>Sort: ' + o[1] + '</option>'; }).join('') + (SORTS.some(function (o) { return o[0] === S.sort + ':' + S.dir; }) ? '' : '<option selected>Sort: by column</option>') + '</select>' +
         '<button class="btn" id="crmAdd">＋ Add a person</button><button class="btn" id="crmCsv">⬇ Export (Excel)</button>' +
         '<span class="muted" style="font-size:12px">' + R.length + ' of ' + L.length + (d.lastFind ? ' · Muffy last fetched ' + esc(whenT(d.lastFind.at)) : '') + (d.lastSync ? ' · inbox read ' + esc(whenT(d.lastSync.at)) : '') + '</span></div>' +
-      '<div class="crm-gridw"><table class="crm-grid"><thead><tr><th></th>' + cols.map(function (c) { return '<th data-sort="' + c[0] + '">' + c[1] + (S.sort === c[0] ? (S.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      '<div class="crm-gridw"><table class="crm-grid"><thead><tr><th></th>' + cols.map(function (c) { return '<th data-sort="' + c[0] + '" title="Sort by ' + c[1].toLowerCase() + '" class="' + (S.sort === c[0] ? 'on' : '') + '">' + c[1] + ' <span class="crm-ar">' + (S.sort === c[0] ? (S.dir > 0 ? '▲' : '▼') : '↕') + '</span></th>'; }).join('') + '</tr></thead><tbody>' +
       (R.length ? R.map(function (c, i) { var s = ST[c.status] || ST.new, f = +c.fit || 0;
         return '<tr data-id="' + esc(c.id) + '"><td class="rn">' + (i + 1) + '</td>' +
           '<td><a href="#" data-open="' + esc(c.id) + '"><b>' + esc(c.name) + '</b></a></td>' +
@@ -121,10 +125,11 @@
         function (e) { b.disabled = false; say('Whimper. ' + e.message, { speak: false }); }); };
     $('#crmSet').onclick = settingsPanel;
     $('#crmQ').oninput = function () { S.q = this.value; var p = this.selectionStart; draw(); var q = $('#crmQ'); q.focus(); q.setSelectionRange(p, p); };
+    $('#crmSort').onchange = function () { var v = this.value.split(':'); if (v.length < 2) return; S.sort = v[0]; S.dir = +v[1]; keepSort(); draw(); };
     $('#crmSt').onchange = function () { S.st = this.value; draw(); }; $('#crmCt').onchange = function () { S.ct = this.value; draw(); };
     $('#crmAdd').onclick = function () { api('crmSave', { f: { name: 'New person', country: S.ct || 'Australia', status: 'new' } }).then(function (r) { swap(r.contact); S.open = r.contact.id; draw(); }).catch(fail); };
     $('#crmCsv').onclick = csv;
-    Array.prototype.forEach.call(document.querySelectorAll('.crm-grid th[data-sort]'), function (th) { th.onclick = function () { var k = th.getAttribute('data-sort'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = k === 'fit' || k === 'lastAt' ? -1 : 1; } draw(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('.crm-grid th[data-sort]'), function (th) { th.onclick = function () { var k = th.getAttribute('data-sort'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = k === 'fit' || k === 'lastAt' ? -1 : 1; } keepSort(); draw(); }; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (a) { a.onclick = function (e) { e.preventDefault(); S.open = a.getAttribute('data-open'); drawer(S.open); }; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-st]'), function (s) { s.onchange = function () { var st = s.value; s.style.background = ST[st][1]; setStatus(s.getAttribute('data-st'), st).then(function () { if (st === 'customer') say('WOOF WOOF! A new customer! That\'s ' + ((S.d.month.customers || 0) + 1) + ' this month.', { bark: true }); load(); }).catch(fail); }; });
     Array.prototype.forEach.call(document.querySelectorAll('.crm-grid td[contenteditable]'), function (td) {
