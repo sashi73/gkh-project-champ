@@ -519,4 +519,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 508 | 1.0.508| 2026-12-16 23:48| crm-bar-fix| `5bc020a` | Muffy: 5 decision-makers a day in each country (20 a day), work emails looked up through the day within Monid's free limits (an hourly queue |
 | 509 | 1.0.509| 2026-12-17 00:06| crm-queue-fix| `7e11213` | CRM: a per-minute rate limit waits and carries on (it no longer pushes everyone back 12 hours); Find email, Redraft and Send in a person's p |
 | 510 | 1.0.510| 2026-12-17 00:40| crm-sort| `a1fed8f` | CRM: a Sort menu (best fit first, newest, company, country, status, latest activity), headings that show they sort, and the choice remembere |
-| 511 | 1.0.511 | 2026-12-17 02:22 | muffy-smart | _this commit_ | _see git log_ |
+| 511 | 1.0.511| 2026-12-17 02:22| muffy-smart| `c295e92` | Muffy's judgement for emails: Monid gets 30 s when Hunter can step in; three slow or busy answers and he asks Hunter first for 45 minutes; H |
+| 512 | 1.0.512 | 2026-12-17 09:04 | muffy-cap | _this commit_ | _see git log_ |
