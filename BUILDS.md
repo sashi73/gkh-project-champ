@@ -517,4 +517,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 506 | 1.0.506| 2026-12-16 18:12| team-statement| `862dce8` | Consultants in action in the Sustainability Statement: the Social chapter takes the photos (magazine frames; PDF and Word as one laid-out pi |
 | 507 | 1.0.507| 2026-12-16 23:11| crm-muffy| `710e068` | CRM and Muffy: the outreach agent finds ESG decision-makers in Australia, Malaysia, Singapore and the UAE (Monid's free LinkedIn search and  |
 | 508 | 1.0.508| 2026-12-16 23:48| crm-bar-fix| `5bc020a` | Muffy: 5 decision-makers a day in each country (20 a day), work emails looked up through the day within Monid's free limits (an hourly queue |
-| 509 | 1.0.509 | 2026-12-17 00:06 | crm-queue-fix | _this commit_ | _see git log_ |
+| 509 | 1.0.509| 2026-12-17 00:06| crm-queue-fix| `7e11213` | CRM: a per-minute rate limit waits and carries on (it no longer pushes everyone back 12 hours); Find email, Redraft and Send in a person's p |
+| 510 | 1.0.510 | 2026-12-17 00:40 | crm-sort | _this commit_ | _see git log_ |
