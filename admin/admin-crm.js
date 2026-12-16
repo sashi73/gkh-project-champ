@@ -13,71 +13,28 @@
   var when = function (t) { return t ? new Date(t).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short' }) : ''; };
   var whenT = function (t) { return t ? new Date(t).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''; };
 
-  // ---------- Muffy: an SVG cocker spaniel who wags, tilts, flaps her ears, barks and talks ----------
-  var MUFFY = '<svg class="mf-dog" viewBox="0 0 200 200" aria-hidden="true">' +
-    '<g class="mf-tail"><path d="M150 150 q30 -10 34 -38 q4 -14 -6 -12 q-8 18 -32 34z" fill="#c9883d"/></g>' +
-    '<ellipse cx="108" cy="160" rx="52" ry="30" fill="#d89a4e"/>' +
-    '<ellipse cx="82" cy="186" rx="12" ry="8" fill="#c9883d"/><ellipse cx="128" cy="186" rx="12" ry="8" fill="#c9883d"/>' +
-    '<g class="mf-head">' +
-      '<g class="mf-earl"><path d="M58 70 q-26 6 -30 44 q-4 34 14 44 q18 6 26 -14 q8 -30 4 -60z" fill="#b8742e"/><path d="M40 120 q-6 14 2 26 M48 112 q-6 18 0 32 M34 104 q-4 12 0 22" stroke="#9a5f24" stroke-width="3" fill="none" stroke-linecap="round"/></g>' +
-      '<g class="mf-earr"><path d="M142 70 q26 6 30 44 q4 34 -14 44 q-18 6 -26 -14 q-8 -30 -4 -60z" fill="#b8742e"/><path d="M160 120 q6 14 -2 26 M152 112 q6 18 0 32 M166 104 q4 12 0 22" stroke="#9a5f24" stroke-width="3" fill="none" stroke-linecap="round"/></g>' +
-      '<ellipse cx="100" cy="82" rx="46" ry="44" fill="#e0a95c"/>' +
-      '<path d="M70 52 q10 -18 30 -16 q20 -2 30 16 q-14 -6 -30 -4 q-16 -2 -30 4z" fill="#c9883d"/>' +
-      '<g class="mf-eyes"><ellipse cx="82" cy="80" rx="8" ry="9" fill="#2b1a0e"/><ellipse cx="118" cy="80" rx="8" ry="9" fill="#2b1a0e"/><circle cx="85" cy="77" r="2.6" fill="#fff"/><circle cx="121" cy="77" r="2.6" fill="#fff"/></g>' +
-      '<path d="M74 68 q8 -5 15 0 M111 68 q8 -5 15 0" stroke="#9a5f24" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
-      '<ellipse cx="100" cy="106" rx="24" ry="18" fill="#f1cf98"/>' +
-      '<ellipse cx="100" cy="96" rx="9" ry="6.5" fill="#2b1a0e"/><ellipse cx="97" cy="94" rx="2.5" ry="1.5" fill="#6b5240"/>' +
-      '<path d="M100 102 v6 M100 108 q-8 6 -14 0 M100 108 q8 6 14 0" stroke="#2b1a0e" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
-      '<g class="mf-mouth"><path d="M88 112 q12 14 24 0z" fill="#7a2e2a"/><path d="M93 116 q7 10 14 0 q-2 8 -7 8 q-5 0 -7 -8z" fill="#e8737a"/></g>' +
-      '<ellipse cx="72" cy="100" rx="6" ry="3.5" fill="#f0a0a0" opacity=".55"/><ellipse cx="128" cy="100" rx="6" ry="3.5" fill="#f0a0a0" opacity=".55"/>' +
-    '</g></svg>';
   var CSS = '.crm-top{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:14px}' +
-    '.mf-box{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#fff7ea,#fdebd0);border:1px solid #f1d3a4;border-radius:16px;padding:10px 16px 10px 8px;flex:1 1 520px;min-width:300px}' +
-    '.mf-dog{width:112px;height:112px;flex:none;cursor:pointer;overflow:visible}.mf-dog .mf-head{transform-origin:100px 120px;animation:mfTilt 5s ease-in-out infinite}' +
-    '.mf-dog .mf-tail{transform-origin:150px 150px;animation:mfWag .45s ease-in-out infinite alternate}.mf-dog .mf-earl{transform-origin:58px 72px;animation:mfEarL 3.2s ease-in-out infinite}.mf-dog .mf-earr{transform-origin:142px 72px;animation:mfEarR 3.2s ease-in-out infinite}' +
-    '.mf-dog .mf-eyes{transform-origin:100px 80px;animation:mfBlink 4.4s infinite}.mf-dog .mf-mouth{transform-origin:100px 112px;transform:scaleY(.25);opacity:.6}' +
-    '.mf-talk .mf-mouth{animation:mfTalk .22s ease-in-out infinite alternate;opacity:1}.mf-bark{animation:mfHop .28s ease-out 2}.mf-bark .mf-earl,.mf-bark .mf-earr{animation-duration:.3s}.mf-zoom .mf-tail{animation-duration:.18s}' +
-    '@keyframes mfTilt{0%,70%,100%{transform:rotate(0)}78%,90%{transform:rotate(-9deg)}}@keyframes mfWag{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}' +
-    '@keyframes mfEarL{0%,80%,100%{transform:rotate(0)}88%{transform:rotate(9deg)}}@keyframes mfEarR{0%,80%,100%{transform:rotate(0)}88%{transform:rotate(-9deg)}}' +
-    '@keyframes mfBlink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}@keyframes mfTalk{from{transform:scaleY(.3)}to{transform:scaleY(1.1)}}@keyframes mfHop{0%,100%{transform:translateY(0)}40%{transform:translateY(-12px) rotate(-3deg)}}' +
-    '@media (prefers-reduced-motion:reduce){.mf-dog *{animation:none!important}}' +
+    '.mf-box{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#fff7ea,#fdebd0);border:1px solid #f1d3a4;border-radius:16px;padding:8px 16px 8px 10px;flex:1 1 520px;min-width:300px}' +
+    '.mf-photo{width:86px;height:128px;flex:none;object-fit:contain;object-position:bottom;cursor:pointer;transform-origin:50% 95%;filter:drop-shadow(0 4px 4px rgba(60,40,20,.25))}.mf-photo.talk{animation:mfNod .5s ease-in-out infinite}.mf-photo.hop{animation:mfHop .26s ease-out 3}' +
+    '@keyframes mfNod{0%,100%{transform:rotate(0)}50%{transform:rotate(-3deg) scale(1.02)}}@keyframes mfHop{0%,100%{transform:translateY(0)}40%{transform:translateY(-12px) rotate(-3deg)}}@media (prefers-reduced-motion:reduce){.mf-photo{animation:none!important}}' +
     '.mf-say{flex:1;min-width:200px}.mf-bub{background:#fff;border:1px solid #f1d3a4;border-radius:14px 14px 14px 4px;padding:10px 14px;font-size:14px;line-height:1.5;min-height:44px;position:relative}' +
     '.mf-name{font-weight:700;color:#9a5f24;font-size:13px;margin-bottom:4px}.mf-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}' +
     '.crm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;flex:1 1 420px}.crm-tile{background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:10px 12px}.crm-tile b{display:block;font-size:24px}.crm-tile span{font-size:12px;color:#64748b}' +
     '.crm-goal{height:8px;background:#eef2f7;border-radius:6px;margin-top:6px;overflow:hidden}.crm-goal i{display:block;height:100%;background:linear-gradient(90deg,#16a34a,#84cc16)}' +
     '.crm-warn{background:#fff8e6;border:1px solid #f5d27a;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:13px}.crm-warn code{background:#fff;border:1px solid #eee;border-radius:4px;padding:0 4px}' +
-    '.crm-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.crm-bar input,.crm-bar select{padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}' +
+    '.crm-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.crm-bar input,.crm-bar select{padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;width:auto!important;flex:0 0 auto;margin:0}.crm-bar #crmQ{flex:1 1 220px;min-width:180px}.crm-bar .btn{flex:0 0 auto}' +
     '.crm-gridw{overflow:auto;border:1px solid #cbd5e1;border-radius:8px;max-height:64vh;background:#fff}' +
     'table.crm-grid{border-collapse:collapse;width:100%;font-size:13px;min-width:1100px}.crm-grid th{position:sticky;top:0;background:#f1f5f9;border:1px solid #d7dee8;padding:6px 8px;text-align:left;cursor:pointer;white-space:nowrap;z-index:1;user-select:none}' +
     '.crm-grid td{border:1px solid #e3e8ef;padding:4px 8px;vertical-align:middle;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}.crm-grid tr:hover td{background:#f8fbff}.crm-grid td.rn{color:#94a3b8;text-align:right;background:#f8fafc;width:30px}' +
-    '.crm-grid td[contenteditable]{cursor:text}.crm-grid td[contenteditable]:focus{outline:2px solid #2563eb;outline-offset:-2px;background:#fff;white-space:normal;overflow:visible}' +
+    '.crm-grid td[data-ph]:empty:before{content:attr(data-ph);color:#94a3b8;font-style:italic}.crm-grid td[contenteditable]{cursor:text}.crm-grid td[contenteditable]:focus{outline:2px solid #2563eb;outline-offset:-2px;background:#fff;white-space:normal;overflow:visible}' +
     '.crm-st{border:0;border-radius:999px;padding:3px 8px;color:#fff;font:600 12px inherit;cursor:pointer}.crm-fit{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:1px 5px;font-weight:700}' +
     '.crm-dr{position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:#fff;box-shadow:-8px 0 30px rgba(15,23,42,.18);z-index:60;overflow:auto;padding:18px 22px}' +
     '.crm-dr h2{margin:0 0 2px}.crm-dr label{display:block;font-size:12px;color:#64748b;margin:10px 0 3px}.crm-dr input,.crm-dr textarea,.crm-dr select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}' +
     '.crm-dr textarea{min-height:220px;line-height:1.5}.crm-why{background:#fff7ea;border:1px solid #f1d3a4;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:10px}.crm-g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}' +
     '.crm-hist{font-size:12px;color:#475569;margin:6px 0 0;padding-left:18px}.crm-conf{background:#f0f7ff;border:1px solid #bcd6f5;border-radius:10px;padding:12px 14px;margin-top:12px}';
 
-  var V = { n: 0 };
-  function bark() {   // two little woofs (Web Audio: a falling tone with a puff of noise)
-    var dog = $('.mf-dog'); if (dog) { dog.classList.remove('mf-bark'); void dog.getBoundingClientRect(); dog.classList.add('mf-bark'); }
-    try { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; var ac = V.ac || (V.ac = new AC()); if (ac.state === 'suspended') ac.resume();
-      [0, 0.24].forEach(function (d) { var t = ac.currentTime + d, o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
-        o.type = 'sawtooth'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(190, t + 0.14); f.type = 'lowpass'; f.frequency.value = 1400;
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
-        o.connect(f); f.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.2);
-        var n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * 0.08, ac.sampleRate), ch = b.getChannelData(0); for (var i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
-        var ng = ac.createGain(); ng.gain.value = 0.12; n.buffer = b; n.connect(ng); ng.connect(ac.destination); n.start(t); }); } catch (e) { /* no sound: fine */ }
-  }
-  function muted() { try { return localStorage.getItem('crm-muffy-mute') === '1'; } catch (e) { return false; } }
-  function say(text, opts) {   // Muffy types it out, wags faster, and (unless muted) says it aloud
-    opts = opts || {}; var b = $('#mfBub'), dog = $('.mf-dog'); if (!b) return; var my = ++V.n, i = 0;
-    if (opts.bark) bark(); if (dog) dog.classList.add('mf-talk', 'mf-zoom');
-    var done = function () { if (my !== V.n) return; var d = $('.mf-dog'); if (d) d.classList.remove('mf-talk', 'mf-zoom'); };
-    (function type() { if (my !== V.n) return; i += 3; b.textContent = text.slice(0, i); if (i < text.length) setTimeout(type, 18); else if (!(window.speechSynthesis && speechSynthesis.speaking)) setTimeout(done, 400); })();
-    try { if (!muted() && window.speechSynthesis && opts.speak !== false) { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text.replace(/[🐶🐾✉️📬✨]/g, ''));
-      var vs = speechSynthesis.getVoices(), v = vs.filter(function (x) { return /en-(AU|GB)/i.test(x.lang) && /female|karen|catherine|libby|sonia|natasha|serena/i.test(x.name); })[0] || vs.filter(function (x) { return /^en/i.test(x.lang); })[0];
-      if (v) u.voice = v; u.pitch = 1.45; u.rate = 1.06; u.onend = done; speechSynthesis.speak(u); } } catch (e) { done(); }
-  }
+  var say = function (t, o) { if (M.muffy) M.muffy.say(t, o); };
+  var muted = function () { return M.muffy ? M.muffy.muted() : false; };
 
   function bg(payload, onDone, onErr) {   // a background job (finding, sending, the inbox), then ask how it is going until it is done
     var id = 'crm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), t0 = Date.now();
@@ -100,9 +57,9 @@
   function load(greet) { return api('crmList', {}).then(function (d) { S.d = d; draw(); if (greet) hello(); }).catch(fail); }
   function hello() {
     var d = S.d, L = d.list || [], ready = L.filter(function (c) { return c.status === 'ready'; }).length;
-    var t = !d.ready.monid ? 'Woof! I need the Monid key in Netlify before I can go and sniff out decision-makers.' :
-      ready ? 'Woof! ' + ready + (ready === 1 ? ' person is' : ' people are') + ' ready for you. Open one, check the details and the draft, then send.' :
-      L.length ? 'Woof! Nobody is waiting to be sent. Want me to fetch today\'s ' + d.settings.perDay + '?' : 'Woof! I\'m Muffy. Press Fetch and I\'ll find ' + d.settings.perDay + ' decision-makers at ESG-active companies for you.';
+    var t = !d.ready.monid ? 'I need the Monid key in Netlify before I can go sniff out decision-makers.' :
+      ready ? ready + (ready === 1 ? ' person is' : ' people are') + ' ready for you. Open one, check the details and my draft, then send!' :
+      L.length ? 'Nobody is waiting to be sent right now. Want me to fetch today\'s ' + d.settings.perDay + '?' : 'I\'m Muffy! Press Fetch and I\'ll find ' + d.settings.perCountry + ' decision-makers in each country for you.';
     say(t, { bark: true, speak: false });
   }
 
@@ -121,8 +78,8 @@
     var cols = [['name', 'Name'], ['title', 'Title'], ['company', 'Company'], ['country', 'Country'], ['email', 'Email'], ['phone', 'Phone'], ['fit', 'Fit'], ['status', 'Status'], ['lastAt', 'Last activity'], ['linkedin', 'LinkedIn']];
     var R = rows();
     el.innerHTML =
-      '<div class="crm-top"><div class="mf-box">' + MUFFY + '<div class="mf-say"><div class="mf-name">Muffy · outreach agent</div><div class="mf-bub" id="mfBub"></div>' +
-        '<div class="mf-act"><button class="btn btn-gold" id="crmFind">🐾 Fetch today\'s ' + d.settings.perDay + '</button><button class="btn" id="crmSync">📬 Check the inbox</button><button class="btn" id="crmSet">⚙ Settings</button><button class="btn" id="crmMute" title="Muffy\'s voice">' + (muted() ? '🔇' : '🔊') + '</button></div></div></div>' +
+      '<div class="crm-top"><div class="mf-box"><img class="mf-photo" src="' + (M.muffy ? M.muffy.img : '') + '" alt="Muffy" title="Pat Muffy"><div class="mf-say"><div class="mf-name">Muffy · outreach agent</div><div class="mf-bub" id="mfBub"></div>' +
+        '<div class="mf-act"><button class="btn btn-gold" id="crmFind">🐾 Fetch today\'s ' + d.settings.perDay + '</button><button class="btn" id="crmSync">📬 Check the inbox</button><button class="btn" id="crmSet">⚙ Settings</button><button class="btn" id="mfOut">' + (M.muffy && M.muffy.isOut() ? '🧺 Muffy back in his basket' : '🐾 Let Muffy out') + '</button><button class="btn" id="crmMute" title="Muffy\'s voice">' + (muted() ? '🔇' : '🔊') + '</button></div></div></div>' +
       '<div class="crm-tiles"><div class="crm-tile"><span>Customers this month</span><b>' + (mo.customers || 0) + ' / ' + (mo.goal || 3) + '</b><div class="crm-goal"><i style="width:' + Math.min(100, Math.round((mo.customers || 0) / (mo.goal || 3) * 100)) + '%"></i></div></div>' +
         '<div class="crm-tile"><span>Ready to send</span><b>' + cnt('ready') + '</b></div><div class="crm-tile"><span>Sent this month</span><b>' + (mo.sent || 0) + '</b></div>' +
         '<div class="crm-tile"><span>Replied this month</span><b>' + (mo.replied || 0) + '</b></div><div class="crm-tile"><span>Meetings</span><b>' + (mo.meetings || 0) + '</b></div></div></div>' +
@@ -138,7 +95,7 @@
           '<td><a href="#" data-open="' + esc(c.id) + '"><b>' + esc(c.name) + '</b></a></td>' +
           '<td contenteditable data-f="title">' + esc(c.title) + '</td><td contenteditable data-f="company">' + esc(c.company) + '</td>' +
           '<td>' + (FLAG[c.country] || '') + ' ' + esc(c.country === 'United Arab Emirates' ? 'UAE' : c.country || '') + '</td>' +
-          '<td contenteditable data-f="email">' + esc(c.email || '') + '</td><td contenteditable data-f="phone">' + esc(c.phone || '') + '</td>' +
+          '<td contenteditable data-f="email"' + (!c.email && c.emailWait ? ' data-ph="looking up…"' : '') + '>' + esc(c.email || '') + '</td><td contenteditable data-f="phone">' + esc(c.phone || '') + '</td>' +
           '<td>' + (f ? '<span class="crm-fit" style="background:' + (f >= 80 ? '#dcfce7' : f >= 60 ? '#fef9c3' : '#f1f5f9') + '">' + f + '</span>' : '') + '</td>' +
           '<td><select class="crm-st" data-st="' + esc(c.id) + '" style="background:' + s[1] + '">' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (k === c.status ? ' selected' : '') + '>' + ST[k][0] + '</option>'; }).join('') + '</select></td>' +
           '<td>' + esc(when(c.lastAt || c.created)) + '</td><td>' + (c.linkedin ? '<a href="' + esc(c.linkedin) + '" target="_blank" rel="noopener">Profile ↗</a>' : '') + '</td></tr>'; }).join('')
@@ -149,10 +106,11 @@
   function setStatus(id, st) { return api('crmSave', { id: id, f: { status: st } }).then(function (r) { swap(r.contact); }); }
   function swap(c) { if (!c) return; var L = S.d.list, i = L.findIndex(function (x) { return x.id === c.id; }); if (i >= 0) L[i] = c; else L.unshift(c); }
   function wire() {
-    $('.mf-dog').addEventListener('click', function () { var lines = ['Woof! I love finding sustainability people.', 'Woof woof! Three a day keeps the pipeline full.', 'Arf! Check my reasons before you send, I sniff hard but I can be wrong.', 'Woof! Replies come back to me from the inbox.']; say(lines[Math.floor(Math.random() * lines.length)], { bark: true }); });
-    $('#crmMute').onclick = function () { try { localStorage.setItem('crm-muffy-mute', muted() ? '0' : '1'); } catch (e) {} this.textContent = muted() ? '🔇' : '🔊'; if (muted() && window.speechSynthesis) speechSynthesis.cancel(); };
-    $('#crmFind').onclick = function () { var b = this; b.disabled = true; say('Woof! Off I go. I search each country, read everyone, and keep the best ' + S.d.settings.perDay + '. This takes a few minutes.', { bark: true });
-      bg({ mode: 'crmFind', n: S.d.settings.perDay }, function (r) { b.disabled = false; load().then(function () { say(r.added ? 'Woof woof! I found ' + r.added + ' new ' + (r.added === 1 ? 'person' : 'people') + '. Open each one to check my reasons and the draft.' : 'Arf. Nobody new worth your time today: ' + (r.log || []).join('; '), { bark: !!r.added }); }); },
+    $('.mf-photo').addEventListener('click', function () { var lines = ['I love finding sustainability people!', 'Three customers a month. We can do it!', 'Check my reasons before you send. I sniff hard, but I can be wrong!', 'Replies come back to me from the inbox.']; say(lines[Math.floor(Math.random() * lines.length)], { bark: true }); });
+    $('#mfOut').onclick = function () { if (!M.muffy) return; if (M.muffy.isOut()) { M.muffy.home(); this.textContent = '🐾 Let Muffy out'; } else { M.muffy.out(); this.textContent = '🧺 Muffy back in his basket'; } };
+    $('#crmMute').onclick = function () { if (!M.muffy) return; M.muffy.mute(!muted()); this.textContent = muted() ? '🔇' : '🔊'; if (muted() && window.speechSynthesis) speechSynthesis.cancel(); };
+    $('#crmFind').onclick = function () { var b = this; b.disabled = true; say('Off I go! I search each country, read everyone, and keep the best ' + S.d.settings.perCountry + ' in each. This takes a few minutes.', { bark: true });
+      bg({ mode: 'crmFind' }, function (r) { b.disabled = false; load().then(function () { say(r.added ? 'I found ' + r.added + ' new people! I\'m looking up their work emails now, a few every few minutes, and I write a draft for each one.' : 'Nobody new worth your time today: ' + (r.log || []).join('; '), { bark: !!r.added }); }); },
         function (e) { b.disabled = false; say('Whimper. ' + e.message, { speak: false }); }); };
     $('#crmSync').onclick = function () { var b = this; b.disabled = true; say('Sniffing the inbox for replies, bounces and opt-outs…');
       bg({ mode: 'crmSync' }, function (r) { b.disabled = false; load().then(function () { say(r.changes ? 'Woof! ' + r.changes + ' update' + (r.changes === 1 ? '' : 's') + ' from the inbox. Look at the statuses.' : 'Nothing new in the inbox yet.', { bark: !!r.changes }); }); },
@@ -164,7 +122,7 @@
     $('#crmCsv').onclick = csv;
     Array.prototype.forEach.call(document.querySelectorAll('.crm-grid th[data-sort]'), function (th) { th.onclick = function () { var k = th.getAttribute('data-sort'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = k === 'fit' || k === 'lastAt' ? -1 : 1; } draw(); }; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (a) { a.onclick = function (e) { e.preventDefault(); S.open = a.getAttribute('data-open'); drawer(S.open); }; });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-st]'), function (s) { s.onchange = function () { var st = s.value; s.style.background = ST[st][1]; setStatus(s.getAttribute('data-st'), st).then(function () { if (st === 'customer') say('WOOF WOOF! A new customer! That is ' + ((S.d.month.customers || 0) + 1) + ' this month.', { bark: true }); load(); }).catch(fail); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-st]'), function (s) { s.onchange = function () { var st = s.value; s.style.background = ST[st][1]; setStatus(s.getAttribute('data-st'), st).then(function () { if (st === 'customer') say('WOOF WOOF! A new customer! That\'s ' + ((S.d.month.customers || 0) + 1) + ' this month.', { bark: true }); load(); }).catch(fail); }; });
     Array.prototype.forEach.call(document.querySelectorAll('.crm-grid td[contenteditable]'), function (td) {
       td.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); td.blur(); } if (e.key === 'Escape') { td.textContent = td.getAttribute('data-was') || ''; td.blur(); } };
       td.onfocus = function () { td.setAttribute('data-was', td.textContent); };
@@ -207,7 +165,7 @@
     $('#drX').onclick = function () { saveAll().catch(function () {}); el.remove(); S.open = ''; draw(); };
     $('#drSave').onclick = function () { saveAll().then(function () { toast('Saved'); }).catch(fail); };
     $('#drDel').onclick = function () { if (!confirm('Remove ' + c.name + ' from the CRM?')) return; api('crmDelete', { id: id }).then(function () { S.d.list = S.d.list.filter(function (x) { return x.id !== id; }); el.remove(); S.open = ''; draw(); }).catch(fail); };
-    $('#drEmail').onclick = function () { var b = this; b.disabled = true; b.textContent = '🔎 Looking (up to a minute)…'; saveAll().then(function () { bg({ mode: 'crmEmail', id: id }, function (r) { swap(r.contact); if (r.error) toast(r.error, true); else say('Woof! Found their work email.', { bark: true }); drawer(id); draw(); }, function (e) { b.disabled = false; b.textContent = '🔎 Find email'; fail(e); }); }).catch(fail); };
+    $('#drEmail').onclick = function () { var b = this; b.disabled = true; b.textContent = '🔎 Looking (up to a minute)…'; saveAll().then(function () { bg({ mode: 'crmEmail', id: id }, function (r) { swap(r.contact); if (r.error) toast(r.error, true); else say('Found their work email!', { bark: true }); drawer(id); draw(); }, function (e) { b.disabled = false; b.textContent = '🔎 Find email'; fail(e); }); }).catch(fail); };
     $('#drRe').onclick = function () { var b = this; b.disabled = true; b.textContent = '✨ Muffy is writing…'; saveAll().then(function () { bg({ mode: 'crmDraft', id: id }, function (r) { swap(r.contact); drawer(id); say('Fresh draft. Have a read and change anything you like.'); }, function (e) { b.disabled = false; b.textContent = '✨ Redraft with Muffy'; fail(e); }); }).catch(fail); };
     $('#drLiGo').onclick = function () { var t = $('#drLi').value; saveAll().then(function () { return api('crmSave', { id: id, f: { notes: $('#drNotes').value, status: c.status === 'new' ? 'linkedin' : c.status } }); }).catch(function () {});
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Note copied: paste it in LinkedIn'); }, function () { toast('Copy the note by hand'); }); window.open(c.linkedin, '_blank', 'noopener'); };
@@ -219,7 +177,7 @@
         '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-gold" id="drGo">📧 Send now</button><button class="btn" id="drNo">Not yet</button></div></div>';
       $('#drNo').onclick = function () { $('#drConf').innerHTML = ''; };
       $('#drGo').onclick = function () { var b = this; b.disabled = true; b.textContent = 'Sending…';
-        saveAll().then(function () { bg({ mode: 'crmSend', id: id, f: { to: to, subject: sub, body: $('#drBody').value, brochure: bro } }, function (r) { swap(r.contact); say('Woof! Sent to ' + c.name + '. I\'ll watch the inbox for a reply.', { bark: true }); drawer(id); draw(); },
+        saveAll().then(function () { bg({ mode: 'crmSend', id: id, f: { to: to, subject: sub, body: $('#drBody').value, brochure: bro } }, function (r) { swap(r.contact); say('Sent to ' + c.name + '! I\'ll watch the inbox for a reply.', { bark: true }); drawer(id); draw(); },
           function (e) { b.disabled = false; b.textContent = '📧 Send now'; fail(e); }); }).catch(fail); };
     };
   }
@@ -230,17 +188,17 @@
     var all = ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates'];
     var el = document.createElement('div'); el.className = 'crm-dr'; el.id = 'crmDr';
     el.innerHTML = '<div style="display:flex;justify-content:space-between"><h2>⚙ Muffy\'s settings</h2><button class="btn" id="drX">✕</button></div>' +
-      '<div class="crm-g2"><div><label>People a day</label><input type="number" min="1" max="10" id="sN" value="' + esc(s.perDay) + '"></div><div><label>Lowest fit to keep (0 to 100)</label><input type="number" min="0" max="100" id="sFit" value="' + esc(s.minFit) + '"></div></div>' +
+      '<div class="crm-g2"><div><label>People a day in each country</label><input type="number" min="1" max="8" id="sN" value="' + esc(s.perCountry) + '"></div><div><label>Lowest fit to keep (0 to 100)</label><input type="number" min="0" max="100" id="sFit" value="' + esc(s.minFit) + '"></div></div>' +
       '<label>Countries</label>' + all.map(function (c) { return '<label style="display:inline-flex;gap:6px;margin-right:14px;color:#1f2937;font-size:14px"><input type="checkbox" style="width:auto" data-ct="' + esc(c) + '"' + ((s.countries || []).indexOf(c) >= 0 ? ' checked' : '') + '>' + (FLAG[c] || '') + ' ' + esc(c) + '</label>'; }).join('') +
       '<label>Titles Muffy looks for (one a line; a different one each day)</label><textarea id="sT" style="min-height:90px">' + esc((s.titles || []).join('\n')) + '</textarea>' +
-      '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:14px"><input type="checkbox" style="width:auto" id="sAuto"' + (s.auto ? ' checked' : '') + '> Muffy fetches each morning at 7 am (Sydney) and reads the inbox</label>' +
+      '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:14px"><input type="checkbox" style="width:auto" id="sAuto"' + (s.auto ? ' checked' : '') + '> Muffy fetches each morning at 7 am (Sydney), looks up emails through the day and reads the inbox each hour</label>' +
       '<label>What the email should say</label><textarea id="sF" style="min-height:110px">' + esc(s.focus) + '</textarea>' +
       '<label>Your LinkedIn profile</label><input id="sLi" value="' + esc(s.linkedin) + '"><label>Signature</label><textarea id="sSig" style="min-height:90px">' + esc(s.signature) + '</textarea>' +
       '<label>Brochure (PDF, up to about 4 MB)</label><div>' + (S.d.brochure ? '📎 ' + esc(S.d.brochure.name) + ' (' + Math.round(S.d.brochure.size / 1024) + ' KB) <button class="btn" id="sBroX">Remove</button>' : '<span class="muted">None yet</span>') + '</div><input type="file" accept="application/pdf" id="sBro">' +
       '<div style="margin-top:14px"><button class="btn btn-gold" id="sSave">💾 Save settings</button></div>';
     document.body.appendChild(el);
     $('#drX').onclick = function () { el.remove(); };
-    $('#sSave').onclick = function () { var f = { perDay: +$('#sN').value, minFit: +$('#sFit').value, auto: $('#sAuto').checked, focus: $('#sF').value, linkedin: $('#sLi').value, signature: $('#sSig').value,
+    $('#sSave').onclick = function () { var f = { perCountry: +$('#sN').value, minFit: +$('#sFit').value, auto: $('#sAuto').checked, focus: $('#sF').value, linkedin: $('#sLi').value, signature: $('#sSig').value,
         countries: Array.prototype.filter.call(el.querySelectorAll('[data-ct]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-ct'); }), titles: $('#sT').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) };
       if (!f.countries.length) return toast('Pick at least one country.', true);
       api('crmSettings', { f: f }).then(function (r) { S.d.settings = r.settings; toast('Saved'); el.remove(); draw(); }).catch(fail); };

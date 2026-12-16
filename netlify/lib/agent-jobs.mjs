@@ -64,13 +64,21 @@ async function champHealth() {
   return { ok: !probs.length, lead: probs.length ? probs.length + ' thing(s) need you' : 'All clear: watch ran, tests passed, agents on time', error: probs.join('; ') };
 }
 
-async function muffy() {   // 🐶 each morning: read the GKH inbox for replies, bounces and opt-outs, then find the day's decision-makers and draft for them
+async function muffy() {   // 🐶 each morning: read the GKH inbox for replies, bounces and opt-outs, find the day's decision-makers (5 a country), then start on their emails
   const C = await import('./crm.mjs'), S = await C.settings(), bits = [], errs = [];
   if (process.env.CRM_SMTP_HOST || process.env.CRM_IMAP_HOST) { const y = await C.sync().catch((e) => ({ error: e.message })); if (y.error) errs.push('inbox: ' + y.error); else bits.push(y.changes + ' inbox update(s)'); }
-  let found = 0; if (S.auto && process.env.MONID_API_KEY) { const f = await C.find({ n: S.perDay, by: 'Muffy' }).catch((e) => ({ error: e.message })); if (f.error) errs.push('finding: ' + f.error); else { found = f.added; bits.push(f.added + ' new decision-maker(s) ready to check'); } }
+  let found = 0; if (S.auto && process.env.MONID_API_KEY) { const f = await C.find({ by: 'Muffy' }).catch((e) => ({ error: e.message })); if (f.error) errs.push('finding: ' + f.error); else { found = f.added; bits.push(f.added + ' new decision-maker(s)'); } }
   else if (!process.env.MONID_API_KEY) errs.push('add MONID_API_KEY to let Muffy find people');
-  if (found) { try { const SH = await import('./shared.mjs'); await SH.sendEmail({ subject: 'Muffy: ' + found + ' decision-maker(s) ready for you in the CRM', text: 'Woof. Muffy found ' + found + ' decision-maker(s) at ESG-active companies and drafted an email for each. Check the details and send from Champ › CRM.\n\n' + bits.join('\n'), html: '<p>Woof. Muffy found <b>' + found + '</b> decision-maker(s) at ESG-active companies and drafted an email for each. Check the details and send from <b>Champ › CRM</b>.</p>' }); } catch (e) { console.log('muffy email: ' + e.message); } }
+  const q = await C.queue({ budgetMs: 9 * 60e3 }).catch((e) => ({ error: e.message })); if (q.error) errs.push('emails: ' + q.error); else bits.push(q.found + ' email(s) found, ' + q.left + ' still to look up');
+  if (found) { try { const SH = await import('./shared.mjs'); await SH.sendEmail({ subject: 'Muffy: ' + found + ' decision-makers found today', text: 'Woof! Muffy found ' + found + ' decision-makers at ESG-active companies. He looks up their work emails through the day and writes a draft for each. Check and send from Champ › CRM.\n\n' + bits.join('\n'), html: '<p>Woof! Muffy found <b>' + found + '</b> decision-makers at ESG-active companies. He looks up their work emails through the day and writes a draft for each. Check and send from <b>Champ › CRM</b>.</p>' }); } catch (e) { console.log('muffy email: ' + e.message); } }
   return { ok: !errs.length, lead: bits.join('; ') || 'Nothing new', error: errs.join('; ') };
+}
+export async function muffyHourly() {   // between 8 am and 9 pm Sydney: the inbox, then the next few emails (not when Muffy is paused)
+  const h = +new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', hourCycle: 'h23' }).format(new Date()); if (h < 8 || h > 21) return null;
+  const c = await AG.check('muffy'); if (!c.go) return null;
+  const C = await import('./crm.mjs');
+  if (process.env.CRM_SMTP_HOST || process.env.CRM_IMAP_HOST) await C.sync().catch(() => null);
+  return process.env.MONID_API_KEY ? C.queue({ budgetMs: 8 * 60e3 }) : null;
 }
 
 const JOBS = { 'bumi-nightly': bumiNightly, 'client-deadlines': clientDeadlines, 'champ-health': champHealth, muffy };
