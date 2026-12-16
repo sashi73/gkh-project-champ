@@ -151,8 +151,8 @@ async function run(req) {
     if (/^crm[A-Z]/.test(String(body.mode || ''))) {   // 🐶 CRM and Muffy (the owner only): find decision-makers, redraft, send after checking, read the inbox
       if (!ctx.owner) return refuse('Only the super user can use the CRM.');
       const t0crm = Date.now(); await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
-      const C = await import('../lib/crm.mjs'), cid = String(body.id || '').replace(/[^A-Z0-9]/g, '').slice(0, 24), who = `Admin (${session.u})`;
-      const r = await (body.mode === 'crmFind' ? C.find({ by: who }) : body.mode === 'crmSync' ? C.sync() : body.mode === 'crmDraft' ? C.redraft(cid) : body.mode === 'crmSend' ? C.send(cid, body.f || {}, who) : body.mode === 'crmEmail' ? C.lookupEmail(cid) : body.mode === 'crmMonid' ? C.monidTest() : Promise.resolve({ error: 'Unknown CRM job' })).catch((e) => ({ error: e.message }));
+      const C = await import('../lib/crm.mjs'), cid = String(body.cid || '').replace(/[^A-Z0-9]/g, '').slice(0, 24), who = `Admin (${session.u})`;
+      const r = await (body.mode === 'crmFind' ? C.find({ by: who }) : body.mode === 'crmSync' ? C.sync() : body.mode === 'crmDraft' ? C.redraft(cid) : body.mode === 'crmSend' ? C.send(cid, body.f || {}, who) : body.mode === 'crmQueue' ? C.queue({ budgetMs: 13 * 60e3, now: true }) : body.mode === 'crmEmail' ? C.lookupEmail(cid) : body.mode === 'crmMonid' ? C.monidTest() : Promise.resolve({ error: 'Unknown CRM job' })).catch((e) => ({ error: e.message }));
       await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
       if (body.mode === 'crmFind' && !r.error) await C.queue({ budgetMs: 13 * 60e3 - (Date.now() - t0crm) }).catch((e) => console.log('crm queue: ' + e.message));   // then their emails, while the page shows who was found
       if (!r.error && (body.mode === 'crmSend' || body.mode === 'crmFind')) await A.audit(session.u, body.mode === 'crmSend' ? 'CRM: outreach email sent to ' + ((r.contact || {}).name || 'a contact') : 'CRM: Muffy found ' + r.added + ' decision-makers').catch(() => {});

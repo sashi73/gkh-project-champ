@@ -79,7 +79,7 @@
     var R = rows();
     el.innerHTML =
       '<div class="crm-top"><div class="mf-box"><img class="mf-photo" src="' + (M.muffy ? M.muffy.img : '') + '" alt="Muffy" title="Pat Muffy"><div class="mf-say"><div class="mf-name">Muffy · outreach agent</div><div class="mf-bub" id="mfBub"></div>' +
-        '<div class="mf-act"><button class="btn btn-gold" id="crmFind">🐾 Fetch today\'s ' + d.settings.perDay + '</button><button class="btn" id="crmSync">📬 Check the inbox</button><button class="btn" id="crmSet">⚙ Settings</button><button class="btn" id="mfOut">' + (M.muffy && M.muffy.isOut() ? '🧺 Muffy back in his basket' : '🐾 Let Muffy out') + '</button><button class="btn" id="crmMute" title="Muffy\'s voice">' + (muted() ? '🔇' : '🔊') + '</button></div></div></div>' +
+        '<div class="mf-act"><button class="btn btn-gold" id="crmFind">🐾 Fetch today\'s ' + d.settings.perDay + '</button><button class="btn" id="crmQ2">🔎 Look up emails now</button><button class="btn" id="crmSync">📬 Check the inbox</button><button class="btn" id="crmSet">⚙ Settings</button><button class="btn" id="mfOut">' + (M.muffy && M.muffy.isOut() ? '🧺 Muffy back in his basket' : '🐾 Let Muffy out') + '</button><button class="btn" id="crmMute" title="Muffy\'s voice">' + (muted() ? '🔇' : '🔊') + '</button></div></div></div>' +
       '<div class="crm-tiles"><div class="crm-tile"><span>Customers this month</span><b>' + (mo.customers || 0) + ' / ' + (mo.goal || 3) + '</b><div class="crm-goal"><i style="width:' + Math.min(100, Math.round((mo.customers || 0) / (mo.goal || 3) * 100)) + '%"></i></div></div>' +
         '<div class="crm-tile"><span>Ready to send</span><b>' + cnt('ready') + '</b></div><div class="crm-tile"><span>Sent this month</span><b>' + (mo.sent || 0) + '</b></div>' +
         '<div class="crm-tile"><span>Replied this month</span><b>' + (mo.replied || 0) + '</b></div><div class="crm-tile"><span>Meetings</span><b>' + (mo.meetings || 0) + '</b></div></div></div>' +
@@ -112,6 +112,10 @@
     $('#crmFind').onclick = function () { var b = this; b.disabled = true; say('Off I go! I search each country, read everyone, and keep the best ' + S.d.settings.perCountry + ' in each. This takes a few minutes.', { bark: true });
       bg({ mode: 'crmFind' }, function (r) { b.disabled = false; load().then(function () { say(r.added ? 'I found ' + r.added + ' new people! I\'m looking up their work emails now, a few every few minutes, and I write a draft for each one.' : 'Nobody new worth your time today: ' + (r.log || []).join('; '), { bark: !!r.added }); }); },
         function (e) { b.disabled = false; say('Whimper. ' + e.message, { speak: false }); }); };
+    $('#crmQ2').onclick = function () { var b = this; b.disabled = true; say('On it! I look up the emails a few a minute, so the list fills in over the next ten minutes or so.', { bark: true });
+      var t = setInterval(function () { api('crmList', {}).then(function (d) { S.d = d; if (!S.open) draw(); }).catch(function () {}); }, 30000);
+      bg({ mode: 'crmQueue' }, function (r) { clearInterval(t); b.disabled = false; load().then(function () { say(r.found ? 'I found ' + r.found + ' email' + (r.found === 1 ? '' : 's') + '! ' + (r.left ? r.left + ' still to go: I keep trying every hour.' : 'That\'s everyone.') : (r.stopped ? 'Monid says ' + r.stopped + '. I\'ll try again later.' : 'No new emails this round. I\'ll keep trying every hour.'), { bark: !!r.found }); }); },
+        function (e) { clearInterval(t); b.disabled = false; say('Whimper. ' + e.message, { speak: false }); }); };
     $('#crmSync').onclick = function () { var b = this; b.disabled = true; say('Sniffing the inbox for replies, bounces and opt-outs…');
       bg({ mode: 'crmSync' }, function (r) { b.disabled = false; load().then(function () { say(r.changes ? 'Woof! ' + r.changes + ' update' + (r.changes === 1 ? '' : 's') + ' from the inbox. Look at the statuses.' : 'Nothing new in the inbox yet.', { bark: !!r.changes }); }); },
         function (e) { b.disabled = false; say('Whimper. ' + e.message, { speak: false }); }); };
@@ -165,8 +169,8 @@
     $('#drX').onclick = function () { saveAll().catch(function () {}); el.remove(); S.open = ''; draw(); };
     $('#drSave').onclick = function () { saveAll().then(function () { toast('Saved'); }).catch(fail); };
     $('#drDel').onclick = function () { if (!confirm('Remove ' + c.name + ' from the CRM?')) return; api('crmDelete', { id: id }).then(function () { S.d.list = S.d.list.filter(function (x) { return x.id !== id; }); el.remove(); S.open = ''; draw(); }).catch(fail); };
-    $('#drEmail').onclick = function () { var b = this; b.disabled = true; b.textContent = '🔎 Looking (up to a minute)…'; saveAll().then(function () { bg({ mode: 'crmEmail', id: id }, function (r) { swap(r.contact); if (r.error) toast(r.error, true); else say('Found their work email!', { bark: true }); drawer(id); draw(); }, function (e) { b.disabled = false; b.textContent = '🔎 Find email'; fail(e); }); }).catch(fail); };
-    $('#drRe').onclick = function () { var b = this; b.disabled = true; b.textContent = '✨ Muffy is writing…'; saveAll().then(function () { bg({ mode: 'crmDraft', id: id }, function (r) { swap(r.contact); drawer(id); say('Fresh draft. Have a read and change anything you like.'); }, function (e) { b.disabled = false; b.textContent = '✨ Redraft with Muffy'; fail(e); }); }).catch(fail); };
+    $('#drEmail').onclick = function () { var b = this; b.disabled = true; b.textContent = '🔎 Looking (up to a minute)…'; saveAll().then(function () { bg({ mode: 'crmEmail', cid: id }, function (r) { swap(r.contact); if (r.error) toast(r.error, true); else say('Found their work email!', { bark: true }); drawer(id); draw(); }, function (e) { b.disabled = false; b.textContent = '🔎 Find email'; fail(e); }); }).catch(fail); };
+    $('#drRe').onclick = function () { var b = this; b.disabled = true; b.textContent = '✨ Muffy is writing…'; saveAll().then(function () { bg({ mode: 'crmDraft', cid: id }, function (r) { swap(r.contact); drawer(id); say('Fresh draft. Have a read and change anything you like.'); }, function (e) { b.disabled = false; b.textContent = '✨ Redraft with Muffy'; fail(e); }); }).catch(fail); };
     $('#drLiGo').onclick = function () { var t = $('#drLi').value; saveAll().then(function () { return api('crmSave', { id: id, f: { notes: $('#drNotes').value, status: c.status === 'new' ? 'linkedin' : c.status } }); }).catch(function () {});
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Note copied: paste it in LinkedIn'); }, function () { toast('Copy the note by hand'); }); window.open(c.linkedin, '_blank', 'noopener'); };
     $('#drSend').onclick = function () {   // you approve each email: what goes, to whom
@@ -177,7 +181,7 @@
         '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-gold" id="drGo">📧 Send now</button><button class="btn" id="drNo">Not yet</button></div></div>';
       $('#drNo').onclick = function () { $('#drConf').innerHTML = ''; };
       $('#drGo').onclick = function () { var b = this; b.disabled = true; b.textContent = 'Sending…';
-        saveAll().then(function () { bg({ mode: 'crmSend', id: id, f: { to: to, subject: sub, body: $('#drBody').value, brochure: bro } }, function (r) { swap(r.contact); say('Sent to ' + c.name + '! I\'ll watch the inbox for a reply.', { bark: true }); drawer(id); draw(); },
+        saveAll().then(function () { bg({ mode: 'crmSend', cid: id, f: { to: to, subject: sub, body: $('#drBody').value, brochure: bro } }, function (r) { swap(r.contact); say('Sent to ' + c.name + '! I\'ll watch the inbox for a reply.', { bark: true }); drawer(id); draw(); },
           function (e) { b.disabled = false; b.textContent = '📧 Send now'; fail(e); }); }).catch(fail); };
     };
   }

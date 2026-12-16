@@ -66,6 +66,7 @@ async function monid(path, body, method = 'POST') {
   const r = await fetch('https://api.monid.ai' + path, { method, headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}), signal: AbortSignal.timeout(120000) });
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { j = { raw: t.slice(0, 500) }; }
   if (r.status >= 400 && j && j.runId && j.providerResponse) return j;   // the provider refused (404 none, 503 busy): readRun says so plainly
+  if (r.status === 429) { const e = new Error('Monid 429: ' + str((j && (j.message || j.error && (j.error.message || j.error))) || t, 160)); e.rate = true; const m = /retry after (\d+)/i.exec(e.message); e.wait = m ? +m[1] : 30; e.daily = /day|daily|quota/i.test(e.message); throw e; }
   if (r.status >= 400) throw new Error(r.status === 503 ? 'Monid is busy: Muffy tries again tomorrow' : 'Monid ' + r.status + ': ' + str((j && (j.message || j.error && (j.error.message || j.error))) || t, 200)); return j;
 }
 // one run: { ok, status (the provider's HTTP status), output, error }; a 404 is "nothing found", a 503 "try later"
@@ -93,17 +94,31 @@ export function emailOf(out) {   // the enrich reply: {email, verified, employer
   const emp = o.employer || {};
   return { email: /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(em) ? em : '', verified: o.verified === true || /^(verified|valid|deliverable)$/i.test(String(o.verified || o.status || '')), domain: str(emp.domain || o.companyDomain, 120), employer: str(emp.name, 120) };
 }
-export async function findEmail(c) {   // one person's work email (the LinkedIn link first, else the name and company domain)
-  const body = c.linkedin ? { url: c.linkedin } : c.website ? { firstName: String(c.name).split(/\s+/)[0], lastName: String(c.name).split(/\s+/).slice(1).join(' ') || '-', companyDomain: String(c.website).replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '') } : null;
-  if (!body) return { error: 'Add their LinkedIn link or company website first.' };
-  const r = await run(EP.email, body); if (!r.ok) return { error: r.status === 404 ? 'No work email found' : r.status === 503 ? 'The email lookup is busy: Muffy tries again tomorrow' : r.error, retry: r.status === 503 || !r.status };
-  const e = emailOf(r.output); return e.email ? e : { error: 'No work email found' };
+export async function findEmail(c) {   // one person's work email: Monid's free lookup first, then Hunter.io (HUNTER_API_KEY, 25 free a month) as the backup
+  const parts = String(c.name || '').replace(/\(.*?\)|,.*$/g, '').trim().split(/\s+/), first = parts[0] || '', last = parts.slice(1).join(' ') || '';
+  const dom = String(c.website || '').replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+  const body = c.linkedin ? { url: c.linkedin } : dom ? { firstName: first, lastName: last || '-', companyDomain: dom } : null;
+  let mon = null;
+  if (body) { try { const r = await run(EP.email, body); if (r.ok) { const e = emailOf(r.output); if (e.email) return { ...e, via: 'Monid' }; mon = { error: 'No work email found', none: true, domain: e.domain }; }
+      else mon = { error: r.status === 404 ? 'No work email found' : r.status === 503 ? 'The email lookup is busy' : r.error, none: r.status === 404, retry: r.status === 503 || !r.status }; }
+    catch (x) { if (x.rate) throw x; mon = { error: x.message, retry: true }; } }
+  const h = await hunter({ first, last, domain: dom || (mon && mon.domain) || '', company: c.company }).catch((x) => ({ error: x.message }));
+  if (h && h.email) return { ...h, via: 'Hunter' };
+  return mon || (h && h.error ? { error: h.error } : { error: 'Add their LinkedIn link or company website first.' });
+}
+async function hunter({ first, last, domain, company }) {   // Hunter.io's email finder: name plus the company's domain (or name); only with HUNTER_API_KEY
+  const k = env('HUNTER_API_KEY'); if (!k || !first || !last || !(domain || company)) return null;
+  const q = new URLSearchParams({ first_name: first, last_name: last, api_key: k }); if (domain) q.set('domain', domain); else q.set('company', company);
+  const r = await fetch('https://api.hunter.io/v2/email-finder?' + q, { signal: AbortSignal.timeout(30000) }), j = await r.json().catch(() => ({}));
+  if (r.status === 429 || r.status === 402) return { error: 'Hunter: this month\'s free lookups are used' };
+  const d = (j && j.data) || {}; if (!d.email || (+d.score || 0) < 70) return null;
+  return { email: String(d.email).toLowerCase(), verified: (d.verification || {}).status === 'valid', domain: d.domain || domain, employer: company || '' };
 }
 export async function lookupEmail(id) {   // the "Find email" button
   const c = (await all()).find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 };
-  const e = await findEmail(c).catch((x) => ({ error: x.message, retry: true })); let out = null;
-  await upd((L) => { const x = L.find((y) => y.id === id); if (!x) return; x.emailTries = (x.emailTries || 0) + 1;
-    if (e.email) { x.email = e.email; x.emailVerified = e.verified; x.emailSource = 'Monid (work email)' + (e.verified ? ', verified' : ''); if (e.domain && !x.website) x.website = e.domain; if (x.status === 'linkedin' || x.status === 'new') x.status = 'ready'; hist(x, 'Work email found: ' + e.email + (e.verified ? ' (verified)' : ' (not verified)')); }
+  const e = await findEmail(c).catch((x) => ({ error: x.rate ? 'Monid is busy for a moment: try again in a minute' : x.message, retry: true, rate: !!x.rate })); let out = null;
+  await upd((L) => { const x = L.find((y) => y.id === id); if (!x) return; if (!e.rate) x.emailTries = (x.emailTries || 0) + 1;
+    if (e.email) { x.email = e.email; x.emailVerified = e.verified; x.emailSource = (e.via || 'Monid') + ' (work email)' + (e.verified ? ', verified' : ''); if (e.domain && !x.website) x.website = e.domain; if (x.status === 'linkedin' || x.status === 'new') x.status = 'ready'; hist(x, 'Work email found (' + (e.via || 'Monid') + '): ' + e.email + (e.verified ? ' (verified)' : ' (not verified)')); }
     else { x.emailWait = !!e.retry; hist(x, 'Email lookup: ' + e.error); } out = x; });
   return { contact: out, error: e.email ? undefined : e.error };
 }
@@ -161,10 +176,11 @@ export async function find({ by } = {}) {
 
 // the email queue: people still without an email, a few at a time, spaced for Monid's free limits (3 a minute, about 28 a day here);
 // an email found gets its draft; "busy" waits an hour, "none found" stops after the third try. Runs after each find and every hour.
-export async function queue({ budgetMs = 9 * 60e3 } = {}) {
+export async function queue({ budgetMs = 9 * 60e3, now = false } = {}) {
   const t0 = Date.now(), today = new Date().toISOString().slice(0, 10), out = { looked: 0, found: 0, drafted: 0, left: 0 };
   let day = (await kv.get('crm:monid-day').catch(() => null)) || {}; if (day.d !== today) day = { d: today, n: 0 };
   let last = 0;
+  if (now) await upd((L) => { L.forEach((x) => { if (!x.email && x.emailWait) x.nextTry = 0; }); });   // the button: everyone waiting, now
   const todo = () => all().then((L) => L.filter((c) => c.status !== 'optout' && ((!c.email && c.emailWait && (c.emailTries || 0) < 5 && (c.nextTry || 0) <= Date.now()) || (c.needDraft && (c.email || !c.emailWait)))).sort((a, b) => (b.fit || 0) - (a.fit || 0)));
   for (let guard = 0; guard < 40 && Date.now() - t0 < budgetMs - 90e3; guard++) {
     const c = (await todo())[0]; if (!c) break;
@@ -172,11 +188,13 @@ export async function queue({ budgetMs = 9 * 60e3 } = {}) {
       if (day.n >= 28) { out.stopped = 'free daily limit reached'; break; }
       const gap = 21000 - (Date.now() - last); if (last && gap > 0) await new Promise((ok) => setTimeout(ok, gap));
       last = Date.now(); day.n++; out.looked++; await kv.set('crm:monid-day', day).catch(() => {});
-      const e = await findEmail(c).catch((x) => ({ error: x.message, retry: true })), limited = /429|limit/i.test(e.error || '');
+      let e = await findEmail(c).catch((x) => ({ error: x.message, retry: true, rate: !!x.rate, wait: x.wait, daily: x.daily }));
+      if (e.rate && !e.daily) { day.n--; await new Promise((ok) => setTimeout(ok, Math.min(65, (e.wait || 30) + 2) * 1000)); last = Date.now(); continue; }   // 3 a minute: wait, then the same person again
+      const limited = !!e.daily;
       await upd((L) => { const x = L.find((y) => y.id === c.id); if (!x) return; x.emailTries = (x.emailTries || 0) + 1;
-        if (e.email) { x.email = e.email; x.emailVerified = e.verified; x.emailSource = 'Monid (work email)' + (e.verified ? ', verified' : ''); if (e.domain && !x.website) x.website = e.domain; x.emailWait = false; x.nextTry = 0; if (x.status === 'linkedin' || x.status === 'new') x.status = 'ready'; hist(x, 'Work email found: ' + e.email + (e.verified ? ' (verified)' : ' (not verified)')); }
+        if (e.email) { x.email = e.email; x.emailVerified = e.verified; x.emailSource = (e.via || 'Monid') + ' (work email)' + (e.verified ? ', verified' : ''); if (e.domain && !x.website) x.website = e.domain; x.emailWait = false; x.nextTry = 0; if (x.status === 'linkedin' || x.status === 'new') x.status = 'ready'; hist(x, 'Work email found (' + (e.via || 'Monid') + '): ' + e.email + (e.verified ? ' (verified)' : ' (not verified)')); }
         else if (e.retry || limited) { x.nextTry = Date.now() + (limited ? 12 : 1) * 3600e3; x.emailTries = Math.max(0, x.emailTries - (limited ? 1 : 0)); }
-        else { if (x.emailTries >= 3 || /No work email/.test(e.error || '')) { x.emailWait = false; hist(x, 'No work email found: reach them on LinkedIn, or add it by hand'); } else x.nextTry = Date.now() + 3600e3; } });
+        else { if (x.emailTries >= 3 || e.none) { x.emailWait = false; hist(x, 'No work email found: reach them on LinkedIn, or add it by hand'); } else x.nextTry = Date.now() + 3600e3; } });
       if (e.email) out.found++; if (limited) { out.stopped = 'Monid daily limit'; break; }
       continue;
     }
