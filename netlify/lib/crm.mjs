@@ -47,10 +47,15 @@ export async function list() {
 }
 const FIELDS = ['name', 'title', 'company', 'country', 'city', 'email', 'phone', 'linkedin', 'website', 'notes', 'why', 'angle'];
 export async function save(id, f, by) {
+  if (f.email && !/^(mailto:)?[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(f.email).trim())) return { error: 'That email address doesn\'t look right: check it and try again.', code: 400 };
   let out = null; await upd((L) => { let c = id ? L.find((x) => x.id === id) : null;
     if (!c) { c = { id: rid(), status: 'new', found: 'manual', created: Date.now(), history: [] }; L.unshift(c); hist(c, 'Added by ' + str(by, 80)); }
     FIELDS.forEach((k) => { if (f[k] != null) c[k] = str(f[k], k === 'why' || k === 'notes' ? 1500 : 300); });
-    if (f.email != null) { c.email = str(f.email, 160).toLowerCase(); c.emailVerified = !!f.emailVerified; }
+    if (f.email != null) { const em = str(f.email, 160).toLowerCase().replace(/^mailto:/, '');
+      if (em && em !== c.email) {   // an email you found yourself: Muffy stops looking, the person is ready, and a draft is written if there isn't one
+        c.email = em; c.emailVerified = !!f.emailVerified; c.emailSource = f.emailSource ? str(f.emailSource, 80) : 'Added by you'; c.emailWait = false; c.nextTry = 0;
+        if (c.status === 'linkedin' || c.status === 'new' || c.status === 'bounced') c.status = 'ready'; if (!c.draft || !c.draft.body) c.needDraft = true; hist(c, 'Email added by ' + str(by, 60) + ': ' + em); }
+      else if (!em && c.email) { hist(c, 'Email removed by ' + str(by, 60)); c.email = ''; c.emailVerified = false; c.emailSource = ''; if (c.status === 'ready') c.status = 'linkedin'; } }
     if (f.status && STATUSES.includes(f.status) && f.status !== c.status) { hist(c, 'Status: ' + c.status + ' → ' + f.status + ' (' + str(by, 60) + ')'); c.status = f.status; }
     if (f.draft) c.draft = { subject: nodash(str(f.draft.subject, 200)), body: nodash(String(f.draft.body || '').slice(0, 6000)), li: nodash(str(f.draft.li, 600)) };
     out = c; }); return { contact: out };

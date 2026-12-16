@@ -1003,7 +1003,7 @@ async function handle(req, context) {
         if (!ctx.owner) return bad('Only the super user can use the CRM.', 403);
         const C = await import('../lib/crm.mjs'), id = String(body.id || '').replace(/[^A-Z0-9]/g, '').slice(0, 24);
         if (action === 'crmList') return out(200, await C.list());
-        if (action === 'crmSave') { const r = await C.save(id, body.f || {}, session.u); return out(200, r); }
+        if (action === 'crmSave') { const r = await C.save(id, body.f || {}, session.u); if (r.error) return bad(r.error, r.code || 400); return out(200, r); }
         if (action === 'crmDelete') { await C.remove(id); await A.audit(session.u, 'CRM: a contact removed'); return out(200, { ok: true }); }
         if (action === 'crmSettings') return out(200, { settings: await C.saveSettings(body.f || {}) });
         const r = await C.setBrochure(body.name, body.data); if (r.error) return bad(r.error, r.code || 400); return out(200, r);

@@ -100,7 +100,7 @@
           '<td><a href="#" data-open="' + esc(c.id) + '"><b>' + esc(c.name) + '</b></a></td>' +
           '<td contenteditable data-f="title">' + esc(c.title) + '</td><td contenteditable data-f="company">' + esc(c.company) + '</td>' +
           '<td>' + (FLAG[c.country] || '') + ' ' + esc(c.country === 'United Arab Emirates' ? 'UAE' : c.country || '') + '</td>' +
-          '<td contenteditable data-f="email"' + (!c.email && c.emailWait ? ' data-ph="looking up…"' : '') + '>' + esc(c.email || '') + '</td><td contenteditable data-f="phone">' + esc(c.phone || '') + '</td>' +
+          '<td contenteditable data-f="email"' + (!c.email && c.emailWait ? ' data-ph="looking up… or type it"' : '') + '>' + esc(c.email || '') + '</td><td contenteditable data-f="phone">' + esc(c.phone || '') + '</td>' +
           '<td>' + (f ? '<span class="crm-fit" style="background:' + (f >= 80 ? '#dcfce7' : f >= 60 ? '#fef9c3' : '#f1f5f9') + '">' + f + '</span>' : '') + '</td>' +
           '<td><select class="crm-st" data-st="' + esc(c.id) + '" style="background:' + s[1] + '">' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (k === c.status ? ' selected' : '') + '>' + ST[k][0] + '</option>'; }).join('') + '</select></td>' +
           '<td>' + esc(when(c.lastAt || c.created)) + '</td><td>' + (c.linkedin ? '<a href="' + esc(c.linkedin) + '" target="_blank" rel="noopener">Profile ↗</a>' : '') + '</td></tr>'; }).join('')
@@ -145,8 +145,12 @@
       td.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); td.blur(); } if (e.key === 'Escape') { td.textContent = td.getAttribute('data-was') || ''; td.blur(); } };
       td.onfocus = function () { td.setAttribute('data-was', td.textContent); };
       td.onblur = function () { var v = td.textContent.trim(); if (v === (td.getAttribute('data-was') || '').trim()) return; var f = {}; f[td.getAttribute('data-f')] = v; var id = td.parentNode.getAttribute('data-id');
-        api('crmSave', { id: id, f: f }).then(function (r) { swap(r.contact); toast('Saved'); }).catch(fail); };
+        api('crmSave', { id: id, f: f }).then(function (r) { swap(r.contact); toast('Saved'); if (f.email && r.contact.needDraft) writeDraft(id); else if (f.email) draw(); }).catch(function (e) { td.textContent = td.getAttribute('data-was') || ''; fail(e); }); };
     });
+  }
+  function writeDraft(id) {   // an email you added: Muffy writes the draft straight away
+    var c = (S.d.list || []).find(function (x) { return x.id === id; }); say('Thanks! I\'ll write a draft for ' + (c ? c.name.split(' ')[0] : 'them') + ' now.', { speak: false });
+    bg({ mode: 'crmDraft', cid: id }, function (r) { swap(r.contact); if (S.open === id) drawer(id); draw(); say('Draft ready for ' + (c ? c.name.split(' ')[0] : 'them') + '. Open them to check it.'); }, function () {});
   }
   function csv() {
     var cols = ['name', 'title', 'company', 'country', 'email', 'emailVerified', 'phone', 'linkedin', 'fit', 'status', 'why', 'sentAt', 'repliedAt'];
@@ -165,7 +169,7 @@
       (c.lastReply ? '<div class="crm-why" style="background:#ecfdf5;border-color:#a7f3d0">💬 <b>Their reply</b> (' + esc(whenT(c.lastReply.at)) + '): ' + esc(c.lastReply.text) + '</div>' : '') +
       '<div class="crm-g2"><div><label>Name</label><input data-k="name" value="' + esc(c.name) + '"></div><div><label>Title</label><input data-k="title" value="' + esc(c.title || '') + '"></div>' +
       '<div><label>Company</label><input data-k="company" value="' + esc(c.company || '') + '"></div><div><label>Country</label><select data-k="country">' + ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates'].concat((d.settings.countries || []).filter(function (x) { return ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates'].indexOf(x) < 0; })).map(function (x) { return '<option' + (x === c.country ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>' +
-      '<div><label>Email ' + (c.email ? (c.emailVerified ? '<span style="color:#15803d">✓ verified</span>' : '<span style="color:#b45309">not verified</span>') : '') + '</label><input data-k="email" value="' + esc(c.email || '') + '" placeholder="name@company.com"></div><div><label>Phone</label><input data-k="phone" value="' + esc(c.phone || '') + '"></div>' +
+      '<div><label>Email ' + (c.email ? (c.emailVerified ? '<span style="color:#15803d">✓ verified</span>' : '<span style="color:#b45309">not verified</span>') + (c.emailSource ? ' · ' + esc(c.emailSource.replace(/ \(work email\).*/, '')) : '') : '') + '</label><input data-k="email" value="' + esc(c.email || '') + '" placeholder="Found it yourself? Type or paste it here"></div><div><label>Phone</label><input data-k="phone" value="' + esc(c.phone || '') + '"></div>' +
       '<div><label>LinkedIn</label><input data-k="linkedin" value="' + esc(c.linkedin || '') + '"></div><div><label>Company website</label><input data-k="website" value="' + esc(c.website || '') + '"></div></div>' +
       '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="drSave">💾 Save details</button><button class="btn" id="drEmail">🔎 Find email</button>' + (c.linkedin ? '<a class="btn" href="' + esc(c.linkedin) + '" target="_blank" rel="noopener">🔗 Open LinkedIn</a>' : '') + '<button class="btn btn-danger" id="drDel" style="margin-left:auto">Remove</button></div>' +
       '<h3 style="margin:18px 0 0">✉ Email</h3>' + (opted ? '<div class="crm-warn">They opted out. Champ will not email them again.</div>' : '') +
@@ -181,7 +185,7 @@
     var draft = function () { return { subject: $('#drSub').value, body: $('#drBody').value, li: $('#drLi').value }; };
     var saveAll = function () { var f = { draft: draft(), notes: $('#drNotes').value }; ['name', 'title', 'company', 'country', 'email', 'phone', 'linkedin', 'website'].forEach(function (k) { f[k] = val(k); }); if (f.email !== (c.email || '')) f.emailVerified = false; return api('crmSave', { id: id, f: f }).then(function (r) { swap(r.contact); c = r.contact; return r.contact; }); };
     $('#drX').onclick = function () { saveAll().catch(function () {}); el.remove(); S.open = ''; draw(); };
-    $('#drSave').onclick = function () { saveAll().then(function () { toast('Saved'); }).catch(fail); };
+    $('#drSave').onclick = function () { var had = c.email; saveAll().then(function (x) { toast('Saved'); if (x.email && x.email !== had && x.needDraft) writeDraft(id); else drawer(id); }).catch(fail); };
     $('#drDel').onclick = function () { if (!confirm('Remove ' + c.name + ' from the CRM?')) return; api('crmDelete', { id: id }).then(function () { S.d.list = S.d.list.filter(function (x) { return x.id !== id; }); el.remove(); S.open = ''; draw(); }).catch(fail); };
     $('#drEmail').onclick = function () { var b = this; b.disabled = true; b.textContent = '🔎 Looking (up to a minute)…'; saveAll().then(function () { bg({ mode: 'crmEmail', cid: id }, function (r) { swap(r.contact); if (r.error) toast(r.error, true); else say('Found their work email!', { bark: true }); drawer(id); draw(); }, function (e) { b.disabled = false; b.textContent = '🔎 Find email'; fail(e); }); }).catch(fail); };
     $('#drRe').onclick = function () { var b = this; b.disabled = true; b.textContent = '✨ Muffy is writing…'; saveAll().then(function () { bg({ mode: 'crmDraft', cid: id }, function (r) { swap(r.contact); drawer(id); say('Fresh draft. Have a read and change anything you like.'); }, function (e) { b.disabled = false; b.textContent = '✨ Redraft with Muffy'; fail(e); }); }).catch(fail); };
