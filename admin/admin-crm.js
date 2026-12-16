@@ -113,7 +113,7 @@
     if (b.monidAvoidUntil > Date.now()) bits.push('Monid has been slow, so I\'m asking Hunter first until ' + new Date(b.monidAvoidUntil).toLocaleTimeString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' }));
     else if (b.monidMs) bits.push('Monid answers in about ' + Math.max(1, Math.round(b.monidMs / 1000)) + ' s');
     if (d.hunter) bits.push(b.hunter ? 'Hunter: ' + b.hunter.left + ' free lookup' + (b.hunter.left === 1 ? '' : 's') + ' left this month, kept for the best fits' : 'Hunter is ready as my backup'); else bits.push('Hunter is off (no HUNTER_API_KEY)');
-    if (q && q.at) bits.push('last email round ' + whenT(q.at) + ': ' + (q.found || 0) + ' found' + (q.hunter ? ' (' + q.hunter + ' by Hunter)' : '') + ', ' + (q.left || 0) + ' to go');
+    if (q && q.at) bits.push('last email round ' + whenT(q.at) + ': ' + (q.found || 0) + ' found' + (q.hunter ? ' (' + q.hunter + ' by Hunter)' : '') + ', ' + (q.left || 0) + ' to go' + (q.waitMonid ? ', ' + q.waitMonid + ' waiting for Monid\'s daily reset at ' + new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1)).toLocaleTimeString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric' }) : ''));
     return '<div class="muted" style="font-size:12px;margin:2px 0 6px">🐶 ' + esc(bits.join(' · ')) + '</div>';
   }
   function setStatus(id, st) { return api('crmSave', { id: id, f: { status: st } }).then(function (r) { swap(r.contact); }); }

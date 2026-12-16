@@ -125,7 +125,7 @@ export async function domainFor(c) {   // the company's own web domain: what we 
   await kv.update(DOMS, (x) => { x = x || {}; x[key] = ok; return x; }, {}).catch(() => {}); return ok;
 }
 // one person's work email, Muffy's way. Returns {email, verified, domain, via, why} or {error, none, retry, rate, wait, daily, why}
-export async function findEmail(c, { manual = false } = {}) {
+export async function findEmail(c, { manual = false, hunterOnly = false } = {}) {
   const parts = String(c.name || '').replace(/\(.*?\)|,.*$/g, '').replace(/\b(Dr|Datuk|Dato'?|Tan Sri|Puan|Encik|Mr|Mrs|Ms|PhD|MBA)\.?\b/gi, '').trim().split(/\s+/).filter(Boolean), first = parts[0] || '', last = parts.slice(1).join(' ') || '';
   const B = await brain(), budget = await hunterBudget(), canHunter = hunterFit(budget, c.fit, manual), why = [];
   const monidFirst = !(canHunter && B.monidAvoidUntil > Date.now());
@@ -136,6 +136,7 @@ export async function findEmail(c, { manual = false } = {}) {
     await remember((x) => { x.hunterUsed = (x.hunterUsed || 0) + 1; if (h && h.email) x.hunterFound = (x.hunterFound || 0) + 1; if (x.hunter) x.hunter.left = Math.max(0, (x.hunter.left || 0) - 1); });
     if (h && h.error) why.push(h.error); return h && h.email ? { ...h, domain: h.domain || dom, via: 'Hunter' } : null;
   };
+  if (hunterOnly) { const h = await askHunter('Monid\'s free lookups for today are used'); return h ? { ...h, why: why.join('; ') } : { error: 'Hunter had no email', retry: true, why: why.join('; ') }; }
   if (!monidFirst) { const h = await askHunter('Monid has been slow lately'); if (h) return { ...h, why: why.join('; ') }; }
   const body = c.linkedin ? { url: c.linkedin } : c.website ? { firstName: first, lastName: last || '-', companyDomain: await domainFor(c) } : null;
   let mon = null;
@@ -233,7 +234,15 @@ export async function queue({ budgetMs = 9 * 60e3, now = false } = {}) {
   for (let guard = 0; guard < 40 && Date.now() - t0 < budgetMs - 90e3; guard++) {
     const c = (await todo())[0]; if (!c) break;
     if (!c.email && c.emailWait) {
-      if (day.n >= 28) { out.stopped = 'free daily limit reached'; break; }
+      if (day.n >= 28) {   // Monid's free day is used up: the best go to Hunter now, the rest wait for Monid's reset at midnight UTC
+        const reset = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1) + 5 * 60e3, bud = await hunterBudget();
+        if (!(bud && bud.left > 0 && (+c.fit || 0) >= 80)) { await upd((L) => { const x = L.find((y) => y.id === c.id); if (x) x.nextTry = reset; }); out.waitMonid = (out.waitMonid || 0) + 1; continue; }
+        const e = await findEmail(c, { hunterOnly: true }).catch((x) => ({ error: x.message }));
+        await upd((L) => { const x = L.find((y) => y.id === c.id); if (!x) return;
+          if (e.email) { x.email = e.email; x.emailVerified = e.verified; x.emailSource = 'Hunter (work email)' + (e.verified ? ', verified' : ''); if (e.domain && !x.website) x.website = e.domain; x.emailWait = false; x.nextTry = 0; if (x.status === 'linkedin' || x.status === 'new') x.status = 'ready'; hist(x, 'Work email found (Hunter): ' + e.email + (e.verified ? ' (verified)' : ' (not verified)') + (e.why ? '. ' + e.why : '')); }
+          else { x.nextTry = reset; hist(x, 'Hunter had no email; Monid tries again after its daily reset'); } });
+        if (e.email) { out.found++; out.hunter = (out.hunter || 0) + 1; } out.looked++; continue;
+      }
       const Bq = await brain(), hunterNow = Bq.monidAvoidUntil > Date.now() && hunterFit(await hunterBudget(), c.fit, false);
       const gap = 21000 - (Date.now() - last); if (last && gap > 0 && !hunterNow) await new Promise((ok) => setTimeout(ok, gap));
       last = Date.now(); day.n++; out.looked++; await kv.set('crm:monid-day', day).catch(() => {});
