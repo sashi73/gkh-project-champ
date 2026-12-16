@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 510,
+  "build": 511,
   "commit": "",
-  "branch": "crm-sort",
+  "branch": "muffy-smart",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-17 00:40",
+  "builtAt": "2026-12-17 02:22",
   "site": ""
 };

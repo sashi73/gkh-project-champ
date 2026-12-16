@@ -87,6 +87,7 @@
         '<div class="crm-tile"><span>Ready to send</span><b>' + cnt('ready') + '</b></div><div class="crm-tile"><span>Sent this month</span><b>' + (mo.sent || 0) + '</b></div>' +
         '<div class="crm-tile"><span>Replied this month</span><b>' + (mo.replied || 0) + '</b></div><div class="crm-tile"><span>Meetings</span><b>' + (mo.meetings || 0) + '</b></div></div></div>' +
       (warn.length ? '<div class="crm-warn">⚙ <b>Netlify settings</b> (Site configuration › Environment variables): ' + warn.join(' ') + '</div>' : '') +
+      brainLine(d) +
       '<div class="crm-bar"><input id="crmQ" placeholder="Search name, company, email…" value="' + esc(S.q) + '" style="flex:1;min-width:200px">' +
         '<select id="crmSt"><option value="">All statuses</option>' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (S.st === k ? ' selected' : '') + '>' + ST[k][0] + ' (' + cnt(k) + ')</option>'; }).join('') + '</select>' +
         '<select id="crmCt"><option value="">All countries</option>' + (d.settings.countries || []).map(function (c) { return '<option' + (S.ct === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
@@ -107,6 +108,14 @@
       '</tbody></table></div>' + (S.open ? '' : '');
     wire(); if (S.open) drawer(S.open);
   }
+  function brainLine(d) {   // what Muffy thinks of his email sources right now
+    var b = d.brain || {}, q = d.lastQueue, bits = [];
+    if (b.monidAvoidUntil > Date.now()) bits.push('Monid has been slow, so I\'m asking Hunter first until ' + new Date(b.monidAvoidUntil).toLocaleTimeString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' }));
+    else if (b.monidMs) bits.push('Monid answers in about ' + Math.max(1, Math.round(b.monidMs / 1000)) + ' s');
+    if (d.hunter) bits.push(b.hunter ? 'Hunter: ' + b.hunter.left + ' free lookup' + (b.hunter.left === 1 ? '' : 's') + ' left this month, kept for the best fits' : 'Hunter is ready as my backup'); else bits.push('Hunter is off (no HUNTER_API_KEY)');
+    if (q && q.at) bits.push('last email round ' + whenT(q.at) + ': ' + (q.found || 0) + ' found' + (q.hunter ? ' (' + q.hunter + ' by Hunter)' : '') + ', ' + (q.left || 0) + ' to go');
+    return '<div class="muted" style="font-size:12px;margin:2px 0 6px">🐶 ' + esc(bits.join(' · ')) + '</div>';
+  }
   function setStatus(id, st) { return api('crmSave', { id: id, f: { status: st } }).then(function (r) { swap(r.contact); }); }
   function swap(c) { if (!c) return; var L = S.d.list, i = L.findIndex(function (x) { return x.id === c.id; }); if (i >= 0) L[i] = c; else L.unshift(c); }
   function wire() {
@@ -118,7 +127,7 @@
         function (e) { b.disabled = false; say('Whimper. ' + e.message, { speak: false }); }); };
     $('#crmQ2').onclick = function () { var b = this; b.disabled = true; say('On it! I look up the emails a few a minute, so the list fills in over the next ten minutes or so.', { bark: true });
       var t = setInterval(function () { api('crmList', {}).then(function (d) { S.d = d; if (!S.open) draw(); }).catch(function () {}); }, 30000);
-      bg({ mode: 'crmQueue' }, function (r) { clearInterval(t); b.disabled = false; load().then(function () { say(r.found ? 'I found ' + r.found + ' email' + (r.found === 1 ? '' : 's') + '! ' + (r.left ? r.left + ' still to go: I keep trying every hour.' : 'That\'s everyone.') : (r.stopped ? 'Monid says ' + r.stopped + '. I\'ll try again later.' : 'No new emails this round. I\'ll keep trying every hour.'), { bark: !!r.found }); }); },
+      bg({ mode: 'crmQueue' }, function (r) { clearInterval(t); b.disabled = false; load().then(function () { say(r.found ? 'I found ' + r.found + ' email' + (r.found === 1 ? '' : 's') + (r.hunter ? ' (' + (r.monid || 0) + ' from Monid, ' + r.hunter + ' from Hunter)' : '') + '! ' + (r.left ? r.left + ' still to go: I keep trying every hour.' : 'That\'s everyone.') : (r.stopped ? 'Monid says ' + r.stopped + '. I\'ll try again later.' : 'No new emails this round. I\'ll keep trying every hour.'), { bark: !!r.found }); }); },
         function (e) { clearInterval(t); b.disabled = false; say('Whimper. ' + e.message, { speak: false }); }); };
     $('#crmSync').onclick = function () { var b = this; b.disabled = true; say('Sniffing the inbox for replies, bounces and opt-outs…');
       bg({ mode: 'crmSync' }, function (r) { b.disabled = false; load().then(function () { say(r.changes ? 'Woof! ' + r.changes + ' update' + (r.changes === 1 ? '' : 's') + ' from the inbox. Look at the statuses.' : 'Nothing new in the inbox yet.', { bark: !!r.changes }); }); },
