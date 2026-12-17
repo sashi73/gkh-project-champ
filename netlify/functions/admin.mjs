@@ -999,6 +999,14 @@ async function handle(req, context) {
 
       // ---------- where the data lives: Blobs or Postgres (README-POSTGRES.txt), super user only ----------
       // ---------- 🐶 CRM: Muffy's decision-makers and the outreach (the owner only; finding and sending run in the background) ----------
+      case 'evalLevel': {   // the badge in the top bar: just the level (the owner only)
+        if (!ctx.owner) return bad('Owner only', 403);
+        const V = await import('../lib/evals.mjs'), x = await V.view(); return out(200, { level: x.level.level, name: x.level.name, sub: x.level.sub, score: x.runs[0] && x.runs[0].scores ? x.runs[0].scores.overall : null });
+      }
+      case 'evalView': {   // 🧪 AI quality: the eval runs and the maturity ladder (the owner only)
+        if (!ctx.owner) return bad('Only the super user can see AI quality.', 403);
+        const V = await import('../lib/evals.mjs'); return out(200, await V.view());
+      }
       case 'crmList': case 'crmSave': case 'crmDelete': case 'crmSettings': case 'crmBrochure': {
         if (!ctx.owner) return bad('Only the super user can use the CRM.', 403);
         const C = await import('../lib/crm.mjs'), id = String(body.id || '').replace(/[^A-Z0-9]/g, '').slice(0, 24);

@@ -81,7 +81,16 @@ export async function muffyHourly() {   // between 8 am and 9 pm Sydney: the inb
   return process.env.MONID_API_KEY ? C.queue({ budgetMs: 8 * 60e3 }) : null;
 }
 
-const JOBS = { 'bumi-nightly': bumiNightly, 'client-deadlines': clientDeadlines, 'champ-health': champHealth, muffy };
+async function aiQuality() {   // 🧪 the weekly evals; an email when the score falls by 10 or more, or below 80
+  const V = await import('./evals.mjs'), before = ((await V.view()).runs || [])[0], run = await V.runAll({ by: 'AI quality agent' }), sc = run.scores || {};
+  const errs = run.results.filter((r) => r.error).map((r) => r.label + ': ' + r.error);
+  const drop = before && before.scores && sc.overall != null && before.scores.overall - sc.overall >= 10;
+  if (sc.overall != null && (drop || sc.overall < 80)) { try { const SH = await import('./shared.mjs'); const lines = run.results.filter((r) => !r.error).map((r) => r.label + ': ' + r.score + ' (' + [...r.cite.examples, ...r.fig.examples, ...((r.dec || {}).examples || [])].slice(0, 3).join('; ') + ')');
+    await SH.sendEmail({ subject: 'Champ AI quality: score ' + sc.overall + (drop ? ' (down from ' + before.scores.overall + ')' : ''), text: 'The weekly evals scored ' + sc.overall + '. Citations ' + sc.citations + ', figures ' + sc.figures + ', decisions ' + sc.decisions + '.\n\n' + lines.join('\n') + '\n\nDetails: Champ › AI quality.', html: '<p>The weekly evals scored <b>' + sc.overall + '</b>' + (drop ? ' (down from ' + before.scores.overall + ')' : '') + '. Citations ' + sc.citations + ', figures ' + sc.figures + ', decisions ' + sc.decisions + '.</p><p>' + lines.join('<br>') + '</p><p>Details: Champ › AI quality.</p>' }); } catch (e) { console.log('evals email: ' + e.message); } }
+  return { ok: !errs.length && sc.overall != null, lead: sc.overall == null ? 'No score' : 'Score ' + sc.overall + ' (citations ' + sc.citations + ', figures ' + sc.figures + ', decisions ' + sc.decisions + ')', error: errs.join('; ') };
+}
+
+const JOBS = { 'bumi-nightly': bumiNightly, 'client-deadlines': clientDeadlines, 'champ-health': champHealth, muffy, 'ai-quality': aiQuality };
 export async function runOne(id) { const f = JOBS[id]; if (!f) return { error: 'Not an in-Champ agent' }; const c = await AG.check(id); if (!c.go) return { skipped: true, reason: c.reason };
   let r; try { r = await f(); } catch (e) { r = { ok: false, error: e.message }; }
   await AG.report(id, r); return r; }

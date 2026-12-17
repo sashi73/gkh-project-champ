@@ -1001,6 +1001,20 @@ const REPORT = [
   { ask: 'Write PART G (reporting standards) of a full ESG Report of about 60 pages, for the standards the organisation chose (standards_chosen). Keys: "standards_overview" (300-380 words: why these standards, how they fit together, e.g. IFRS S2 for climate (AASB S2 only for an Australian entity), GRI for impacts, ESRS for double materiality, Bursa common indicators), ' +
     '"alignment" (one item per chosen standard {"standard":"","how_applied":"140-200 words","gaps":"","next_steps":""}), "sasb_metrics" (4-8 items {"metric":"","value":"from the data or Not yet measured","unit":"","note":""} for the organisation\'s industry), "assurance_readiness" (240-320 words: from results.assurance).' }
 ];
+// 🧪 for the evals (netlify/lib/evals.mjs): one part of a statement or report written exactly as writeDoc writes it (same prompt,
+// same learned rules, same verified references, same review-desk decisions), for a sample organisation, and nothing saved
+export async function evalWrite(e, { kind = 'statement', part = 1, decisions = null } = {}) {
+  if (!llmSetup()) return { error: 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.' };
+  const PARTS = (kind === 'report' ? REPORT : STATEMENT).map((p) => (govCodeFor(e) ? p : { ...p, ask: p.ask.replace(GOVCODE_ASK, '') })), F = facts(e), p = PARTS[part];
+  if (!p) return { error: 'No such part' };
+  if (decisions) F.review_decisions = { note: 'The person reviewed earlier versions of this document. Treat the facts in "confirmed" as confirmed data and reuse that wording where the topic comes up (no [to confirm] for those facts); never write the statements in "removed".', confirmed: decisions.confirmed || [], removed: decisions.removed || [] };
+  F.verified_references = { note: 'When you cite a paragraph, section or disclosure number of a standard, use only these references (checked against the official texts). If what you need is not here, name the standard without a paragraph number.', list: SREF.forAI(e.std) };
+  const pol = await LEARN.policy(kind).catch(() => ({ text: '' })), sys = BASE + (pol.text || ''), t0 = Date.now();
+  const r = await llmJson([{ role: 'system', content: sys }, { role: 'user', content: JSON.stringify({ task: p.ask, organisation_data: F }) }], { maxTokens: kind === 'report' ? 16000 : 12000, timeoutMs: 420000, temperature: 0.35 });
+  const sections = {}; Object.entries((r && r.data) || {}).forEach(([k, v]) => { if (k !== '_cutOff' && v != null) sections[k] = v; });
+  return { sections, facts: F, used: (r && r.used) || 0, ms: Date.now() - t0, variant: pol.v || '' };
+}
+
 export async function writeDoc(id, kind, lang, by) {
   kind = kind === 'report' ? 'report' : 'statement';
   const e = await get(id); if (!e) return { error: 'This reporting entity was not found' };

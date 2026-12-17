@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 515,
+  "build": 516,
   "commit": "",
-  "branch": "muffy-reads-reports",
+  "branch": "ai-evals",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-17 20:21",
+  "builtAt": "2026-12-17 21:14",
   "site": ""
 };
