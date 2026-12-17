@@ -1530,6 +1530,16 @@ try {
               cls === '1,2,2,3,0,3,0,2' && c1.group === 2 && /2\.5°C/.test(c1.blocking || '') && /2\.5°C/.test(held.error || '') && !c2.blocking && c2.reliefs.map((r) => r.k).join() === 'scope3,comparatives,liability,declaration' && c2.declaration.modified &&
               c3.group === 3 && /Explain how/.test((c3.noMaterial || {}).error || '') && /Explain how/.test(thin.error || '') && c4.noMaterial && /no material financial risks/.test(c4.noMaterial.statement) && !c4.blocking && c4.declaration.signed.length === 2,
               JSON.stringify([cls, c1 && c1.group, c1 && c1.blocking, held, c2 && c2.reliefs, c3 && c3.noMaterial, thin, c4 && c4.noMaterial, c4 && c4.blocking]).slice(0, 1500)); }
+          // 🇦🇺 the two Australian examples: Group 1 (ASX-listed, NGER, FY2026 with its voluntary FY2025 report) and Group 3 (large proprietary, s296B no material risks, FY2028)
+          { const sch = (await api('esgSchema', {})).j, a1 = await api('esgSample', { kind: 'au1' }), a3 = await api('esgSample', { kind: 'au3' }), id1 = ((a1.j || {}).entity || {}).id, id3 = ((a3.j || {}).entity || {}).id;
+            const g1 = (await api('esgGet', { id: id1 })).j, g3 = (await api('esgGet', { id: id3 })).j, pg = (await api('esgProgress', { id: id1 })).j.progress || {}, A1 = g1.calc.asrs || {}, A3 = g3.calc.asrs || {};
+            const list = ((await api('esgList', {})).j.ents || []).filter((x) => /Kestrel Bay Foods|Ironbark Digital/.test(x.name));
+            for (const x of list) await api('esgDelete', { id: x.id }).catch(() => null);
+            ok('AuSamples', '🇦🇺 two Australian examples for demonstrations: an ASX-listed food manufacturer in Group 1 (NGER reporter, both scenarios, a signed declaration, the ASX Principles register, FY2025 for the year-on-year comparison) and an IT services company in Group 3 that relies on the statement of no material climate risks',
+              (sch.samples || []).length === 3 && a1.status === 200 && a3.status === 200 && A1.group === 1 && !A1.blocking && A1.scenarios.ok && A1.declaration.signed.length === 4 && /Signed/.test(A1.declaration.status) &&
+              (g1.entity.std || []).includes('ASX_CG') && Object.keys(g1.entity.govreg || {}).length === 12 && (g1.entity.achieve || []).length >= 8 && g1.calc.em.s1t + g1.calc.em.s2loc > 50000 && !!pg.prev && pg.items.length >= 5 &&
+              A3.group === 3 && A3.noMaterial && /no material financial risks/.test(A3.noMaterial.statement || '') && !A3.blocking && list.length === 3,
+              JSON.stringify([sch.samples, a1.status, a3.status, A1.group, A1.blocking, A1.scenarios, A1.declaration && A1.declaration.signed, pg.prev, (pg.items || []).length, A3.group, A3.noMaterial, A3.blocking, list.map((x) => x.name + ' ' + x.year)]).slice(0, 1600)); }
           // 🔒📦 assurance: signed-off data locks (only the declaration's own fields stay open), unlocking needs a reason and the super user, and one press makes the auditor's ZIP
           { const Z = await import(pathToFileURL(path.join(SITE, 'netlify/lib/zip.mjs')).href), zl = (await import('node:zlib')).default, crypto = await import('node:crypto');
             const unzipped = (buf) => { const out = {}; let i = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06])); const n = buf.readUInt16LE(i + 10); let o = buf.readUInt32LE(i + 16);

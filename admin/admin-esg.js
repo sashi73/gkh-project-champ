@@ -81,7 +81,7 @@
     return Promise.all([schema(), api('esgList', {})]).then(function (r) {
       var L = r[1].ents || [];
       view().innerHTML = '<div class="row plan-head" style="margin-bottom:12px"><h2 style="font-size:21px">🌿 ESG &amp; Sustainability reporting</h2><span class="muted">Measure, score and report environment, social and governance performance against the standards you report to</span><span class="sp"></span>' +
-          '<button class="btn" id="esgSample" type="button">🧪 Start with a sample</button><button class="btn btn-gold" id="esgNew" type="button">＋ New report</button></div>' +
+          '<select class="btn" id="esgSample" aria-label="Start with a sample" style="max-width:290px"><option value="-">🧪 Start with a sample…</option>' + (SC.samples || [['', 'Logistics group (Australia and Malaysia)']]).map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join('') + '</select><button class="btn btn-gold" id="esgNew" type="button">＋ New report</button></div>' +
         '<div class="card esg-intro"><div class="esg-steps">' + [['1', 'Set up', 'The organisation, the reporting year and the standards: AASB S1 and S2, IFRS S1 and S2, ESRS / CSRD, GRI, TCFD, SASB, CDP, Bursa Malaysia and more.'],
           ['2', 'Measure', 'Environment, Social and Governance data, with Scope 1, 2 and 3 emissions worked out from your factor set, and the emissions your solutions avoid.'],
           ['3', 'Report', '✨ Champ writes a Sustainability Statement (up to 15 pages) or a full ESG Report (about 60 pages, never more than 100), as PDF or Word, with a content index for each standard.']].map(function (s) {
@@ -92,7 +92,7 @@
             '<div class="esg-std">' + (x.std || []).map(function (s) { return '<span>' + esc(stdShort(s)) + '</span>'; }).join('') + '</div><small class="muted">Updated ' + esc(when(x.updated)) + '</small></a>'; }).join('') + '</div>'
           : '<div class="card empty" style="padding:36px">No ESG reports yet. <b>＋ New report</b> to start one, or <b>🧪 Start with a sample</b> to see a finished example.</div>');
       $('#esgNew').onclick = newEntity;
-      $('#esgSample').onclick = function () { var b = this; b.disabled = true; api('esgSample', {}).then(function (d) { toast('Sample report ready'); location.hash = '#esg/' + d.entity.id + '/overview'; }).catch(function (e) { b.disabled = false; fail(e); }); };
+      $('#esgSample').onchange = function () { var b = this, k = b.value; if (k === '-') return; b.disabled = true; api('esgSample', { kind: k }).then(function (d) { toast(k === 'au1' ? 'Sample ready: FY2026, with its FY2025 report for the year-on-year comparison' : 'Sample report ready'); location.hash = '#esg/' + d.entity.id + '/overview'; }).catch(function (e) { b.disabled = false; b.value = '-'; fail(e); }); };
     });
   }
   function stdShort(s) { var x = (SC.standards || []).filter(function (t) { return t.id === s; })[0]; if (x && x.short) return x.short; return { AASB_S2: 'AASB S2', AASB_S1: 'AASB S1', IFRS_S1: 'IFRS S1', IFRS_S2: 'IFRS S2', ESRS: 'ESRS', GRI: 'GRI', TCFD: 'TCFD', SASB: 'SASB', CDP: 'CDP', BURSA: 'Bursa', GHGP: 'GHG Protocol', ISO14064: 'ISO 14064', NGER: 'NGER', SGX: 'SGX', NZCS: 'NZ CS', TNFD: 'TNFD', SDG: 'SDGs' }[s] || s; }
