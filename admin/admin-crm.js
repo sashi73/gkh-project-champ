@@ -92,6 +92,7 @@
         '<select id="crmSt"><option value="">All statuses</option>' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (S.st === k ? ' selected' : '') + '>' + ST[k][0] + ' (' + cnt(k) + ')</option>'; }).join('') + '</select>' +
         '<select id="crmCt"><option value="">All countries</option>' + (d.settings.countries || []).map(function (c) { return '<option' + (S.ct === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
         '<select id="crmSort" title="Sort the list">' + SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === S.sort + ':' + S.dir ? ' selected' : '') + '>Sort: ' + o[1] + '</option>'; }).join('') + (SORTS.some(function (o) { return o[0] === S.sort + ':' + S.dir; }) ? '' : '<option selected>Sort: by column</option>') + '</select>' +
+        '<span style="display:inline-flex;gap:4px"><input id="crmLi" placeholder="Paste a LinkedIn profile link" style="width:240px"><button class="btn" id="crmLiGo">🔗 Add from LinkedIn</button></span>' +
         '<button class="btn" id="crmAdd">＋ Add a person</button><button class="btn" id="crmCsv">⬇ Export (Excel)</button>' +
         '<span class="muted" style="font-size:12px">' + R.length + ' of ' + L.length + (d.lastFind ? ' · Muffy last fetched ' + esc(whenT(d.lastFind.at)) : '') + (d.lastSync ? ' · inbox read ' + esc(whenT(d.lastSync.at)) : '') + '</span></div>' +
       '<div class="crm-gridw"><table class="crm-grid"><thead><tr><th></th>' + cols.map(function (c) { return '<th data-sort="' + c[0] + '" title="Sort by ' + c[1].toLowerCase() + '" class="' + (S.sort === c[0] ? 'on' : '') + '">' + c[1] + ' <span class="crm-ar">' + (S.sort === c[0] ? (S.dir > 0 ? '▲' : '▼') : '↕') + '</span></th>'; }).join('') + '</tr></thead><tbody>' +
@@ -138,6 +139,12 @@
     $('#crmQ').oninput = function () { S.q = this.value; var p = this.selectionStart; draw(); var q = $('#crmQ'); q.focus(); q.setSelectionRange(p, p); };
     $('#crmSort').onchange = function () { var v = this.value.split(':'); if (v.length < 2) return; S.sort = v[0]; S.dir = +v[1]; keepSort(); draw(); };
     $('#crmSt').onchange = function () { S.st = this.value; draw(); }; $('#crmCt').onchange = function () { S.ct = this.value; draw(); };
+    var liGo = function () { var u = ($('#crmLi').value || '').trim(), b = $('#crmLiGo'); if (!/linkedin\.com\/in\//i.test(u)) return toast('Paste a LinkedIn profile link (linkedin.com/in/…)', true);
+      b.disabled = true; b.textContent = '🔗 Muffy is on it (up to 2 minutes)…'; say('Ooh, a new one! I\'ll read their profile, sniff out the email and check their company\'s report.', { bark: true });
+      bg({ mode: 'crmAddLi', url: u }, function (r) { b.disabled = false; b.textContent = '🔗 Add from LinkedIn'; $('#crmLi').value = ''; swap(r.contact); S.open = r.contact.id; draw();
+        var c = r.contact; say(r.already ? c.name + ' is already in the list. Here they are.' : c.name + (c.email ? ' is in, with an email and a draft ready to check!' : ' is in. No email yet: I\'ll keep trying every hour.') + (c.fit ? ' Fit ' + c.fit + '.' : ''), { bark: !r.already }); },
+        function (e) { b.disabled = false; b.textContent = '🔗 Add from LinkedIn'; say('Whimper. ' + e.message, { speak: false }); }); };
+    $('#crmLiGo').onclick = liGo; $('#crmLi').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); liGo(); } };
     $('#crmAdd').onclick = function () { api('crmSave', { f: { name: 'New person', country: S.ct || 'Australia', status: 'new' } }).then(function (r) { swap(r.contact); S.open = r.contact.id; draw(); }).catch(fail); };
     $('#crmCsv').onclick = csv;
     Array.prototype.forEach.call(document.querySelectorAll('.crm-grid th[data-sort]'), function (th) { th.onclick = function () { var k = th.getAttribute('data-sort'); if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = k === 'fit' || k === 'lastAt' ? -1 : 1; } keepSort(); draw(); }; });

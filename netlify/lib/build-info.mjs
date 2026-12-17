@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 516,
+  "build": 517,
   "commit": "",
-  "branch": "ai-evals",
+  "branch": "crm-add-linkedin",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-17 21:14",
+  "builtAt": "2026-12-17 23:49",
   "site": ""
 };
