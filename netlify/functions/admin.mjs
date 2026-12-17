@@ -707,6 +707,15 @@ async function handle(req, context) {
 
       // ---------- GKH Project Champ: the build registry (Admin > Builds), owner only ----------
       // 🤖 Agent console: the AI agents that work for GKH, their status, runs and keys (the owner only)
+      case 'liList': case 'liGet': case 'liSave': case 'liDelete': case 'liExport': {   // 💼 the LinkedIn library (the owner only)
+        if (!ctx.owner) return bad('Only the super user can open the LinkedIn library.', 403);
+        const L = await import('../lib/linkedin.mjs');
+        if (action === 'liList') return out(200, { ...(await L.list(body.q)), kinds: L.KINDS, statuses: L.STATUS });
+        if (action === 'liGet') { const p = await L.get(body.id); return p ? out(200, { post: p }) : bad('Not found', 404); }
+        if (action === 'liSave') { const r = body.id ? await L.update(body.id, body.f || {}, by) : await L.add(body.f || {}, by); if (r.error) return bad(r.error, r.code || 400); return out(200, r); }
+        if (action === 'liDelete') { await L.remove(body.id); await A.audit(who, 'LinkedIn library: a post deleted'); return out(200, { ok: true }); }
+        return out(200, { name: 'gkh-linkedin-' + new Date().toISOString().slice(0, 10) + '.jsonl', jsonl: await L.exportJsonl() });
+      }
       case 'agentList': case 'agentSet': case 'agentPauseAll': case 'agentEdit': case 'agentKeyMake': case 'agentKeyRevoke': case 'agentRunNow': {
         if (!ctx.owner) return bad('Only the owner can manage the agents.', 403);
         const AG = await import('../lib/agents.mjs'), who = session.u;
