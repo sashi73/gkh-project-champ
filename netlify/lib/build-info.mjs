@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 519,
+  "build": 520,
   "commit": "",
-  "branch": "crm-templates",
+  "branch": "au-asrs",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-18 00:31",
+  "builtAt": "2026-12-18 01:59",
   "site": ""
 };
