@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 518,
+  "build": 519,
   "commit": "",
-  "branch": "crm-outlook-pointers",
+  "branch": "crm-templates",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-18 00:20",
+  "builtAt": "2026-12-18 00:31",
   "site": ""
 };

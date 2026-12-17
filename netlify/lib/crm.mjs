@@ -32,6 +32,8 @@ export async function saveSettings(f) {
   if (Array.isArray(f.titles)) n.titles = f.titles.map((c) => str(c, 80)).filter(Boolean).slice(0, 8);
   ['linkedin', 'fromName', 'site'].forEach((k) => { if (f[k] != null) n[k] = str(f[k], 200); });
   ['focus', 'signature'].forEach((k) => { if (f[k] != null) n[k] = String(f[k]).slice(0, 2000); });
+  if (Array.isArray(f.templates)) n.templates = f.templates.slice(0, 10).map((t, i) => ({ id: str(t.id, 24).replace(/[^A-Za-z0-9_-]/g, '') || 'T' + Date.now().toString(36) + i, name: str(t.name, 80) || 'Template ' + (i + 1), subject: str(t.subject, 200), body: String(t.body || '').replace(/\r\n/g, '\n').slice(0, 6000), mode: t.mode === 'exact' ? 'exact' : 'guide' })).filter((t) => t.body.trim());
+  if (f.defaultTemplate != null) n.defaultTemplate = str(f.defaultTemplate, 24);
   if (f.pointers != null) n.pointers = (Array.isArray(f.pointers) ? f.pointers : String(f.pointers).split('\n')).map((x) => str(x, 300)).filter(Boolean).slice(0, 12);
   if (f.auto != null) n.auto = !!f.auto; if (f.minFit != null) n.minFit = Math.max(0, Math.min(100, +f.minFit || 0));
   await kv.set(SET, n); return n;
@@ -60,9 +62,11 @@ export async function save(id, f, by) {
         c.email = em; c.emailVerified = !!f.emailVerified; c.emailSource = f.emailSource ? str(f.emailSource, 80) : 'Added by you'; c.emailWait = false; c.nextTry = 0;
         if (c.status === 'linkedin' || c.status === 'new' || c.status === 'bounced') c.status = 'ready'; if (!c.draft || !c.draft.body) c.needDraft = true; hist(c, 'Email added by ' + str(by, 60) + ': ' + em); }
       else if (!em && c.email) { hist(c, 'Email removed by ' + str(by, 60)); c.email = ''; c.emailVerified = false; c.emailSource = ''; if (c.status === 'ready') c.status = 'linkedin'; } }
+    if (f.template != null) c.template = str(f.template, 24);
+    if (f.sentAt === 0 && c.sentAt) { c.sentAt = 0; hist(c, 'Sent mark taken off by ' + str(by, 60)); }
     if (f.kind && TYPES.includes(f.kind) && f.kind !== (c.kind || 'prospect')) { hist(c, 'Type: ' + (c.kind || 'prospect') + ' → ' + f.kind + ' (' + str(by, 60) + ')'); c.kind = f.kind; }
     if (f.status && STATUSES.includes(f.status) && f.status !== c.status) { hist(c, 'Status: ' + c.status + ' → ' + f.status + ' (' + str(by, 60) + ')'); c.status = f.status; }
-    if (f.draft) c.draft = { subject: nodash(str(f.draft.subject, 200)), body: nodash(String(f.draft.body || '').slice(0, 6000)), li: nodash(str(f.draft.li, 600)) };
+    if (f.draft) c.draft = { subject: nodash(str(f.draft.subject, 200)), body: nodash(String(f.draft.body || '').slice(0, 6000)), li: nodash(str(f.draft.li, 600)), template: f.draft.template ? str(f.draft.template, 80) : undefined };
     out = c; }); return { contact: out };
 }
 export async function remove(id) { await upd((L) => { const i = L.findIndex((x) => x.id === id); if (i >= 0) L.splice(i, 1); }); return { ok: true }; }
@@ -329,14 +333,25 @@ async function analyse(cands, S) {
     { role: 'user', content: JSON.stringify({ rules_by_country: REG, candidates: cands.map((c, i) => ({ i, name: c.name, title: c.title, company: c.company, location: c.location, headline: c.headline, country: c.country })) }) }], { maxTokens: 3000, timeoutMs: 120000 });
   return ((r && r.data && r.data.people) || []).map((x) => ({ ...cands[+x.i], fit: Math.max(0, Math.min(100, +x.fit || 0)), why: nodash(str(x.why, 900)), angle: nodash(str(x.angle, 300)) })).filter((x) => x.name);
 }
+// your own templates: {first_name} {last_name} {name} {title} {company} {country} {why} {angle} {my_linkedin} are filled in for each person
+export function fillTemplate(t, c, S) {
+  const nm = String(c.name || '').replace(/\(.*?\)|,.*$/g, '').trim(), parts = nm.split(/\s+/);
+  const v = { first_name: parts[0] || '', last_name: parts.slice(1).join(' '), name: nm, title: c.title || '', company: c.company || '', country: c.country || '', why: c.why || '', angle: c.angle || '', my_linkedin: (S && S.linkedin) || '' };
+  const f = (x) => String(x || '').replace(/\{\{?\s*([a-z_]+)\s*\}?\}/gi, (m, k) => (v[k.toLowerCase()] != null ? v[k.toLowerCase()] : m));
+  return { subject: f(t.subject), body: f(t.body) };
+}
+export const templateFor = (c, S) => { const T = S.templates || [], id = c.template || S.defaultTemplate || ''; return id === 'none' ? null : T.find((t) => t.id === id) || (c.template ? null : null); };
 export async function draftFor(c, S, pointers) {   // pointers: Sashi's key points for this draft (with his standing points from Settings)
   S = S || await settings(); const mine = [...(S.pointers || []), ...(pointers || c.pointers || [])].map((x) => str(x, 300)).filter(Boolean);
+  const tpl = templateFor(c, S);
+  if (tpl && tpl.mode === 'exact') { const f = fillTemplate(tpl, c, S); return { subject: nodash(f.subject || ('Introduction: GKH Project Champ for ' + (c.company || 'your team'))), body: f.body, li: '', template: tpl.name }; }
   const r = await llmJson([{ role: 'system', content: 'Write a first outreach email and a LinkedIn connection note from ' + S.fromName + ' to the person given. Plain, warm, specific, under 170 words for the email; no hype, no prices, no em or en dashes, no "I hope this email finds you well". ' +
       'Open with who I am in one line and why I am writing to them specifically (use the reason given). Then two or three concrete things GKH Project Champ does for an organisation like theirs, tied to their reporting rules. Mention my LinkedIn profile (' + S.linkedin + '). End with one clear ask: a 20-minute demo. Do not add a signature or an opt-out line (added after). ' +
+      (tpl ? 'Sashi\'s own template is in "my_template": use it as the base, keeping its structure, wording and tone; fill its {placeholders} for this person; personalise only the gaps it leaves, and keep the result close to it. ' : '') +
       (mine.length ? 'Sashi has given key pointers in "my_pointers": follow every one of them closely; where they differ from the guidance above (length, the ask, what to mention, tone), the pointers win, except that there are never prices or em or en dashes. ' + (c.draft && c.draft.body ? 'Revise "current_draft" to follow them; keep what already works. ' : '') : '') +
       'The LinkedIn note is under 280 characters. Answer JSON {"subject":"","body":"","li":""}.' },
-    { role: 'user', content: JSON.stringify({ what_to_say: S.focus, my_pointers: mine.length ? mine : undefined, current_draft: mine.length && c.draft && c.draft.body ? { subject: c.draft.subject, body: c.draft.body } : undefined, person: { name: c.name, title: c.title, company: c.company, country: c.country }, why_them: c.why, lead_with: c.angle }) }], { maxTokens: 1200, timeoutMs: 90000, temperature: 0.4 });
-  const d = (r && r.data) || {}; return { subject: nodash(str(d.subject, 160)), body: nodash(String(d.body || '').slice(0, 4000)), li: nodash(str(d.li, 300)) };
+    { role: 'user', content: JSON.stringify({ what_to_say: S.focus, my_template: tpl ? fillTemplate(tpl, c, S) : undefined, my_pointers: mine.length ? mine : undefined, current_draft: mine.length && c.draft && c.draft.body ? { subject: c.draft.subject, body: c.draft.body } : undefined, person: { name: c.name, title: c.title, company: c.company, country: c.country }, why_them: c.why, lead_with: c.angle }) }], { maxTokens: 1200, timeoutMs: 90000, temperature: 0.4 });
+  const d = (r && r.data) || {}; return { subject: nodash(str(d.subject, 160)), body: nodash(String(d.body || '').slice(0, 4000)), li: nodash(str(d.li, 300)), template: tpl ? tpl.name : undefined };
 }
 export async function redraft(id, f = {}) {   // Muffy redrafts; your pointers for this person are kept with them, and "keep" adds them to every draft
   const L = await all(), c = L.find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 };
