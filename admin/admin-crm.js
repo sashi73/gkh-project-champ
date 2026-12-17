@@ -80,7 +80,7 @@
     var warn = [];
     if (!d.ready.monid) warn.push('Muffy needs <code>MONID_API_KEY</code> to find people.');
     if (!d.ready.smtp) warn.push('To send from ceo@gkhconsultancy.com, add <code>CRM_SMTP_HOST</code>, <code>CRM_SMTP_PORT</code> (465), <code>CRM_SMTP_USER</code> (the full address) and <code>CRM_SMTP_PASS</code>. Replies are read with the same login (<code>CRM_IMAP_HOST</code> if the incoming server differs, port 993).');
-    var cols = [['name', 'Name'], ['title', 'Title'], ['company', 'Company'], ['kind', 'Type'], ['country', 'Country'], ['email', 'Email'], ['phone', 'Phone'], ['fit', 'Fit'], ['status', 'Status'], ['lastAt', 'Last activity'], ['linkedin', 'LinkedIn']];
+    var cols = [['name', 'Name'], ['title', 'Title'], ['company', 'Company'], ['kind', 'Type'], ['country', 'Country'], ['email', 'Email'], ['phone', 'Phone'], ['fit', 'Fit'], ['status', 'Status'], ['sentAt', 'Sent'], ['lastAt', 'Last activity'], ['linkedin', 'LinkedIn']];
     var R = rows();
     el.innerHTML =
       '<div class="crm-top"><div class="mf-box"><img class="mf-photo" src="' + (M.muffy ? M.muffy.img : '') + '" alt="Muffy" title="Pat Muffy"><div class="mf-say"><div class="mf-name">Muffy · outreach agent</div><div class="mf-bub" id="mfBub"></div>' +
@@ -108,8 +108,9 @@
           '<td contenteditable data-f="email"' + (!c.email ? (c.published && c.published.team && c.published.team[0] ? ' data-ph="team: ' + esc(c.published.team[0].email) + '"' : c.emailWait ? ' data-ph="looking up… or type it"' : '') : '') + '>' + esc(c.email || '') + '</td><td contenteditable data-f="phone">' + esc(c.phone || '') + '</td>' +
           '<td>' + (f ? '<span class="crm-fit" style="background:' + (f >= 80 ? '#dcfce7' : f >= 60 ? '#fef9c3' : '#f1f5f9') + '">' + f + '</span>' : '') + '</td>' +
           '<td><select class="crm-st" data-st="' + esc(c.id) + '" style="background:' + s[1] + '">' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (k === c.status ? ' selected' : '') + '>' + ST[k][0] + '</option>'; }).join('') + '</select></td>' +
+          '<td style="text-align:center"><input type="checkbox" data-sent="' + esc(c.id) + '" title="Tick when you have sent the email"' + (c.sentAt || /^(sent|replied|meeting|customer)$/.test(c.status) ? ' checked' : '') + (c.status === 'optout' ? ' disabled' : '') + ' style="width:16px;height:16px;cursor:pointer"></td>' +
           '<td>' + esc(when(c.lastAt || c.created)) + '</td><td>' + (c.linkedin ? '<a href="' + esc(c.linkedin) + '" target="_blank" rel="noopener">Profile ↗</a>' : '') + '</td></tr>'; }).join('')
-        : '<tr><td colspan="12" style="padding:26px;text-align:center;color:#64748b">' + (L.length ? 'Nobody matches the filter.' : 'No one yet. Press <b>🐾 Fetch</b> and Muffy finds today\'s decision-makers.') + '</td></tr>') +
+        : '<tr><td colspan="13" style="padding:26px;text-align:center;color:#64748b">' + (L.length ? 'Nobody matches the filter.' : 'No one yet. Press <b>🐾 Fetch</b> and Muffy finds today\'s decision-makers.') + '</td></tr>') +
       '</tbody></table></div>' + (S.open ? '' : '');
     wire(); if (S.open) drawer(S.open);
   }
@@ -142,6 +143,8 @@
     $('#crmSet').onclick = settingsPanel;
     $('#crmQ').oninput = function () { S.q = this.value; var p = this.selectionStart; draw(); var q = $('#crmQ'); q.focus(); q.setSelectionRange(p, p); };
     $('#crmSort').onchange = function () { var v = this.value.split(':'); if (v.length < 2) return; S.sort = v[0]; S.dir = +v[1]; keepSort(); draw(); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-sent]'), function (cb) { cb.onchange = function () { var id = cb.getAttribute('data-sent');
+      (cb.checked ? api('crmMarkSent', { id: id, how: 'your own mail (ticked)' }) : api('crmSave', { id: id, f: { status: 'ready', sentAt: 0 } })).then(function (r) { swap(r.contact); draw(); toast(cb.checked ? 'Marked as sent' : 'Back to Ready to send'); }).catch(function (e) { cb.checked = !cb.checked; fail(e); }); }; });
     $('#crmTy').onchange = function () { S.ty = this.value; draw(); };
     Array.prototype.forEach.call(document.querySelectorAll('[data-ty]'), function (t) { t.onchange = function () { var k = t.value; t.style.background = TY[k][1]; t.style.color = TY[k][2]; api('crmSave', { id: t.getAttribute('data-ty'), f: { kind: k } }).then(function (r) { swap(r.contact); toast(r.contact.name + ': ' + TY[k][0]); }).catch(fail); }; });
     $('#crmSt').onchange = function () { S.st = this.value; draw(); }; $('#crmCt').onchange = function () { S.ct = this.value; draw(); };
@@ -191,6 +194,7 @@
       '<h3 style="margin:18px 0 0">✉ Email</h3>' + (opted ? '<div class="crm-warn">They opted out. Champ will not email them again.</div>' : '') +
       '<label>Subject</label><input id="drSub" value="' + esc(dr.subject || '') + '"><label>Message (Champ adds your signature, LinkedIn link and a one-line opt-out)</label><textarea id="drBody">' + esc(dr.body || '') + '</textarea>' +
       '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:14px"><input type="checkbox" id="drBro" style="width:auto"' + (d.brochure ? ' checked' : ' disabled') + '> Attach the brochure ' + (d.brochure ? '(' + esc(d.brochure.name) + ')' : '(none yet: add it in ⚙ Settings)') + '</label>' +
+      '<label>Template</label><select id="drTpl"><option value="none"' + (c.template === 'none' ? ' selected' : '') + '>Muffy\'s own writing</option>' + (d.settings.templates || []).map(function (t) { return '<option value="' + esc(t.id) + '"' + ((c.template || d.settings.defaultTemplate) === t.id && c.template !== 'none' ? ' selected' : '') + '>' + esc(t.name) + (t.mode === 'exact' ? ' (exact)' : ' (Muffy follows it)') + (d.settings.defaultTemplate === t.id ? ', default' : '') + '</option>'; }).join('') + '</select>' + (dr.template ? '<div class="muted" style="font-size:12px">This draft used: ' + esc(dr.template) + '</div>' : '') +
       '<label>Your pointers for Muffy (one a line: what to mention, the ask, the tone, the length)</label><textarea id="drPts" style="min-height:70px" placeholder="e.g. Mention our MSI decarbonisation work\nAsk for a call next week\nKeep it under 120 words">' + esc((c.pointers || []).join('\n')) + '</textarea>' +
       '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:13px"><input type="checkbox" id="drKeep" style="width:auto"> Keep these pointers for every draft</label>' +
       ((d.settings.pointers || []).length ? '<div class="muted" style="font-size:12px">Standing pointers (Settings): ' + esc(d.settings.pointers.join('; ')) + '</div>' : '') +
@@ -202,7 +206,7 @@
     document.body.appendChild(el);
     var val = function (k) { var i = el.querySelector('[data-k="' + k + '"]'); return i ? i.value.trim() : ''; };
     var draft = function () { return { subject: $('#drSub').value, body: $('#drBody').value, li: $('#drLi').value }; };
-    var saveAll = function () { var f = { draft: draft(), notes: $('#drNotes').value }; ['name', 'title', 'company', 'kind', 'country', 'email', 'phone', 'linkedin', 'website'].forEach(function (k) { f[k] = val(k); }); if (f.email !== (c.email || '')) f.emailVerified = false; return api('crmSave', { id: id, f: f }).then(function (r) { swap(r.contact); c = r.contact; return r.contact; }); };
+    var saveAll = function () { var f = { draft: draft(), notes: $('#drNotes').value, template: $('#drTpl') ? $('#drTpl').value : undefined }; ['name', 'title', 'company', 'kind', 'country', 'email', 'phone', 'linkedin', 'website'].forEach(function (k) { f[k] = val(k); }); if (f.email !== (c.email || '')) f.emailVerified = false; return api('crmSave', { id: id, f: f }).then(function (r) { swap(r.contact); c = r.contact; return r.contact; }); };
     $('#drX').onclick = function () { saveAll().catch(function () {}); el.remove(); S.open = ''; draw(); };
     var rd = $('#drRead'); if (rd) rd.onclick = function () { var b = this; b.disabled = true; b.textContent = '📄 Muffy is reading (up to 2 minutes)…'; say('Reading their sustainability report. Sniff sniff!', { speak: false });
       bg({ mode: 'crmRead', cid: id }, function (r) { swap(r.contact); drawer(id); draw(); var f = r.found || {}; say(f.person ? 'Found ' + c.name.split(' ')[0] + '\'s own email in their report!' : f.team && f.team.length ? 'I found their ' + f.team[0].kind + ' contact. Have a look.' : 'Nothing printed in what I read, sorry.', { bark: !!(f.person || (f.team && f.team.length)) }); },
@@ -253,6 +257,31 @@
         (c.email === f.email ? '<span style="color:#15803d;font-size:12px">✓ in use</span>' : '<button class="btn" data-use="' + i + '" style="margin-left:auto">Use this email</button>') + '</div>'; }).join('') +
       '<div class="muted" style="font-size:12px;margin-top:4px">Printed in their own reports or pages (read ' + esc(when(c.readAt)) + '). A team address reaches the sustainability office, not ' + esc((c.name || '').split(' ')[0]) + ' by name: say who it\'s for in the first line.</div></div>';
   }
+  // ---------- importing a template: .docx is unzipped here in the browser; .eml gives its Subject; .html becomes plain text ----------
+  function fileText(file) {
+    var low = file.name.toLowerCase();
+    if (/\.docx$/.test(low)) return file.arrayBuffer().then(docxText).then(function (b) { return splitSubject(b); });
+    return file.text().then(function (t) {
+      if (/\.eml$/.test(low)) { var head = t.split(/\r?\n\r?\n/)[0], sub = (head.match(/^Subject:\s*(.*)$/mi) || [])[1] || '', body = t.slice(head.length).replace(/^\s+/, ''); if (/<html|<body|<p[ >]/i.test(body)) body = htmlText(body); return { subject: sub.trim(), body: body.trim() }; }
+      if (/\.html?$/.test(low)) return splitSubject(htmlText(t));
+      return splitSubject(t); });
+  }
+  function splitSubject(t) { t = String(t || '').replace(/\r\n/g, '\n').trim(); var m = t.match(/^Subject:\s*(.+)\n+/i); return m ? { subject: m[1].trim(), body: t.slice(m[0].length).trim() } : { subject: '', body: t }; }
+  function htmlText(h) { var d = new DOMParser().parseFromString(h, 'text/html'); d.querySelectorAll('br').forEach(function (b) { b.replaceWith('\n'); }); d.querySelectorAll('p,div,li,h1,h2,h3,tr').forEach(function (b) { b.append('\n'); }); return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); }
+  function docxText(buf) {   // a Word file is a zip: find word/document.xml, inflate it, keep the paragraphs
+    var u8 = new Uint8Array(buf), dv = new DataView(buf), eocd = -1, i;
+    for (i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) return Promise.reject(new Error('not a Word file'));
+    var n = dv.getUint16(eocd + 10, true), p = dv.getUint32(eocd + 16, true);
+    for (var k = 0; k < n; k++) { var method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el2 = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true), name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+      if (name === 'word/document.xml') { var start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true), data = u8.subarray(start, start + csize);
+        var xmlP = method === 0 ? Promise.resolve(data) : new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+        return xmlP.then(function (x) { var xml = new TextDecoder().decode(x);
+          return xml.replace(/<w:tab\/>/g, '\t').replace(/<w:br[^>]*\/>/g, '\n').replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/\n{3,}/g, '\n\n').trim(); }); }
+      p += 46 + nl + el2 + cl; }
+    return Promise.reject(new Error('no text in that Word file'));
+  }
+
   // ---------- settings and the brochure ----------
   function settingsPanel() {
     var s = S.d.settings, old = $('#crmDr'); if (old) old.remove(); S.open = '';
@@ -264,13 +293,27 @@
       '<label>Titles Muffy looks for (one a line; a different one each day)</label><textarea id="sT" style="min-height:90px">' + esc((s.titles || []).join('\n')) + '</textarea>' +
       '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:14px"><input type="checkbox" style="width:auto" id="sAuto"' + (s.auto ? ' checked' : '') + '> Muffy fetches each morning at 7 am (Sydney), looks up emails through the day and reads the inbox each hour</label>' +
       '<label>What the email should say</label><textarea id="sF" style="min-height:110px">' + esc(s.focus) + '</textarea>' +
+      '<h3 style="margin:16px 0 4px">✉ Your email templates</h3><div class="muted" style="font-size:12px">Placeholders filled for each person: {first_name} {last_name} {name} {title} {company} {country} {why} {angle} {my_linkedin}. "Muffy follows it" keeps your structure and wording and personalises the gaps; "Exact" only fills the placeholders.</div><div id="sTpls"></div>' +
+      '<div style="display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><button class="btn" id="sTplNew">＋ New template</button><label class="btn" style="cursor:pointer">📥 Import a file (.docx, .txt, .html, .eml)<input type="file" id="sTplFile" accept=".docx,.txt,.md,.html,.htm,.eml" hidden></label></div>' +
       '<label>Standing pointers for every draft (one a line)</label><textarea id="sPts" style="min-height:80px">' + esc((s.pointers || []).join('\n')) + '</textarea>' +
       '<label>Your LinkedIn profile</label><input id="sLi" value="' + esc(s.linkedin) + '"><label>Signature</label><textarea id="sSig" style="min-height:90px">' + esc(s.signature) + '</textarea>' +
       '<label>Brochure (PDF, up to about 4 MB)</label><div>' + (S.d.brochure ? '📎 ' + esc(S.d.brochure.name) + ' (' + Math.round(S.d.brochure.size / 1024) + ' KB) <button class="btn" id="sBroX">Remove</button>' : '<span class="muted">None yet</span>') + '</div><input type="file" accept="application/pdf" id="sBro">' +
       '<div style="margin-top:14px"><button class="btn btn-gold" id="sSave">💾 Save settings</button></div>';
     document.body.appendChild(el);
     $('#drX').onclick = function () { el.remove(); };
-    $('#sSave').onclick = function () { var f = { perCountry: +$('#sN').value, minFit: +$('#sFit').value, auto: $('#sAuto').checked, focus: $('#sF').value, pointers: $('#sPts').value, linkedin: $('#sLi').value, signature: $('#sSig').value,
+    var T = JSON.parse(JSON.stringify(s.templates || [])), defT = s.defaultTemplate || '';
+    var drawT = function () { $('#sTpls').innerHTML = T.length ? T.map(function (t, i) { return '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-top:8px">' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input data-tn="' + i + '" value="' + esc(t.name) + '" style="flex:1;min-width:140px" placeholder="Name"><select data-tm="' + i + '" style="width:auto"><option value="guide"' + (t.mode !== 'exact' ? ' selected' : '') + '>Muffy follows it</option><option value="exact"' + (t.mode === 'exact' ? ' selected' : '') + '>Exact</option></select>' +
+        '<label style="display:flex;gap:4px;align-items:center;margin:0;font-size:13px;color:#1f2937"><input type="radio" name="sDef" data-td="' + i + '" style="width:auto"' + (defT === t.id ? ' checked' : '') + '> Default</label><button class="btn" data-tx="' + i + '" title="Delete">🗑</button></div>' +
+        '<input data-ts="' + i + '" value="' + esc(t.subject || '') + '" placeholder="Subject (optional)" style="margin-top:6px"><textarea data-tb="' + i + '" style="min-height:120px;margin-top:6px">' + esc(t.body || '') + '</textarea></div>'; }).join('') + '<label style="display:flex;gap:4px;align-items:center;font-size:13px;color:#1f2937;margin-top:6px"><input type="radio" name="sDef" data-td="-1" style="width:auto"' + (!defT ? ' checked' : '') + '> No default: Muffy writes his own unless a person has a template</label>' : '<div class="muted" style="font-size:13px;margin-top:6px">No templates yet.</div>';
+      Array.prototype.forEach.call(el.querySelectorAll('[data-tx]'), function (b) { b.onclick = function () { pull(); var i = +b.getAttribute('data-tx'); if (T[i] && T[i].id === defT) defT = ''; T.splice(i, 1); drawT(); }; }); };
+    var pull = function () { T.forEach(function (t, i) { var g = function (a) { var x = el.querySelector('[' + a + '="' + i + '"]'); return x ? x.value : ''; }; t.name = g('data-tn'); t.mode = g('data-tm'); t.subject = g('data-ts'); t.body = g('data-tb'); var r = el.querySelector('[data-td="' + i + '"]'); if (r && r.checked) defT = t.id; });
+      var none = el.querySelector('[data-td="-1"]'); if (none && none.checked) defT = ''; };
+    drawT();
+    $('#sTplNew').onclick = function () { pull(); T.push({ id: 'T' + Date.now().toString(36), name: 'My template', subject: 'Introduction: GKH Project Champ for {company}', body: 'Dear {first_name},\n\n', mode: 'guide' }); drawT(); };
+    $('#sTplFile').onchange = function () { var file = this.files[0]; if (!file) return; pull();
+      fileText(file).then(function (t) { if (!t.body.trim()) return toast('No text found in that file.', true); T.push({ id: 'T' + Date.now().toString(36), name: file.name.replace(/\.[a-z]+$/i, ''), subject: t.subject, body: t.body, mode: 'guide' }); drawT(); toast('Imported: check it, then Save settings'); }).catch(function (e) { toast('Could not read that file: ' + e.message, true); }); this.value = ''; };
+    $('#sSave').onclick = function () { pull(); var f = { templates: T, defaultTemplate: defT, perCountry: +$('#sN').value, minFit: +$('#sFit').value, auto: $('#sAuto').checked, focus: $('#sF').value, pointers: $('#sPts').value, linkedin: $('#sLi').value, signature: $('#sSig').value,
         countries: Array.prototype.filter.call(el.querySelectorAll('[data-ct]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-ct'); }), titles: $('#sT').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) };
       if (!f.countries.length) return toast('Pick at least one country.', true);
       api('crmSettings', { f: f }).then(function (r) { S.d.settings = r.settings; toast('Saved'); el.remove(); draw(); }).catch(fail); };
@@ -279,5 +322,6 @@
       var rd = new FileReader(); rd.onload = function () { api('crmBrochure', { name: f.name, data: rd.result }).then(function (r) { S.d.brochure = r.brochure; toast('Brochure saved'); settingsPanel(); }).catch(fail); }; rd.readAsDataURL(f); };
   }
 
+  M.crmFileText = fileText;   // for the tests
   M.addView('crm', 'CRM', page, 'crmout');
 })();
