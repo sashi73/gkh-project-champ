@@ -405,6 +405,11 @@
   var isEUe = function (e) { var o = (e && e.org) || {}, L = SC.euIso || [], c = ctyOf(o.country, true); if (c && L.indexOf(c[1]) >= 0) return true;
     var t = ' ' + String(o.entities || '').toLowerCase() + ' '; return (SC.countries || []).some(function (x) { return L.indexOf(x[1]) >= 0 && new RegExp('[^a-z]' + x[0].toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^a-z]').test(t); }) || (SC.euCities || []).some(function (w) { return t.indexOf(' ' + w) >= 0 || t.indexOf('(' + w) >= 0 || t.indexOf(',' + w) >= 0; }); };
   var ONLY = { 'org.nsrfGroup': isMYe, 'org.nsrfRelief': isMYe };
+  var isAUe = function (e) { var c = ctyOf(((e || {}).org || {}).country, true); return (c && c[1] === 'AU') || ((e || {}).std || []).indexOf('AASB_S2') >= 0; };
+  ['auEntity', 'auAssets', 'auNger', 'auAum', 'auGroup', 'auDirectors', 'auDeclResolution', 'auDeclDate', 'auDeclStatus'].forEach(function (k) { ONLY['org.' + k] = isAUe; });
+  ONLY['org.auAum'] = function (e) { return isAUe(e) && /Registered scheme/.test(((e || {}).org || {}).auEntity || ''); };
+  var auG3 = function (e) { return isAUe(e) && ((((V.calc || {}).asrs) || {}).group === 3); };
+  ONLY['org.auNoMaterial'] = auG3; ONLY['org.auNoMaterialWhy'] = function (e) { return auG3(e) && /^Yes/.test(((e || {}).org || {}).auNoMaterial || ''); };
   ['euTaxTurnElig', 'euTaxTurnAlign', 'euTaxCapex', 'euTaxCapexElig', 'euTaxCapexAlign', 'euTaxOpex', 'euTaxOpexMat', 'euTaxOpexElig', 'euTaxOpexAlign', 'euTaxThreshold', 'euTaxActs', 'euTaxNote'].forEach(function (k) { ONLY['org.' + k] = isEUe; });
   var evOn = function (e) { return ((e && e.certs) || {}).ecovadis !== 'Not applicable'; };   // EcoVadis not applicable: its score and scorecard date are hidden
   ONLY['certs.ecovadisScore'] = evOn; ONLY['certs.ecovadisDate'] = evOn;
@@ -416,6 +421,16 @@
     return '<div class="esg-vf' + (full ? '' : ' part') + '">⇩ <b>From Data by month</b> (<a href="#svault/' + esc(f.key) + '/data">' + esc(f.name) + '</a>): ' + Object.keys(f.have).map(function (k) { return esc(lab[k.split('.')[1]] || k) + ' ' + f.have[k] + '/' + f.months + ' months'; }).join(' · ') +
       (Object.keys(f.byCountry || {}).length ? '<br>Electricity by country: ' + Object.keys(f.byCountry).map(function (c) { var o = f.byCountry[c]; return esc(c) + ' ' + nf(o.elec, 2) + ' MWh' + (o.green ? ' (' + nf(o.green, 2) + ' renewable)' : ''); }).join(' · ') : '') +
       (full ? '' : '<br><b>Some months are still missing</b>: the totals cover only the months gathered. Add the missing bills, or choose “Typed on this card” to type the year’s figures.') + '</div>'; }
+  // 🇦🇺 Australia: the group Champ works out (and why), what is missing, the two scenarios, the reliefs, and the directors' declaration
+  function auBanner() { var A = (V.calc || {}).asrs; if (!A) return ''; var C = A.classified || {}, sc = A.scenarios || {}, dec = A.declaration || {};
+    var head = A.group ? 'Group ' + A.group : 'Not in scope';
+    return '<div class="esg-vf" style="border-color:#93c5fd;background:#eff6ff">🇦🇺 <b>Australian climate reporting: ' + esc(head) + '</b>' + (A.chosen && !/^Auto/.test(A.chosen) ? ' (chosen; Champ\'s reading: ' + esc(C.label) + ')' : '') + (C.from ? ' · ' + esc(C.from) + (C.inForce ? '' : ' (not yet for this period)') : '') +
+      '<br>' + esc((C.why || []).join(' ')) + ((C.missing || []).length ? '<br><b>To confirm the group, add:</b> ' + esc(C.missing.join(', ')) : '') + ((C.notes || []).length ? '<br><span class="muted">' + esc(C.notes.join(' ')) + '</span>' : '') +
+      (A.noMaterial && A.noMaterial.statement ? '<br>✓ <b>Group 3 statement of no material climate risks (s296B)</b>: the reports will carry it instead of the full climate statements.' : A.noMaterial && A.noMaterial.error ? '<br>⚠ ' + esc(A.noMaterial.error) : '') +
+      (A.noMaterial && A.noMaterial.statement ? '' : '<br>' + (sc.ok ? '✓ Scenarios: ' + esc(sc.low.t + '°C and ' + sc.high.t + '°C') + ' recorded.' : '⛔ <b>Reports are on hold:</b> ' + esc(sc.msg))) +
+      ((A.reliefs || []).length ? '<br><b>First years:</b> ' + A.reliefs.filter(function (r) { return r.applies; }).map(function (r) { return '<span title="' + esc(r.text) + '">' + esc(r.name) + '</span>'; }).join(' · ') : '') +
+      '<details style="margin-top:6px"><summary><b>' + esc(dec.title || 'Directors\' declaration') + '</b> · ' + esc(dec.status || 'Not started') + (dec.modified ? ' · modified (first three years)' : '') + '</summary><p style="margin:6px 0">' + esc(dec.body || '') + '</p><p style="margin:0 0 4px">' + esc(dec.after || '') + '</p>' +
+        ((dec.signed || []).length ? '<p style="margin:0">Signed: ' + esc(dec.signed.join(', ')) + (dec.date ? ', ' + esc(dec.date) : '') + '</p>' : '') + '<p class="muted" style="margin:4px 0 0;font-size:12px">' + esc(dec.note || '') + ' It is added to the end of the report and statement.</p></details></div>'; }
   function vaultLocked(k) { var f = V.vaultFill; return !!(f && f.on && (f.values['carbon.' + k] != null || (k === 'elecOther' && f.elecOther != null))); }
   function onlyRefresh() { document.querySelectorAll('[data-only]').forEach(function (el) { var f = ONLY[el.getAttribute('data-only')]; if (f) el.hidden = !f(V.e); }); }
   function field(sec, f) {
@@ -463,7 +478,7 @@
     var sub = (V.subs || {})[sec] || 'data'; if (!SUB.some(function (x) { return x[0] === sub; })) sub = 'data';
     if (sub === 'library') return subBar(SUB, sub, s.title) + libraryCard(sec);
     var left = sub === 'bills' ? billsCard() : sub === 'factors' ? '<div class="card"><h3 style="margin:0 0 4px">Emission factors</h3><p class="muted" style="margin:0 0 12px;font-size:13px">Indicative defaults are shown in grey: leave a factor blank to use the set\'s value, or type your own. Check them against the current official set before you report.</p><div class="esg-form">' + facs.map(function (f) { return field(sec, f); }).join('') + '</div></div>'
-      : '<div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">' + esc(s.title) + '</h3><span class="sp"></span><button class="btn btn-sm" type="button" data-import="1">📥 Import from a spreadsheet</button></div><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(INTRO[sec] || '') + '</p>' + (sec === 'carbon' ? vaultBanner() : '') + '<div class="esg-form">' + acts.map(function (f) { return field(sec, f); }).join('') + '</div></div>';
+      : '<div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">' + esc(s.title) + '</h3><span class="sp"></span><button class="btn btn-sm" type="button" data-import="1">📥 Import from a spreadsheet</button></div><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(INTRO[sec] || '') + '</p>' + (sec === 'carbon' ? vaultBanner() : '') + (sec === 'org' ? auBanner() : '') + '<div class="esg-form">' + acts.map(function (f) { return field(sec, f); }).join('') + '</div></div>';
     return (SUB.length > 1 ? subBar(SUB, sub, s.title) : '') + '<div class="esg-split"><div>' + left + '</div><div><div class="card esg-res" id="esgRes">' + results(sec) + '</div>' + (p ? insightCard(p) : '') + '</div></div>';
   }
   /* ---------- 📚 the emission factor library: every published factor, searchable by country, kind and source; one press fills the field ---------- */
@@ -1662,6 +1677,13 @@
     D.chapters.push({ no: no, title: 'Appendix: acronyms and abbreviations', kicker: 'Appendix', blocks: [{ t: 'table', head: ['Acronym', 'Meaning'], rows: rows, widths: [1.2, 4] }] });
     return D;
   }
+  function auDeclaration(D) {   // 🇦🇺 the directors' declaration, as its own closing chapter of an Australian report or statement
+    var A = (V.calc || {}).asrs, dec = A && A.declaration; if (!dec || !D || !D.chapters || D.chapters.some(function (c) { return c.title === dec.title; })) return D;
+    var no = D.chapters.reduce(function (m, c) { return Math.max(m, +c.no || 0); }, 0) + 1, bl = [{ t: 'p', text: dec.body }, { t: 'p', text: dec.after }];
+    if ((dec.signed || []).length) bl.push({ t: 'table', head: ['Director', 'Signature'], rows: dec.signed.map(function (n) { return [n, '']; }), widths: [3, 2] });
+    bl.push({ t: 'p', text: 'Dated: ' + (dec.date || '') });
+    D.chapters.push({ no: no, title: dec.title, kicker: 'Sustainability report', blocks: bl }); return D;
+  }
   function enrich(D, kind) {
     var X = F(), c = X.c, em = X.em, e = X.e, w = e.workforce || {}, rs = e.resources || {}, cb = e.carbon || {}, s3 = e.scope3 || {}, P = c.price, rep = kind === 'report', small = !rep;
     var find = function (re) { return D.chapters.filter(function (x) { return !x.divider && re.test(x.title); })[0]; };
@@ -1745,7 +1767,7 @@
     THEME = $('#dTheme').value || 'forest';
     var snap = { e: V.e, docs: V.docs, N: V.docs[kind], org: JSON.parse(JSON.stringify(V.e.org || {})), id: V.e.id },   // the organisation as it was when the document started: filing never reads a later edit
       same = function () { if (V.e !== snap.e) throw new Error('Another report was opened while this one was being prepared. Go back to it and make the document again.'); };
-    var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }).slice(0, kind === 'report' && lim >= 3 ? 0 : kind === 'report' && lim >= 2 ? 4 : 99); D0.closing = CLOSE[snap.id] || null; var PS = photoSet(snap.id); D0.photoSets = { leader: (PS.leader || [])[0] ? PS.leader[0].u : '', gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return acronyms(enrich(D0, kind)); };
+    var k0 = orgKey(snap.org.name), build = function (lim) { same(); var D0 = (kind === 'report' ? reportDoc : statementDoc)(snap.N, lang, lim); D0.theme = THEME; D0.photos = photosOf(snap.id).map(function (p) { return p.u; }).slice(0, kind === 'report' && lim >= 3 ? 0 : kind === 'report' && lim >= 2 ? 4 : 99); D0.closing = CLOSE[snap.id] || null; var PS = photoSet(snap.id); D0.photoSets = { leader: (PS.leader || [])[0] ? PS.leader[0].u : '', gen: PS.gen.map(function (p) { return p.u; }), E: PS.E.map(function (p) { return p.u; }), S: PS.S.map(function (p) { return p.u; }), G: PS.G.map(function (p) { return p.u; }) }; D0._lim = lim; return auDeclaration(acronyms(enrich(D0, kind))); };
     say('Gathering the figures…'); DL = lang || 'en'; DONE = {};
     var words = function () { if (DL === 'en' || !window.ChampI18n) return null; WANT = {}; try { build(0); } catch (x) { /* the real build reports it */ } var L = Object.keys(WANT); WANT = null;   // the words of the charts, asked for once
       return L.length ? window.ChampI18n.strings(L.concat(SC.sdgs || []), DL).catch(function () { return null; }) : null; };
