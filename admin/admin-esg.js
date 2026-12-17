@@ -358,6 +358,7 @@
       S.saving = null; return Object.keys(S.parts).length ? saveNow(id) : null;
     }, function (e) {
       S.saving = null; keys.forEach(function (k) { S.parts[k] = 1; });   // keep the failed edits so they can be saved again
+      if (/data is locked/i.test(e.message || '') && V.e === ent) { S.parts = {}; toast(e.message); e.shown = true; load(id).then(draw); throw e; }
       if (/changed this report/i.test(e.message || '') && V.e === ent) { S.parts = {}; toast(e.message); e.shown = true; load(id).then(draw); throw e; }
       if (V.e === ent) say('⚠ Not saved', true); throw e;
     });
@@ -431,6 +432,28 @@
       ((A.reliefs || []).length ? '<br><b>First years:</b> ' + A.reliefs.filter(function (r) { return r.applies; }).map(function (r) { return '<span title="' + esc(r.text) + '">' + esc(r.name) + '</span>'; }).join(' · ') : '') +
       '<details style="margin-top:6px"><summary><b>' + esc(dec.title || 'Directors\' declaration') + '</b> · ' + esc(dec.status || 'Not started') + (dec.modified ? ' · modified (first three years)' : '') + '</summary><p style="margin:6px 0">' + esc(dec.body || '') + '</p><p style="margin:0 0 4px">' + esc(dec.after || '') + '</p>' +
         ((dec.signed || []).length ? '<p style="margin:0">Signed: ' + esc(dec.signed.join(', ')) + (dec.date ? ', ' + esc(dec.date) : '') + '</p>' : '') + '<p class="muted" style="margin:4px 0 0;font-size:12px">' + esc(dec.note || '') + ' It is added to the end of the report and statement.</p></details></div>'; }
+  // 🔒📦 assurance: lock the signed-off data, and one ZIP of everything the auditor asks for
+  var LOCK_OPEN = ['org.auDeclStatus', 'org.auDeclDate', 'org.auDirectors', 'org.auDeclResolution', 'org.assureStatus', 'org.assurer'];
+  function dmy(t) { return new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function assureCard() { var e = V.e, L = e.lock, P = (e.packs || []).slice(-3).reverse(), me = M.me || {}, dec = ((V.calc || {}).asrs || {}).declaration || {};
+    return '<div class="esg-vf" id="esgAssure" style="border-color:' + (L ? '#86efac;background:#f0fdf4' : '#e5e7eb;background:#fafafa') + '">' + (L
+        ? '🔒 <b>Data locked</b> on ' + esc(dmy(L.at)) + ' by ' + esc(L.by) + '. The figures cannot change; the declaration\'s own fields stay open. Fingerprint <code title="SHA-256 of the signed-off data">' + esc(String(L.hash).slice(0, 16)) + '…</code>'
+        : '🔓 <b>Data open.</b> Once the figures are signed off, lock them so they cannot change after the auditor has them.' + (/sign/i.test(dec.status || '') ? ' <b>The declaration is signed: lock the data now.</b>' : '')) +
+      '<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">' + (L ? (me.owner ? '<button class="btn btn-sm" type="button" data-unlock="1">🔓 Unlock (with a reason)</button>' : '') : '<button class="btn btn-sm btn-gold" type="button" data-lock="1">🔒 Lock signed-off data</button>') +
+      '<button class="btn btn-sm" type="button" data-pack="1"' + (V.packing === e.id ? ' disabled' : '') + '>' + (V.packing === e.id ? '⏳ Building the pack…' : '📦 Evidence pack for the auditor') + '</button></div>' +
+      (P.length ? '<p class="muted" style="margin:6px 0 0;font-size:12px">Packs made: ' + P.map(function (p) { return '<a href="#" data-packkey="' + esc(p.key) + '">' + esc(dmy(p.at)) + ' (' + Math.max(1, Math.round(p.size / 1024)) + ' KB' + (p.locked ? ', locked data' : '') + ')</a>'; }).join(' · ') + '</p>' : '') +
+      ((e.lockHistory || []).length ? '<p class="muted" style="margin:4px 0 0;font-size:12px">Unlocked before: ' + e.lockHistory.slice(-2).map(function (h) { return esc(dmy(h.unlockedAt) + ' by ' + h.unlockedBy + ': ' + h.reason); }).join(' · ') + '</p>' : '') + '</div>'; }
+  function lockWire(b) { var e = V.e; if (!e) return;
+    if (e.lock) b.querySelectorAll('[data-s][data-k]').forEach(function (x) { if (LOCK_OPEN.indexOf(x.getAttribute('data-s') + '.' + x.getAttribute('data-k')) < 0) { x.disabled = true; x.title = 'Locked after sign-off'; } });
+    var after = function (d) { if (V.e && d.entity && V.e.id === d.entity.id) { V.e = d.entity; V.calc = d.calc; draw(); } };
+    b.querySelectorAll('[data-lock]').forEach(function (x) { x.onclick = function () { if (!confirm('Lock the signed-off data? Nobody can change the figures until the super user unlocks them with a reason, and the auditor sees that in the trail.')) return; flush().then(function () { return api('esgLock', { id: V.id }); }).then(function (d) { toast('🔒 Data locked'); after(d); }, fail); }; });
+    b.querySelectorAll('[data-unlock]').forEach(function (x) { x.onclick = function () { var r = prompt('Why must the signed-off data change? (The auditor will see this.)'); if (!r) return; api('esgUnlock', { id: V.id, reason: r }).then(function (d) { toast('🔓 Unlocked'); after(d); }, fail); }; });
+    b.querySelectorAll('[data-pack]').forEach(function (x) { x.onclick = function () { var id = V.id; V.packing = id; draw(); flush().then(function () {
+      bg({ mode: 'esgPack', eid: id }, function (r) { V.packing = null; if (V.e && V.e.id === id) { V.e.packs = (V.e.packs || []).concat([{ at: Date.now(), key: r.key, size: r.size, locked: r.locked }]); draw(); }
+        toast('📦 ' + r.files + ' files, ' + r.evidence + ' evidence file' + (r.evidence === 1 ? '' : 's') + (r.locked ? '' : '. The data is not locked yet.')); getPack(id, r); }, function (err) { V.packing = null; draw(); fail(err); }); }); }; });
+    b.querySelectorAll('[data-packkey]').forEach(function (x) { x.onclick = function (ev) { ev.preventDefault(); var id = V.id; api('esgPackLink', { id: id, key: x.getAttribute('data-packkey') }).then(function (r) { getPack(id, r); }, fail); }; }); }
+  function getPack(id, r) { var a = document.createElement('a'); if (r.url) a.href = r.url; else if (r.file) { var bin = atob(r.file), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); a.href = URL.createObjectURL(new Blob([u], { type: 'application/zip' })); a.download = r.name || 'assurance pack.zip'; } else return; document.body.appendChild(a); a.click(); a.remove(); }
+  M.esgAssureCard = assureCard;
   function vaultLocked(k) { var f = V.vaultFill; return !!(f && f.on && (f.values['carbon.' + k] != null || (k === 'elecOther' && f.elecOther != null))); }
   function onlyRefresh() { document.querySelectorAll('[data-only]').forEach(function (el) { var f = ONLY[el.getAttribute('data-only')]; if (f) el.hidden = !f(V.e); }); }
   function field(sec, f) {
@@ -478,7 +501,7 @@
     var sub = (V.subs || {})[sec] || 'data'; if (!SUB.some(function (x) { return x[0] === sub; })) sub = 'data';
     if (sub === 'library') return subBar(SUB, sub, s.title) + libraryCard(sec);
     var left = sub === 'bills' ? billsCard() : sub === 'factors' ? '<div class="card"><h3 style="margin:0 0 4px">Emission factors</h3><p class="muted" style="margin:0 0 12px;font-size:13px">Indicative defaults are shown in grey: leave a factor blank to use the set\'s value, or type your own. Check them against the current official set before you report.</p><div class="esg-form">' + facs.map(function (f) { return field(sec, f); }).join('') + '</div></div>'
-      : '<div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">' + esc(s.title) + '</h3><span class="sp"></span><button class="btn btn-sm" type="button" data-import="1">📥 Import from a spreadsheet</button></div><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(INTRO[sec] || '') + '</p>' + (sec === 'carbon' ? vaultBanner() : '') + (sec === 'org' ? auBanner() : '') + '<div class="esg-form">' + acts.map(function (f) { return field(sec, f); }).join('') + '</div></div>';
+      : '<div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">' + esc(s.title) + '</h3><span class="sp"></span><button class="btn btn-sm" type="button" data-import="1">📥 Import from a spreadsheet</button></div><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(INTRO[sec] || '') + '</p>' + (sec === 'carbon' ? vaultBanner() : '') + (sec === 'org' ? auBanner() + assureCard() : '') + '<div class="esg-form">' + acts.map(function (f) { return field(sec, f); }).join('') + '</div></div>';
     return (SUB.length > 1 ? subBar(SUB, sub, s.title) : '') + '<div class="esg-split"><div>' + left + '</div><div><div class="card esg-res" id="esgRes">' + results(sec) + '</div>' + (p ? insightCard(p) : '') + '</div></div>';
   }
   /* ---------- 📚 the emission factor library: every published factor, searchable by country, kind and source; one press fills the field ---------- */
@@ -2156,6 +2179,7 @@
 
   /* ---------- events ---------- */
   function wire(b) {
+    lockWire(b);
     b.querySelectorAll('[data-dd]').forEach(function (tx) {   // dd/mm/yyyy typed: checked, then stored as yyyy-mm-dd in the hidden date field
       var pk = tx.parentNode.querySelector('.esg-dpick'), put = function () { var m = tx.value.trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/), iso = '';
         if (m) { var d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])); if (d.getUTCDate() === +m[1] && d.getUTCMonth() === +m[2] - 1) iso = d.toISOString().slice(0, 10); }

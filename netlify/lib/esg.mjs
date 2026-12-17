@@ -799,6 +799,7 @@ export async function save(id, body, by) {
     if (!cur) { res = { error: 'This reporting entity was not found', code: 404 }; return cur; }
     if (body.rev != null && Number(body.rev) !== cur.rev) { res = { error: 'Someone else changed this report since you opened it. Reload to see their changes.', code: 409, entity: cur }; return cur; }
     const x = structuredClone(cur), nx = clean({ ...x, ...(body.patch || {}) }), changed = [];
+    if (cur.lock) { const moved = lockedChanges(cur, nx); if (moved.length) { res = { error: 'This report\'s data is locked: it was signed off on ' + new Date(cur.lock.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Sydney' }) + ' by ' + cur.lock.by + '. Unlock it with a reason to change ' + moved.slice(0, 3).join(', ') + (moved.length > 3 ? ' and more' : '') + '.', code: 423, locked: true }; return cur; } }
     SECTIONS.forEach((sec) => { const a = x[sec.id] || {}, b = nx[sec.id]; sec.fields.forEach(([k, label]) => { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) changed.push(sec.title + ': ' + label); }); x[sec.id] = b; });
     if (JSON.stringify(x.std || []) !== JSON.stringify(nx.std)) changed.push('Standards: ' + nx.std.join(', ')); x.std = nx.std;
     if (nsrfOnce(x)) changed.push('Standards: NSRF added, as the main country of operation is Malaysia');
@@ -825,6 +826,24 @@ export async function save(id, body, by) {
   // the list entry: written on every save (so a retry repairs a half-finished one), never replaced by an older revision
   await kv.update('esg-index', (x) => { x.ents = x.ents || {}; const old = x.ents[e.id]; if (!old || !(old.rev > (e.rev || 0))) x.ents[e.id] = summary(e, c); return x; }, () => ({ ents: {} }));
   return { entity: e, calc: c, cover: coverage(e).by };
+}
+// 🔒 the data that sign-off locks: every field, the standards, materiality, registers and factor sources (the declaration's own fields and the look stay open)
+const LOCK_OPEN = new Set(['org.auDeclStatus', 'org.auDeclDate', 'org.auDirectors', 'org.auDeclResolution', 'org.assureStatus', 'org.assurer']);
+const LOCK_KEYS = ['std', 'mat', 'matx', 'avoid', 'credits', 'achieve', 'pricing', 'bills', 'efsrc', 'govreg'];
+export function lockedData(e) { const d = {}; SECTIONS.forEach((sec) => { d[sec.id] = {}; sec.fields.forEach(([k]) => { if (!LOCK_OPEN.has(sec.id + '.' + k) && has((e[sec.id] || {})[k])) d[sec.id][k] = e[sec.id][k]; }); }); LOCK_KEYS.forEach((k) => { if (e[k] != null) d[k] = e[k]; }); return d; }
+function lockedChanges(a, b) { const out = []; SECTIONS.forEach((sec) => sec.fields.forEach(([k, label]) => { if (LOCK_OPEN.has(sec.id + '.' + k)) return; if (JSON.stringify((a[sec.id] || {})[k] ?? null) !== JSON.stringify((b[sec.id] || {})[k] ?? null)) out.push(label); }));
+  LOCK_KEYS.forEach((k) => { if (JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)) out.push({ std: 'the standards', mat: 'materiality', matx: 'material topics', avoid: 'avoided emissions', credits: 'carbon credits', achieve: 'achievements', pricing: 'carbon pricing', bills: 'bills', efsrc: 'factor sources', govreg: 'the governance register' }[k]); }); return out; }
+export async function dataHash(e) { const { createHash } = await import('node:crypto'); const stable = (v) => (Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => { o[k] = stable(v[k]); return o; }, {}) : v); return createHash('sha256').update(JSON.stringify(stable(lockedData(e)))).digest('hex'); }
+export async function lock(id, by, note) {
+  const e0 = await get(id); if (!e0) return { error: 'Not found', code: 404 }; if (e0.lock) return { error: 'Already locked', code: 409 };
+  const h = await dataHash(e0), at = Date.now(); await kv.set('esgsnap:' + e0.id + ':' + at, { at, by: str(by, 60), hash: h, rev: e0.rev, data: lockedData(e0) });
+  let out = null; await kv.update('esg:' + e0.id, (cur) => { if (!cur || cur.lock) return cur; cur.lock = { at, by: str(by, 60), rev: cur.rev, hash: h, note: str(note, 300) }; cur.rev = (cur.rev || 0) + 1; logIt(cur, by, '🔒 Data locked after sign-off (fingerprint ' + h.slice(0, 12) + ')' + (note ? ': ' + str(note, 200) : '')); out = cur; return cur; }, () => null);
+  return out ? { entity: out, calc: compute(out) } : { error: 'Could not lock', code: 409 };
+}
+export async function unlock(id, by, reason) {
+  reason = str(reason, 400); if (reason.length < 10) return { error: 'Say why the signed-off data must change (a sentence): the auditor will see it.', code: 400 };
+  let out = null; await kv.update('esg:' + id, (cur) => { if (!cur || !cur.lock) return cur; cur.lockHistory = (cur.lockHistory || []).concat([{ ...cur.lock, unlockedAt: Date.now(), unlockedBy: str(by, 60), reason }]).slice(-50); cur.lock = null; cur.rev = (cur.rev || 0) + 1; logIt(cur, by, '🔓 Data unlocked: ' + reason); out = cur; return cur; }, () => null);
+  return out ? { entity: out, calc: compute(out) } : { error: 'It is not locked', code: 409 };
 }
 // the notes and Control registers go first: if one fails the report is still there, so deleting it again finishes the job
 export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); if ((e.brand || {}).logo) await kv.del('esgimg:' + e.id + ':' + e.brand.logo).catch(() => {}); for (const f of [((e.brand || {}).mag || {}).fontH, ((e.brand || {}).mag || {}).fontB].filter(Boolean)) await kv.del('esgfont:' + e.id + ':' + f).catch(() => {}); await (await import('./esg-ask.mjs')).remove(e.id).catch(() => {}); for (const a of e.achieve || []) for (const p of a.photos || []) await kv.del('esgimg:' + e.id + ':' + p.id).catch(() => {}); await kv.del('esg-lessons-report:' + e.id).catch(() => {}); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }

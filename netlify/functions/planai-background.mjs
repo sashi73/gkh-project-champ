@@ -148,6 +148,12 @@ async function run(req) {
       if (!r.error) await A.audit(session.u, `ESG: AI mapped the legal register (${r.tokens} tokens)`).catch(() => {});
       return ok();
     }
+    if (body.mode === 'esgPack') {   // 📦 the auditor's evidence pack: one ZIP of data, workings, audit trail, sign-off, reports and vault files
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const P = await import('../lib/assurance.mjs'), r = await P.build(String(body.eid || ''), `Admin (${session.u})`).catch((e) => ({ error: e.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      return ok();
+    }
     if (body.mode === 'evalRun') {   // 🧪 run the evals now (the owner only; about 2 to 6 minutes)
       if (!ctx.owner) return refuse('Only the super user can run the evals.');
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
