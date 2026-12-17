@@ -524,4 +524,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 513 | 1.0.513| 2026-12-17 09:18| crm-own-email| `e58eec2` | CRM: an email you find yourself (typed in the grid or the panel) is checked, marked 'Added by you', moves the person to Ready to send, stops |
 | 514 | 1.0.514| 2026-12-17 18:56| muffy-backups| `4156271` | Muffy's email backups: GetProspect, Apollo, Hunter, Tomba and Lusha behind Monid, each on when its key is in Netlify; misses that cost nothi |
 | 515 | 1.0.515| 2026-12-17 20:21| muffy-reads-reports| `88fefe9` | Muffy reads what companies publish: he searches for each company's sustainability report and contact pages (and the person by name), reads t |
-| 516 | 1.0.516 | 2026-12-17 21:14 | ai-evals | _this commit_ | _see git log_ |
+| 516 | 1.0.516| 2026-12-17 21:14| ai-evals| `96e0272` | AI quality: weekly evals of Champ's report writer on three sample organisations (Malaysia, Australia, New Zealand), scoring citations agains |
+| 517 | 1.0.517 | 2026-12-17 23:49 | crm-add-linkedin | _this commit_ | _see git log_ |

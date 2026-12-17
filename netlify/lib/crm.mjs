@@ -67,7 +67,7 @@ export async function remove(id) { await upd((L) => { const i = L.findIndex((x) 
 // ---------- Monid (https://monid.ai), Simple Free Tools: free, with daily limits per workspace ----------
 // /free/linkedin/search {title, company, location, keywords, limit ≤10} → {people:[{name, headline, title, company, location, linkedinUrl}]} (a few seconds; no match = 404)
 // /free/people/enrich {url} or {firstName, lastName, companyDomain} → work email, verified, employer {name, domain} (up to a minute; none = 404; 503 = try later)
-export const EP = { search: '/free/linkedin/search', describe: '/free/people/search-by-description', email: '/free/people/enrich' };
+export const EP = { profile: '/free/linkedin/enrich', search: '/free/linkedin/search', describe: '/free/people/search-by-description', email: '/free/people/enrich' };
 async function monid(path, body, method = 'POST', ms = 120000) {
   const k = env('MONID_API_KEY'); if (!k) throw new Error('Add MONID_API_KEY in Netlify (Site configuration › Environment variables), from app.monid.ai › API keys.');
   const r = await fetch('https://api.monid.ai' + path, { method, headers: { Authorization: 'Bearer ' + k, 'Content-Type': 'application/json' }, body: method === 'GET' ? undefined : JSON.stringify(body || {}), signal: AbortSignal.timeout(ms) }).catch((e) => { if (/abort|timeout/i.test(e.name + e.message)) { const x = new Error('Monid took too long'); x.slow = true; throw x; } throw e; });
@@ -259,6 +259,37 @@ export async function readPublished(c) {
   }
   return { at: Date.now(), domain: dom, person: sorted.find((f) => f.kind === 'person') || null, team: sorted.filter((f) => f.kind !== 'person').slice(0, 4).map(({ s, ...f }) => f), searched: res.length };
 }
+// ---------- a person you found yourself: paste their LinkedIn link ----------
+// Muffy reads the public profile (Monid's free LinkedIn lookup), works out the country, judges the fit and says why, then looks up
+// the work email (Monid, then the backups) and reads what the company publishes, and writes the draft if an email turns up.
+const PLACES = [['United Arab Emirates', /dubai|abu dhabi|sharjah|\buae\b|emirates/i], ['Malaysia', /malaysia|kuala lumpur|selangor|penang|johor|sarawak|sabah|putrajaya/i], ['Singapore', /singapore/i],
+  ['New Zealand', /new zealand|auckland|wellington|christchurch|aotearoa/i], ['Australia', /australia|sydney|melbourne|brisbane|perth|adelaide|canberra|hobart|nsw|victoria|queensland/i]];
+export const countryOfPlace = (loc) => { for (const [c, re] of PLACES) if (re.test(String(loc || ''))) return c; return ''; };
+export function liUrl(u) { const m = String(u || '').trim().match(/^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([A-Za-z0-9\-_%]{3,100})/i); return m ? 'https://www.linkedin.com/in/' + m[1].replace(/\/+$/, '') : ''; }
+export async function addFromLinkedIn(url, by) {
+  const li = liUrl(url); if (!li) return { error: 'Paste a LinkedIn profile link, like https://www.linkedin.com/in/name', code: 400 };
+  const have = (await all()).find((x) => keyOf(x) === keyOf({ linkedin: li })); if (have) return { contact: have, already: true };
+  const r = await run(EP.profile, { url: li }, 60000).catch((e) => ({ ok: false, error: e.message }));
+  if (!r.ok) return { error: r.status === 404 ? 'That LinkedIn profile is private or doesn\'t exist.' : 'Couldn\'t read the profile: ' + (r.error || 'Monid is busy, try again in a minute'), code: 502 };
+  const o = (r.output && (r.output.person || r.output)) || {}, exp = Array.isArray(o.experience) ? o.experience[0] || {} : {};
+  const p = { name: str(o.name || [o.firstName, o.lastName].filter(Boolean).join(' '), 80), title: str(o.title || exp.title || o.headline, 160), company: str(o.company || exp.company || exp.companyName, 120), location: str(o.location, 120), headline: str(o.headline || o.bio, 400), linkedin: li };
+  if (!p.name) return { error: 'The profile came back without a name: add them by hand instead.', code: 502 };
+  p.country = countryOfPlace(p.location) || str(p.location.split(',').pop(), 60);
+  const S = await settings(), scored = (await analyse([p], S).catch(() => []))[0] || {};
+  const c = { id: rid(), created: Date.now(), found: 'manual', source: 'Added from a LinkedIn link', status: 'linkedin', history: [], ...p, fit: scored.fit || 0, why: scored.why || '', angle: scored.angle || '', emailWait: true, emailTries: 0, needDraft: true };
+  hist(c, 'Added from their LinkedIn link by ' + str(by, 60) + (c.fit ? ' (fit ' + c.fit + ')' : ''));
+  await upd((L) => { L.unshift(c); });
+  // the email and what the company publishes, straight away
+  const e = await findEmail(c, { manual: true }).catch((x) => ({ error: x.message }));
+  const pub = await readPublished(c).catch(() => null);
+  let out = null; await upd((L) => { const x = L.find((y) => y.id === c.id); if (!x) return; x.emailTries = 1;
+    if (e && e.email) { x.email = e.email; x.emailVerified = !!e.verified; x.emailSource = (e.via || 'Monid') + ' (work email)' + (e.verified ? ', verified' : ''); if (e.domain && !x.website) x.website = e.domain; x.emailWait = false; x.status = 'ready'; hist(x, 'Work email found (' + (e.via || 'Monid') + '): ' + e.email + (e.why ? '. ' + e.why : '')); }
+    else { x.emailWait = !(e && e.none); x.nextTry = Date.now() + 3600e3; hist(x, 'Email lookup: ' + ((e && e.error) || 'nothing yet') + '; Muffy tries again in the hourly rounds'); }
+    if (pub) usePublished(x, pub); out = x; });
+  if (out && out.email && out.needDraft) { const d = await draftFor(out, S).catch(() => null); if (d && d.body) await upd((L) => { const x = L.find((y) => y.id === c.id); if (x) { x.draft = d; x.needDraft = false; hist(x, 'Draft written by Muffy'); out = x; } }); }
+  return { contact: out };
+}
+
 export async function readFor(id) {   // read one person's company now (the panel button), and use what was found
   const c = (await all()).find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 };
   const r = await readPublished(c); let out = null; await upd((L) => { const x = L.find((y) => y.id === id); if (x) { usePublished(x, r); out = x; } }); return { contact: out, found: r };
