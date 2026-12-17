@@ -11,6 +11,7 @@
 import * as kv from './kv.mjs';
 import * as E from './esg.mjs';
 import { zip } from './zip.mjs';
+import * as REC from './sus-records.mjs';
 
 const csvCell = (v) => { const t = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 const csv = (rows) => '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
@@ -53,11 +54,16 @@ export async function build(id, by) {
     'Fingerprint of the signed-off data (SHA-256 of data.json): ' + hash + (e.lock ? (e.lock.hash === hash ? ' (matches the lock)' : ' (CHANGED since the lock: see the audit trail)') : ''), '',
     'Standards: ' + (e.std || []).join(', '), 'Factor set: ' + (W.set || ''), AU ? 'Australia: ' + (AU.group ? 'Group ' + AU.group : 'not in scope') + '; ' + (AU.classified.why || []).join(' ') : '', '',
     'Contents:', '  data.json / data.csv    every figure as signed off', '  workings.csv            each emissions line: activity, factor, result', '  factors.csv             the factors set and sources used',
-    '  audit-trail.csv         every change, who and when', '  sign-off/               directors\' declaration, review decisions, lock history', '  reports/                the latest written statement and report', '  evidence/               files from the Sustainability Vault' + (ev.vault ? ' (' + ev.vault + ')' : ''), ''].filter((x) => x != null).join('\r\n');
+    '  audit-trail.csv         every change, who and when', '  assumptions.csv         the assumptions and judgements register, with the basis and source of each',
+    '  scenarios.csv           the quantified scenario analysis: inputs and results by scenario and year', '  RECORDS.txt             the sustainability records register and the date to keep them until', '  sign-off/               directors\' declaration, review decisions, lock history', '  reports/                the latest written statement and report', '  evidence/               files from the Sustainability Vault' + (ev.vault ? ' (' + ev.vault + ')' : ''), ''].filter((x) => x != null).join('\r\n');
   files.push({ name: 'README.txt', data: readme });
   files.push({ name: 'data.json', data: JSON.stringify(E.lockedData(e), null, 2) }, { name: 'data.csv', data: csv(dataRows(e)) }, { name: 'workings.csv', data: csv(W.rows) });
   const fac = [['Key', 'Label', 'Value', 'Source']]; Object.entries(e.efsrc || {}).forEach(([k, v]) => fac.push([k, (v || {}).label || '', (v || {}).value ?? '', (v || {}).source || (v || {}).url || ''])); fac.push(['set', W.set || '', '', 'Champ factor library']); files.push({ name: 'factors.csv', data: csv(fac) });
   files.push({ name: 'audit-trail.csv', data: csv([['When (UTC)', 'Who', 'What']].concat((e.log || []).slice().reverse().map((l) => [new Date(l.at).toISOString().slice(0, 19).replace('T', ' '), l.by, l.what]))) });
+  { const C = E.compute(e), RG = C.records, SR = C.scen;
+    files.push({ name: 'assumptions.csv', data: csv([['Area', 'Assumption or statement', 'Basis (reasonable grounds)', 'Source', 'Owner', 'Reviewed', 'Status', 'From']].concat(RG.assumptions.list.map((x) => [x.area, x.text, x.basis, x.source, x.owner, x.date, x.status, x.from]))) });
+    files.push({ name: 'scenarios.csv', data: csv([['Scenario', 'Warming by 2100 (C)', 'Source', 'Year', 'Scope 1 (tCO2e)', 'Carbon price', 'Carbon cost (m)', 'Energy cost (m)', 'Physical loss (m)', 'Total (m)', '% of revenue', 'Material']].concat((SR.rows || []).map((r) => { const s = (SR.scenarios || []).find((x) => x.id === r.scenario) || {}; return [r.name, r.temp, s.source || '', r.year, r.emissions, r.price, fmt(r.carbon), fmt(r.energy), fmt(r.physical), fmt(r.total), fmt(r.pctRev), r.material == null ? '' : r.material ? 'yes' : 'no']; }))) });
+    files.push({ name: 'RECORDS.txt', data: ['SUSTAINABILITY RECORDS REGISTER', '', RG.keepUntil ? 'Keep until: ' + RG.keepUntil + ' (' + RG.years + ' years after the reporting period).' : 'Keep for ' + RG.years + ' years after the reporting period (period end not recorded).', ''].concat(RG.rows.map((r) => (r.ok ? '[x] ' : '[ ] ') + r.what + ': ' + r.state)).concat(RG.assumptions.gaps.length ? ['', 'Gaps:'].concat(RG.assumptions.gaps.map((g) => '- ' + g)) : []).join('\r\n') }); }
   if (AU && AU.declaration) { const d = AU.declaration; files.push({ name: 'sign-off/directors-declaration.txt', data: [d.title, '', d.body, '', d.after, '', 'Directors: ' + (d.signed.join(', ') || '(not yet recorded)'), 'Date: ' + (d.date || ''), 'Status: ' + d.status, '', d.note].join('\r\n') }); }
   files.push({ name: 'sign-off/lock-history.csv', data: csv([['Locked', 'By', 'Fingerprint', 'Unlocked', 'By', 'Reason']].concat((e.lockHistory || []).map((h) => [new Date(h.at).toISOString().slice(0, 10), h.by, h.hash, new Date(h.unlockedAt).toISOString().slice(0, 10), h.unlockedBy, h.reason])).concat(e.lock ? [[new Date(e.lock.at).toISOString().slice(0, 10), e.lock.by, e.lock.hash, '', '', '(locked now)']] : [])) });
   if (notes) files.push({ name: 'sign-off/review-notes.json', data: JSON.stringify(notes, null, 2) });

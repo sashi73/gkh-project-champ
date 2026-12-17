@@ -23,6 +23,8 @@ import { EF_LIBRARY } from './esg-factors.mjs';
 import { llmJson, usage, checkLimit, llmSetup } from './ai.mjs';
 import * as SREF from './std-refs.mjs';
 import * as ASRS from './asrs.mjs';
+import * as SCEN from './climate-scen.mjs';
+import * as REC from './sus-records.mjs';
 
 export const METHOD = 'GKH ESG method v1 (2026-11)';   // bump when the scoring or the factor defaults change (see docs/ESG-REGISTRY.md)
 const str = (s, max = 400) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
@@ -594,6 +596,8 @@ export function clean(e) {
   const br = (e && e.brand) || {};
   const out = { brand: { logo: str(br.logo, 24).replace(/[^A-Za-z0-9]/g, ''), mag: cleanMagStyle(br.mag) }, std: arr(e.std, 80).map(String).filter((s) => STD_IDS.has(s)), matx: cleanMatx(e.matx), mat: cleanMat(keepRatings(e), cleanMatx(e.matx)), avoid: uniqIds(cleanAvoid(e.avoid)), achieve: uniqIds(cleanAchieve(e.achieve)), credits: uniqIds(cleanCredits(e.credits)), pricing: (() => { const P = cleanPricing(e.pricing); uniqIds(P.cbam); uniqIds(P.exp); return P; })(), bills: cleanBills(e.bills), efsrc: cleanEfSrc(e.efsrc) };
   SECTIONS.forEach((s) => { out[s.id] = cleanSection(s.id, e[s.id]); });
+  if (e.scen) out.scen = SCEN.clean(e.scen);   // 📈 quantified scenario analysis (only once it has been started, so older locked data keeps its fingerprint)
+  if (e.asm) out.asm = REC.cleanAsm(e.asm);   // 🗄 the assumptions and judgements register
   out.govreg = cleanGovReg(e.govreg);   // ⚖️ how the organisation applies its governance code, theme by theme
   // a source record only stands while the field still holds its value (an import or a typed value replaces it)
   Object.keys(out.efsrc).forEach((fk) => { const [sec, key] = fk.split('.'), cur = (out[sec] || {})[key], src = out.efsrc[fk]; if (!(cur == null ? src.value == null : Number(cur) === Number(src.value))) delete out.efsrc[fk]; });
@@ -730,7 +734,7 @@ export function compute(e) {
   const em = emissions(e), E = envScore(e, em), S = socScore(e), G = govScore(e), cv = coverage(e), chosen = (e.std || []).length ? e.std : ['IFRS_S2', 'GRI'];
   const readiness = Math.round(chosen.reduce((a, s) => a + (cv.pct[s] || 0), 0) / chosen.length);
   const filled = SECTIONS.filter((s) => s.id !== 'org').map((s) => ({ id: s.id, pillar: PILLAR_OF[s.id], n: s.fields.filter((f) => has((e[s.id] || {})[f[0]])).length, of: s.fields.length }));
-  return { size: SIZE.bandOf(e), govFit: govApplies(e), method: METHOD, em, env: E, soc: S, gov: G, esg: Math.round((E.score + S.score + G.score) / 3), coverage: cv.pct, readiness, filled, avoid: avoided(e), price: pricing(e, em), bills: billsSum(e), kf: keyFigures(em, e), laws: LR.register(e), eu: EUT.forReport(e, em, (INDUSTRY_GROUPS.find((g) => g[1].includes((e.org || {}).industry)) || [''])[0]), assurance: assuranceOf(e.org || {}), s3screen: scope3Screen(e, em), asrs: ASRS.forEntity(e) };
+  return { size: SIZE.bandOf(e), govFit: govApplies(e), method: METHOD, em, env: E, soc: S, gov: G, esg: Math.round((E.score + S.score + G.score) / 3), coverage: cv.pct, readiness, filled, avoid: avoided(e), price: pricing(e, em), bills: billsSum(e), kf: keyFigures(em, e), laws: LR.register(e), eu: EUT.forReport(e, em, (INDUSTRY_GROUPS.find((g) => g[1].includes((e.org || {}).industry)) || [''])[0]), assurance: assuranceOf(e.org || {}), s3screen: scope3Screen(e, em), asrs: ASRS.forEntity(e), scen: SCEN.run(e, em), records: REC.register(e) };
 }
 
 /* ---------------- 📂 storage ---------------- */
@@ -814,6 +818,8 @@ export async function save(id, body, by) {
     if (JSON.stringify(x.pricing || {}) !== JSON.stringify(nx.pricing)) changed.push('Carbon pricing and CBAM'); x.pricing = nx.pricing;
     if (JSON.stringify(x.bills || []) !== JSON.stringify(nx.bills)) changed.push('Electricity bills: ' + nx.bills.length); x.bills = nx.bills;
     if (JSON.stringify(x.efsrc || {}) !== JSON.stringify(nx.efsrc)) changed.push('Emission factor sources: ' + Object.keys(nx.efsrc).filter((k) => JSON.stringify((x.efsrc || {})[k]) !== JSON.stringify(nx.efsrc[k])).map((k) => (nx.efsrc[k] || {}).label || k + ' cleared').join('; ')); x.efsrc = nx.efsrc;
+    if (nx.scen && JSON.stringify(x.scen || null) !== JSON.stringify(nx.scen)) { changed.push('Scenario analysis: ' + nx.scen.list.length + ' scenario' + (nx.scen.list.length === 1 ? '' : 's') + ', ' + nx.scen.sites.length + ' site exposure' + (nx.scen.sites.length === 1 ? '' : 's')); x.scen = nx.scen; }
+    if (nx.asm && JSON.stringify(x.asm || null) !== JSON.stringify(nx.asm)) { changed.push('Assumptions register: ' + nx.asm.length + ' line' + (nx.asm.length === 1 ? '' : 's')); x.asm = nx.asm; }
     if (body.source) changed.push('(imported from ' + str(body.source, 320) + ')');
     if (!changed.length) { res = { same: true }; return cur; }
     x.rev = (x.rev || 0) + 1; x.updated = Date.now();
@@ -829,10 +835,10 @@ export async function save(id, body, by) {
 }
 // 🔒 the data that sign-off locks: every field, the standards, materiality, registers and factor sources (the declaration's own fields and the look stay open)
 const LOCK_OPEN = new Set(['org.auDeclStatus', 'org.auDeclDate', 'org.auDirectors', 'org.auDeclResolution', 'org.assureStatus', 'org.assurer']);
-const LOCK_KEYS = ['std', 'mat', 'matx', 'avoid', 'credits', 'achieve', 'pricing', 'bills', 'efsrc', 'govreg'];
+const LOCK_KEYS = ['std', 'mat', 'matx', 'avoid', 'credits', 'achieve', 'pricing', 'bills', 'efsrc', 'govreg', 'scen', 'asm'];
 export function lockedData(e) { const d = {}; SECTIONS.forEach((sec) => { d[sec.id] = {}; sec.fields.forEach(([k]) => { if (!LOCK_OPEN.has(sec.id + '.' + k) && has((e[sec.id] || {})[k])) d[sec.id][k] = e[sec.id][k]; }); }); LOCK_KEYS.forEach((k) => { if (e[k] != null) d[k] = e[k]; }); return d; }
 function lockedChanges(a, b) { const out = []; SECTIONS.forEach((sec) => sec.fields.forEach(([k, label]) => { if (LOCK_OPEN.has(sec.id + '.' + k)) return; if (JSON.stringify((a[sec.id] || {})[k] ?? null) !== JSON.stringify((b[sec.id] || {})[k] ?? null)) out.push(label); }));
-  LOCK_KEYS.forEach((k) => { if (JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)) out.push({ std: 'the standards', mat: 'materiality', matx: 'material topics', avoid: 'avoided emissions', credits: 'carbon credits', achieve: 'achievements', pricing: 'carbon pricing', bills: 'bills', efsrc: 'factor sources', govreg: 'the governance register' }[k]); }); return out; }
+  LOCK_KEYS.forEach((k) => { if (JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)) out.push({ std: 'the standards', mat: 'materiality', matx: 'material topics', avoid: 'avoided emissions', credits: 'carbon credits', achieve: 'achievements', pricing: 'carbon pricing', bills: 'bills', efsrc: 'factor sources', govreg: 'the governance register', scen: 'the scenario analysis', asm: 'the assumptions register' }[k]); }); return out; }
 export async function dataHash(e) { const { createHash } = await import('node:crypto'); const stable = (v) => (Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => { o[k] = stable(v[k]); return o; }, {}) : v); return createHash('sha256').update(JSON.stringify(stable(lockedData(e)))).digest('hex'); }
 export async function lock(id, by, note) {
   const e0 = await get(id); if (!e0) return { error: 'Not found', code: 404 }; if (e0.lock) return { error: 'Already locked', code: 409 };
@@ -846,7 +852,7 @@ export async function unlock(id, by, reason) {
   return out ? { entity: out, calc: compute(out) } : { error: 'It is not locked', code: 409 };
 }
 // the notes and Control registers go first: if one fails the report is still there, so deleting it again finishes the job
-export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); if ((e.brand || {}).logo) await kv.del('esgimg:' + e.id + ':' + e.brand.logo).catch(() => {}); for (const f of [((e.brand || {}).mag || {}).fontH, ((e.brand || {}).mag || {}).fontB].filter(Boolean)) await kv.del('esgfont:' + e.id + ':' + f).catch(() => {}); await (await import('./esg-ask.mjs')).remove(e.id).catch(() => {}); for (const a of e.achieve || []) for (const p of a.photos || []) await kv.del('esgimg:' + e.id + ':' + p.id).catch(() => {}); await kv.del('esg-lessons-report:' + e.id).catch(() => {}); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
+export async function remove(id, by) { const e = await get(id); if (!e) return { error: 'Not found', code: 404 }; { const keep = REC.guardDelete(e); if (keep) return { error: keep, code: 423 }; } await kv.del('esgnotes:' + e.id); await kv.del('esgctl:' + e.id); if ((e.brand || {}).logo) await kv.del('esgimg:' + e.id + ':' + e.brand.logo).catch(() => {}); for (const f of [((e.brand || {}).mag || {}).fontH, ((e.brand || {}).mag || {}).fontB].filter(Boolean)) await kv.del('esgfont:' + e.id + ':' + f).catch(() => {}); await (await import('./esg-ask.mjs')).remove(e.id).catch(() => {}); for (const a of e.achieve || []) for (const p of a.photos || []) await kv.del('esgimg:' + e.id + ':' + p.id).catch(() => {}); await kv.del('esg-lessons-report:' + e.id).catch(() => {}); await kv.del('esg:' + e.id); await kv.del('esgdoc:' + e.id + ':statement').catch(() => {}); await kv.del('esgdoc:' + e.id + ':report').catch(() => {}); await kv.update('esg-index', (x) => { delete (x.ents || {})[e.id]; return x; }, () => ({ ents: {} })); return { ok: true, name: (e.org || {}).name }; }
 export async function lastDoc(id, kind) { return kv.get('esgdoc:' + String(id).replace(/[^A-Z0-9]/gi, '') + ':' + (kind === 'report' ? 'report' : 'statement')); }
 
 // 🧪 a worked example: the three GKH tools' sample data brought together and brought up to date
@@ -1044,6 +1050,7 @@ const REPORT = [
 export async function evalWrite(e, { kind = 'statement', part = 1, decisions = null } = {}) {
   if (!llmSetup()) return { error: 'AI is not set up yet: add LLM_API_KEY (DeepSeek) in Netlify.' };
   const PARTS = (kind === 'report' ? REPORT : STATEMENT).map((p) => (govCodeFor(e) ? p : { ...p, ask: p.ask.replace(GOVCODE_ASK, '') })), F = facts(e), p = PARTS[part];
+  { const C0 = compute(e), SQ = SCEN.forWriter(C0.scen), AS = REC.assumptions(e); if (SQ) F.results.scenario_analysis_quantified = SQ; if (AS.own) F.assumptions_and_judgements = AS.list.filter((x) => x.from === 'Register').map((x) => ({ area: x.area, assumption: x.text, basis: x.basis, source: x.source, status: x.status })); }   // 📈 🗄 quoted, never invented
   if (!p) return { error: 'No such part' };
   if (decisions) F.review_decisions = { note: 'The person reviewed earlier versions of this document. Treat the facts in "confirmed" as confirmed data and reuse that wording where the topic comes up (no [to confirm] for those facts); never write the statements in "removed".', confirmed: decisions.confirmed || [], removed: decisions.removed || [] };
   F.verified_references = { note: 'When you cite a paragraph, section or disclosure number of a standard, use only these references (checked against the official texts). If what you need is not here, name the standard without a paragraph number.', list: SREF.forAI(e.std) };

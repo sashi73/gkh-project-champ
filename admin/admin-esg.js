@@ -22,7 +22,7 @@
   /* ---------- the section menu: the same grouped, icon tab bar as a project ---------- */
   var GROUPS = [
     ['Setup', 'esetup', [['overview', 'Overview'], ['org', 'Organisation'], ['standards', 'Standards'], ['material', 'Material topics'], ['achieve', 'Achievements']]],
-    ['Environment', 'eenv', [['carbon', 'Scope 1 & 2'], ['scope3', 'Scope 3'], ['resources', 'Energy, water & waste'], ['climate', 'Climate risk']]],
+    ['Environment', 'eenv', [['carbon', 'Scope 1 & 2'], ['scope3', 'Scope 3'], ['resources', 'Energy, water & waste'], ['climate', 'Climate risk'], ['scen', 'Scenarios']]],
     ['Social', 'esoc', [['workforce', 'Workforce & safety'], ['rights', 'Human rights'], ['community', 'Community']]],
     ['Governance', 'egov', [['board', 'Board'], ['ethics', 'Ethics & risk'], ['certs', 'Certifications'], ['policies', 'Policies']]],
     ['Carbon avoidance & credits', 'eavoid', [['avoid', 'Avoided emissions'], ['credits', 'Carbon credits'], ['pricing', 'Pricing & CBAM']]],
@@ -40,6 +40,7 @@
     ethics: '<path d="M12 3 4 6v6c0 4.5 3.3 8 8 9 4.7-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>', certs: '<circle cx="12" cy="9" r="6"/><path d="m9 14.5-2 6.5 5-3 5 3-2-6.5"/>', policies: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/><path d="M10 11h6M10 14h6M10 17h4"/>',
     avoid: '<path d="M12 21c-4-3-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-3 8-7 11z"/><path d="M9 11.5c1.5-1 4.5-1 6 0M12 7v8"/>', pricing: '<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/><path d="M18 14.5v3M16.8 16h2.4"/>', credits: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/>',
     statement: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 10h7M9 14h7M9 18h4"/>', report: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h12M9 7h6M9 11h6"/>', records: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>' };
+  ICO.scen = '<path d="M4 20V4M4 20h16"/><path d="M7 16l4-5 3 3 5-7"/><path d="M7 13l4-2 3 1 5-3" stroke-dasharray="2 2"/>';
   ICO.ask = '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>';
   ICO.stake = '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/>';
   ICO.raid = '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>';
@@ -321,20 +322,21 @@
     else if (t === 'credits') b.innerHTML = creditsTab();
     else if (t === 'pricing') b.innerHTML = pricingTab();
     else if (t === 'statement' || t === 'report') b.innerHTML = docTab(t);
-    else if (t === 'records') b.innerHTML = recordsTab();
+    else if (t === 'records') b.innerHTML = recordsTab() + recRegs();
+    else if (t === 'scen') b.innerHTML = scenTab();
     else if (CTL[t]) b.innerHTML = '<div id="esgCtl"><div class="empty">Loading…</div></div>';
     else if (t === 'ask') b.innerHTML = '<div id="esgAskBox"></div>';
     else if (t === 'org') b.innerHTML = formTab(t) + brandCard();
     else if (t === 'board') b.innerHTML = formTab(t) + govCard();
     else if (t === 'policies') b.innerHTML = M.policies ? M.policies.box() : '<div class="empty">Reload the page to see the policies.</div>';
     else b.innerHTML = formTab(t);
-    wire(b); if (t === 'board') wireGov(b); if (t === 'policies') wirePol(b); if (t === 'statement' || t === 'report') { wireTeach(t); wireNesy(t); }
+    wire(b); if (t === 'scen') wireScen(b); if (t === 'records') wireRec(b); if (t === 'board') wireGov(b); if (t === 'policies') wirePol(b); if (t === 'statement' || t === 'report') { wireTeach(t); wireNesy(t); }
     if (M.esgNotes && M.esgNotes.fields) M.esgNotes.fields();   // 🗒 the field note buttons after every redraw
     if (t === 'ask') { if (M.esgAsk) M.esgAsk.show($('#esgAskBox'), V.id); else $('#esgAskBox').innerHTML = '<div class="empty">Reload the page to open Ask AI.</div>'; }
     if (CTL[t]) { if (M.esgCtl) M.esgCtl.show(CTL[t], $('#esgCtl'), V.id, V.e); else $('#esgCtl').innerHTML = '<div class="empty">Reload the page to open this register.</div>'; }
   }
   // after a save: the tiles and the live results change, the fields being typed in stay as they are
-  function refresh() { onlyRefresh(); var jr = $('#esgJur'); if (jr && SC) jr.innerHTML = jurHtml(); var bs = $('#esgBillSum'); if (bs) { bs.innerHTML = billSum(); wireUse(); } if (V.tab === 'standards' && !document.activeElement.matches('input:not([type=checkbox]),select,textarea')) { var y = scrollY; body(); scrollTo(0, y); } var T = $('#esgTiles'); if (T) T.innerHTML = tilesHtml(); var r = $('#esgRes'); if (r) r.innerHTML = results(V.tab); var x = $('#esgLive'); if (x) x.innerHTML = live(V.tab); }
+  function refresh() { onlyRefresh(); var sr = $('#scenRes'); if (sr) sr.innerHTML = scenResults(); var rr = $('#recReg'); if (rr) rr.innerHTML = recRegister(); var jr = $('#esgJur'); if (jr && SC) jr.innerHTML = jurHtml(); var bs = $('#esgBillSum'); if (bs) { bs.innerHTML = billSum(); wireUse(); } if (V.tab === 'standards' && !document.activeElement.matches('input:not([type=checkbox]),select,textarea')) { var y = scrollY; body(); scrollTo(0, y); } var T = $('#esgTiles'); if (T) T.innerHTML = tilesHtml(); var r = $('#esgRes'); if (r) r.innerHTML = results(V.tab); var x = $('#esgLive'); if (x) x.innerHTML = live(V.tab); }
 
   /* ---------- 💾 saving: a short pause after typing, then the changed sections; each report keeps its own queue ---------- */
   var Q = {};   // report id → { ent, parts, saving, timer, failed }
@@ -1329,6 +1331,71 @@
       '<p class="muted" style="font-size:12.5px">The design, the scoring rules, the standards list and the plan for the next versions are kept in the code base, in <b>docs/ESG-REGISTRY.md</b>.</p>' +
       '<h4>Documents written</h4>' + ((e.docs || []).length ? '<table class="tbl esg-tbl"><thead><tr><th>Document</th><th>Version</th><th>Written</th><th>By</th><th>Tokens</th></tr></thead><tbody>' + e.docs.map(function (d) { return '<tr><td>' + (d.kind === 'report' ? 'ESG report' : 'Sustainability statement') + (d.partial ? ' <span class="pill t-amber">' + esc(d.partial) + '</span>' : '') + '</td><td>v' + d.ver + '</td><td>' + esc(when(d.at)) + '</td><td>' + esc(d.by || '') + '</td><td>' + nf(d.tokens) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">None yet.</p>') +
       '</div><div class="card"><h3 style="margin-top:0">Change log</h3>' + ((e.log || []).length ? '<ul class="esg-log">' + e.log.slice(0, 80).map(function (l) { return '<li><small class="muted">' + esc(when(l.at)) + ' · ' + esc(l.by || '') + '</small><div>' + esc(l.what) + '</div></li>'; }).join('') + '</ul>' : '<p class="muted">No changes yet.</p>') + '</div></div>';
+  }
+
+  /* ---------- 📈 quantified scenario analysis (climate-scen.mjs works out the numbers on the server) ---------- */
+  var SC_YEARS = [2030, 2040, 2050], SC_LIB = [['nz2050', 'Orderly 1.5°C', 1.5, 'NGFS Net Zero 2050'], ['below2', 'Below 2°C', '', 'NGFS Below 2°C'], ['delayed', 'Delayed transition', '', 'NGFS Delayed Transition'], ['current', 'Current policies (hot house)', 3, 'NGFS Current Policies'], ['stress', 'High-emissions stress test', '', 'IPCC SSP5-8.5 (physical stress)']];
+  var SC_HAZ = ['Flood', 'Bushfire', 'Cyclone or storm', 'Extreme heat', 'Drought and water shortage', 'Coastal inundation and sea-level rise', 'Other'];
+  function scen0() { var e = V.e; if (!e.scen) e.scen = { list: [], inputs: {}, sites: [] }; e.scen.list = e.scen.list || []; e.scen.inputs = e.scen.inputs || {}; e.scen.sites = e.scen.sites || []; return e.scen; }
+  function scenTab() {
+    var S = scen0(), cur = (V.e.org || {}).currency || '', lk = V.e.lock ? ' disabled title="Locked after sign-off"' : '';
+    var inp = function (p, v, w, ph) { return '<input data-scp="' + p + '" value="' + esc(v == null ? '' : v) + '" style="width:' + (w || 90) + 'px"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + lk + '>'; };
+    var yrs = function (i, k, ph) { return SC_YEARS.map(function (y) { return '<td>' + inp('list.' + i + '.' + k + '.' + y, ((S.list[i] || {})[k] || {})[y], 80, ph) + '</td>'; }).join(''); };
+    var scs = S.list.map(function (x, i) { return '<div class="card" style="margin-top:10px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">' + inp('list.' + i + '.name', x.name, 220) + '<label style="margin:0">Warming by 2100 (°C) ' + inp('list.' + i + '.temp', x.temp, 60) + '</label><label style="margin:0;flex:1;min-width:220px">Source ' + inp('list.' + i + '.source', x.source, 260, 'e.g. NGFS Phase V, Net Zero 2050, Australia, downloaded 18 Dec 2026') + '</label>' + (V.e.lock ? '' : '<button class="btn btn-sm" type="button" data-scdel="' + i + '" title="Remove this scenario">🗑</button>') + '</div>' +
+      '<table class="tbl esg-tbl" style="margin-top:8px"><thead><tr><th></th>' + SC_YEARS.map(function (y) { return '<th>' + y + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      '<tr><td>Carbon price (' + esc(cur || '$') + ' per tCO2e)</td>' + yrs(i, 'prices') + '</tr><tr><td>Energy price index (today = 1)</td>' + yrs(i, 'energy', '1') + '</tr><tr><td>Physical hazard multiplier (today = 1)</td>' + yrs(i, 'hazard', '1') + '</tr></tbody></table></div>'; }).join('');
+    var I = S.inputs, sites = S.sites.map(function (x, i) { return '<tr><td>' + inp('sites.' + i + '.site', x.site, 140) + '</td><td><select data-scp="sites.' + i + '.hazard"' + lk + '>' + SC_HAZ.map(function (h) { return '<option' + (x.hazard === h ? ' selected' : '') + '>' + esc(h) + '</option>'; }).join('') + '</select></td><td>' + inp('sites.' + i + '.value', x.value, 80) + '</td><td>' + inp('sites.' + i + '.revDay', x.revDay, 80) + '</td><td>' + inp('sites.' + i + '.prob', x.prob, 60) + '</td><td>' + inp('sites.' + i + '.damage', x.damage, 60) + '</td><td>' + inp('sites.' + i + '.down', x.down, 60) + '</td><td>' + (V.e.lock ? '' : '<button class="btn btn-sm" type="button" data-scsdel="' + i + '">🗑</button>') + '</td></tr>'; }).join('');
+    return '<div class="esg-split"><div><div class="card"><h3 style="margin:0 0 4px">📈 Quantified scenario analysis</h3><p class="muted" style="margin:0;font-size:13px">Champ works out the financial effects of each scenario for 2030, 2040 and 2050 from your own emissions path (Scope 1, your target and net-zero year), the scenario\'s carbon and energy prices, and the physical risk to your sites. Enter each scenario\'s values from the source you use (for example the NGFS Scenario Explorer) and record that source: Champ never fills in prices for you. Australia needs one scenario at 1.5°C and one at 2.5°C or more.</p>' +
+      (V.e.lock ? '' : '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><select id="scLib">' + SC_LIB.map(function (l) { return '<option value="' + l[0] + '">' + esc(l[1]) + ' (' + esc(l[3]) + ')</option>'; }).join('') + '<option value="own">My own scenario</option></select><button class="btn btn-sm btn-gold" type="button" id="scAdd">＋ Add scenario</button></div>') + '</div>' + scs +
+      '<div class="card" style="margin-top:10px"><h3 style="margin:0 0 6px">Inputs (millions of ' + esc(cur || 'the reporting currency') + ')</h3><div class="row" style="gap:12px;flex-wrap:wrap">' +
+        '<label>Share of Scope 1 under a carbon price (%) ' + inp('inputs.cover', I.cover, 70, '100') + '</label><label>Carbon cost passed to customers (%) ' + inp('inputs.pass', I.pass, 70, '0') + '</label><label>Energy spend a year ' + inp('inputs.spend', I.spend, 80) + '</label><label>Operating profit ' + inp('inputs.margin', I.margin, 80) + '</label><label>Material from (% of revenue) ' + inp('inputs.threshold', I.threshold, 60, '1') + '</label></div></div>' +
+      '<div class="card" style="margin-top:10px"><h3 style="margin:0 0 6px">Physical risk: sites and hazards</h3><table class="tbl esg-tbl"><thead><tr><th>Site</th><th>Hazard</th><th>Asset value (m)</th><th>Revenue a day (thousands)</th><th>Chance a year today (%)</th><th>Damage (% of value)</th><th>Downtime (days)</th><th></th></tr></thead><tbody>' + (sites || '<tr><td colspan="8" class="muted">No site exposures yet.</td></tr>') + '</tbody></table>' + (V.e.lock ? '' : '<button class="btn btn-sm" type="button" id="scSite" style="margin-top:8px">＋ Add a site and hazard</button>') + '</div></div>' +
+      '<div><div class="card" id="scenRes">' + scenResults() + '</div></div></div>';
+  }
+  function scenResults() {
+    var R = (V.calc || {}).scen, A = (V.calc || {}).asrs, m = function (v) { return v == null ? '–' : nf(v, 2); };
+    if (!R || !R.rows || !R.rows.length) return '<h3 style="margin-top:0">Results</h3><p class="muted">Add a scenario to see its financial effects.</p>';
+    var by = {}; R.rows.forEach(function (r) { (by[r.name] = by[r.name] || []).push(r); });
+    return '<h3 style="margin-top:0">Results (millions of ' + esc(R.cur || 'the reporting currency') + ')</h3>' + Object.keys(by).map(function (k) { var L = by[k]; return '<h4 style="margin:10px 0 4px">' + esc(k) + (L[0].temp != null ? ' · ' + esc(L[0].temp) + '°C' : '') + '</h4><table class="tbl esg-tbl"><thead><tr><th>Year</th><th>Scope 1 (t)</th><th>Carbon</th><th>Energy</th><th>Physical</th><th>Total</th><th>% revenue</th></tr></thead><tbody>' + L.map(function (r) { return '<tr><td>' + r.year + '</td><td>' + nf(r.emissions) + '</td><td>' + m(r.carbon) + '</td><td>' + m(r.energy) + '</td><td>' + m(r.physical) + '</td><td><b>' + m(r.total) + '</b></td><td>' + (r.pctRev == null ? '–' : nf(r.pctRev, 2) + '%' + (r.material ? ' <span class="pill t-amber">material</span>' : '')) + '</td></tr>'; }).join('') + '</tbody></table>'; }).join('') +
+      (R.resilience ? '<p style="margin:10px 0 0">' + (R.resilience.within ? '✅' : '⚠️') + ' <b>Resilience:</b> ' + esc(R.resilience.text) + '</p>' : '') +
+      (A && A.scenarios ? '<p style="margin:8px 0 0">' + (A.scenarios.ok ? '✅ Australia: a 1.5°C scenario and one at 2.5°C or more are in place.' : '⚠️ ' + esc(A.scenarios.msg)) + '</p>' : '') +
+      (R.issues.length ? '<div class="esg-gaps" style="margin-top:8px"><b>To complete</b><ul>' + R.issues.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
+      (R.defaults.length ? '<p class="muted" style="font-size:12px;margin:8px 0 0">Defaults used (listed in the assumptions register): ' + esc(R.defaults.join(' ')) + '</p>' : '');
+  }
+  function wireScen(b) {
+    var S = scen0(), set = function (p, v) { var k = p.split('.'), o = S; for (var i = 0; i < k.length - 1; i++) { if (o[k[i]] == null) o[k[i]] = {}; o = o[k[i]]; } o[k[k.length - 1]] = v; touch('scen'); };
+    b.querySelectorAll('[data-scp]').forEach(function (x) { x.addEventListener(x.tagName === 'SELECT' ? 'change' : 'input', function () { set(x.getAttribute('data-scp'), x.value); }); });
+    var add = $('#scAdd'); if (add) add.onclick = function () { var id = $('#scLib').value, L = SC_LIB.filter(function (l) { return l[0] === id; })[0]; if (S.list.length >= 8) return toast('Up to 8 scenarios', true);
+      S.list.push({ id: 'S' + rid().slice(0, 8).toUpperCase(), lib: L ? L[0] : 'own', name: L ? L[1] : 'My scenario', temp: L && L[2] !== '' ? L[2] : '', source: '', prices: {}, energy: {}, hazard: {} }); touch('scen'); body(); };
+    var st = $('#scSite'); if (st) st.onclick = function () { S.sites.push({ id: 'S' + rid().slice(0, 8).toUpperCase(), site: '', hazard: 'Flood' }); touch('scen'); body(); };
+    b.querySelectorAll('[data-scdel]').forEach(function (x) { x.onclick = function () { if (!confirm('Remove this scenario?')) return; S.list.splice(+x.getAttribute('data-scdel'), 1); touch('scen'); body(); }; });
+    b.querySelectorAll('[data-scsdel]').forEach(function (x) { x.onclick = function () { S.sites.splice(+x.getAttribute('data-scsdel'), 1); touch('scen'); body(); }; });
+  }
+
+  /* ---------- 🗄 sustainability records: the 7-year register and the assumptions and judgements register (sus-records.mjs) ---------- */
+  var ASM_AREAS = ['Scenario analysis', 'Transition plan', 'Climate targets', 'Financial effects', 'Physical risk', 'Scope 3 estimate', 'Emissions estimate', 'Materiality judgement', 'Other forward-looking statement'], ASM_ST = ['Draft', 'Reviewed', 'Approved by the board'];
+  function recRegister() {
+    var R = (V.calc || {}).records; if (!R) return '';
+    return '<h3 style="margin-top:0">🗄 Sustainability records</h3><p style="margin:0 0 8px">' + (R.keepUntil ? 'Keep these records until <b>' + esc(dmy(Date.parse(R.keepUntil))) + '</b> (' + R.years + ' years after the reporting period).' + (R.protected ? ' Champ will not delete this report before then.' : '') : 'Set the period end (Organisation) to work out how long to keep the records.') + '</p>' +
+      '<p class="muted" style="font-size:12.5px;margin:0 0 8px">Australia\'s Corporations Act requires the records that explain how the sustainability report was prepared (working papers, methods, assumptions and evidence) to be kept for seven years. The evidence pack gathers them into one file.</p>' +
+      '<table class="tbl esg-tbl"><tbody>' + R.rows.map(function (r) { return '<tr><td>' + (r.ok ? '✅' : '⬜') + '</td><td>' + esc(r.what) + '</td><td class="muted">' + esc(r.state) + '</td></tr>'; }).join('') + '</tbody></table>' +
+      (R.assumptions.gaps.length ? '<div class="esg-gaps" style="margin-top:8px"><b>Assumptions without a basis or source</b><ul>' + R.assumptions.gaps.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '');
+  }
+  function recRegs() {
+    var L = V.e.asm || [], lk = V.e.lock ? ' disabled title="Locked after sign-off"' : '', R = (V.calc || {}).records, derived = R ? R.assumptions.list.filter(function (x) { return x.from !== 'Register'; }) : [];
+    var row = function (x, i) { var f = function (k, ph, ta) { return ta ? '<textarea data-asm="' + i + '.' + k + '" style="min-height:52px" placeholder="' + esc(ph) + '"' + lk + '>' + esc(x[k] || '') + '</textarea>' : '<input data-asm="' + i + '.' + k + '" value="' + esc(x[k] || '') + '" placeholder="' + esc(ph) + '"' + lk + '>'; };
+      return '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-top:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><select data-asm="' + i + '.area"' + lk + '>' + ASM_AREAS.map(function (a) { return '<option' + (x.area === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select><select data-asm="' + i + '.status"' + lk + '>' + ASM_ST.map(function (a) { return '<option' + (x.status === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select>' + f('owner', 'Owner') + '<input type="date" data-asm="' + i + '.date" value="' + esc(x.date || '') + '"' + lk + '>' + (V.e.lock ? '' : '<button class="btn btn-sm" type="button" data-asmdel="' + i + '">🗑</button>') + '</div>' +
+        f('text', 'The assumption, estimate or forward-looking statement', 1) + f('basis', 'Basis: the reasonable grounds for it (data, analysis, expert advice, board decision)', 1) + f('source', 'Source or evidence (document, Vault file, study, date)') + '</div>'; };
+    return '<div class="esg-split" style="margin-top:14px"><div class="card"><h3 style="margin-top:0">🧠 Assumptions and judgements register</h3><p class="muted" style="margin:0;font-size:12.5px">Every forward-looking statement (targets, transition plan, scenario analysis, financial effects) needs reasonable grounds, or the law presumes it misleading. Record each one with its basis and source. Scenario inputs join automatically.</p>' +
+      L.map(row).join('') + (V.e.lock ? '' : '<button class="btn btn-sm btn-gold" type="button" id="asmAdd" style="margin-top:8px">＋ Add an assumption</button>') +
+      (derived.length ? '<h4 style="margin:14px 0 4px">From the scenario analysis</h4><ul style="font-size:13px;margin:0;padding-left:18px">' + derived.map(function (x) { return '<li><b>' + esc(x.area) + ':</b> ' + esc(x.text) + (x.source ? ' <span class="muted">(' + esc(x.source) + ')</span>' : '') + '</li>'; }).join('') + '</ul>' : '') +
+      '</div><div class="card" id="recReg">' + recRegister() + '</div></div>';
+  }
+  function wireRec(b) {
+    if (!V.e.asm) V.e.asm = [];
+    b.querySelectorAll('[data-asm]').forEach(function (x) { x.addEventListener(x.tagName === 'SELECT' || x.type === 'date' ? 'change' : 'input', function () { var p = x.getAttribute('data-asm').split('.'), it = V.e.asm[+p[0]]; if (!it) return; it[p[1]] = x.value; touch('asm'); }); });
+    var a = $('#asmAdd'); if (a) a.onclick = function () { V.e.asm.push({ id: 'A' + rid().slice(0, 8).toUpperCase(), area: 'Climate targets', status: 'Draft', text: ' ' }); touch('asm'); body(); };
+    b.querySelectorAll('[data-asmdel]').forEach(function (x) { x.onclick = function () { V.e.asm.splice(+x.getAttribute('data-asmdel'), 1); touch('asm'); body(); }; });
   }
 
   /* ---------- 📄 the Sustainability Statement and the ESG Report ---------- */
