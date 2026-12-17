@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 513,
+  "build": 514,
   "commit": "",
-  "branch": "crm-own-email",
+  "branch": "muffy-backups",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-17 09:18",
+  "builtAt": "2026-12-17 18:56",
   "site": ""
 };
