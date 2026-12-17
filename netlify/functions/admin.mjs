@@ -1007,12 +1007,14 @@ async function handle(req, context) {
         if (!ctx.owner) return bad('Only the super user can see AI quality.', 403);
         const V = await import('../lib/evals.mjs'); return out(200, await V.view());
       }
-      case 'crmList': case 'crmSave': case 'crmDelete': case 'crmSettings': case 'crmBrochure': {
+      case 'crmList': case 'crmSave': case 'crmDelete': case 'crmSettings': case 'crmBrochure': case 'crmCompose': case 'crmMarkSent': {
         if (!ctx.owner) return bad('Only the super user can use the CRM.', 403);
         const C = await import('../lib/crm.mjs'), id = String(body.id || '').replace(/[^A-Z0-9]/g, '').slice(0, 24);
         if (action === 'crmList') return out(200, await C.list());
         if (action === 'crmSave') { const r = await C.save(id, body.f || {}, session.u); if (r.error) return bad(r.error, r.code || 400); return out(200, r); }
         if (action === 'crmDelete') { await C.remove(id); await A.audit(session.u, 'CRM: a contact removed'); return out(200, { ok: true }); }
+        if (action === 'crmCompose') { const r = await C.composeFor(id); if (r.error) return bad(r.error, r.code || 400); return out(200, r); }
+        if (action === 'crmMarkSent') { const r = await C.markSent(id, String(body.how || 'Outlook').slice(0, 40), session.u); if (r.error) return bad(r.error, r.code || 400); return out(200, r); }
         if (action === 'crmSettings') return out(200, { settings: await C.saveSettings(body.f || {}) });
         const r = await C.setBrochure(body.name, body.data); if (r.error) return bad(r.error, r.code || 400); return out(200, r);
       }

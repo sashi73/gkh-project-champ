@@ -13,6 +13,7 @@ const KEY = 'crm:contacts', SET = 'crm:settings', EPS = 'crm:monid-eps', BRO = '
 const env = (k) => String(process.env[k] || '').trim();
 const str = (v, n = 300) => String(v == null ? '' : v).replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n);
 const nodash = (t) => String(t || '').replace(/\s*[—–]\s*/g, ', ');
+export const TYPES = ['prospect', 'client', 'partner', 'vendor', 'competitor', 'reseller'];
 export const STATUSES = ['new', 'ready', 'linkedin', 'sent', 'replied', 'meeting', 'customer', 'bounced', 'optout', 'notnow'];
 export const COUNTRIES = ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates', 'New Zealand'];
 const DEF = { perCountry: 5, countries: COUNTRIES.slice(), titles: ['Chief Sustainability Officer', 'Head of Sustainability', 'Chief Executive Officer', 'Chief Financial Officer'],
@@ -31,6 +32,7 @@ export async function saveSettings(f) {
   if (Array.isArray(f.titles)) n.titles = f.titles.map((c) => str(c, 80)).filter(Boolean).slice(0, 8);
   ['linkedin', 'fromName', 'site'].forEach((k) => { if (f[k] != null) n[k] = str(f[k], 200); });
   ['focus', 'signature'].forEach((k) => { if (f[k] != null) n[k] = String(f[k]).slice(0, 2000); });
+  if (f.pointers != null) n.pointers = (Array.isArray(f.pointers) ? f.pointers : String(f.pointers).split('\n')).map((x) => str(x, 300)).filter(Boolean).slice(0, 12);
   if (f.auto != null) n.auto = !!f.auto; if (f.minFit != null) n.minFit = Math.max(0, Math.min(100, +f.minFit || 0));
   await kv.set(SET, n); return n;
 }
@@ -58,6 +60,7 @@ export async function save(id, f, by) {
         c.email = em; c.emailVerified = !!f.emailVerified; c.emailSource = f.emailSource ? str(f.emailSource, 80) : 'Added by you'; c.emailWait = false; c.nextTry = 0;
         if (c.status === 'linkedin' || c.status === 'new' || c.status === 'bounced') c.status = 'ready'; if (!c.draft || !c.draft.body) c.needDraft = true; hist(c, 'Email added by ' + str(by, 60) + ': ' + em); }
       else if (!em && c.email) { hist(c, 'Email removed by ' + str(by, 60)); c.email = ''; c.emailVerified = false; c.emailSource = ''; if (c.status === 'ready') c.status = 'linkedin'; } }
+    if (f.kind && TYPES.includes(f.kind) && f.kind !== (c.kind || 'prospect')) { hist(c, 'Type: ' + (c.kind || 'prospect') + ' → ' + f.kind + ' (' + str(by, 60) + ')'); c.kind = f.kind; }
     if (f.status && STATUSES.includes(f.status) && f.status !== c.status) { hist(c, 'Status: ' + c.status + ' → ' + f.status + ' (' + str(by, 60) + ')'); c.status = f.status; }
     if (f.draft) c.draft = { subject: nodash(str(f.draft.subject, 200)), body: nodash(String(f.draft.body || '').slice(0, 6000)), li: nodash(str(f.draft.li, 600)) };
     out = c; }); return { contact: out };
@@ -326,15 +329,36 @@ async function analyse(cands, S) {
     { role: 'user', content: JSON.stringify({ rules_by_country: REG, candidates: cands.map((c, i) => ({ i, name: c.name, title: c.title, company: c.company, location: c.location, headline: c.headline, country: c.country })) }) }], { maxTokens: 3000, timeoutMs: 120000 });
   return ((r && r.data && r.data.people) || []).map((x) => ({ ...cands[+x.i], fit: Math.max(0, Math.min(100, +x.fit || 0)), why: nodash(str(x.why, 900)), angle: nodash(str(x.angle, 300)) })).filter((x) => x.name);
 }
-export async function draftFor(c, S) {
-  S = S || await settings();
+export async function draftFor(c, S, pointers) {   // pointers: Sashi's key points for this draft (with his standing points from Settings)
+  S = S || await settings(); const mine = [...(S.pointers || []), ...(pointers || c.pointers || [])].map((x) => str(x, 300)).filter(Boolean);
   const r = await llmJson([{ role: 'system', content: 'Write a first outreach email and a LinkedIn connection note from ' + S.fromName + ' to the person given. Plain, warm, specific, under 170 words for the email; no hype, no prices, no em or en dashes, no "I hope this email finds you well". ' +
       'Open with who I am in one line and why I am writing to them specifically (use the reason given). Then two or three concrete things GKH Project Champ does for an organisation like theirs, tied to their reporting rules. Mention my LinkedIn profile (' + S.linkedin + '). End with one clear ask: a 20-minute demo. Do not add a signature or an opt-out line (added after). ' +
+      (mine.length ? 'Sashi has given key pointers in "my_pointers": follow every one of them closely; where they differ from the guidance above (length, the ask, what to mention, tone), the pointers win, except that there are never prices or em or en dashes. ' + (c.draft && c.draft.body ? 'Revise "current_draft" to follow them; keep what already works. ' : '') : '') +
       'The LinkedIn note is under 280 characters. Answer JSON {"subject":"","body":"","li":""}.' },
-    { role: 'user', content: JSON.stringify({ what_to_say: S.focus, person: { name: c.name, title: c.title, company: c.company, country: c.country }, why_them: c.why, lead_with: c.angle }) }], { maxTokens: 1200, timeoutMs: 90000, temperature: 0.4 });
+    { role: 'user', content: JSON.stringify({ what_to_say: S.focus, my_pointers: mine.length ? mine : undefined, current_draft: mine.length && c.draft && c.draft.body ? { subject: c.draft.subject, body: c.draft.body } : undefined, person: { name: c.name, title: c.title, company: c.company, country: c.country }, why_them: c.why, lead_with: c.angle }) }], { maxTokens: 1200, timeoutMs: 90000, temperature: 0.4 });
   const d = (r && r.data) || {}; return { subject: nodash(str(d.subject, 160)), body: nodash(String(d.body || '').slice(0, 4000)), li: nodash(str(d.li, 300)) };
 }
-export async function redraft(id) { const L = await all(), c = L.find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 }; const d = await draftFor(c); return save(id, { draft: d }, 'Muffy'); }
+export async function redraft(id, f = {}) {   // Muffy redrafts; your pointers for this person are kept with them, and "keep" adds them to every draft
+  const L = await all(), c = L.find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 };
+  const pts = Array.isArray(f.pointers) ? f.pointers.map((x) => str(x, 300)).filter(Boolean).slice(0, 12) : null, S = await settings();
+  if (pts && f.keep) { const all2 = [...new Set([...(S.pointers || []), ...pts])].slice(0, 12); await saveSettings({ pointers: all2 }); S.pointers = all2; }
+  const d = await draftFor({ ...c, pointers: pts || c.pointers }, S, pts && f.keep ? [] : pts || undefined);
+  if (pts) await upd((LL) => { const x = LL.find((y) => y.id === id); if (x) { x.pointers = f.keep ? [] : pts; hist(x, 'Redrafted with your pointers: ' + pts.join('; ').slice(0, 200) + (f.keep ? ' (kept for every draft)' : '')); } });
+  return save(id, { draft: d }, 'Muffy');
+}
+// the email as it would go, for your own mail app (Outlook): to, subject, and the message with your signature, LinkedIn and the opt-out
+export async function composeFor(id) {
+  const c = (await all()).find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 };
+  if (c.status === 'optout') return { error: 'This person opted out: don\'t email them.', code: 400 };
+  const S = await settings(), site = String(process.env.URL || S.site || 'https://gkhpmo.com').replace(/\/+$/, ''), link = site + '/.netlify/functions/crm-optout?c=' + id + '&t=' + await optToken(id);
+  const body = String((c.draft || {}).body || '').trim() + '\n\n' + S.signature + '\n' + S.linkedin + '\n\nIf you would rather not hear from me again, reply "unsubscribe" or use this link: ' + link;
+  return { to: c.email || '', subject: (c.draft || {}).subject || '', body, kind: c.kind || 'prospect' };
+}
+export async function markSent(id, how, by) {   // you sent it yourself (Outlook): Muffy marks it and watches the inbox for the reply
+  let out = null; await upd((L) => { const x = L.find((y) => y.id === id); if (!x) return; x.status = 'sent'; x.sentAt = Date.now();
+    x.sends = (x.sends || []).concat([{ at: Date.now(), subject: str((x.draft || {}).subject, 200), via: str(how || 'Outlook', 40), by: str(by, 80) }]).slice(-20); hist(x, 'Email sent from ' + str(how || 'Outlook', 40) + ' (marked by ' + str(by, 60) + ')'); out = x; });
+  return out ? { contact: out } : { error: 'Not found', code: 404 };
+}
 
 // one round: for each country, a search for one of the titles (a different title each day, so the week covers them all; a second
 // title when the first gives too few), DeepSeek reads everyone new and keeps the best few per country. Their work emails are looked
