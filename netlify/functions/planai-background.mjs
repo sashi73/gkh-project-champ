@@ -148,6 +148,13 @@ async function run(req) {
       if (!r.error) await A.audit(session.u, `ESG: AI mapped the legal register (${r.tokens} tokens)`).catch(() => {});
       return ok();
     }
+    if (body.mode === 'evalRun') {   // 🧪 run the evals now (the owner only; about 2 to 6 minutes)
+      if (!ctx.owner) return refuse('Only the super user can run the evals.');
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const V = await import('../lib/evals.mjs'), r = await V.runAll({ by: `Admin (${session.u})` }).catch((e) => ({ error: e.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : { scores: r.scores, at: r.at }, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      return ok();
+    }
     if (/^crm[A-Z]/.test(String(body.mode || ''))) {   // 🐶 CRM and Muffy (the owner only): find decision-makers, redraft, send after checking, read the inbox
       if (!ctx.owner) return refuse('Only the super user can use the CRM.');
       const t0crm = Date.now(); await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
