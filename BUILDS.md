@@ -529,4 +529,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 518 | 1.0.518| 2026-12-18 00:20| crm-outlook-pointers| `f424c4a` | CRM: Open in Outlook (the app or the web) with the draft, signature and opt-out ready to send, then mark it sent; your pointers for Muffy's  |
 | 519 | 1.0.519| 2026-12-18 00:31| crm-templates| `351e77e` | CRM: your own email templates (paste, or import a Word, text, HTML or .eml file; placeholders filled per person; Muffy follows it, or exact  |
 | 520 | 1.0.520| 2026-12-18 01:59| au-asrs| `aa806c8` | Australia: Group 1/2/3 worked out from the two-of-three tests, NGER and asset owners, with the doubled large proprietary test (F2026L01670)  |
-| 521 | 1.0.521 | 2026-12-18 02:12 | au-assurance | _this commit_ | _see git log_ |
+| 521 | 1.0.521| 2026-12-18 02:12| au-assurance| `206a63d` | Australia: assurance-ready pack (lock signed-off data, one-click evidence ZIP for the auditor) (#351) |
+| 522 | 1.0.522 | 2026-12-18 08:25 | au-samples | _this commit_ | _see git log_ |
