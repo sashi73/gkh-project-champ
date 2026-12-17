@@ -7,11 +7,13 @@
   'use strict';
   var M = window.MBS; if (!M) return;
   var api = M.api, esc = M.esc, fail = M.fail, toast = M.toast, $ = M.$;
-  var S = { sort: 'created', dir: -1, q: '', st: '', ct: '', open: '' };
+  var S = { sort: 'created', dir: -1, q: '', st: '', ct: '', ty: '', open: '' };
   try { var ss = JSON.parse(localStorage.getItem('crm-sort') || 'null'); if (ss && ss.sort) { S.sort = ss.sort; S.dir = ss.dir; } } catch (e) {}
   var keepSort = function () { try { localStorage.setItem('crm-sort', JSON.stringify({ sort: S.sort, dir: S.dir })); } catch (e) {} };
   var SORTS = [['created:-1', 'Newest first'], ['fit:-1', 'Best fit first'], ['fit:1', 'Lowest fit first'], ['company:1', 'Company A to Z'], ['country:1', 'Country'], ['status:1', 'Status'], ['lastAt:-1', 'Latest activity']];
   var ST = { new: ['New', '#64748b'], ready: ['Ready to send', '#2563eb'], linkedin: ['LinkedIn only', '#0a66c2'], sent: ['Sent', '#7c3aed'], replied: ['Replied', '#059669'], meeting: ['Meeting', '#d97706'], customer: ['Customer', '#15803d'], bounced: ['Bounced', '#dc2626'], optout: ['Opted out', '#991b1b'], notnow: ['Not now', '#94a3b8'] };
+  var TY = { prospect: ['Prospect', '#e0f2fe', '#075985'], client: ['Client', '#dcfce7', '#166534'], partner: ['Partner', '#ede9fe', '#5b21b6'], vendor: ['Vendor', '#fef3c7', '#92400e'], competitor: ['Competitor', '#fee2e2', '#991b1b'], reseller: ['Reseller', '#fce7f3', '#9d174d'] };
+  var tyOpts = function (cur) { return Object.keys(TY).map(function (k) { return '<option value="' + k + '"' + ((cur || 'prospect') === k ? ' selected' : '') + '>' + TY[k][0] + '</option>'; }).join(''); };
   var FLAG = { Australia: '🇦🇺', Malaysia: '🇲🇾', Singapore: '🇸🇬', 'United Arab Emirates': '🇦🇪', 'New Zealand': '🇳🇿' };
   var when = function (t) { return t ? new Date(t).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short' }) : ''; };
   var whenT = function (t) { return t ? new Date(t).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''; };
@@ -30,7 +32,7 @@
     'table.crm-grid{border-collapse:collapse;width:100%;font-size:13px;min-width:1100px}.crm-grid th{position:sticky;top:0;background:#f1f5f9;border:1px solid #d7dee8;padding:6px 8px;text-align:left;cursor:pointer;white-space:nowrap;z-index:1;user-select:none}' +
     '.crm-grid th:hover{background:#e6edf6}.crm-grid th.on{background:#e0ebfa;color:#1e3a8a}.crm-ar{color:#94a3b8;font-size:11px}.crm-grid th.on .crm-ar{color:#1e3a8a}.crm-grid td{border:1px solid #e3e8ef;padding:4px 8px;vertical-align:middle;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}.crm-grid tr:hover td{background:#f8fbff}.crm-grid td.rn{color:#94a3b8;text-align:right;background:#f8fafc;width:30px}' +
     '.crm-grid td[data-ph]:empty:before{content:attr(data-ph);color:#94a3b8;font-style:italic}.crm-grid td[contenteditable]{cursor:text}.crm-grid td[contenteditable]:focus{outline:2px solid #2563eb;outline-offset:-2px;background:#fff;white-space:normal;overflow:visible}' +
-    '.crm-st{border:0;border-radius:999px;padding:3px 8px;color:#fff;font:600 12px inherit;cursor:pointer}.crm-fit{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:1px 5px;font-weight:700}' +
+    '.crm-ty{border:1px solid rgba(0,0,0,.08);border-radius:999px;padding:2px 6px;font:600 12px inherit;cursor:pointer}.crm-st{border:0;border-radius:999px;padding:3px 8px;color:#fff;font:600 12px inherit;cursor:pointer}.crm-fit{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:1px 5px;font-weight:700}' +
     '.crm-dr{position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:#fff;box-shadow:-8px 0 30px rgba(15,23,42,.18);z-index:60;overflow:auto;padding:18px 22px}' +
     '.crm-dr h2{margin:0 0 2px}.crm-dr label{display:block;font-size:12px;color:#64748b;margin:10px 0 3px}.crm-dr input,.crm-dr textarea,.crm-dr select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}' +
     '.crm-dr textarea{min-height:220px;line-height:1.5}.crm-why{background:#fff7ea;border:1px solid #f1d3a4;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:10px}.crm-g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}' +
@@ -68,7 +70,7 @@
 
   function rows() {
     var L = (S.d.list || []).slice(), q = S.q.toLowerCase();
-    L = L.filter(function (c) { return (!S.st || c.status === S.st) && (!S.ct || c.country === S.ct) && (!q || [c.name, c.title, c.company, c.email, c.country, c.notes].join(' ').toLowerCase().indexOf(q) >= 0); });
+    L = L.filter(function (c) { return (!S.st || c.status === S.st) && (!S.ty || (c.kind || 'prospect') === S.ty) && (!S.ct || c.country === S.ct) && (!q || [c.name, c.title, c.company, c.email, c.country, c.notes].join(' ').toLowerCase().indexOf(q) >= 0); });
     var k = S.sort; L.sort(function (a, b) { var x = a[k], y = b[k]; if (k === 'fit') { x = +x || 0; y = +y || 0; } else if (k === 'lastAt' || k === 'created') { x = x || 0; y = y || 0; } else { x = String(x || '').toLowerCase(); y = String(y || '').toLowerCase(); } return (x > y ? 1 : x < y ? -1 : 0) * S.dir; });
     return L;
   }
@@ -78,7 +80,7 @@
     var warn = [];
     if (!d.ready.monid) warn.push('Muffy needs <code>MONID_API_KEY</code> to find people.');
     if (!d.ready.smtp) warn.push('To send from ceo@gkhconsultancy.com, add <code>CRM_SMTP_HOST</code>, <code>CRM_SMTP_PORT</code> (465), <code>CRM_SMTP_USER</code> (the full address) and <code>CRM_SMTP_PASS</code>. Replies are read with the same login (<code>CRM_IMAP_HOST</code> if the incoming server differs, port 993).');
-    var cols = [['name', 'Name'], ['title', 'Title'], ['company', 'Company'], ['country', 'Country'], ['email', 'Email'], ['phone', 'Phone'], ['fit', 'Fit'], ['status', 'Status'], ['lastAt', 'Last activity'], ['linkedin', 'LinkedIn']];
+    var cols = [['name', 'Name'], ['title', 'Title'], ['company', 'Company'], ['kind', 'Type'], ['country', 'Country'], ['email', 'Email'], ['phone', 'Phone'], ['fit', 'Fit'], ['status', 'Status'], ['lastAt', 'Last activity'], ['linkedin', 'LinkedIn']];
     var R = rows();
     el.innerHTML =
       '<div class="crm-top"><div class="mf-box"><img class="mf-photo" src="' + (M.muffy ? M.muffy.img : '') + '" alt="Muffy" title="Pat Muffy"><div class="mf-say"><div class="mf-name">Muffy · outreach agent</div><div class="mf-bub" id="mfBub"></div>' +
@@ -90,6 +92,7 @@
       brainLine(d) +
       '<div class="crm-bar"><input id="crmQ" placeholder="Search name, company, email…" value="' + esc(S.q) + '" style="flex:1;min-width:200px">' +
         '<select id="crmSt"><option value="">All statuses</option>' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (S.st === k ? ' selected' : '') + '>' + ST[k][0] + ' (' + cnt(k) + ')</option>'; }).join('') + '</select>' +
+        '<select id="crmTy"><option value="">All types</option>' + Object.keys(TY).map(function (k) { return '<option value="' + k + '"' + (S.ty === k ? ' selected' : '') + '>' + TY[k][0] + ' (' + L.filter(function (c) { return (c.kind || 'prospect') === k; }).length + ')</option>'; }).join('') + '</select>' +
         '<select id="crmCt"><option value="">All countries</option>' + (d.settings.countries || []).map(function (c) { return '<option' + (S.ct === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
         '<select id="crmSort" title="Sort the list">' + SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === S.sort + ':' + S.dir ? ' selected' : '') + '>Sort: ' + o[1] + '</option>'; }).join('') + (SORTS.some(function (o) { return o[0] === S.sort + ':' + S.dir; }) ? '' : '<option selected>Sort: by column</option>') + '</select>' +
         '<span style="display:inline-flex;gap:4px"><input id="crmLi" placeholder="Paste a LinkedIn profile link" style="width:240px"><button class="btn" id="crmLiGo">🔗 Add from LinkedIn</button></span>' +
@@ -100,12 +103,13 @@
         return '<tr data-id="' + esc(c.id) + '"><td class="rn">' + (i + 1) + '</td>' +
           '<td><a href="#" data-open="' + esc(c.id) + '"><b>' + esc(c.name) + '</b></a></td>' +
           '<td contenteditable data-f="title">' + esc(c.title) + '</td><td contenteditable data-f="company">' + esc(c.company) + '</td>' +
+          '<td><select class="crm-ty" data-ty="' + esc(c.id) + '" style="background:' + TY[c.kind || 'prospect'][1] + ';color:' + TY[c.kind || 'prospect'][2] + '">' + tyOpts(c.kind) + '</select></td>' +
           '<td>' + (FLAG[c.country] || '') + ' ' + esc(c.country === 'United Arab Emirates' ? 'UAE' : c.country || '') + '</td>' +
           '<td contenteditable data-f="email"' + (!c.email ? (c.published && c.published.team && c.published.team[0] ? ' data-ph="team: ' + esc(c.published.team[0].email) + '"' : c.emailWait ? ' data-ph="looking up… or type it"' : '') : '') + '>' + esc(c.email || '') + '</td><td contenteditable data-f="phone">' + esc(c.phone || '') + '</td>' +
           '<td>' + (f ? '<span class="crm-fit" style="background:' + (f >= 80 ? '#dcfce7' : f >= 60 ? '#fef9c3' : '#f1f5f9') + '">' + f + '</span>' : '') + '</td>' +
           '<td><select class="crm-st" data-st="' + esc(c.id) + '" style="background:' + s[1] + '">' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (k === c.status ? ' selected' : '') + '>' + ST[k][0] + '</option>'; }).join('') + '</select></td>' +
           '<td>' + esc(when(c.lastAt || c.created)) + '</td><td>' + (c.linkedin ? '<a href="' + esc(c.linkedin) + '" target="_blank" rel="noopener">Profile ↗</a>' : '') + '</td></tr>'; }).join('')
-        : '<tr><td colspan="11" style="padding:26px;text-align:center;color:#64748b">' + (L.length ? 'Nobody matches the filter.' : 'No one yet. Press <b>🐾 Fetch</b> and Muffy finds today\'s decision-makers.') + '</td></tr>') +
+        : '<tr><td colspan="12" style="padding:26px;text-align:center;color:#64748b">' + (L.length ? 'Nobody matches the filter.' : 'No one yet. Press <b>🐾 Fetch</b> and Muffy finds today\'s decision-makers.') + '</td></tr>') +
       '</tbody></table></div>' + (S.open ? '' : '');
     wire(); if (S.open) drawer(S.open);
   }
@@ -138,6 +142,8 @@
     $('#crmSet').onclick = settingsPanel;
     $('#crmQ').oninput = function () { S.q = this.value; var p = this.selectionStart; draw(); var q = $('#crmQ'); q.focus(); q.setSelectionRange(p, p); };
     $('#crmSort').onchange = function () { var v = this.value.split(':'); if (v.length < 2) return; S.sort = v[0]; S.dir = +v[1]; keepSort(); draw(); };
+    $('#crmTy').onchange = function () { S.ty = this.value; draw(); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ty]'), function (t) { t.onchange = function () { var k = t.value; t.style.background = TY[k][1]; t.style.color = TY[k][2]; api('crmSave', { id: t.getAttribute('data-ty'), f: { kind: k } }).then(function (r) { swap(r.contact); toast(r.contact.name + ': ' + TY[k][0]); }).catch(fail); }; });
     $('#crmSt').onchange = function () { S.st = this.value; draw(); }; $('#crmCt').onchange = function () { S.ct = this.value; draw(); };
     var liGo = function () { var u = ($('#crmLi').value || '').trim(), b = $('#crmLiGo'); if (!/linkedin\.com\/in\//i.test(u)) return toast('Paste a LinkedIn profile link (linkedin.com/in/…)', true);
       b.disabled = true; b.textContent = '🔗 Muffy is on it (up to 2 minutes)…'; say('Ooh, a new one! I\'ll read their profile, sniff out the email and check their company\'s report.', { bark: true });
@@ -162,7 +168,7 @@
     bg({ mode: 'crmDraft', cid: id }, function (r) { swap(r.contact); if (S.open === id) drawer(id); draw(); say('Draft ready for ' + (c ? c.name.split(' ')[0] : 'them') + '. Open them to check it.'); }, function () {});
   }
   function csv() {
-    var cols = ['name', 'title', 'company', 'country', 'email', 'emailVerified', 'phone', 'linkedin', 'fit', 'status', 'why', 'sentAt', 'repliedAt'];
+    var cols = ['name', 'title', 'company', 'kind', 'country', 'email', 'emailVerified', 'phone', 'linkedin', 'fit', 'status', 'why', 'sentAt', 'repliedAt'];
     var q = function (v) { v = v == null ? '' : (/At$/.test(this) && v ? new Date(v).toISOString().slice(0, 10) : v); return '"' + String(v).replace(/"/g, '""') + '"'; };
     var txt = '﻿' + cols.join(',') + '\n' + rows().map(function (c) { return cols.map(function (k) { return q.call(k, c[k]); }).join(','); }).join('\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })); a.download = 'GKH CRM ' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
@@ -177,7 +183,7 @@
       (c.why ? '<div class="crm-why">🐶 <b>Why Muffy picked them' + (c.fit ? ' (fit ' + c.fit + ')' : '') + ':</b> ' + esc(c.why) + (c.angle ? '<br><b>Lead with:</b> ' + esc(c.angle) : '') + '<div class="muted" style="font-size:11px;margin-top:4px">From public LinkedIn data and DeepSeek. Check it on their profile before you send.</div></div>' : '') +
       (c.lastReply ? '<div class="crm-why" style="background:#ecfdf5;border-color:#a7f3d0">💬 <b>Their reply</b> (' + esc(whenT(c.lastReply.at)) + '): ' + esc(c.lastReply.text) + '</div>' : '') +
       '<div class="crm-g2"><div><label>Name</label><input data-k="name" value="' + esc(c.name) + '"></div><div><label>Title</label><input data-k="title" value="' + esc(c.title || '') + '"></div>' +
-      '<div><label>Company</label><input data-k="company" value="' + esc(c.company || '') + '"></div><div><label>Country</label><select data-k="country">' + ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates', 'New Zealand'].concat((d.settings.countries || []).filter(function (x) { return ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates', 'New Zealand'].indexOf(x) < 0; })).map(function (x) { return '<option' + (x === c.country ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Company</label><input data-k="company" value="' + esc(c.company || '') + '"></div><div><label>Type</label><select data-k="kind">' + tyOpts(c.kind) + '</select></div><div><label>Country</label><select data-k="country">' + ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates', 'New Zealand'].concat((d.settings.countries || []).filter(function (x) { return ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates', 'New Zealand'].indexOf(x) < 0; })).map(function (x) { return '<option' + (x === c.country ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>' +
       '<div><label>Email ' + (c.email ? (c.emailVerified ? '<span style="color:#15803d">✓ verified</span>' : '<span style="color:#b45309">not verified</span>') + (c.emailSource ? ' · ' + esc(c.emailSource.replace(/ \(work email\).*/, '')) : '') : '') + '</label><input data-k="email" value="' + esc(c.email || '') + '" placeholder="Found it yourself? Type or paste it here"></div><div><label>Phone</label><input data-k="phone" value="' + esc(c.phone || '') + '"></div>' +
       '<div><label>LinkedIn</label><input data-k="linkedin" value="' + esc(c.linkedin || '') + '"></div><div><label>Company website</label><input data-k="website" value="' + esc(c.website || '') + '"></div></div>' +
       '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="drSave">💾 Save details</button><button class="btn" id="drEmail">🔎 Find email</button>' + (c.linkedin ? '<a class="btn" href="' + esc(c.linkedin) + '" target="_blank" rel="noopener">🔗 Open LinkedIn</a>' : '') + '<button class="btn btn-danger" id="drDel" style="margin-left:auto">Remove</button></div>' +
@@ -185,7 +191,10 @@
       '<h3 style="margin:18px 0 0">✉ Email</h3>' + (opted ? '<div class="crm-warn">They opted out. Champ will not email them again.</div>' : '') +
       '<label>Subject</label><input id="drSub" value="' + esc(dr.subject || '') + '"><label>Message (Champ adds your signature, LinkedIn link and a one-line opt-out)</label><textarea id="drBody">' + esc(dr.body || '') + '</textarea>' +
       '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:14px"><input type="checkbox" id="drBro" style="width:auto"' + (d.brochure ? ' checked' : ' disabled') + '> Attach the brochure ' + (d.brochure ? '(' + esc(d.brochure.name) + ')' : '(none yet: add it in ⚙ Settings)') + '</label>' +
-      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="drRe">✨ Redraft with Muffy</button><button class="btn btn-gold" id="drSend"' + (opted ? ' disabled' : '') + '>📧 ' + (sent ? 'Send a follow-up…' : 'Send…') + '</button></div><div id="drConf"></div>' +
+      '<label>Your pointers for Muffy (one a line: what to mention, the ask, the tone, the length)</label><textarea id="drPts" style="min-height:70px" placeholder="e.g. Mention our MSI decarbonisation work\nAsk for a call next week\nKeep it under 120 words">' + esc((c.pointers || []).join('\n')) + '</textarea>' +
+      '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:13px"><input type="checkbox" id="drKeep" style="width:auto"> Keep these pointers for every draft</label>' +
+      ((d.settings.pointers || []).length ? '<div class="muted" style="font-size:12px">Standing pointers (Settings): ' + esc(d.settings.pointers.join('; ')) + '</div>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="drRe">✨ Redraft with Muffy</button><button class="btn" id="drOut"' + (opted ? ' disabled' : '') + ' title="Opens a new email in your Outlook app, ready to send">✉ Open in Outlook</button><button class="btn" id="drOwa"' + (opted ? ' disabled' : '') + ' title="Opens a new email in Outlook on the web (Microsoft 365)">🌐 Outlook on the web</button><button class="btn btn-gold" id="drSend"' + (opted ? ' disabled' : '') + '>📧 ' + (sent ? 'Send a follow-up…' : 'Send…') + '</button></div><div id="drConf"></div>' +
       '<h3 style="margin:18px 0 0">🔗 LinkedIn note</h3><textarea id="drLi" style="min-height:80px">' + esc(dr.li || '') + '</textarea>' +
       '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="drLiGo"' + (c.linkedin ? '' : ' disabled') + '>📋 Copy the note and open their profile</button></div><div class="muted" style="font-size:12px;margin-top:4px">You send it yourself on LinkedIn: Champ never messages for you there.</div>' +
       '<label>Notes</label><textarea id="drNotes" style="min-height:70px">' + esc(c.notes || '') + '</textarea>' +
@@ -193,7 +202,7 @@
     document.body.appendChild(el);
     var val = function (k) { var i = el.querySelector('[data-k="' + k + '"]'); return i ? i.value.trim() : ''; };
     var draft = function () { return { subject: $('#drSub').value, body: $('#drBody').value, li: $('#drLi').value }; };
-    var saveAll = function () { var f = { draft: draft(), notes: $('#drNotes').value }; ['name', 'title', 'company', 'country', 'email', 'phone', 'linkedin', 'website'].forEach(function (k) { f[k] = val(k); }); if (f.email !== (c.email || '')) f.emailVerified = false; return api('crmSave', { id: id, f: f }).then(function (r) { swap(r.contact); c = r.contact; return r.contact; }); };
+    var saveAll = function () { var f = { draft: draft(), notes: $('#drNotes').value }; ['name', 'title', 'company', 'kind', 'country', 'email', 'phone', 'linkedin', 'website'].forEach(function (k) { f[k] = val(k); }); if (f.email !== (c.email || '')) f.emailVerified = false; return api('crmSave', { id: id, f: f }).then(function (r) { swap(r.contact); c = r.contact; return r.contact; }); };
     $('#drX').onclick = function () { saveAll().catch(function () {}); el.remove(); S.open = ''; draw(); };
     var rd = $('#drRead'); if (rd) rd.onclick = function () { var b = this; b.disabled = true; b.textContent = '📄 Muffy is reading (up to 2 minutes)…'; say('Reading their sustainability report. Sniff sniff!', { speak: false });
       bg({ mode: 'crmRead', cid: id }, function (r) { swap(r.contact); drawer(id); draw(); var f = r.found || {}; say(f.person ? 'Found ' + c.name.split(' ')[0] + '\'s own email in their report!' : f.team && f.team.length ? 'I found their ' + f.team[0].kind + ' contact. Have a look.' : 'Nothing printed in what I read, sorry.', { bark: !!(f.person || (f.team && f.team.length)) }); },
@@ -204,11 +213,24 @@
     $('#drSave').onclick = function () { var had = c.email; saveAll().then(function (x) { toast('Saved'); if (x.email && x.email !== had && x.needDraft) writeDraft(id); else drawer(id); }).catch(fail); };
     $('#drDel').onclick = function () { if (!confirm('Remove ' + c.name + ' from the CRM?')) return; api('crmDelete', { id: id }).then(function () { S.d.list = S.d.list.filter(function (x) { return x.id !== id; }); el.remove(); S.open = ''; draw(); }).catch(fail); };
     $('#drEmail').onclick = function () { var b = this; b.disabled = true; b.textContent = '🔎 Looking (up to a minute)…'; saveAll().then(function () { bg({ mode: 'crmEmail', cid: id }, function (r) { swap(r.contact); if (r.error) toast(r.error, true); else say('Found their work email!', { bark: true }); drawer(id); draw(); }, function (e) { b.disabled = false; b.textContent = '🔎 Find email'; fail(e); }); }).catch(fail); };
-    $('#drRe').onclick = function () { var b = this; b.disabled = true; b.textContent = '✨ Muffy is writing…'; saveAll().then(function () { bg({ mode: 'crmDraft', cid: id }, function (r) { swap(r.contact); drawer(id); say('Fresh draft. Have a read and change anything you like.'); }, function (e) { b.disabled = false; b.textContent = '✨ Redraft with Muffy'; fail(e); }); }).catch(fail); };
+    $('#drRe').onclick = function () { var b = this, pts = $('#drPts').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean), keep = $('#drKeep').checked; b.disabled = true; b.textContent = '✨ Muffy is writing' + (pts.length ? ' with your pointers' : '') + '…'; saveAll().then(function () { bg({ mode: 'crmDraft', cid: id, f: { pointers: pts, keep: keep } }, function (r) { swap(r.contact); if (keep) api('crmList', {}).then(function (dd) { S.d.settings = dd.settings; drawer(id); }); drawer(id); say('Fresh draft' + (pts.length ? ', with your pointers' : '') + '. Have a read and change anything you like.'); }, function (e) { b.disabled = false; b.textContent = '✨ Redraft with Muffy'; fail(e); }); }).catch(fail); };
     $('#drLiGo').onclick = function () { var t = $('#drLi').value; saveAll().then(function () { return api('crmSave', { id: id, f: { notes: $('#drNotes').value, status: c.status === 'new' ? 'linkedin' : c.status } }); }).catch(function () {});
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Note copied: paste it in LinkedIn'); }, function () { toast('Copy the note by hand'); }); window.open(c.linkedin, '_blank', 'noopener'); };
+    var outlook = function (web) {   // the draft as a new email in Outlook (the app, or on the web); then "Did you send it?"
+      var to = val('email'); if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(to)) return toast('Check the email address first.', true);
+      if ((val('kind') || c.kind) === 'competitor' && !confirm(c.name + ' is marked as a Competitor. Open the email anyway?')) return;
+      saveAll().then(function () { return api('crmCompose', { id: id }); }).then(function (m) {
+        var q = 'subject=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body.replace(/\n/g, '\r\n'));
+        if (web) window.open('https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(m.to) + '&' + q, '_blank', 'noopener'); else location.href = 'mailto:' + encodeURIComponent(m.to).replace(/%40/g, '@') + '?' + q;
+        $('#drConf').innerHTML = '<div class="crm-conf"><b>Did you send it from Outlook?</b> Champ can\'t see Outlook, so tell it here and Muffy will watch for the reply.' + ($('#drBro').checked ? '<br>📎 Attach the brochure in Outlook yourself.' : '') +
+          '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-gold" id="drSent">✓ Yes, mark it as sent</button><button class="btn" id="drNo">Not yet</button></div></div>';
+        $('#drNo').onclick = function () { $('#drConf').innerHTML = ''; };
+        $('#drSent').onclick = function () { api('crmMarkSent', { id: id, how: web ? 'Outlook on the web' : 'Outlook' }).then(function (r) { swap(r.contact); say('Sent to ' + c.name + '! I\'ll watch the inbox for a reply.', { bark: true }); drawer(id); draw(); }).catch(fail); };
+      }).catch(fail);
+    };
+    $('#drOut').onclick = function () { outlook(false); }; $('#drOwa').onclick = function () { outlook(true); };
     $('#drSend').onclick = function () {   // you approve each email: what goes, to whom
-      var to = val('email'), sub = $('#drSub').value.trim(), bro = $('#drBro').checked;
+      var to = val('email'), sub = $('#drSub').value.trim(), bro = $('#drBro').checked; if ((val('kind') || c.kind) === 'competitor' && !confirm(c.name + ' is marked as a Competitor. Email them anyway?')) return;
       if (!d.ready.smtp) return toast('Add the mailbox settings in Netlify first (see the note at the top).', true);
       if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(to)) return toast('Check the email address first.', true); if (!sub || !$('#drBody').value.trim()) return toast('Write the subject and the message first.', true);
       $('#drConf').innerHTML = '<div class="crm-conf"><b>Send this email now?</b><br>To: <b>' + esc(to) + '</b>' + (c.emailVerified ? '' : ' <span style="color:#b45309">(not verified)</span>') + '<br>From: ceo@gkhconsultancy.com<br>Subject: ' + esc(sub) + '<br>' + (bro ? '📎 With the brochure<br>' : '') +
@@ -242,12 +264,13 @@
       '<label>Titles Muffy looks for (one a line; a different one each day)</label><textarea id="sT" style="min-height:90px">' + esc((s.titles || []).join('\n')) + '</textarea>' +
       '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:14px"><input type="checkbox" style="width:auto" id="sAuto"' + (s.auto ? ' checked' : '') + '> Muffy fetches each morning at 7 am (Sydney), looks up emails through the day and reads the inbox each hour</label>' +
       '<label>What the email should say</label><textarea id="sF" style="min-height:110px">' + esc(s.focus) + '</textarea>' +
+      '<label>Standing pointers for every draft (one a line)</label><textarea id="sPts" style="min-height:80px">' + esc((s.pointers || []).join('\n')) + '</textarea>' +
       '<label>Your LinkedIn profile</label><input id="sLi" value="' + esc(s.linkedin) + '"><label>Signature</label><textarea id="sSig" style="min-height:90px">' + esc(s.signature) + '</textarea>' +
       '<label>Brochure (PDF, up to about 4 MB)</label><div>' + (S.d.brochure ? '📎 ' + esc(S.d.brochure.name) + ' (' + Math.round(S.d.brochure.size / 1024) + ' KB) <button class="btn" id="sBroX">Remove</button>' : '<span class="muted">None yet</span>') + '</div><input type="file" accept="application/pdf" id="sBro">' +
       '<div style="margin-top:14px"><button class="btn btn-gold" id="sSave">💾 Save settings</button></div>';
     document.body.appendChild(el);
     $('#drX').onclick = function () { el.remove(); };
-    $('#sSave').onclick = function () { var f = { perCountry: +$('#sN').value, minFit: +$('#sFit').value, auto: $('#sAuto').checked, focus: $('#sF').value, linkedin: $('#sLi').value, signature: $('#sSig').value,
+    $('#sSave').onclick = function () { var f = { perCountry: +$('#sN').value, minFit: +$('#sFit').value, auto: $('#sAuto').checked, focus: $('#sF').value, pointers: $('#sPts').value, linkedin: $('#sLi').value, signature: $('#sSig').value,
         countries: Array.prototype.filter.call(el.querySelectorAll('[data-ct]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-ct'); }), titles: $('#sT').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) };
       if (!f.countries.length) return toast('Pick at least one country.', true);
       api('crmSettings', { f: f }).then(function (r) { S.d.settings = r.settings; toast('Saved'); el.remove(); draw(); }).catch(fail); };
