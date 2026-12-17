@@ -1,6 +1,6 @@
 // GKH Project Champ: 🐶 CRM and Muffy, the outreach agent (Admin › CRM, the owner only).
 // Muffy finds the decision-makers of companies that are into ESG and sustainability (Chief Sustainability Officers, heads of
-// sustainability, CEOs and CFOs) in Australia, Malaysia, Singapore and the UAE, through Monid's people API; DeepSeek reads each one
+// sustainability, CEOs and CFOs) in Australia, Malaysia, Singapore, the UAE and New Zealand, through Monid's people API; DeepSeek reads each one
 // and says why GKH should reach them now; Muffy keeps the best few a day and drafts the email and a LinkedIn note. Nothing is sent
 // until Sashi checks the details and presses Send: the email goes from the GKH mailbox (ceo@gkhconsultancy.com, by SMTP), with a
 // one-line opt-out. The inbox (IMAP) tells Champ who replied, which emails bounced and who opted out.
@@ -14,18 +14,20 @@ const env = (k) => String(process.env[k] || '').trim();
 const str = (v, n = 300) => String(v == null ? '' : v).replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n);
 const nodash = (t) => String(t || '').replace(/\s*[—–]\s*/g, ', ');
 export const STATUSES = ['new', 'ready', 'linkedin', 'sent', 'replied', 'meeting', 'customer', 'bounced', 'optout', 'notnow'];
-export const COUNTRIES = ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates'];
+export const COUNTRIES = ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates', 'New Zealand'];
 const DEF = { perCountry: 5, countries: COUNTRIES.slice(), titles: ['Chief Sustainability Officer', 'Head of Sustainability', 'Chief Executive Officer', 'Chief Financial Officer'],
   linkedin: 'https://www.linkedin.com/in/sashi-sivam', fromName: 'Sashi Sivam', site: 'https://gkhpmo.com', auto: true, minFit: 60,
   focus: 'Introduce myself as CEO of Global Knowledge House (GKH) and architect of GKH Project Champ. Show how Champ positions the organisation as a front runner in ESG and sustainability: ISSB / IFRS S2-ready statements and reports, carbon accounting for Scope 1, 2 and 3, a verified standards library and AI that keeps the evidence and deadlines in order. Ask for a 20-minute demo.',
   signature: 'Sashi Sivam\nCEO and Co-Founder, Global Knowledge House (GKH)\nArchitect of GKH Project Champ\nSydney and Kuala Lumpur · gkhpmo.com' };
 
 // ---------- settings and contacts ----------
-export async function settings() { const s = (await kv.get(SET).catch(() => null)) || {}; delete s.perDay; const o = { ...DEF, ...s }; o.perDay = o.perCountry * o.countries.length; return o; }
+export async function settings() { const s = (await kv.get(SET).catch(() => null)) || {}; delete s.perDay;
+  if (Array.isArray(s.countries) && !s.nz) { if (!s.countries.includes('New Zealand')) s.countries.push('New Zealand'); s.nz = true; await kv.set(SET, s).catch(() => {}); }   /* New Zealand added 17 Dec 2026 */
+  const o = { ...DEF, ...s }; o.perDay = o.perCountry * o.countries.length; return o; }
 export async function saveSettings(f) {
   const cur = await settings(), n = { ...cur };
   if (f.perCountry != null) n.perCountry = Math.max(1, Math.min(8, +f.perCountry || 5));
-  if (Array.isArray(f.countries)) n.countries = f.countries.map((c) => str(c, 60)).filter(Boolean).slice(0, 8);
+  if (Array.isArray(f.countries)) { n.countries = f.countries.map((c) => str(c, 60)).filter(Boolean).slice(0, 8); n.nz = true; }
   if (Array.isArray(f.titles)) n.titles = f.titles.map((c) => str(c, 80)).filter(Boolean).slice(0, 8);
   ['linkedin', 'fromName', 'site'].forEach((k) => { if (f[k] != null) n[k] = str(f[k], 200); });
   ['focus', 'signature'].forEach((k) => { if (f[k] != null) n[k] = String(f[k]).slice(0, 2000); });
@@ -75,8 +77,9 @@ async function monid(path, body, method = 'POST', ms = 120000) {
   if (r.status >= 400) throw new Error(r.status === 503 ? 'Monid is busy: Muffy tries again tomorrow' : 'Monid ' + r.status + ': ' + str((j && (j.message || j.error && (j.error.message || j.error))) || t, 200)); return j;
 }
 // one run: { ok, status (the provider's HTTP status), output, error }; a 404 is "nothing found", a 503 "try later"
-export async function run(endpoint, body, ms = 120000) {   // ms: how long Muffy is willing to wait for this one
-  const t0 = Date.now(); let j = await monid('/v1/run', { provider: 'sft', endpoint, input: { body }, maxCost: 0, tag: 'muffy' }, 'POST', ms);
+export function run(endpoint, body, ms = 120000) { return runAt('sft', endpoint, { body }, ms); }   // ms: how long Muffy is willing to wait for this one
+export async function runAt(provider, endpoint, input, ms = 120000) {
+  const t0 = Date.now(); let j = await monid('/v1/run', { provider, endpoint, input, maxCost: 0, tag: 'muffy' }, 'POST', ms);
   for (let i = 0; i < 40 && /^(RUNNING|PENDING|QUEUED)$/i.test(String(j.status || '')); i++) { if (Date.now() - t0 > ms) { const x = new Error('Monid took too long'); x.slow = true; throw x; } await new Promise((ok) => setTimeout(ok, 4000)); j = await monid('/v1/runs/' + encodeURIComponent(j.runId), null, 'GET'); }
   return readRun(j);
 }
@@ -214,6 +217,61 @@ export async function backups() {   // each configured backup with what is left 
   return out;
 }
 export async function canBackup(fit, manual) { return (await backups()).some((b) => hunterFit(b, fit, manual)); }
+// ---------- what companies publish: their sustainability reports and contact pages ----------
+// Listed companies print a sustainability contact (an email, often a phone) in their reports. Muffy searches for the report and
+// the person, reads the snippets, and reads the report itself (PDFs too) when the snippets aren't enough (Monid's free web search
+// and page reader, TinyFish). He keeps only the company's own addresses: the person's own is used; a team address and phone are
+// offered to you with the page they came from.
+const PHONE = /(?:\+\s?\d{1,3}|\(0?\d{1,4}\)|\b0\d{1,3})[\s.\-()]*\d{1,4}[\s.\-]?\d{3,4}(?:[\s.\-]?\d{3,4})?/g;
+const ROLE = /sustainab|esg|climate|csr|environment|green|carbon/i, IR = /^(ir|investor|investors|investor\.?relations?)[._-]?|_ir@|ir_/i;
+export function contactsIn(text, src) {   // the emails in a text, each with a phone printed near it
+  const out = [], t = String(text || '');
+  for (const m of t.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) { const e = workEmail(m[0].replace(/^mailto:/i, '').replace(/[.)]+$/, '')); if (!e) continue;
+    const near = t.slice(Math.max(0, m.index - 260), m.index + m[0].length + 160), ph = (near.match(PHONE) || []).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x.replace(/\D/g, '').length >= 8)[0] || '';
+    out.push({ email: e, phone: ph, near: near.replace(/\s+/g, ' ').slice(0, 300), src }); }
+  return out;
+}
+function sameCompany(email, dom, company) {   // the company's own address (its domain, or a domain carrying its name)
+  const ed = String(email).split('@')[1] || '', base = String(dom || '').split('.')[0], word = (String(company || '').toLowerCase().match(/[a-z0-9]{4,}/) || [''])[0];
+  return (dom && (ed === dom || ed.endsWith('.' + dom))) || (base.length >= 4 && ed.includes(base)) || (word && ed.replace(/[^a-z0-9]/g, '').includes(word));
+}
+export function sortFound(found, c, dom) {   // the person's own address, the sustainability team, investor relations, others
+  const parts = String(c.name || '').toLowerCase().replace(/\(.*?\)|,.*$/g, '').split(/\s+/).filter((x) => x.length >= 3);
+  const mine = found.filter((f) => sameCompany(f.email, dom, c.company)), seen = new Set(), uniq = mine.filter((f) => !seen.has(f.email) && seen.add(f.email));
+  const score = (f) => { const lp = f.email.split('@')[0]; return parts.length && parts.filter((p) => lp.includes(p)).length >= Math.min(2, parts.length) ? 100 : ROLE.test(lp) ? 60 : IR.test(f.email) ? 40 : 10; };
+  return uniq.map((f) => ({ ...f, kind: score(f) === 100 ? 'person' : score(f) === 60 ? 'sustainability' : score(f) === 40 ? 'investor relations' : 'general', s: score(f) })).sort((a, b) => b.s - a.s);
+}
+async function webSearch(query, purpose) { const r = await runAt('tinyfish', '/free/search', { queryParams: { query, purpose } }, 60000).catch(() => null); return r && r.ok ? ((r.output || {}).results || []) : []; }
+async function webRead(urls, purpose) {
+  const r = await runAt('tinyfish', '/free/fetch', { body: { urls: urls.slice(0, 3), purpose, format: 'markdown', per_url_timeout_ms: 90000 } }, 110000).catch(() => null);
+  return r && r.ok ? ((r.output || {}).results || []).map((x) => ({ url: x.final_url || x.url, title: x.title || '', text: String(x.text || x.markdown || x.content || '').slice(0, 2500000) })) : [];
+}
+export async function readPublished(c) {
+  const dom = await domainFor(c), purpose = 'Find the published sustainability or investor contact email and phone of this company, and this person\'s own work email if it is published';
+  const yr = new Date().getFullYear(), found = [], pages = [];
+  const res = (await webSearch(c.company + ' sustainability report ' + (yr - 1) + ' contact email', purpose)).concat(await webSearch('"' + String(c.name).replace(/\(.*?\)|,.*$/g, '').trim() + '" ' + c.company + ' email', purpose));
+  res.forEach((x) => { found.push(...contactsIn(x.snippet, { url: x.url, title: x.title })); if (/sustainab|annual.?report|esg|contact/i.test(x.url + ' ' + x.title)) pages.push(x); });
+  let sorted = sortFound(found, c, dom);
+  if (!sorted.some((f) => f.kind === 'person' || f.kind === 'sustainability') && pages.length) {   // the snippets weren't enough: read the report itself
+    const urls = [...new Set(pages.filter((x) => sameCompany('a@' + (String(x.url).split('/')[2] || '').replace(/^www\./, ''), dom, c.company) || /\.pdf($|\?)/i.test(x.url)).map((x) => x.url))].slice(0, 3);
+    for (const pg of await webRead(urls, purpose)) found.push(...contactsIn(pg.text, { url: pg.url, title: pg.title }));
+    sorted = sortFound(found, c, dom);
+  }
+  return { at: Date.now(), domain: dom, person: sorted.find((f) => f.kind === 'person') || null, team: sorted.filter((f) => f.kind !== 'person').slice(0, 4).map(({ s, ...f }) => f), searched: res.length };
+}
+export async function readFor(id) {   // read one person's company now (the panel button), and use what was found
+  const c = (await all()).find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 };
+  const r = await readPublished(c); let out = null; await upd((L) => { const x = L.find((y) => y.id === id); if (x) { usePublished(x, r); out = x; } }); return { contact: out, found: r };
+}
+function usePublished(x, r) {
+  x.readAt = r.at; x.published = { person: r.person, team: r.team, domain: r.domain };
+  if (r.person && !x.email) { x.email = r.person.email; x.emailVerified = false; x.emailSource = 'Published: ' + str(r.person.src.title || r.person.src.url, 90); x.emailWait = false; x.nextTry = 0;
+    if (x.status === 'linkedin' || x.status === 'new') x.status = 'ready'; if (!x.draft || !x.draft.body) x.needDraft = true; hist(x, 'Work email found in what the company publishes: ' + r.person.email + ' (' + str(r.person.src.url, 140) + ')'); }
+  const t = r.team[0]; if (t && t.phone && !x.phone) { x.phone = t.phone; x.phoneSource = 'Published: ' + str(t.src.title || t.src.url, 90); }
+  if (t) hist(x, 'Published contact: ' + t.email + (t.phone ? ', tel ' + t.phone : '') + ' (' + t.kind + ', ' + str(t.src.url, 140) + ')');
+  else if (!r.person) hist(x, 'Read what ' + (x.company || 'the company') + ' publishes: no contact email printed');
+}
+
 export async function lookupEmail(id) {   // the "Find email" button
   const c = (await all()).find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 };
   const e = await findEmail(c, { manual: true }).catch((x) => ({ error: x.rate ? 'Monid is busy for a moment: try again in a minute' : x.message, retry: true, rate: !!x.rate })); let out = null;
@@ -228,6 +286,7 @@ export async function monidTest() { const r = await run(EP.search, { title: 'Chi
 const REG = { Australia: 'mandatory climate reporting under AASB S2 (ASRS) phased in from 2025 for large entities, with Group 2 from July 2026 and Group 3 from July 2027',
   Malaysia: 'Bursa Malaysia\'s enhanced sustainability reporting and the National Sustainability Reporting Framework (ISSB-based) phasing in for Main and ACE Market issuers',
   Singapore: 'SGX climate reporting aligned to ISSB for listed issuers, with large non-listed companies to follow',
+  'New Zealand': 'mandatory climate-related disclosures under the Aotearoa New Zealand Climate Standards (XRB) for large listed issuers, banks, insurers and investment managers, with assurance of greenhouse gas emissions now required',
   'United Arab Emirates': 'the UAE climate law requiring emissions measurement and reporting, Net Zero 2050, and ESG disclosure guidance from SCA, ADX and DFM' };
 async function analyse(cands, S) {
   const r = await llmJson([{ role: 'system', content: 'You are Muffy, the research agent of GKH (Global Knowledge House), an ESG consultancy whose product GKH Project Champ writes ISSB / IFRS S2-ready sustainability statements and reports, does carbon accounting (Scope 1, 2, 3) and keeps ESG evidence and deadlines in order. ' +
@@ -281,10 +340,16 @@ export async function queue({ budgetMs = 9 * 60e3, now = false } = {}) {
   let day = (await kv.get('crm:monid-day').catch(() => null)) || {}; if (day.d !== today) day = { d: today, n: 0 };
   let last = 0;
   if (now) await upd((L) => { L.forEach((x) => { if (!x.email && x.emailWait) x.nextTry = 0; }); });   // the button: everyone waiting, now
-  const todo = () => all().then((L) => L.filter((c) => c.status !== 'optout' && ((!c.email && c.emailWait && (c.emailTries || 0) < 5 && (c.nextTry || 0) <= Date.now()) || (c.needDraft && (c.email || !c.emailWait)))).sort((a, b) => (b.fit || 0) - (a.fit || 0)));
+  const canLook = (c) => !c.email && c.emailWait && (c.emailTries || 0) < 5 && (c.nextTry || 0) <= Date.now(), canRead = (c) => !c.readAt && !!env('MONID_API_KEY') && (out.read || 0) < 12;
+  const todo = () => all().then((L) => L.filter((c) => c.status !== 'optout' && (canLook(c) || canRead(c) || (c.needDraft && (c.email || !c.emailWait)))).sort((a, b) => (b.fit || 0) - (a.fit || 0)));
   for (let guard = 0; guard < 40 && Date.now() - t0 < budgetMs - 90e3; guard++) {
     const c = (await todo())[0]; if (!c) break;
-    if (!c.email && c.emailWait) {
+    if (!canLook(c) && canRead(c)) {   // what the company publishes: once per person
+      const r = await readPublished(c).catch((e) => ({ at: Date.now(), person: null, team: [], error: e.message })); out.read = (out.read || 0) + 1;
+      await upd((L) => { const x = L.find((y) => y.id === c.id); if (x) usePublished(x, r); }); if (r.person) { out.found++; out.published = (out.published || 0) + 1; } if (r.team && r.team.length) out.teamFound = (out.teamFound || 0) + 1;
+      continue;
+    }
+    if (canLook(c)) {
       if (day.n >= 28) {   // Monid's free day is used up: the best go to Hunter now, the rest wait for Monid's reset at midnight UTC
         const reset = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1) + 5 * 60e3, bud = await canBackup(Math.min(+c.fit || 0, 100), false);
         if (!(bud && (+c.fit || 0) >= 80)) { await upd((L) => { const x = L.find((y) => y.id === c.id); if (x) x.nextTry = reset; }); out.waitMonid = (out.waitMonid || 0) + 1; continue; }
