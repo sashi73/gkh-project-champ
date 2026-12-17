@@ -1022,6 +1022,14 @@ async function handle(req, context) {
         const r = await C.setBrochure(body.name, body.data); if (r.error) return bad(r.error, r.code || 400); return out(200, r);
       }
 
+      case 'crmLibSave': case 'crmLibDelete': case 'crmLibLink': {   // 📚 Muffy's template library (files in R2)
+        if (!ctx.owner) return bad('Only the super user can use the CRM.', 403);
+        const L = await import('../lib/crm-templates.mjs');
+        if (action === 'crmLibSave') { const r = await L.save(body.f || {}); if (r.error) return bad(r.error, r.code || 400); await A.audit(session.u, 'CRM: template "' + r.template.name + '" saved'); return out(200, { ...r, library: await L.list() }); }
+        if (action === 'crmLibDelete') { await L.remove(body.id); await A.audit(session.u, 'CRM: a library template deleted'); return out(200, { library: await L.list() }); }
+        const u = L.link(body.id); if (!u) return bad('R2 is not set up', 400); return out(200, { url: u });
+      }
+
       case 'dbSize': {   // 📏 how big the database (Postgres) is: read-only, super user only
         if (!ctx.owner) return bad('Only the super user can see the database size.', 403);
         if (!env('CHAMP_DATABASE_URL')) return out(200, { database: false });

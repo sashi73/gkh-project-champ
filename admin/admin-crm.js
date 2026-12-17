@@ -194,7 +194,7 @@
       '<h3 style="margin:18px 0 0">✉ Email</h3>' + (opted ? '<div class="crm-warn">They opted out. Champ will not email them again.</div>' : '') +
       '<label>Subject</label><input id="drSub" value="' + esc(dr.subject || '') + '"><label>Message (Champ adds your signature, LinkedIn link and a one-line opt-out)</label><textarea id="drBody">' + esc(dr.body || '') + '</textarea>' +
       '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:14px"><input type="checkbox" id="drBro" style="width:auto"' + (d.brochure ? ' checked' : ' disabled') + '> Attach the brochure ' + (d.brochure ? '(' + esc(d.brochure.name) + ')' : '(none yet: add it in ⚙ Settings)') + '</label>' +
-      '<label>Template</label><select id="drTpl"><option value="none"' + (c.template === 'none' ? ' selected' : '') + '>Muffy\'s own writing</option>' + (d.settings.templates || []).map(function (t) { return '<option value="' + esc(t.id) + '"' + ((c.template || d.settings.defaultTemplate) === t.id && c.template !== 'none' ? ' selected' : '') + '>' + esc(t.name) + (t.mode === 'exact' ? ' (exact)' : ' (Muffy follows it)') + (d.settings.defaultTemplate === t.id ? ', default' : '') + '</option>'; }).join('') + '</select>' + (dr.template ? '<div class="muted" style="font-size:12px">This draft used: ' + esc(dr.template) + '</div>' : '') +
+      '<label>Template</label><select id="drTpl"><option value="none"' + (c.template === 'none' ? ' selected' : '') + '>Muffy\'s own writing</option>' + (d.settings.templates || []).map(function (t) { return '<option value="' + esc(t.id) + '"' + ((c.template || d.settings.defaultTemplate) === t.id && c.template !== 'none' ? ' selected' : '') + '>' + esc(t.name) + (t.mode === 'exact' ? ' (exact)' : ' (Muffy follows it)') + (d.settings.defaultTemplate === t.id ? ', default' : '') + '</option>'; }).join('') + libOpts(c, d) + '</select>' + (dr.template ? '<div class="muted" style="font-size:12px">This draft used: ' + esc(dr.template) + '</div>' : '') +
       '<label>Your pointers for Muffy (one a line: what to mention, the ask, the tone, the length)</label><textarea id="drPts" style="min-height:70px" placeholder="e.g. Mention our MSI decarbonisation work\nAsk for a call next week\nKeep it under 120 words">' + esc((c.pointers || []).join('\n')) + '</textarea>' +
       '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:13px"><input type="checkbox" id="drKeep" style="width:auto"> Keep these pointers for every draft</label>' +
       ((d.settings.pointers || []).length ? '<div class="muted" style="font-size:12px">Standing pointers (Settings): ' + esc(d.settings.pointers.join('; ')) + '</div>' : '') +
@@ -282,6 +282,40 @@
     return Promise.reject(new Error('no text in that Word file'));
   }
 
+  // ---------- 📚 the template library (files in R2): the series in the person's template list, and its editor in Settings ----------
+  function libAuto(c, d) { return !c.template && !d.settings.defaultTemplate ? (d.library || []).filter(function (t) { return t.auto && t.step === 1 && (t.countries || []).indexOf(c.country) >= 0; })[0] : null; }
+  function libOpts(c, d) {
+    var L = d.library || [], auto = libAuto(c, d), by = {}; if (!L.length) return '';
+    L.forEach(function (t) { (by[t.series] = by[t.series] || []).push(t); });
+    return Object.keys(by).map(function (k) { return '<optgroup label="📚 ' + esc(k) + '">' + by[k].map(function (t) { return '<option value="' + esc(t.id) + '"' + (c.template === t.id || (auto && auto.id === t.id) ? ' selected' : '') + '>' + esc(t.name) + (t.wait ? ' (day ' + t.wait + ')' : '') + (auto && auto.id === t.id ? ', Muffy\'s pick for ' + esc(c.country) : '') + '</option>'; }).join('') + '</optgroup>'; }).join('');
+  }
+  function libPanel(el) {
+    var box = el.querySelector('#sLib'), open = '';
+    var draw = function () { var L = S.d.library || [], by = {};
+      L.forEach(function (t) { (by[t.series] = by[t.series] || []).push(t); });
+      box.innerHTML = (L.length ? Object.keys(by).map(function (k) { return '<div style="margin-top:8px"><b style="font-size:13px">' + esc(k) + '</b>' + by[k].map(function (t) { return '<div style="display:flex;gap:8px;align-items:center;border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;margin-top:6px;flex-wrap:wrap" data-lib="' + esc(t.id) + '">' +
+          '<span class="pill" style="font-size:11px">Step ' + t.step + (t.wait ? ' · day ' + t.wait : '') + '</span><span style="flex:1;min-width:160px">' + esc(t.name) + '</span><span style="font-size:12px">' + (t.countries || []).map(function (x) { return FLAG[x] || esc(x); }).join(' ') + (t.auto ? ' <b title="Muffy uses it for everyone in these countries who has no template of their own">auto</b>' : '') + (t.r2 ? ' <span title="Saved as a file in R2">☁️</span>' : '') + '</span>' +
+          '<button class="btn btn-sm" data-le="' + esc(t.id) + '">✏ Edit</button>' + (t.r2 ? '<button class="btn btn-sm" data-ll="' + esc(t.id) + '" title="Download the file from R2">⬇</button>' : '') + '<button class="btn btn-sm" data-lx="' + esc(t.id) + '" title="Delete">🗑</button></div>' + (open === t.id ? form(t) : ''); }).join('') + '</div>'; }).join('') : '<div class="muted" style="font-size:13px;margin-top:6px">The library is empty.</div>') + (open === 'new' ? form({ id: '', series: 'My series', step: 1, wait: 0, countries: [], mode: 'guide', name: 'New template', subject: '', body: 'Dear {first_name},\n\n' }) : '');
+      Array.prototype.forEach.call(box.querySelectorAll('[data-le]'), function (b) { b.onclick = function () { var i = b.getAttribute('data-le'); open = open === i ? '' : i; draw(); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-lx]'), function (b) { b.onclick = function () { if (!confirm('Delete this template from the library (and its file in R2)?')) return; api('crmLibDelete', { id: b.getAttribute('data-lx') }).then(function (r) { S.d.library = r.library; open = ''; draw(); toast('Deleted'); }).catch(fail); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-ll]'), function (b) { b.onclick = function () { api('crmLibLink', { id: b.getAttribute('data-ll') }).then(function (r) { window.open(r.url, '_blank', 'noopener'); }).catch(fail); }; });
+      var f = box.querySelector('.crm-lf'); if (f) { f.querySelector('[data-lc]').onclick = function () { open = ''; draw(); };
+        f.querySelector('[data-ls]').onclick = function () { var g = function (n) { return f.querySelector('[name="' + n + '"]'); };
+          var t = { id: f.getAttribute('data-id'), name: g('name').value, series: g('series').value, step: +g('step').value, wait: +g('wait').value, mode: g('mode').value, auto: g('auto').checked, subject: g('subject').value, body: g('body').value,
+            countries: Array.prototype.filter.call(f.querySelectorAll('[data-lct]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-lct'); }) };
+          api('crmLibSave', { f: t }).then(function (r) { S.d.library = r.library; open = ''; draw(); toast(r.r2 ? 'Saved to the library (and to R2)' : 'Saved to the library'); }).catch(fail); }; } };
+    var form = function (t) { return '<div class="crm-lf" data-id="' + esc(t.id) + '" style="border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;margin-top:6px;background:#f8fafc">' +
+        '<div class="crm-g2"><div><label>Name</label><input name="name" value="' + esc(t.name) + '"></div><div><label>Series</label><input name="series" value="' + esc(t.series) + '"></div>' +
+        '<div><label>Step (1 = first email)</label><input name="step" type="number" min="1" max="9" value="' + esc(t.step) + '"></div><div><label>Days after the first email</label><input name="wait" type="number" min="0" max="90" value="' + esc(t.wait || 0) + '"></div></div>' +
+        '<label>Countries</label>' + ['Australia', 'Malaysia', 'Singapore', 'United Arab Emirates', 'New Zealand'].map(function (x) { return '<label style="display:inline-flex;gap:6px;margin-right:12px;color:#1f2937;font-size:13px"><input type="checkbox" style="width:auto" data-lct="' + esc(x) + '"' + ((t.countries || []).indexOf(x) >= 0 ? ' checked' : '') + '>' + (FLAG[x] || '') + ' ' + esc(x) + '</label>'; }).join('') +
+        '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px"><select name="mode" style="width:auto"><option value="guide"' + (t.mode !== 'exact' ? ' selected' : '') + '>Muffy follows it</option><option value="exact"' + (t.mode === 'exact' ? ' selected' : '') + '>Exact</option></select>' +
+        '<label style="display:flex;gap:6px;align-items:center;margin:0;color:#1f2937;font-size:13px"><input type="checkbox" name="auto" style="width:auto"' + (t.auto ? ' checked' : '') + '> Muffy uses it (step 1) for these countries when a person has no template</label></div>' +
+        '<label>Subject</label><input name="subject" value="' + esc(t.subject || '') + '"><label>Message</label><textarea name="body" style="min-height:160px">' + esc(t.body || '') + '</textarea>' +
+        '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-gold btn-sm" data-ls="1">💾 Save to the library</button><button class="btn btn-sm" data-lc="1">Cancel</button></div></div>'; };
+    el.querySelector('#sLibNew').onclick = function () { open = 'new'; draw(); };
+    draw();
+  }
+
   // ---------- settings and the brochure ----------
   function settingsPanel() {
     var s = S.d.settings, old = $('#crmDr'); if (old) old.remove(); S.open = '';
@@ -295,12 +329,14 @@
       '<label>What the email should say</label><textarea id="sF" style="min-height:110px">' + esc(s.focus) + '</textarea>' +
       '<h3 style="margin:16px 0 4px">✉ Your email templates</h3><div class="muted" style="font-size:12px">Placeholders filled for each person: {first_name} {last_name} {name} {title} {company} {country} {why} {angle} {my_linkedin}. "Muffy follows it" keeps your structure and wording and personalises the gaps; "Exact" only fills the placeholders.</div><div id="sTpls"></div>' +
       '<div style="display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><button class="btn" id="sTplNew">＋ New template</button><label class="btn" style="cursor:pointer">📥 Import a file (.docx, .txt, .html, .eml)<input type="file" id="sTplFile" accept=".docx,.txt,.md,.html,.htm,.eml" hidden></label></div>' +
+      '<h3 style="margin:16px 0 4px">📚 Template library</h3><div class="muted" style="font-size:12px">Email series kept as files in Cloudflare R2 ' + (S.d.r2 ? '(☁️ connected)' : '(R2 not set up: kept in Champ only)') + '. Pick one per person in their template list. A step-1 template marked auto is Muffy\'s base for everyone in its countries who has no template, unless Settings has a default.</div><div id="sLib"></div><div style="margin:8px 0 4px"><button class="btn" id="sLibNew">＋ New library template</button></div>' +
       '<label>Standing pointers for every draft (one a line)</label><textarea id="sPts" style="min-height:80px">' + esc((s.pointers || []).join('\n')) + '</textarea>' +
       '<label>Your LinkedIn profile</label><input id="sLi" value="' + esc(s.linkedin) + '"><label>Signature</label><textarea id="sSig" style="min-height:90px">' + esc(s.signature) + '</textarea>' +
       '<label>Brochure (PDF, up to about 4 MB)</label><div>' + (S.d.brochure ? '📎 ' + esc(S.d.brochure.name) + ' (' + Math.round(S.d.brochure.size / 1024) + ' KB) <button class="btn" id="sBroX">Remove</button>' : '<span class="muted">None yet</span>') + '</div><input type="file" accept="application/pdf" id="sBro">' +
       '<div style="margin-top:14px"><button class="btn btn-gold" id="sSave">💾 Save settings</button></div>';
     document.body.appendChild(el);
     $('#drX').onclick = function () { el.remove(); };
+    libPanel(el);
     var T = JSON.parse(JSON.stringify(s.templates || [])), defT = s.defaultTemplate || '';
     var drawT = function () { $('#sTpls').innerHTML = T.length ? T.map(function (t, i) { return '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-top:8px">' +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input data-tn="' + i + '" value="' + esc(t.name) + '" style="flex:1;min-width:140px" placeholder="Name"><select data-tm="' + i + '" style="width:auto"><option value="guide"' + (t.mode !== 'exact' ? ' selected' : '') + '>Muffy follows it</option><option value="exact"' + (t.mode === 'exact' ? ' selected' : '') + '>Exact</option></select>' +

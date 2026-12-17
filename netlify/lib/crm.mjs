@@ -8,6 +8,7 @@
 // CRM_IMAP_PORT (993) (the user and password are the SMTP ones unless CRM_IMAP_USER / CRM_IMAP_PASS are set); CRM_FROM_NAME.
 import * as kv from './kv.mjs';
 import { llmJson } from './ai.mjs';
+import * as LIB from './crm-templates.mjs';
 
 const KEY = 'crm:contacts', SET = 'crm:settings', EPS = 'crm:monid-eps', BRO = 'crm:brochure';
 const env = (k) => String(process.env[k] || '').trim();
@@ -49,7 +50,7 @@ export async function list() {
   const sentM = L.filter((c) => c.sentAt && c.sentAt >= +m0).length, cust = L.filter((c) => c.status === 'customer' && (c.lastAt || 0) >= +m0).length;
   return { list: L, settings: S, statuses: STATUSES, ready: { monid: !!env('MONID_API_KEY'), smtp: !!(env('CRM_SMTP_HOST') && env('CRM_SMTP_USER') && env('CRM_SMTP_PASS')), imap: !!(env('CRM_IMAP_HOST') || env('CRM_SMTP_HOST')), deepseek: true },
     month: { sent: sentM, replied: L.filter((c) => c.repliedAt && c.repliedAt >= +m0).length, meetings: L.filter((c) => c.status === 'meeting').length, customers: cust, goal: 3 },
-    brochure: await brochureInfo(), lastFind: (await kv.get('crm:lastfind').catch(() => null)) || null, lastSync: (await kv.get('crm:lastsync').catch(() => null)) || null, lastQueue: (await kv.get('crm:lastqueue').catch(() => null)) || null, brain: await brain(), hunter: !!env('HUNTER_API_KEY'), backups: await backups() };
+    brochure: await brochureInfo(), lastFind: (await kv.get('crm:lastfind').catch(() => null)) || null, lastSync: (await kv.get('crm:lastsync').catch(() => null)) || null, lastQueue: (await kv.get('crm:lastqueue').catch(() => null)) || null, brain: await brain(), hunter: !!env('HUNTER_API_KEY'), backups: await backups(), library: await LIB.list().catch(() => []), r2: LIB.r2Ready() };
 }
 const FIELDS = ['name', 'title', 'company', 'country', 'city', 'email', 'phone', 'linkedin', 'website', 'notes', 'why', 'angle'];
 export async function save(id, f, by) {
@@ -340,10 +341,11 @@ export function fillTemplate(t, c, S) {
   const f = (x) => String(x || '').replace(/\{\{?\s*([a-z_]+)\s*\}?\}/gi, (m, k) => (v[k.toLowerCase()] != null ? v[k.toLowerCase()] : m));
   return { subject: f(t.subject), body: f(t.body) };
 }
-export const templateFor = (c, S) => { const T = S.templates || [], id = c.template || S.defaultTemplate || ''; return id === 'none' ? null : T.find((t) => t.id === id) || (c.template ? null : null); };
+// the template for a person: their own pick, else the Settings default, else the library series marked "auto" for their country
+export const templateFor = (c, S, lib) => { const T = [...(S.templates || []), ...(lib || [])], id = c.template || S.defaultTemplate || ''; if (id === 'none') return null; if (id) return T.find((t) => t.id === id) || null; return LIB.autoFor(c, lib); };
 export async function draftFor(c, S, pointers) {   // pointers: Sashi's key points for this draft (with his standing points from Settings)
   S = S || await settings(); const mine = [...(S.pointers || []), ...(pointers || c.pointers || [])].map((x) => str(x, 300)).filter(Boolean);
-  const tpl = templateFor(c, S);
+  const tpl = templateFor(c, S, await LIB.list().catch(() => []));
   if (tpl && tpl.mode === 'exact') { const f = fillTemplate(tpl, c, S); return { subject: nodash(f.subject || ('Introduction: GKH Project Champ for ' + (c.company || 'your team'))), body: f.body, li: '', template: tpl.name }; }
   const r = await llmJson([{ role: 'system', content: 'Write a first outreach email and a LinkedIn connection note from ' + S.fromName + ' to the person given. Plain, warm, specific, under 170 words for the email; no hype, no prices, no em or en dashes, no "I hope this email finds you well". ' +
       'Open with who I am in one line and why I am writing to them specifically (use the reason given). Then two or three concrete things GKH Project Champ does for an organisation like theirs, tied to their reporting rules. Mention my LinkedIn profile (' + S.linkedin + '). End with one clear ask: a 20-minute demo. Do not add a signature or an opt-out line (added after). ' +
