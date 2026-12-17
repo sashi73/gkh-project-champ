@@ -1530,6 +1530,35 @@ try {
               cls === '1,2,2,3,0,3,0,2' && c1.group === 2 && /2\.5°C/.test(c1.blocking || '') && /2\.5°C/.test(held.error || '') && !c2.blocking && c2.reliefs.map((r) => r.k).join() === 'scope3,comparatives,liability,declaration' && c2.declaration.modified &&
               c3.group === 3 && /Explain how/.test((c3.noMaterial || {}).error || '') && /Explain how/.test(thin.error || '') && c4.noMaterial && /no material financial risks/.test(c4.noMaterial.statement) && !c4.blocking && c4.declaration.signed.length === 2,
               JSON.stringify([cls, c1 && c1.group, c1 && c1.blocking, held, c2 && c2.reliefs, c3 && c3.noMaterial, thin, c4 && c4.noMaterial, c4 && c4.blocking]).slice(0, 1500)); }
+          // 🔒📦 assurance: signed-off data locks (only the declaration's own fields stay open), unlocking needs a reason and the super user, and one press makes the auditor's ZIP
+          { const Z = await import(pathToFileURL(path.join(SITE, 'netlify/lib/zip.mjs')).href), zl = (await import('node:zlib')).default, crypto = await import('node:crypto');
+            const unzipped = (buf) => { const out = {}; let i = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06])); const n = buf.readUInt16LE(i + 10); let o = buf.readUInt32LE(i + 16);
+              for (let k = 0; k < n; k++) { const m = buf.readUInt16LE(o + 10), cs = buf.readUInt32LE(o + 20), nl = buf.readUInt16LE(o + 28), xl = buf.readUInt16LE(o + 30), cl = buf.readUInt16LE(o + 32), lo = buf.readUInt32LE(o + 42), name = buf.slice(o + 46, o + 46 + nl).toString();
+                const ln = buf.readUInt16LE(lo + 26), lx = buf.readUInt16LE(lo + 28), body = buf.slice(lo + 30 + ln + lx, lo + 30 + ln + lx + cs); out[name] = m === 8 ? zl.inflateRawSync(body) : body; o += 46 + nl + xl + cl; } return out; };
+            const self = unzipped(Z.zip([{ name: 'a.txt', data: 'hello '.repeat(50) }, { name: 'b.pdf', data: Buffer.from('%PDF-1.4 tiny') }])), crcOk = Z.crc32(Buffer.from('123456789')) === 0xcbf43926;
+            const cr = await api('esgCreate', { name: 'Assurance Test Pty Ltd', year: 'FY2026', industry: 'Food & Beverage', country: 'Australia', currency: 'AUD' }), aid = ((cr.j || {}).entity || {}).id, g0 = (await api('esgGet', { id: aid })).j.entity;
+            const s1 = await api('esgSave', { id: aid, rev: g0.rev, patch: { carbon: { ...(g0.carbon || {}), diesel: 400000, elec: 1800, fset: 'NGA_AU' } } }), e1 = s1.j.entity;
+            const lk = await api('esgLock', { id: aid, note: 'Board approved 18 Dec' }), e2 = lk.j.entity || {};
+            const blocked = await api('esgSave', { id: aid, rev: e2.rev, patch: { carbon: { ...e2.carbon, diesel: 1 } } });
+            const open = await api('esgSave', { id: aid, rev: e2.rev, patch: { org: { ...e2.org, auDeclStatus: (e2.org || {}).auDeclStatus || undefined, auDirectors: 'A. Director; B. Director' } } });
+            const again = await api('esgLock', { id: aid });
+            const bgA = async (b) => { const id = 'qap' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await fetch(`${BASE}/.netlify/functions/planai-background`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MBS-Admin': '1', Cookie: cookie }, body: JSON.stringify({ id, ...b }) });
+              for (let i = 0; i < 120; i++) { const x = await api('esgAiStatus', { id }); if (x.j.status === 'done' || x.j.status === 'error') return x.j; await sleep(250); } return {}; };
+            const pk = await bgA({ mode: 'esgPack', eid: aid }), P = pk.esg || {}, ln = await api('esgPackLink', { id: aid, key: P.key || '' }), bogus = await api('esgPackLink', { id: aid, key: 'esgpack/nope.zip' });
+            let files = {}; try { files = unzipped(ln.j.url ? Buffer.from(await (await fetch(ln.j.url)).arrayBuffer()) : Buffer.from(ln.j.file || '', 'base64')); } catch (x) { files = { err: String(x) }; }
+            const stable = (v) => (Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o2, k) => { o2[k] = stable(v[k]); return o2; }, {}) : v);
+            const dj = files['data.json'] ? JSON.parse(files['data.json'].toString()) : null, fp = dj ? crypto.createHash('sha256').update(JSON.stringify(stable(dj))).digest('hex') : '';
+            const readme = String(files['README.txt'] || ''), work = String(files['workings.csv'] || ''), trail = String(files['audit-trail.csv'] || '');
+            const short = await api('esgUnlock', { id: aid, reason: 'oops' }), un = await api('esgUnlock', { id: aid, reason: 'The diesel figure was restated after the fuel card audit.' }), e3 = un.j.entity || {};
+            const after = await api('esgSave', { id: aid, rev: e3.rev, patch: { carbon: { ...e3.carbon, diesel: 410000 } } });
+            await api('esgDelete', { id: aid }).catch(() => null);
+            ok('AssurancePack', '🔒📦 Assurance: locking signed-off data stops every figure changing (the declaration\'s own fields stay open) and records a SHA-256 fingerprint; unlocking needs a reason the auditor sees; one press builds a ZIP with the README, data.json (matching the fingerprint), data.csv, the emissions workings, factors, the audit trail, the sign-off and the vault index, kept and re-linked later',
+              crcOk && String(self['a.txt']) === 'hello '.repeat(50) && String(self['b.pdf']) === '%PDF-1.4 tiny' && !!aid && s1.status === 200 && lk.status === 200 && e2.lock && /^[0-9a-f]{64}$/.test(e2.lock.hash || '') &&
+              blocked.status === 423 && /locked/.test(blocked.j.error || '') && open.status === 200 && again.status === 409 && pk.status === 'done' && P.files >= 8 && P.locked === true && ln.status === 200 && bogus.status === 404 &&
+              ['README.txt', 'data.json', 'data.csv', 'workings.csv', 'factors.csv', 'audit-trail.csv', 'sign-off/lock-history.csv', 'sign-off/directors-declaration.txt', 'evidence/INDEX.csv'].every((f) => files[f]) &&
+              fp === e2.lock.hash && fp === P.hash && /matches the lock/.test(readme) && /Diesel/i.test(work) && /Scope 2 \(location\)/.test(work) && /Data locked/.test(trail) && /A\. Director/.test(String(files['sign-off/directors-declaration.txt'] || '')) &&
+              short.status === 400 && un.status === 200 && !e3.lock && (e3.lockHistory || []).length === 1 && after.status === 200,
+              JSON.stringify([crcOk, s1.status, lk.status, e2.lock, blocked.status, blocked.j, open.status, open.j && open.j.error, again.status, pk, ln.status, Object.keys(files), fp, readme.slice(0, 400), short.status, un.status, after.status, after.j && after.j.error]).slice(0, 1800)); }
           // 🧪 AI quality: the evals score citations, figures and review-desk decisions; the ladder and the badge in the top bar
           { const V = await import(pathToFileURL(path.join(SITE, 'netlify/lib/evals.mjs')).href);
             const fake = { environment: 'Energy use was 2,950,000 MWh, with 4% renewable. Waste was 86,000 tonnes. We are a carbon neutral company. Our base year is FY2021.', climate: 'Under IFRS S2 paragraph 29(f) we disclose an internal carbon price, as IFRS S2 paragraph 77 asks. Energy use fell to 3,200,000 MWh.' };
