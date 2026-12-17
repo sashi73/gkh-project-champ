@@ -587,7 +587,7 @@ async function handle(req, context) {
       case 'esgBaseCalc': { const E = await import('../lib/esg.mjs'), r = await E.baseFrom(body.id); return r.error ? out(r.code || 400, { error: r.error }) : out(200, r); }   // 🧮 the base-year Scope 1 and 2, worked out
       case 'esgDelete': { const E = await import('../lib/esg.mjs'), e = await E.get(body.id); if (!e) return bad('Not found', 404);
         if (!(ctx.owner || e.by === by || ['CEO', 'PMO Director'].includes(ctx.role))) return bad('Only the person who created this report, the CEO or the super user can delete it.', 403);
-        const r = await E.remove(e.id, by); await A.audit(who, `ESG: reporting entity deleted: ${r.name}`); return out(200, r); }
+        const r = await E.remove(e.id, by); if (r.error) return bad(r.error, r.code || 400); await A.audit(who, `ESG: reporting entity deleted: ${r.name}`); return out(200, r); }
       case 'planRaidList': {   // 🧩 the RAID log: every project this login can see (Portfolio › RAID log), or one project (its RAID log tab)
         const RD = await import('../lib/raid.mjs'), only = String(body.core || '').slice(0, 40);
         return out(200, await RD.portfolio(ctx.scope ? new Set(ctx.scope) : null, /^\d{4}-\d{2}-\d{2}$/.test(body.today || '') ? body.today : new Date(Date.now() + 11 * 3600000).toISOString().slice(0, 10), only));
