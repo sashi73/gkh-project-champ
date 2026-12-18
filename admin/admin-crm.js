@@ -16,6 +16,23 @@
   // ✉️ who sends: Sashi, Marc or Goban (Settings › Senders)
   var senders = function () { var x = (S.d && S.d.settings && S.d.settings.senders) || []; return x.length ? x : [{ id: 'sashi', name: 'Sashi Kumar Sivam' }]; };
   var frOpts = function (cur) { var L = senders(), c0 = cur || L[0].id; return L.map(function (x) { return '<option value="' + esc(x.id) + '"' + (c0 === x.id ? ' selected' : '') + '>' + esc(x.name.split(' ')[0]) + '</option>'; }).join(''); };
+  // ↔️ column widths: drag a header's right edge; kept in this browser
+  var colW = function () { try { return JSON.parse(localStorage.getItem('crmColW') || '{}') || {}; } catch (e) { return {}; } };
+  var saveColW = function (w) { try { localStorage.setItem('crmColW', JSON.stringify(w)); } catch (e) {} };
+  function resizeWire() { var tb = document.querySelector('.crm-grid'); if (!tb) return; if (Object.keys(colW()).length) tb.classList.add('sized');
+    Array.prototype.forEach.call(document.querySelectorAll('.crm-rs'), function (h) {
+      h.onclick = function (e) { e.stopPropagation(); };
+      h.ondblclick = function (e) { e.stopPropagation(); var w = colW(); delete w[h.getAttribute('data-rs')]; saveColW(w); h.parentNode.style.width = ''; };   // double-click: back to automatic
+      h.onmousedown = function (e) { e.preventDefault(); e.stopPropagation(); var th = h.parentNode, x0 = e.clientX, w0 = th.getBoundingClientRect().width;
+        if (!tb.classList.contains('sized')) { Array.prototype.forEach.call(tb.querySelectorAll('thead th'), function (t) { t.style.width = t.getBoundingClientRect().width + 'px'; }); tb.classList.add('sized'); }
+        h.classList.add('on');
+        var mv = function (ev) { th.style.width = Math.max(40, Math.round(w0 + ev.clientX - x0)) + 'px'; };
+        var up = function () { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); h.classList.remove('on'); var w = colW(); w[h.getAttribute('data-rs')] = parseInt(th.style.width, 10); saveColW(w); };
+        document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); }; }); }
+  M.crmColW = colW;
+  var FRC = ['background:#fef3c7;color:#92400e', 'background:#e0e7ff;color:#3730a3', 'background:#dcfce7;color:#166534', 'background:#fce7f3;color:#9d174d'];
+  var frIdx = function (cur) { var L = senders(), i = L.map(function (x) { return x.id; }).indexOf(cur || L[0].id); return i < 0 ? 0 : i; };
+  var frCol = function (cur) { return FRC[frIdx(cur) % FRC.length]; }, frName = function (cur) { return senders()[frIdx(cur)].name; };
   var tyOpts = function (cur) { return Object.keys(TY).map(function (k) { return '<option value="' + k + '"' + ((cur || 'prospect') === k ? ' selected' : '') + '>' + TY[k][0] + '</option>'; }).join(''); };
   var FLAG = { Australia: '🇦🇺', Malaysia: '🇲🇾', Singapore: '🇸🇬', 'United Arab Emirates': '🇦🇪', 'New Zealand': '🇳🇿' };
   var when = function (t) { return t ? new Date(t).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short' }) : ''; };
@@ -35,6 +52,8 @@
     'table.crm-grid{border-collapse:collapse;width:100%;font-size:13px;min-width:1100px}.crm-grid th{position:sticky;top:0;background:#f1f5f9;border:1px solid #d7dee8;padding:6px 8px;text-align:left;cursor:pointer;white-space:nowrap;z-index:1;user-select:none}' +
     '.crm-grid th:hover{background:#e6edf6}.crm-grid th.on{background:#e0ebfa;color:#1e3a8a}.crm-ar{color:#94a3b8;font-size:11px}.crm-grid th.on .crm-ar{color:#1e3a8a}.crm-grid td{border:1px solid #e3e8ef;padding:4px 8px;vertical-align:middle;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}.crm-grid tr:hover td{background:#f8fbff}.crm-grid td.rn{color:#94a3b8;text-align:right;background:#f8fafc;width:30px}' +
     '.crm-grid td[data-ph]:empty:before{content:attr(data-ph);color:#94a3b8;font-style:italic}.crm-grid td[contenteditable]{cursor:text}.crm-grid td[contenteditable]:focus{outline:2px solid #2563eb;outline-offset:-2px;background:#fff;white-space:normal;overflow:visible}' +
+    '.crm-fr{border:1px solid rgba(0,0,0,.08);border-radius:999px;padding:2px 6px;font:600 12px inherit;cursor:pointer}' +
+    '.crm-grid th{position:sticky}.crm-rs{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:2}.crm-rs:hover,.crm-rs.on{background:rgba(37,99,235,.35)}.crm-grid.sized{table-layout:fixed}.crm-grid.sized td{max-width:none}' +
     '.crm-ty{border:1px solid rgba(0,0,0,.08);border-radius:999px;padding:2px 6px;font:600 12px inherit;cursor:pointer}.crm-st{border:0;border-radius:999px;padding:3px 8px;color:#fff;font:600 12px inherit;cursor:pointer}.crm-fit{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:1px 5px;font-weight:700}' +
     '.crm-dr{position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:#fff;box-shadow:-8px 0 30px rgba(15,23,42,.18);z-index:60;overflow:auto;padding:18px 22px}' +
     '.crm-dr h2{margin:0 0 2px}.crm-dr label{display:block;font-size:12px;color:#64748b;margin:10px 0 3px}.crm-dr input,.crm-dr textarea,.crm-dr select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}' +
@@ -101,13 +120,13 @@
         '<span style="display:inline-flex;gap:4px"><input id="crmLi" placeholder="Paste a LinkedIn profile link" style="width:240px"><button class="btn" id="crmLiGo">🔗 Add from LinkedIn</button></span>' +
         '<button class="btn" id="crmAdd">＋ Add a person</button><button class="btn" id="crmCsv">⬇ Export (Excel)</button>' +
         '<span class="muted" style="font-size:12px">' + R.length + ' of ' + L.length + (d.lastFind ? ' · Muffy last fetched ' + esc(whenT(d.lastFind.at)) : '') + (d.lastSync ? ' · inbox read ' + esc(whenT(d.lastSync.at)) : '') + '</span></div>' +
-      '<div class="crm-gridw"><table class="crm-grid"><thead><tr><th></th>' + cols.map(function (c) { return '<th data-sort="' + c[0] + '" title="Sort by ' + c[1].toLowerCase() + '" class="' + (S.sort === c[0] ? 'on' : '') + '">' + c[1] + ' <span class="crm-ar">' + (S.sort === c[0] ? (S.dir > 0 ? '▲' : '▼') : '↕') + '</span></th>'; }).join('') + '</tr></thead><tbody>' +
+      '<div class="crm-gridw"><table class="crm-grid"><thead><tr><th></th>' + cols.map(function (c) { var w = colW()[c[0]]; return '<th data-sort="' + c[0] + '" title="Sort by ' + c[1].toLowerCase() + ' (drag the right edge to resize)" class="' + (S.sort === c[0] ? 'on' : '') + '"' + (w ? ' style="width:' + w + 'px"' : '') + '>' + c[1] + ' <span class="crm-ar">' + (S.sort === c[0] ? (S.dir > 0 ? '▲' : '▼') : '↕') + '</span><span class="crm-rs" data-rs="' + c[0] + '"></span></th>'; }).join('') + '</tr></thead><tbody>' +
       (R.length ? R.map(function (c, i) { var s = ST[c.status] || ST.new, f = +c.fit || 0;
         return '<tr data-id="' + esc(c.id) + '"><td class="rn">' + (i + 1) + '</td>' +
           '<td><a href="#" data-open="' + esc(c.id) + '"><b>' + esc(c.name) + '</b></a></td>' +
           '<td contenteditable data-f="title">' + esc(c.title) + '</td><td contenteditable data-f="company">' + esc(c.company) + '</td>' +
           '<td><select class="crm-ty" data-ty="' + esc(c.id) + '" style="background:' + TY[c.kind || 'prospect'][1] + ';color:' + TY[c.kind || 'prospect'][2] + '">' + tyOpts(c.kind) + '</select></td>' +
-          '<td><select class="crm-fr" data-fr="' + esc(c.id) + '" title="Who sends this email">' + frOpts(c.sender) + '</select></td>' +
+          '<td><select class="crm-fr" data-fr="' + esc(c.id) + '" title="Who sends this email: ' + esc(frName(c.sender)) + '" style="' + frCol(c.sender) + '">' + frOpts(c.sender) + '</select></td>' +
           '<td>' + (FLAG[c.country] || '') + ' ' + esc(c.country === 'United Arab Emirates' ? 'UAE' : c.country || '') + '</td>' +
           '<td contenteditable data-f="email"' + (!c.email ? (c.published && c.published.team && c.published.team[0] ? ' data-ph="team: ' + esc(c.published.team[0].email) + '"' : c.emailWait ? ' data-ph="looking up… or type it"' : '') : '') + '>' + esc(c.email || '') + '</td><td contenteditable data-f="phone">' + esc(c.phone || '') + '</td>' +
           '<td>' + (f ? '<span class="crm-fit" style="background:' + (f >= 80 ? '#dcfce7' : f >= 60 ? '#fef9c3' : '#f1f5f9') + '">' + f + '</span>' : '') + '</td>' +
@@ -150,7 +169,8 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-sent]'), function (cb) { cb.onchange = function () { var id = cb.getAttribute('data-sent');
       (cb.checked ? api('crmMarkSent', { id: id, how: 'your own mail (ticked)' }) : api('crmSave', { id: id, f: { status: 'ready', sentAt: 0 } })).then(function (r) { swap(r.contact); draw(); toast(cb.checked ? 'Marked as sent' : 'Back to Ready to send'); }).catch(function (e) { cb.checked = !cb.checked; fail(e); }); }; });
     $('#crmTy').onchange = function () { S.ty = this.value; draw(); };
-    Array.prototype.forEach.call(document.querySelectorAll('[data-fr]'), function (t) { t.onchange = function () { api('crmSave', { id: t.getAttribute('data-fr'), f: { sender: t.value } }).then(function (r) { swap(r.contact); toast('From ' + t.options[t.selectedIndex].text); }).catch(fail); }; });
+    resizeWire();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fr]'), function (t) { t.onchange = function () { t.setAttribute('style', frCol(t.value)); t.title = 'Who sends this email: ' + frName(t.value); api('crmSave', { id: t.getAttribute('data-fr'), f: { sender: t.value } }).then(function (r) { swap(r.contact); toast('From ' + t.options[t.selectedIndex].text); }).catch(fail); }; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-ty]'), function (t) { t.onchange = function () { var k = t.value; t.style.background = TY[k][1]; t.style.color = TY[k][2]; api('crmSave', { id: t.getAttribute('data-ty'), f: { kind: k } }).then(function (r) { swap(r.contact); toast(r.contact.name + ': ' + TY[k][0]); }).catch(fail); }; });
     $('#crmSt').onchange = function () { S.st = this.value; draw(); }; $('#crmCt').onchange = function () { S.ct = this.value; draw(); };
     var liGo = function () { var u = ($('#crmLi').value || '').trim(), b = $('#crmLiGo'); if (!/linkedin\.com\/in\//i.test(u)) return toast('Paste a LinkedIn profile link (linkedin.com/in/…)', true);
@@ -203,7 +223,7 @@
       '<label>Your pointers for Muffy (one a line: what to mention, the ask, the tone, the length)</label><textarea id="drPts" style="min-height:70px" placeholder="e.g. Mention our MSI decarbonisation work\nAsk for a call next week\nKeep it under 120 words">' + esc((c.pointers || []).join('\n')) + '</textarea>' +
       '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:13px"><input type="checkbox" id="drKeep" style="width:auto"> Keep these pointers for every draft</label>' +
       ((d.settings.pointers || []).length ? '<div class="muted" style="font-size:12px">Standing pointers (Settings): ' + esc(d.settings.pointers.join('; ')) + '</div>' : '') +
-      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="drRe">✨ Redraft with Muffy</button><button class="btn" id="drOut"' + (opted ? ' disabled' : '') + ' title="Opens a new email in your Outlook app, ready to send">✉ Open in Outlook</button><button class="btn" id="drOwa"' + (opted ? ' disabled' : '') + ' title="Opens a new email in Outlook on the web (Microsoft 365)">🌐 Outlook on the web</button><button class="btn btn-gold" id="drSend"' + (opted ? ' disabled' : '') + '>📧 ' + (sent ? 'Send a follow-up…' : 'Send…') + '</button></div><div id="drConf"></div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="drRe">✨ Redraft with Muffy</button><button class="btn" id="drOut"' + (opted ? ' disabled' : '') + ' title="Opens a new email in your Outlook app and copies the formatted message, signature and picture: click in the body and press Ctrl+V">✉ Open in Outlook</button><button class="btn" id="drEml"' + (opted ? ' disabled' : '') + ' title="Downloads the whole email as an Outlook draft file: open it and it is ready to send (classic Outlook)">⬇ Outlook draft file</button><button class="btn" id="drOwa"' + (opted ? ' disabled' : '') + ' title="Opens a new email in Outlook on the web (Microsoft 365)">🌐 Outlook on the web</button><button class="btn btn-gold" id="drSend"' + (opted ? ' disabled' : '') + '>📧 ' + (sent ? 'Send a follow-up…' : 'Send…') + '</button></div><div id="drConf"></div>' +
       '<h3 style="margin:18px 0 0">🔗 LinkedIn note</h3><textarea id="drLi" style="min-height:80px">' + esc(dr.li || '') + '</textarea>' +
       '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="drLiGo"' + (c.linkedin ? '' : ' disabled') + '>📋 Copy the note and open their profile</button></div><div class="muted" style="font-size:12px;margin-top:4px">You send it yourself on LinkedIn: Champ never messages for you there.</div>' +
       '<label>Notes</label><textarea id="drNotes" style="min-height:70px">' + esc(c.notes || '') + '</textarea>' +
@@ -229,19 +249,28 @@
     $('#drRe').onclick = function () { var b = this, pts = $('#drPts').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean), keep = $('#drKeep').checked; b.disabled = true; b.textContent = '✨ Muffy is writing' + (pts.length ? ' with your pointers' : '') + '…'; saveAll().then(function () { bg({ mode: 'crmDraft', cid: id, f: { pointers: pts, keep: keep } }, function (r) { swap(r.contact); if (keep) api('crmList', {}).then(function (dd) { S.d.settings = dd.settings; drawer(id); }); drawer(id); say('Fresh draft' + (pts.length ? ', with your pointers' : '') + '. Have a read and change anything you like.'); }, function (e) { b.disabled = false; b.textContent = '✨ Redraft with Muffy'; fail(e); }); }).catch(fail); };
     $('#drLiGo').onclick = function () { var t = $('#drLi').value; saveAll().then(function () { return api('crmSave', { id: id, f: { notes: $('#drNotes').value, status: c.status === 'new' ? 'linkedin' : c.status } }); }).catch(function () {});
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Note copied: paste it in LinkedIn'); }, function () { toast('Copy the note by hand'); }); window.open(c.linkedin, '_blank', 'noopener'); };
-    var outlook = function (web) {   // the draft as a new email in Outlook (the app, or on the web); then "Did you send it?"
+    var outlook = function (web) {   // the draft as a new email in Outlook (the app with the formatted message pasted, a draft file, or on the web); then "Did you send it?"
       var to = val('email'); if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(to)) return toast('Check the email address first.', true);
       if ((val('kind') || c.kind) === 'competitor' && !confirm(c.name + ' is marked as a Competitor. Open the email anyway?')) return;
-      saveAll().then(function () { return api('crmCompose', { id: id }); }).then(function (m) {
-        var q = 'subject=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body.replace(/\n/g, '\r\n'));
-        if (web) window.open('https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(m.to) + '&' + q, '_blank', 'noopener'); else emlDraft(m, c).catch(function () { location.href = 'mailto:' + encodeURIComponent(m.to).replace(/%40/g, '@') + '?' + q; });
+      var got = saveAll().then(function () { return api('crmCompose', { id: id }); }), rich = web === 'app' || web === 'web';
+      // ✉️ the formatted message (text, signature, picture) goes on the clipboard while the click still counts, then Outlook opens with the address and subject: paste it in with Ctrl+V
+      var copied = rich ? richCopy(got) : Promise.resolve(false);
+      got.then(function (m) {
+        var q = 'subject=' + encodeURIComponent(m.subject), qPlain = q + '&body=' + encodeURIComponent(m.body.replace(/\n/g, '\r\n'));
+        copied.then(function (ok) {
+          if (web === 'eml') return emlDraft(m, c).catch(function () { location.href = 'mailto:' + encodeURIComponent(m.to).replace(/%40/g, '@') + '?' + qPlain; });
+          if (web === 'web') window.open('https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(m.to) + '&' + (ok ? q : qPlain), '_blank', 'noopener');
+          else location.href = 'mailto:' + encodeURIComponent(m.to).replace(/%40/g, '@') + '?' + (ok ? q : qPlain);
+          if (ok) toast('Outlook is opening. Click in the message body and press Ctrl+V: the formatted email, signature' + (m.season ? ' and season\'s greetings' : '') + ' go in.', false);
+        });
         $('#drConf').innerHTML = '<div class="crm-conf"><b>Did you send it from Outlook?</b> Champ can\'t see Outlook, so tell it here and Muffy will watch for the reply.' + ($('#drBro').checked ? '<br>📎 Attach the brochure in Outlook yourself.' : '') +
+          (web === 'app' || web === 'web' ? '<br>📋 The formatted message is copied: click in the body of the new email and press <b>Ctrl+V</b> (⌘V on a Mac).' : '') +
           '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-gold" id="drSent">✓ Yes, mark it as sent</button><button class="btn" id="drNo">Not yet</button></div></div>';
         $('#drNo').onclick = function () { $('#drConf').innerHTML = ''; };
-        $('#drSent').onclick = function () { api('crmMarkSent', { id: id, how: web ? 'Outlook on the web' : 'Outlook' }).then(function (r) { swap(r.contact); say('Sent to ' + c.name + '! I\'ll watch the inbox for a reply.', { bark: true }); drawer(id); draw(); }).catch(fail); };
+        $('#drSent').onclick = function () { api('crmMarkSent', { id: id, how: web === 'web' ? 'Outlook on the web' : 'Outlook' }).then(function (r) { swap(r.contact); say('Sent to ' + c.name + '! I\'ll watch the inbox for a reply.', { bark: true }); drawer(id); draw(); }).catch(fail); };
       }).catch(fail);
     };
-    $('#drOut').onclick = function () { outlook(false); }; $('#drOwa').onclick = function () { outlook(true); };
+    $('#drOut').onclick = function () { outlook('app'); }; $('#drOwa').onclick = function () { outlook('web'); }; $('#drEml').onclick = function () { outlook('eml'); };
     $('#drSend').onclick = function () {   // you approve each email: what goes, to whom
       var to = val('email'), sub = $('#drSub').value.trim(), bro = $('#drBro').checked; if ((val('kind') || c.kind) === 'competitor' && !confirm(c.name + ' is marked as a Competitor. Email them anyway?')) return;
       if (!d.ready.smtp) return toast('Add the mailbox settings in Netlify first (see the note at the top).', true);
@@ -296,9 +325,9 @@
   // ✉️ the email as an Outlook draft (.eml, opened as a new message ready to send): the text, the sender's signature, then the season's greetings picture, then the opt-out
   function b64u(str) { return btoa(unescape(encodeURIComponent(str))); }
   function wrap76(b) { return b.replace(/.{1,76}/g, function (x) { return x + '\r\n'; }); }
-  function emlHtml(m) { var e = function (t) { return esc(t); }, P = String(m.text || '').split(/\n{2,}/).map(function (p) { return '<p style="margin:0 0 12px">' + e(p).replace(/\n/g, '<br>') + '</p>'; }).join('');
+  function emlHtml(m, web) { var e = function (t) { return esc(t); }, P = String(m.text || '').split(/\n{2,}/).map(function (p) { return '<p style="margin:0 0 12px">' + e(p).replace(/\n/g, '<br>') + '</p>'; }).join('');
     return '<html><body><div style="font:11pt Calibri,Arial,sans-serif;color:#1f2937;max-width:640px">' + P + '<p style="margin:18px 0 12px">' + e(m.sign).replace(/\n/g, '<br>') + (m.linkedin ? '<br><span style="color:#0a66c2">' + e(m.linkedin.replace(/^https?:\/\/(www\.)?/, '')) + '</span>' : '') + '</p>' +
-      (m.season ? '<p style="margin:14px 0"><img src="cid:gkhseason" alt="Season\'s Greetings from GKH" width="600" style="width:600px;max-width:100%;height:auto;border:0"></p>' : '') +
+      (m.season ? '<p style="margin:14px 0"><img src="' + (web ? location.origin + m.season.img : 'cid:gkhseason') + '" alt="Season\'s Greetings from GKH" width="600" style="width:600px;max-width:100%;height:auto;border:0"></p>' : '') +
       '<p style="font-size:8.5pt;color:#6b7280;margin-top:18px">If you would rather not hear from me again, reply "unsubscribe" or <a href="' + e(m.optout) + '" style="color:#6b7280">opt out here</a>.</p></div></body></html>'; }
   function emlDraft(m, c) {
     var pic = m.season ? fetch(m.season.img).then(function (r) { if (!r.ok) throw new Error('no picture'); return r.arrayBuffer(); }).catch(function () { m.season = null; return null; }) : Promise.resolve(null);
@@ -310,6 +339,11 @@
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([eml], { type: 'message/rfc822' })); a.download = (String(c.name || 'email').replace(/[^A-Za-z0-9 -]+/g, '').trim() || 'email') + ' (draft).eml'; document.body.appendChild(a); a.click(); a.remove();
       toast('Open the downloaded email: Outlook shows it as a new message, ready to send' + (m.season ? ', with the season\'s greetings' : '') + '.'); }); }
   M.crmEmlHtml = emlHtml;
+  function richCopy(got) {   // the clipboard, written inside the click (the browser allows it then); false if the browser refuses
+    try { if (!navigator.clipboard || !window.ClipboardItem) return Promise.resolve(false);
+      var html = got.then(function (m) { return new Blob([emlHtml(m, true)], { type: 'text/html' }); }), plain = got.then(function (m) { return new Blob([m.body], { type: 'text/plain' }); });
+      return navigator.clipboard.write([new ClipboardItem({ 'text/html': html, 'text/plain': plain })]).then(function () { return true; }, function () { return false; });
+    } catch (e) { return Promise.resolve(false); } }
   function htmlText(h) { var d = new DOMParser().parseFromString(h, 'text/html'); d.querySelectorAll('br').forEach(function (b) { b.replaceWith('\n'); }); d.querySelectorAll('p,div,li,h1,h2,h3,tr').forEach(function (b) { b.append('\n'); }); return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); }
   function docxText(buf) {   // a Word file is a zip: find word/document.xml, inflate it, keep the paragraphs
     var u8 = new Uint8Array(buf), dv = new DataView(buf), eocd = -1, i;
