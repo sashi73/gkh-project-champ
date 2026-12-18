@@ -1029,6 +1029,17 @@ async function handle(req, context) {
         const r = await C.setBrochure(body.name, body.data); if (r.error) return bad(r.error, r.code || 400); return out(200, r);
       }
 
+      case 'crmTgtList': case 'crmTgtImport': case 'crmTgtStatus': case 'crmTgtAdd': {   // 🎯 the listed companies to target (the owner only)
+        if (!ctx.owner) return bad('Only the super user can use the CRM.', 403);
+        const T = await import('../lib/targets.mjs'), ex = String(body.ex || '').toUpperCase();
+        if (action === 'crmTgtList') return out(200, await T.list());
+        if (action === 'crmTgtImport') { const p = body.text ? T.fromRows(T.csvRows(String(body.text).slice(0, 3e6)), ex, String(body.market || '')) : await T.fetchList(ex);
+          if (p.error) return bad(p.error, 400); const r = await T.importList(ex, p.items, session.u); if (r.error) return bad(r.error, r.code || 400);
+          await A.audit(session.u, 'CRM targets: ' + ex + ' list read (' + r.added + ' new, ' + r.updated + ' updated)').catch(() => {}); return out(200, r); }
+        if (action === 'crmTgtStatus') { const r = await T.setStatus(Array.isArray(body.ids) ? body.ids.slice(0, 4000) : [], String(body.status || '')); if (r.error) return bad(r.error, r.code || 400); return out(200, r); }
+        const r = await T.addToCrm(String(body.id || '').replace(/[^A-Z0-9]/g, '').slice(0, 24), body.f || {}, session.u); if (r.error) return bad(r.error, r.code || 400); return out(200, r);
+      }
+
       case 'dbSize': {   // 📏 how big the database (Postgres) is: read-only, super user only
         if (!ctx.owner) return bad('Only the super user can see the database size.', 403);
         if (!env('CHAMP_DATABASE_URL')) return out(200, { database: false });

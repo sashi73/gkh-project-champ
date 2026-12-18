@@ -164,6 +164,8 @@ async function run(req) {
     if (/^crm[A-Z]/.test(String(body.mode || ''))) {   // 🐶 CRM and Muffy (the owner only): find decision-makers, redraft, send after checking, read the inbox
       if (!ctx.owner) return refuse('Only the super user can use the CRM.');
       const t0crm = Date.now(); await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      if (body.mode === 'crmTgtSize') { const T = await import('../lib/targets.mjs'), r = await T.sizeBatch(body.ids, { budgetMs: 12 * 60e3 }).catch((e) => ({ error: e.message }));   // 🎯 size the chosen listed companies
+        await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() }); return ok(); }
       const C = await import('../lib/crm.mjs'), cid = String(body.cid || '').replace(/[^A-Z0-9]/g, '').slice(0, 24), who = `Admin (${session.u})`;
       const r = await (body.mode === 'crmFind' ? C.find({ by: who }) : body.mode === 'crmSync' ? C.sync() : body.mode === 'crmDraft' ? C.redraft(cid, body.f || {}) : body.mode === 'crmGap' ? C.gapFor(cid) : body.mode === 'crmSend' ? C.send(cid, body.f || {}, who) : body.mode === 'crmQueue' ? C.queue({ budgetMs: 13 * 60e3, now: true }) : body.mode === 'crmAddLi' ? C.addFromLinkedIn(String(body.url || '').slice(0, 300), who) : body.mode === 'crmRead' ? C.readFor(cid) : body.mode === 'crmEmail' ? C.lookupEmail(cid) : body.mode === 'crmMonid' ? C.monidTest() : Promise.resolve({ error: 'Unknown CRM job' })).catch((e) => ({ error: e.message }));
       await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
