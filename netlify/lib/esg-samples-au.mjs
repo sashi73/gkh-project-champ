@@ -35,7 +35,7 @@ export function kestrel2026() {
       excluded: 'Categories 11 and 12 (use and end of life of sold products) were screened: cooking at home and packaging end of life are estimated from FY2027.' },
     resources: { renewPct: 15, waterWd: 3100000, waterStress: 'Yes', wasteT: 28300, hazT: 140, divertPct: 76, recyclePct: 64, reusePct: 4, iso14001: 'Certified', envFines: 0, biodiv: 'Yes' },
     climate: { tgtPct: 46, tgtYear: '2030', tgtS3Pct: 28, tgtS3Year: '2030', netZero: '2045', sbti: 'Validated', scenario: 'Yes',
-      scenLowName: 'NGFS Net Zero 2050 (orderly, about 1.5°C)', scenLow: 1.5, scenHighName: 'NGFS Current Policies (hot house world, about 3°C)', scenHigh: 3.0,
+      scenLowName: 'NGFS Net Zero 2050', scenLow: 1.5, scenHighName: 'NGFS Current Policies', scenHigh: 3.0,
       finEffects: 'Partly', transition: 'Yes', carbonPrice: 75, boardClimate: 'Yes', climatePay: 'Yes', offsets: 0,
       risks: 'Drought and heat reducing milk and wheat supply from contracted farms · physical · high\nGas and carbon prices raising boiler and plant energy costs · transition · high\nFlooding of the Queensland plant and distribution routes · physical · medium\nSupermarkets requiring supplier emissions targets and product footprints · transition · medium\nWater restrictions at the South Australian and Victorian plants · physical · medium',
       opps: 'Heat pumps and electric boilers replacing gas steam at three plants\nLong-term renewable power purchase agreement covering the Victorian plants\nLower-emission dairy and bakery lines for supermarket Scope 3 targets\nBiogas from whey and food waste at the Gippsland plant' },
@@ -47,6 +47,14 @@ export function kestrel2026() {
     certs: { iso45001: 'Yes', iso27001: 'Yes', iso9001: 'Yes', grc: 'Deployed', susReport: 'Yes', ethicsAuditPct: 70, iso50001: 'Working towards it', iso14064: 'Verified', foodSafety: 'Certified', palm: 'Certified', forest: 'Certified', greenBuilding: 'Not applicable',
       ecovadis: 'Silver', ungc: 'Yes', cdp: 'B', esgPlatform: 'Deployed', ehsSystem: 'Deployed', erpEsg: 'Partly', otherCerts: 'Dairy Sustainability Framework member; Australian Packaging Covenant signatory' },
     std: ['AASB_S2', 'AASB_S1', 'GRI', 'GHGP', 'NGER', 'ISO14064', 'SBTI', 'TNFD', 'AU_MSA', 'SDG', 'ASX_CG'],
+    // 🌡️ three scenarios, with assumptions set by the sustainability team for a food manufacturer sourcing from Australian farms
+    scen: { base: { elecTariff: 240, gasTariff: 15, fuelPrice: 1.95, margin: 25 }, list: [
+      { name: 'NGFS Net Zero 2050', family: 'Orderly (early, smooth action)', temp: 1.5, source: 'NGFS climate scenarios (Network for Greening the Financial System), with Australian carbon prices from the Safeguard Mechanism and ACCU market', coverage: 60,
+        years: [{ y: 2030, carbon: 120, elec: 10, fuel: 35, phys: 0.3, asset: 0.05, demand: 1.5 }, { y: 2040, carbon: 220, elec: 0, fuel: 55, phys: 0.4, asset: 0.08, demand: 3 }, { y: 2050, carbon: 320, elec: -10, fuel: 70, phys: 0.5, asset: 0.1, demand: 4 }] },
+      { name: 'NGFS Delayed Transition', family: 'Disorderly (late, abrupt action)', temp: 1.8, source: 'NGFS climate scenarios (Network for Greening the Financial System)', coverage: 60,
+        years: [{ y: 2030, carbon: 35, elec: 5, fuel: 10, phys: 0.3, asset: 0.06, demand: 0 }, { y: 2040, carbon: 280, elec: 30, fuel: 80, phys: 0.5, asset: 0.1, demand: -1 }, { y: 2050, carbon: 380, elec: 10, fuel: 90, phys: 0.7, asset: 0.14, demand: 1 }] },
+      { name: 'NGFS Current Policies', family: 'Hot house world (current policies)', temp: 3.0, source: 'NGFS climate scenarios (Network for Greening the Financial System), with physical hazards from CSIRO and Bureau of Meteorology projections for the sourcing regions', coverage: 60,
+        years: [{ y: 2030, carbon: 35, elec: 5, fuel: 5, phys: 0.6, asset: 0.1, demand: 0 }, { y: 2040, carbon: 45, elec: 10, fuel: 10, phys: 1.4, asset: 0.25, demand: -1 }, { y: 2050, carbon: 55, elec: 15, fuel: 15, phys: 2.4, asset: 0.4, demand: -2 }] }] },
     mat: {
       ghg: { imp: 4, fin: 4, kind: ['Negative, actual', 'Financial risk'], horizon: 'Medium (1 to 5 years)', who: 'Investors, supermarket customers, regulators', action: 'SBTi-validated 46% cut by 2030; heat pumps at three plants; renewable PPA', note: 'Gas for steam is 60% of Scope 1.' },
       adapt: { imp: 3, fin: 4, kind: ['Financial risk'], horizon: 'Long (over 5 years)', who: 'Farmers, investors, insurers', action: 'Farm water-security programme; flood plan for the Queensland plant' },

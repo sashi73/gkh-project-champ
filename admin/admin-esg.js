@@ -454,6 +454,55 @@
     b.querySelectorAll('[data-packkey]').forEach(function (x) { x.onclick = function (ev) { ev.preventDefault(); var id = V.id; api('esgPackLink', { id: id, key: x.getAttribute('data-packkey') }).then(function (r) { getPack(id, r); }, fail); }; }); }
   function getPack(id, r) { var a = document.createElement('a'); if (r.url) a.href = r.url; else if (r.file) { var bin = atob(r.file), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); a.href = URL.createObjectURL(new Blob([u], { type: 'application/zip' })); a.download = r.name || 'assurance pack.zip'; } else return; document.body.appendChild(a); a.click(); a.remove(); }
   M.esgAssureCard = assureCard;
+  // 🌡️ quantified scenario analysis: the register (name, family, warming, source, assumptions by year) and what each scenario costs the business
+  function money(v) { return v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1); }
+  function scenDraft() { var A = (V.calc || {}).scen, R = (V.e.scen || {}).list || [];
+    var list = R.length ? JSON.parse(JSON.stringify(R)) : A ? A.list.map(function (s) { return { name: s.name, family: s.family, temp: s.temp, source: s.source, coverage: s.coverage, years: s.years.map(function (y) { return y.a; }) }; }) : [];
+    return { list: list, base: JSON.parse(JSON.stringify((V.e.scen || {}).base || {})) }; }
+  function scenCard() {
+    var A = (V.calc || {}).scen, AU = (V.calc || {}).asrs, nm = AU && AU.noMaterial && AU.noMaterial.statement, cur = ((V.e.org || {}).currency || '$');
+    if (nm) return '<div class="esg-vf" id="esgScen" style="background:#fafafa">🌡️ <b>Scenario analysis</b> is not needed: this report relies on the Group 3 statement of no material climate risks (s296B).</div>';
+    var h = '<div class="esg-vf" id="esgScen" style="background:#f8fafc;border-color:#cbd5e1"><div class="row" style="gap:8px;align-items:center"><b style="font-size:15px">🌡️ Scenario analysis</b><span class="muted" style="font-size:12px">What each warming pathway would cost the business each year (' + esc(cur) + ' million, before tax)</span><span class="sp"></span>' +
+      (V.scenEdit ? '' : '<button class="btn btn-sm" type="button" data-scenedit="1">✏️ ' + (A ? 'Edit scenarios and assumptions' : 'Add scenarios') + '</button>') + '</div>';
+    if (V.scenEdit) return h + scenEditor() + '</div>';
+    if (!A) return h + '<p class="muted" style="margin:6px 0 0">No scenarios yet. Add them here, or name the lower- and higher-warming scenarios above.</p></div>';
+    if (A.assumed) h += '<p style="margin:6px 0;font-size:12.5px;background:#fef9c3;padding:6px 8px;border-radius:6px">Using the two scenarios named above with Champ\'s starting assumptions for their families. <b>Edit scenarios</b> to confirm or change the carbon prices, energy prices, physical losses and demand from your source.</p>';
+    h += '<div style="overflow:auto"><table class="tbl esg-tbl" style="margin-top:6px;font-size:13px"><thead><tr><th>Scenario</th><th>Family</th><th>Warming</th><th>Source</th>' + (SC.scen ? SC.scen.years : [2030, 2040, 2050]).map(function (y) { return '<th style="text-align:right">' + y + '</th>'; }).join('') + '<th>Rating</th></tr></thead><tbody>' +
+      A.list.map(function (s) { return '<tr><td><b>' + esc(s.name) + '</b></td><td>' + esc(String(s.family).replace(/ \(.*\)$/, '')) + '</td><td>' + (s.temp == null ? '–' : esc(s.temp) + '°C') + '</td><td style="font-size:12px">' + esc(s.source || '') + '</td>' +
+        s.years.map(function (y) { return '<td style="text-align:right">' + money(y.total) + (y.pct == null ? '' : '<br><small class="muted">' + y.pct + '%</small>') + '</td>'; }).join('') +
+        '<td><span class="pill" style="background:' + (/^Resilient/.test(s.rating) ? '#dcfce7' : /Moderately/.test(s.rating) ? '#fef3c7' : /Significantly/.test(s.rating) ? '#fee2e2' : '#f1f5f9') + '">' + esc(s.rating) + '</span></td></tr>'; }).join('') + '</tbody></table></div>';
+    return h + '<p style="margin:6px 0 0;font-size:13px">' + esc(A.conclusion) + '</p><p class="muted" style="margin:4px 0 0;font-size:12px">' + esc(A.planNote) + ' ' + esc(A.method) + ' Energy spend now: electricity ' + money(A.base.elecSpend) + 'M, gas and fuel ' + money(A.base.fuelSpend) + 'M.</p></div>';
+  }
+  function scenEditor() {
+    var D = V.scenDraft, P = (SC.scen || {}).presets || [], F = (SC.scen || {}).families || [], Y = (SC.scen || {}).years || [], K = (SC.scen || {}).keys || [], b = D.base || {}, A = (V.calc || {}).scen, B = (A && A.base) || {};
+    var inp = function (attr, v, w, ph) { return '<input class="inp" ' + attr + ' value="' + esc(v == null ? '' : v) + '" placeholder="' + esc(ph == null ? '' : ph) + '" style="width:' + (w || 80) + 'px;padding:4px 6px">'; };
+    var h = '<p class="muted" style="font-size:12.5px;margin:6px 0">Pick a recognised scenario to fill its family, warming, source and Champ\'s starting assumptions, then replace the assumptions with the figures from your source. Australia needs one at 1.5°C and one at 2.5°C or more.</p>';
+    D.list.forEach(function (s, i) {
+      h += '<div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin:8px 0;background:#fff"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><select class="inp" data-scpre="' + i + '" style="width:auto;max-width:230px;padding:4px"><option value="">Recognised scenarios…</option>' + P.map(function (p) { return '<option>' + esc(p[0]) + '</option>'; }).join('') + '</select>' +
+        inp('data-sc="' + i + '.name"', s.name, 250, 'Scenario name') + '<select class="inp" data-sc="' + i + '.family" style="width:auto;padding:4px">' + F.map(function (f) { return '<option' + (f === s.family ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select>' +
+        '<label style="font-size:12px">Warming ' + inp('data-sc="' + i + '.temp"', s.temp, 54) + ' °C</label><span class="sp"></span><button class="btn btn-sm" type="button" data-scdel="' + i + '">Remove</button></div>' +
+        '<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><label style="font-size:12px">Source ' + inp('data-sc="' + i + '.source"', s.source, 330) + '</label><label style="font-size:12px">Share of Scope 1 the carbon price covers ' + inp('data-sc="' + i + '.coverage"', s.coverage == null ? 100 : s.coverage, 54) + ' %</label></div>' +
+        '<table class="tbl esg-tbl" style="margin-top:6px;font-size:12.5px"><thead><tr><th>Assumption</th>' + Y.map(function (y) { return '<th>' + y + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        K.map(function (k) { return '<tr><td>' + esc(k[1]) + ' <small class="muted">(' + esc(k[2]) + ')</small></td>' + Y.map(function (y, j) { return '<td>' + inp('data-sa="' + i + '.' + j + '.' + k[0] + '"', ((s.years || [])[j] || {})[k[0]], 70) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'; });
+    h += (D.list.length < 6 ? '<button class="btn btn-sm" type="button" data-scadd="1">＋ Add a scenario</button>' : '') +
+      '<div style="margin-top:10px;font-size:12.5px"><b>The business today</b> <span class="muted">(blank uses Champ\'s figure)</span><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:4px">' +
+      '<label>Electricity ' + inp('data-sb="elecTariff"', b.elecTariff, 70, B.elecTariff) + ' $/MWh</label><label>Gas ' + inp('data-sb="gasTariff"', b.gasTariff, 60, B.gasTariff) + ' $/GJ</label><label>Liquid fuel ' + inp('data-sb="fuelPrice"', b.fuelPrice, 60, B.fuelPrice) + ' $/L</label>' +
+      '<label>Assets ' + inp('data-sb="assets"', b.assets, 80, B.assets) + ' $M</label><label>Profit margin on lost or won sales ' + inp('data-sb="margin"', b.margin, 50, 30) + ' %</label></div></div>' +
+      '<div class="row" style="gap:6px;margin-top:10px"><button class="btn btn-gold btn-sm" type="button" data-scsave="1">Save scenarios</button><button class="btn btn-sm" type="button" data-sccancel="1">Cancel</button></div>';
+    return h; }
+  function scenRead(b) { var D = V.scenDraft; if (!D) return;
+    b.querySelectorAll('[data-sc]').forEach(function (x) { var p = x.getAttribute('data-sc').split('.'), s = D.list[+p[0]]; if (s) s[p[1]] = /^(temp|coverage)$/.test(p[1]) ? (x.value === '' ? null : +x.value) : x.value; });
+    b.querySelectorAll('[data-sa]').forEach(function (x) { var p = x.getAttribute('data-sa').split('.'), s = D.list[+p[0]]; if (!s) return; s.years = s.years || []; var r = s.years[+p[1]] = s.years[+p[1]] || { y: (SC.scen.years || [])[+p[1]] }; r[p[2]] = x.value === '' ? null : +x.value; });
+    b.querySelectorAll('[data-sb]').forEach(function (x) { D.base[x.getAttribute('data-sb')] = x.value === '' ? null : +x.value; }); }
+  function scenWire(b) { if (!b.querySelector('#esgScen')) return; var box = b.querySelector('#esgScen'), redraw = function () { box.outerHTML = scenCard(); scenWire(b); };
+    box.querySelectorAll('[data-scenedit]').forEach(function (x) { x.onclick = function () { V.scenDraft = scenDraft(); V.scenEdit = true; redraw(); }; });
+    box.querySelectorAll('[data-sccancel]').forEach(function (x) { x.onclick = function () { V.scenEdit = false; V.scenDraft = null; redraw(); }; });
+    box.querySelectorAll('[data-scadd]').forEach(function (x) { x.onclick = function () { scenRead(box); V.scenDraft.list.push({ name: '', family: (SC.scen.families || [])[3], temp: null, source: '', coverage: 100, years: (SC.scen.years || []).map(function (y) { return { y: y }; }) }); redraw(); }; });
+    box.querySelectorAll('[data-scdel]').forEach(function (x) { x.onclick = function () { scenRead(box); V.scenDraft.list.splice(+x.getAttribute('data-scdel'), 1); redraw(); }; });
+    box.querySelectorAll('[data-scpre]').forEach(function (x) { x.onchange = function () { var p = (SC.scen.presets || []).filter(function (q) { return q[0] === x.value; })[0]; if (!p) return; scenRead(box); var i = +x.getAttribute('data-scpre');
+      V.scenDraft.list[i] = { name: p[0], family: p[1], temp: p[2], source: p[3], coverage: (V.scenDraft.list[i] || {}).coverage || 100, years: (SC.scen.years || []).map(function (y, j) { var a = JSON.parse(JSON.stringify(p[4][j])); a.y = y; return a; }) }; redraw(); }; });
+    box.querySelectorAll('[data-scsave]').forEach(function (x) { x.onclick = function () { scenRead(box); var D = V.scenDraft; D.list = D.list.filter(function (s) { return String(s.name || '').trim(); });
+      x.disabled = true; V.e.scen = D; touch('scen'); flush().then(function () { V.scenEdit = false; V.scenDraft = null; toast('🌡️ Scenarios saved'); redraw(); }, function (e) { x.disabled = false; if (!e.shown) fail(e); }); }; }); }
   function vaultLocked(k) { var f = V.vaultFill; return !!(f && f.on && (f.values['carbon.' + k] != null || (k === 'elecOther' && f.elecOther != null))); }
   function onlyRefresh() { document.querySelectorAll('[data-only]').forEach(function (el) { var f = ONLY[el.getAttribute('data-only')]; if (f) el.hidden = !f(V.e); }); }
   function field(sec, f) {
@@ -470,6 +519,8 @@
     else if (t === 'd') { var dv = /^\d{4}-\d{2}-\d{2}$/.test(val) ? val.slice(8, 10) + '/' + val.slice(5, 7) + '/' + val.slice(0, 4) : '';   // 📅 typed and shown as dd/mm/yyyy; stored as yyyy-mm-dd
       ctl = '<span class="esg-in esg-date"><input id="' + id + '" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" data-dd="' + sec + '.' + k + '" value="' + dv + '" aria-describedby="' + id + '-h"><button type="button" class="esg-cal" data-cal="' + sec + '.' + k + '" aria-label="Pick ' + esc(label) + ' from a calendar">📅</button><input type="date" class="esg-dpick" tabindex="-1" aria-hidden="true" data-s="' + sec + '" data-k="' + k + '" value="' + esc(val) + '"></span>'; }
     else if (k === 'industry') ctl = '<select id="' + id + '" data-search="an industry" data-s="' + sec + '" data-k="' + k + '"><option value="">Choose an industry (' + (SC.industryGroups || []).reduce(function (n, g0) { return n + g0[1].length; }, 0) + ')…</option>' + indOpts(v) + '</select>';
+    else if (sec === 'climate' && (k === 'scenLowName' || k === 'scenHighName')) { var lowS = k === 'scenLowName', PR = ((SC.scen || {}).presets || []).filter(function (p) { return lowS ? p[2] <= 1.5 : p[2] >= 2.5; }), known = PR.some(function (p) { return p[0] === val; });   // 🌡️ a recognised scenario from a list, never typed
+      ctl = '<select id="' + id + '" data-s="' + sec + '" data-k="' + k + '" data-scenpick="' + (lowS ? 'scenLow' : 'scenHigh') + '"><option value="">Choose a ' + (lowS ? '1.5°C' : '2.5°C or warmer') + ' scenario…</option>' + PR.map(function (p) { return '<option value="' + esc(p[0]) + '" data-t="' + p[2] + '"' + (p[0] === val ? ' selected' : '') + '>' + esc(p[0] + ' (' + String(p[1]).replace(/ \(.*\)$/, '').toLowerCase() + ', about ' + p[2] + '°C)') + '</option>'; }).join('') + (val && !known ? '<option selected value="' + esc(val) + '">' + esc(val) + '</option>' : '') + '</select>'; }
     else if (t === 's' || t === 'y') ctl = '<select id="' + id + '" data-s="' + sec + '" data-k="' + k + '"><option value="">–</option>' + opts.map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
     else if (t === 'l') ctl = '<textarea id="' + id + '" rows="4" data-s="' + sec + '" data-k="' + k + '">' + esc(val) + '</textarea>';
     else ctl = '<span class="esg-in"><input id="' + id + '" data-s="' + sec + '" data-k="' + k + '" ' + (t === 'n' || t === 'p' ? 'type="number" step="any" inputmode="decimal"' + (t === 'p' ? ' min="0" max="100"' : '') : t === 'd' ? 'type="date"' : 'type="text" maxlength="200"') +
@@ -480,10 +531,59 @@
       if (auto != null) ctl = ctl.replace('<input ', '<input placeholder="' + esc(nf(auto, 2).replace(/,/g, '')) + ' (this year)" ');
       ctl = '<span class="esg-efrow">' + ctl + '<button type="button" class="btn btn-sm esg-find" data-basecalc="1" title="Work out the base-year Scope 1 and 2 (location- and market-based)" aria-label="Work out the base-year emissions">🧮</button></span>'; }
     if (isEf) ctl = '<span class="esg-efrow">' + ctl + '<button type="button" class="btn btn-sm esg-find" data-find="' + fk + '" title="Find a factor in the library" aria-label="Find ' + esc(label) + ' in the emission factor library">🔎</button></span>';
+    if (sec === 'climate' && k === 'risks') ctl += '<span class="row" style="gap:6px;margin-top:6px"><button type="button" class="btn btn-sm btn-gold" data-climro="1"' + (V.climro === V.id ? ' disabled' : '') + '>' + (V.climro === V.id ? '✨ Writing…' : '✨ Write risks and opportunities with AI') + '</button><small class="muted">From your industry, sites and figures; you choose what to keep.</small></span>';
     var only = ONLY[sec + '.' + k];
     if (sec === 'carbon' && vaultLocked(k)) ctl = ctl.replace(/<(input|textarea)( )/, '<$1 readonly title="From Data by month: change it there, or choose Typed on this card" class="esg-vlock" ');   // ⇩ follows the vault while the link is on
-    return '<label class="esg-f' + (t === 'l' ? ' full' : '') + '" for="' + id + '"' + (only ? ' data-only="' + sec + '.' + k + '"' + (only(V.e) ? '' : ' hidden') : '') + '><span>' + esc(label) + '</span>' + ctl + (src ? '<small class="esg-efsrc">📚 ' + esc(src.label) + '</small>' : hint ? '<small class="muted">' + esc(hint) + '</small>' : '') + '</label>';
+    return '<label class="esg-f' + (t === 'l' ? ' full' : '') + '" for="' + id + '"' + (only ? ' data-only="' + sec + '.' + k + '"' + (only(V.e) ? '' : ' hidden') : '') + '><span>' + esc(label) + helpBtn(sec, k, label) + '</span>' + ctl + (src ? '<small class="esg-efsrc">📚 ' + esc(src.label) + '</small>' : hint ? '<small class="muted">' + esc(hint) + '</small>' : '') + '</label>';
   }
+  // ❓ a short answer next to each field; anything longer goes to Ask Champ
+  var HELP = {
+    'climate.tgtPct': 'How much you plan to cut Scope 1 and 2 emissions, as a percentage of the base year (set in Scope 1 and 2). Science-based targets for 2030 are usually around 42% or more.',
+    'climate.tgtYear': 'The year the reduction target must be met, usually 2030.',
+    'climate.tgtS3Pct': 'The planned cut in value-chain (Scope 3) emissions from the base year. Needed for a science-based target when Scope 3 is more than 40% of the total.',
+    'climate.tgtS3Year': 'The year the Scope 3 target must be met.',
+    'climate.netZero': 'The year the organisation aims to reach net zero: cutting emissions by about 90% and removing what is left. Many choose 2040 or 2050.',
+    'climate.sbti': 'Whether the targets are checked by the Science Based Targets initiative (SBTi). Validated means SBTi has approved them; Committed means the organisation has signed up and is preparing them.',
+    'climate.scenario': 'Whether the organisation has tested how its business holds up under different climate futures (IFRS S2 and AASB S2 require this). Fill in the scenarios below and the Scenario analysis card works out the money.',
+    'climate.scenLowName': 'The scenario where the world limits warming to about 1.5°C: strong climate policies, high carbon prices, fast change in energy. Australia requires one. Pick from the list: NGFS Net Zero 2050 is the usual choice.',
+    'climate.scenLow': 'Filled in for you when you pick the scenario. Australia requires 1.5°C.',
+    'climate.scenHighName': 'The scenario where the world does little more than today: warming of about 3°C, low carbon prices, but more heat, drought, floods and fires. Australia requires one of 2.5°C or more. NGFS Current Policies is the usual choice.',
+    'climate.scenHigh': 'Filled in for you when you pick the scenario. Australia requires 2.5°C or more.',
+    'climate.finEffects': 'Whether you have put money figures on the climate risks and opportunities. The Scenario analysis card below does this for each scenario: with it filled in, choose Yes.',
+    'climate.transition': 'A plan that says how the business will move to its targets: the actions, their timing, cost and the emissions each saves.',
+    'climate.carbonPrice': 'A price the organisation puts on each tonne of its own emissions when it decides on investments, so low-emission options win. Leave blank if you do not use one.',
+    'climate.boardClimate': 'Whether the board (or a board committee) regularly oversees climate risks and opportunities. The standards ask who, how often and how.',
+    'climate.climatePay': 'Whether executives\' bonuses or incentives depend partly on climate targets.',
+    'climate.risks': 'The climate changes that could cost the business money. Physical risks come from the weather and climate (floods, heat, drought, fires); transition risks come from the move to a low-carbon economy (carbon prices, new rules, customers\' demands). Use ✨ Write with AI to get a first list from your data.',
+    'climate.opps': 'Where climate change could help the business: cheaper energy, new low-carbon products, efficiency, new customers. ✨ Write with AI drafts these with the risks.',
+    'climate.offsets': 'Carbon credits the organisation retired (used up) this year. They are reported separately and never subtracted from Scope 1, 2 or 3.',
+    'org.auEntity': 'The kind of company. In Australia this decides whether the sustainability reporting law applies: mainly companies that lodge financial reports with ASIC.',
+    'org.auAssets': 'Total assets on the consolidated balance sheet at the end of the year, in AUD millions. One of the three size tests for the reporting group.',
+    'org.auNger': 'Whether the organisation reports under the National Greenhouse and Energy Reporting scheme. NGER reporters are brought in early (Group 1 or 2) whatever their size.',
+    'org.auGroup': 'Australia brings companies in by group: Group 1 from 2025, Group 2 from July 2026, Group 3 from July 2027. Leave it on Auto and Champ works it out from the size tests.',
+    'org.auNoMaterial': 'Only for Group 3: if the organisation has no material climate risks or opportunities, it can say so in a short statement instead of full climate disclosures.',
+    'org.auNoMaterialWhy': 'How the board decided there are no material climate risks: what it looked at, the time horizons, and why none could affect cash flows or finance. Keep the records.',
+    'org.auDirectors': 'The directors who sign the directors\' declaration, one per line. The declaration is added at the end of the report.',
+    'org.auDeclStatus': 'Where the directors\' declaration is up to. Once it is signed, lock the data in the Assurance panel so the figures cannot change.',
+    'org.boundary': 'How the organisation decides which emissions are its own. Operational control (the sites it runs) is the most common.',
+    'org.assurance': 'Whether an independent auditor checks the sustainability figures. Limited assurance is a lighter review; reasonable assurance is a full audit.',
+    'carbon.fset': 'The emission factors used to turn fuel and electricity into tonnes of CO2e. Pick your country\'s official set; in Australia, the NGA Factors.',
+    'carbon.elec': 'Electricity bought from the grid in the year, in MWh (1 MWh is 1,000 kWh, as on the bills).',
+    'carbon.green': 'The part of the electricity bought that is certified renewable (GreenPower, a renewable PPA or certificates). It lowers market-based Scope 2.',
+    'carbon.refrig': 'Refrigerant gas topped up in air conditioners, chillers and fridges in the year. A top-up replaces gas that leaked.',
+    'carbon.baseYear': 'The year targets are measured from. Pick a year with reliable data.' };
+  function helpBtn(sec, k, label) { return '<button type="button" class="esg-q" data-help="' + sec + '.' + k + '" aria-label="What is ' + esc(label) + '?" title="What is this?">?</button>'; }
+  function showHelp(btn) { var fk = btn.getAttribute('data-help'), p = fk.split('.'), f = ((SC.sec[p[0]] || {}).fields || []).filter(function (x) { return x[0] === p[1]; })[0] || [p[1], p[1]], old = document.getElementById('esgHelpPop');
+    if (old) { var same = old.getAttribute('data-for') === fk; old.remove(); if (same) return; }
+    var txt = HELP[fk] || f[4] || 'Ask Champ for what this means and how to fill it in for your organisation.', pop = document.createElement('div'); pop.id = 'esgHelpPop'; pop.setAttribute('data-for', fk); pop.setAttribute('role', 'dialog');
+    pop.style.cssText = 'position:absolute;z-index:60;max-width:340px;background:#fff;border:1px solid #d6d3c4;border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:13px;line-height:1.45';
+    pop.innerHTML = '<b>' + esc(f[1]) + '</b><p style="margin:4px 0 8px">' + esc(txt) + '</p><div class="row" style="gap:6px"><button type="button" class="btn btn-sm btn-gold" data-helpask="1">✨ Ask Champ more</button><button type="button" class="btn btn-sm" data-helpx="1">Close</button></div>';
+    document.body.appendChild(pop); var r = btn.getBoundingClientRect(); pop.style.top = (window.scrollY + r.bottom + 6) + 'px'; pop.style.left = Math.max(8, Math.min(window.scrollX + r.left - 20, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 8)) + 'px';
+    pop.querySelector('[data-helpx]').onclick = function () { pop.remove(); };
+    pop.querySelector('[data-helpask]').onclick = function () { pop.remove(); var o = V.e.org || {}, q = 'In our ESG report (' + (o.industry || 'our industry') + ', ' + (o.country || 'our country') + '), what does "' + f[1] + '" mean, how should we fill it in, and can you give an example?';
+      if (M.guide && M.guide.ask) M.guide.ask(q); else toast('Ask Champ is not available on this page'); }; }
+  document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('.esg-q'); if (b) { ev.preventDefault(); ev.stopPropagation(); showHelp(b); return; }
+    var pop = document.getElementById('esgHelpPop'); if (pop && !(ev.target.closest && ev.target.closest('#esgHelpPop'))) pop.remove(); }, true);
   var INTRO = { org: 'Who is reporting, for what period, and how. This becomes the basis of preparation in the statement and the report.',
     carbon: 'Scope 1 (fuels you burn and refrigerant leaks) and Scope 2 (electricity you buy). The factor set fills the emission factors; leave a factor blank to use the set\'s value, or type your own.',
     scope3: 'Scope 3: the value chain. Enter the categories you can measure now; blank factors use the indicative defaults shown. Add more categories each year.',
@@ -501,7 +601,7 @@
     var sub = (V.subs || {})[sec] || 'data'; if (!SUB.some(function (x) { return x[0] === sub; })) sub = 'data';
     if (sub === 'library') return subBar(SUB, sub, s.title) + libraryCard(sec);
     var left = sub === 'bills' ? billsCard() : sub === 'factors' ? '<div class="card"><h3 style="margin:0 0 4px">Emission factors</h3><p class="muted" style="margin:0 0 12px;font-size:13px">Indicative defaults are shown in grey: leave a factor blank to use the set\'s value, or type your own. Check them against the current official set before you report.</p><div class="esg-form">' + facs.map(function (f) { return field(sec, f); }).join('') + '</div></div>'
-      : '<div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">' + esc(s.title) + '</h3><span class="sp"></span><button class="btn btn-sm" type="button" data-import="1">📥 Import from a spreadsheet</button></div><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(INTRO[sec] || '') + '</p>' + (sec === 'carbon' ? vaultBanner() : '') + (sec === 'org' ? auBanner() + assureCard() : '') + '<div class="esg-form">' + acts.map(function (f) { return field(sec, f); }).join('') + '</div></div>';
+      : '<div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">' + esc(s.title) + '</h3><span class="sp"></span><button class="btn btn-sm" type="button" data-import="1">📥 Import from a spreadsheet</button></div><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(INTRO[sec] || '') + '</p>' + (sec === 'carbon' ? vaultBanner() : '') + (sec === 'org' ? auBanner() + assureCard() : '') + (sec === 'climate' ? scenCard() : '') + '<div class="esg-form">' + acts.map(function (f) { return field(sec, f); }).join('') + '</div></div>';
     return (SUB.length > 1 ? subBar(SUB, sub, s.title) : '') + '<div class="esg-split"><div>' + left + '</div><div><div class="card esg-res" id="esgRes">' + results(sec) + '</div>' + (p ? insightCard(p) : '') + '</div></div>';
   }
   /* ---------- 📚 the emission factor library: every published factor, searchable by country, kind and source; one press fills the field ---------- */
@@ -1700,6 +1800,36 @@
     D.chapters.push({ no: no, title: 'Appendix: acronyms and abbreviations', kicker: 'Appendix', blocks: [{ t: 'table', head: ['Acronym', 'Meaning'], rows: rows, widths: [1.2, 4] }] });
     return D;
   }
+  // 🌡️ the scenarios as entries in the report: which were used, the key assumptions, and the yearly financial effect of each
+  function scenBlocks(full) { var A = (V.calc || {}).scen, AU = (V.calc || {}).asrs; if (!A || (AU && AU.noMaterial && AU.noMaterial.statement)) return [];
+    var cur = A.base.currency || '', Y = A.list[0].years.map(function (y) { return y.y; }), out = [];
+    out.push({ t: 'table', title: 'Scenarios used', head: ['Scenario', 'Family', 'Warming by 2100', 'Source'], rows: A.list.map(function (s) { return [{ t: s.name, b: true }, String(s.family).replace(/ \(.*\)$/, ''), s.temp == null ? '' : 'About ' + s.temp + '°C', s.source || '']; }), widths: [2.4, 1.4, 1, 2.4] });
+    if (full) out.push({ t: 'table', title: 'Key assumptions', head: ['Scenario', 'Year', 'Carbon price ($/t)', 'Electricity', 'Gas and fuel', 'Physical loss (% revenue)', 'Asset damage (% a year)', 'Demand'],
+      rows: [].concat.apply([], A.list.map(function (s) { return s.years.map(function (y, i) { var a = y.a || {}, pc = function (v) { return v == null ? '' : (v > 0 ? '+' : '') + v + '%'; }; return [i ? '' : { t: s.name, b: true }, String(y.y), a.carbon == null ? '' : String(a.carbon), pc(a.elec), pc(a.fuel), a.phys == null ? '' : a.phys + '%', a.asset == null ? '' : a.asset + '%', pc(a.demand)]; }); })), widths: [2, 0.6, 0.9, 0.9, 0.9, 1, 1, 0.8] });
+    out.push({ t: 'table', title: 'Financial effect by scenario (' + cur + ' million a year, before tax)', head: full ? ['Scenario', 'Year', 'Carbon cost', 'Energy cost', 'Physical', 'Demand', 'Total', '% of revenue'] : ['Scenario'].concat(Y.map(String)).concat(['Rating']),
+      rows: full ? [].concat.apply([], A.list.map(function (s) { return s.years.map(function (y, i) { return [i ? '' : { t: s.name, b: true }, String(y.y), money(y.carbon), money(y.energy), money(y.physical), money(y.demand), { t: money(y.total), b: true }, y.pct == null ? '' : y.pct + '%']; }); }))
+        : A.list.map(function (s) { return [{ t: s.name, b: true }].concat(s.years.map(function (y) { return money(y.total) + (y.pct == null ? '' : ' (' + y.pct + '%)'); })).concat([s.rating]); }),
+      widths: full ? [2, 0.6, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9] : [2.2].concat(Y.map(function () { return 1; })).concat([1.3]), note: A.method + (A.assumed ? ' The assumptions are starting points for each scenario family.' : '') });
+    if (full) out.push({ t: 'chart', kind: 'bar', title: 'Yearly effect in ' + Y[Y.length - 1] + ' (' + cur + ' million)', data: { items: A.list.map(function (s) { var y = s.years[s.years.length - 1]; return { l: s.name.replace(/ \(.*\)$/, ''), v: Math.max(0, y.total), t: money(y.total) }; }) }, maxH: 40 });
+    out.push({ t: 'p', text: A.conclusion + ' ' + A.planNote });
+    return out; }
+  // 🌡️ picking a scenario fills its warming; ✨ the AI drafts climate risks and opportunities to choose from
+  function climWire(b) {
+    b.querySelectorAll('[data-scenpick]').forEach(function (x) { x.addEventListener('change', function () { var o = x.options[x.selectedIndex], t = o && o.getAttribute('data-t'), tk = x.getAttribute('data-scenpick'); if (t == null) return;
+      V.e.climate = V.e.climate || {}; V.e.climate[tk] = +t; var inp = b.querySelector('#ef-climate-' + tk); if (inp) inp.value = t; if (!V.e.climate.scenario) { V.e.climate.scenario = 'Yes'; var sc = b.querySelector('#ef-climate-scenario'); if (sc) sc.value = 'Yes'; } touch('climate'); }); });
+    b.querySelectorAll('[data-climro]').forEach(function (x) { x.onclick = function (ev) { ev.preventDefault(); var id = V.id; V.climro = id; x.disabled = true; x.textContent = '✨ Writing…';
+      flush().then(function () { bg({ mode: 'esgClimRO', esg: id }, function (r) { V.climro = null; if (V.id !== id) return; climPick(r); draw(); }, function (err) { V.climro = null; draw(); fail(err); }); }); }; }); }
+  function climPick(r) { var row = function (kind, x, i) { return '<label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:13px"><input type="checkbox" checked data-pick="' + kind + '.' + i + '" style="width:auto;margin-top:3px"><span><b>' + esc(x.line) + '</b><br><small class="muted">' + esc(x.why || '') + '</small></span></label>'; };
+    M.modal('<h2>✨ Climate risks and opportunities</h2><p class="muted" style="margin:4px 0 10px">Drafted by Champ from your industry, sites and figures. Untick any that do not fit, then add them to your lists or replace them.</p>' +
+      '<h4 style="margin:8px 0 4px">Risks</h4>' + r.risks.map(function (x, i) { return row('r', x, i); }).join('') + (r.opps.length ? '<h4 style="margin:12px 0 4px">Opportunities</h4>' + r.opps.map(function (x, i) { return row('o', x, i); }).join('') : '') +
+      '<div class="row" style="gap:6px;margin-top:14px"><button class="btn btn-gold" type="button" data-roput="replace">Replace my lists</button><button class="btn" type="button" data-roput="add">Add to my lists</button><button class="btn" type="button" data-close>Cancel</button></div>');
+    document.querySelectorAll('#modal [data-roput]').forEach(function (btn) { btn.onclick = function () { var mode = btn.getAttribute('data-roput'), got = { r: [], o: [] };
+      document.querySelectorAll('#modal [data-pick]').forEach(function (c) { if (!c.checked) return; var p = c.getAttribute('data-pick').split('.'); got[p[0]].push((p[0] === 'r' ? r.risks : r.opps)[+p[1]].line); });
+      var cl = V.e.climate = V.e.climate || {}, join = function (old, add) { if (mode === 'replace') return add.join('\n'); var have = String(old || '').split('\n').filter(Boolean); add.forEach(function (l) { if (have.indexOf(l) < 0) have.push(l); }); return have.join('\n'); };
+      if (got.r.length || mode === 'replace') cl.risks = join(cl.risks, got.r); if (got.o.length || mode === 'replace') cl.opps = join(cl.opps, got.o);
+      touch('climate'); M.closeModal(); draw(); toast('✨ ' + got.r.length + ' risks and ' + got.o.length + ' opportunities ' + (mode === 'replace' ? 'in place' : 'added')); }; }); }
+  M.esgClimPick = climPick;
+  M.esgScenBlocks = function (full) { return scenBlocks(full); };
   function auDeclaration(D) {   // 🇦🇺 the directors' declaration, as its own closing chapter of an Australian report or statement
     var A = (V.calc || {}).asrs, dec = A && A.declaration; if (!dec || !D || !D.chapters || D.chapters.some(function (c) { return c.title === dec.title; })) return D;
     var no = D.chapters.reduce(function (m, c) { return Math.max(m, +c.no || 0); }, 0) + 1, bl = [{ t: 'p', text: dec.body }, { t: 'p', text: dec.after }];
@@ -2012,7 +2142,7 @@
       (function () { var R0 = sdgRows(X, S), top = (S.sdgs || []).length ? R0.filter(function (x) { return x.text; }) : R0.filter(function (x) { return x.metric; }).slice(0, 6);
         return ch('Contribution to the UN Sustainable Development Goals', 'SDGs', [lim < 1 ? sdgMap(R0, THEME, true) : null, top.length ? sdgTable(top, nl, true) : T(null, 'No goal is linked to the data yet: write the narrative with ✨ AI, or add data.')]); })(),
       ch('Environment and climate', 'Planet', [{ t: 'stats', items: [{ v: nf(X.em.total), l: 'tCO2e Scope 1, 2 and 3' }, { v: nf(X.em.s1t), l: 'Scope 1' }, { v: nf(X.em.s2loc), l: 'Scope 2 (location)' }, { v: nf(X.em.s3t), l: 'Scope 3' }] }, X.keyRows.length ? { t: 'table', title: 'Emissions at a glance (tCO2e)', head: ['Measure', 'This year', 'vs base year'], rows: X.keyRows, widths: [3, 1, 1], note: X.keyNote } : null, T(S.environment),
-        lim < 1 ? { t: 'chart', kind: 'bar', title: 'Emissions by scope (tCO2e)', data: { items: [['Scope 1', X.em.s1t], ['Scope 2', X.em.s2loc], ['Scope 3', X.em.s3t]].filter(function (x) { return x[1] != null; }).map(function (x) { return { l: x[0], v: x[1], t: nf(x[1]) }; }) }, maxH: 42 } : null, T(S.climate)]),
+        lim < 1 ? { t: 'chart', kind: 'bar', title: 'Emissions by scope (tCO2e)', data: { items: [['Scope 1', X.em.s1t], ['Scope 2', X.em.s2loc], ['Scope 3', X.em.s3t]].filter(function (x) { return x[1] != null; }).map(function (x) { return { l: x[0], v: x[1], t: nf(x[1]) }; }) }, maxH: 42 } : null, T(S.climate), scenBlocks(false)]),
       ch('Social', 'People', [T(S.social), { t: 'table', head: ['Measure', 'This year'], rows: X.people.slice(0, lim < 2 ? 12 : 7), widths: [3, 2] }]),
       ch('Governance performance', 'Integrity', [T(S.governance_performance), lim < 2 ? { t: 'table', head: ['Measure', 'This year'], rows: X.gov, widths: [3, 2] } : null]),
       polChapter('statement', X, ch, lim),
@@ -2066,7 +2196,7 @@
     C.push(ch('Risks and opportunities', 'Climate', [cr.length ? { t: 'chart', kind: 'heat', title: 'Climate risk heat map (likelihood × impact)', data: { cells: cells }, maxH: 66 } : null,
       tbl('climate_risks', ['Risk', 'Type', 'Horizon', 'Likelihood', 'Impact', 'Response'], ['risk', 'type', 'horizon', 'likelihood', 'impact', 'response'], [2.4, 1.3, 0.8, 0.8, 0.8, 2.6], 'Climate-related risks'),
       tbl('opportunities', ['Opportunity', 'Horizon', 'Financial effect', 'Action'], ['opportunity', 'horizon', 'financial_effect', 'action'], [2.2, 0.8, 2, 2.4], 'Climate-related opportunities')], 'Physical and transition risks, and the opportunities'));
-    C.push(ch('Scenario analysis and resilience', 'Climate', [T(S.scenario_analysis, miss), T(S.resilience), T(S.climate_risk_management)], 'How the business fares under different warming pathways'));
+    C.push(ch('Scenario analysis and resilience', 'Climate', [T(S.scenario_analysis, miss), scenBlocks(true), T(S.resilience), T(S.climate_risk_management)], 'How the business fares under different warming pathways'));
     C.push(ch('Metrics, targets and transition plan', 'Climate', [{ t: 'stats', items: [{ v: nf(em.s1t), l: 'Scope 1 tCO2e' }, { v: nf(em.s2loc), l: 'Scope 2 tCO2e' }, { v: nf(em.s3t), l: 'Scope 3 tCO2e' }, { v: em.intensity != null ? nf(em.intensity, 1) : '–', l: 'tCO2e per $M revenue (Scope 1 and 2)' }] }, T(S.metrics_targets, miss), T(S.transition_plan),
       tbl('transition_actions', ['Action', 'Timing', 'Emissions effect', 'Status'], ['action', 'timing', 'emissions_effect', 'status'], [2.6, 1, 1.8, 0.9], 'Transition actions')], 'What we measure, what we aim for and how we get there'));
     C.push(part(4, 'Environment', 'Our environmental footprint and what we do about it.', [['15', 'Greenhouse gas emissions'], ['16', 'Energy'], ['17', 'Water and waste'], ['18', 'Biodiversity and compliance'], ['19', 'Avoided emissions and carbon credits']]));
@@ -2179,7 +2309,7 @@
 
   /* ---------- events ---------- */
   function wire(b) {
-    lockWire(b);
+    lockWire(b); scenWire(b); climWire(b);
     b.querySelectorAll('[data-dd]').forEach(function (tx) {   // dd/mm/yyyy typed: checked, then stored as yyyy-mm-dd in the hidden date field
       var pk = tx.parentNode.querySelector('.esg-dpick'), put = function () { var m = tx.value.trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/), iso = '';
         if (m) { var d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])); if (d.getUTCDate() === +m[1] && d.getUTCMonth() === +m[2] - 1) iso = d.toISOString().slice(0, 10); }
