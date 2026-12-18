@@ -24,6 +24,7 @@ import { llmJson, usage, checkLimit, llmSetup } from './ai.mjs';
 import * as SREF from './std-refs.mjs';
 import * as ASRS from './asrs.mjs';
 import * as SCN from './scenarios.mjs';
+import * as REQ from './requirements.mjs';
 
 export const METHOD = 'GKH ESG method v1 (2026-11)';   // bump when the scoring or the factor defaults change (see docs/ESG-REGISTRY.md)
 const str = (s, max = 400) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
@@ -731,7 +732,7 @@ export function compute(e) {
   const em = emissions(e), E = envScore(e, em), S = socScore(e), G = govScore(e), cv = coverage(e), chosen = (e.std || []).length ? e.std : ['IFRS_S2', 'GRI'];
   const readiness = Math.round(chosen.reduce((a, s) => a + (cv.pct[s] || 0), 0) / chosen.length);
   const filled = SECTIONS.filter((s) => s.id !== 'org').map((s) => ({ id: s.id, pillar: PILLAR_OF[s.id], n: s.fields.filter((f) => has((e[s.id] || {})[f[0]])).length, of: s.fields.length }));
-  return { size: SIZE.bandOf(e), govFit: govApplies(e), method: METHOD, em, env: E, soc: S, gov: G, esg: Math.round((E.score + S.score + G.score) / 3), coverage: cv.pct, readiness, filled, avoid: avoided(e), price: pricing(e, em), bills: billsSum(e), kf: keyFigures(em, e), laws: LR.register(e), eu: EUT.forReport(e, em, (INDUSTRY_GROUPS.find((g) => g[1].includes((e.org || {}).industry)) || [''])[0]), assurance: assuranceOf(e.org || {}), s3screen: scope3Screen(e, em), asrs: ASRS.forEntity(e), scen: SCN.analyse(e, em) };
+  return { size: SIZE.bandOf(e), govFit: govApplies(e), method: METHOD, em, env: E, soc: S, gov: G, esg: Math.round((E.score + S.score + G.score) / 3), coverage: cv.pct, readiness, filled, avoid: avoided(e), price: pricing(e, em), bills: billsSum(e), kf: keyFigures(em, e), laws: LR.register(e), eu: EUT.forReport(e, em, (INDUSTRY_GROUPS.find((g) => g[1].includes((e.org || {}).industry)) || [''])[0]), assurance: assuranceOf(e.org || {}), s3screen: scope3Screen(e, em), asrs: ASRS.forEntity(e), scen: SCN.analyse(e, em), needs: REQ.needs(e, ASRS.forEntity(e)) };
 }
 
 /* ---------------- 📂 storage ---------------- */
