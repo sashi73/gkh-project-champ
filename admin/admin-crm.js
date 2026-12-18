@@ -327,7 +327,7 @@
   function b64u(str) { return btoa(unescape(encodeURIComponent(str))); }
   function wrap76(b) { return b.replace(/.{1,76}/g, function (x) { return x + '\r\n'; }); }
   function emlHtml(m, web) { var e = function (t) { return esc(t); }, P = String(m.html || e(m.text || '')).split(/\n{2,}/).map(function (p) { return '<p style="margin:0 0 12px">' + p.replace(/\n/g, '<br>') + '</p>'; }).join('');   // m.html: the text with its bold, italic and green marks
-    return '<html><body><div style="font:11pt Calibri,Arial,sans-serif;color:#1f2937">' + P + '<p style="margin:18px 0 12px">' + e(m.sign).replace(/\n/g, '<br>') + (m.linkedin ? '<br><span style="color:#0a66c2">' + e(m.linkedin.replace(/^https?:\/\/(www\.)?/, '')) + '</span>' : '') + '</p>' +
+    return '<html><body><div style="font:11pt Calibri,Arial,sans-serif;color:#1f2937">' + P + '<p style="margin:18px 0 12px;line-height:1.45">' + (m.signHtml || (e(m.sign).replace(/\n/g, '<br>') + (m.linkedin ? '<br><span style="color:#0a66c2">' + e(m.linkedin.replace(/^https?:\/\/(www\.)?/, '')) + '</span>' : ''))) + '</p>' +
       (m.season ? '<p style="margin:14px 0"><img src="' + (web ? location.origin + m.season.img : 'cid:gkhseason') + '" alt="Season\'s Greetings from GKH" width="1200" style="width:100%;max-width:1200px;height:auto;border:0"></p>' : '') +
       '<p style="font-size:8.5pt;color:#6b7280;margin-top:18px">If you would rather not hear from me again, reply "unsubscribe" or <a href="' + e(m.optout) + '" style="color:#6b7280">opt out here</a>.</p></div></body></html>'; }
   function emlDraft(m, c) {
