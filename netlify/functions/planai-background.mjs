@@ -171,6 +171,13 @@ async function run(req) {
       if (!r.error && (body.mode === 'crmSend' || body.mode === 'crmFind')) await A.audit(session.u, body.mode === 'crmSend' ? 'CRM: outreach email sent to ' + ((r.contact || {}).name || 'a contact') : 'CRM: Muffy found ' + r.added + ' decision-makers').catch(() => {});
       return ok();
     }
+    if (body.mode === 'esgClimRO') {   // ✨ climate risks and opportunities from the organisation's data (the person takes them or not)
+      await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
+      const E = await import('../lib/esg.mjs'), r = await E.climateRO(String(body.esg || '').slice(0, 24), `Admin (${session.u})`).catch((e) => ({ error: e.message }));
+      await kv.set('aiplan:' + id, { esg: r.error ? null : r, error: r.error, status: r.error ? 'error' : 'done', at: Date.now() });
+      if (!r.error) await A.audit(session.u, `ESG: AI wrote climate risks and opportunities (${r.tokens} tokens)`).catch(() => {});
+      return ok();
+    }
     if (body.mode === 'esgAchWrite') {   // ✨ the AI helps write one achievement's result and story (nothing saved until the user takes it)
       await kv.set('aiplan:' + id, { status: 'working', at: Date.now() });
       const E = await import('../lib/esg.mjs'), r = await E.achWrite(String(body.esg || '').slice(0, 24), body.ach, `Admin (${session.u})`).catch((e) => ({ error: e.message }));

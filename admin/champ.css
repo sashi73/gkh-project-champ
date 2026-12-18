@@ -2084,3 +2084,6 @@ html.dark #planTabs.esg-tabs .tab[href$="/ask"] .pt-ic,body.dark #planTabs.esg-t
 .sv-preset{display:flex!important;align-items:flex-end}
 
 .sv-c.src-simulated{background:repeating-linear-gradient(135deg,rgba(214,158,46,.08) 0 6px,rgba(214,158,46,.16) 6px 12px);border:1px dashed rgba(214,158,46,.7);font-style:italic}.sv-src.simulated::before{background:rgba(214,158,46,.18);border:1px dashed rgba(214,158,46,.8)}
+/* ❓ a short answer next to each ESG field */
+.esg-q{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;margin-left:6px;padding:0;border-radius:50%;border:1px solid #c9a227;background:#fffbea;color:#8a6d00;font:700 11px/1 inherit;cursor:pointer;vertical-align:1px}
+.esg-q:hover,.esg-q:focus-visible{background:#c9a227;color:#fff;outline:none}

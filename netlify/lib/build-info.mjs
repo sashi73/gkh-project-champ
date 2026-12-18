@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 522,
+  "build": 523,
   "commit": "",
-  "branch": "au-samples",
+  "branch": "au-scenarios",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-18 08:25",
+  "builtAt": "2026-12-18 12:55",
   "site": ""
 };
