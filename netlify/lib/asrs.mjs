@@ -111,6 +111,11 @@ export function noMaterial(e) {
 export function forEntity(e) {
   if (!isAU(e)) return null;
   const c = classify(e), g = groupOf(e), nm = noMaterial(e), sc = scenarioCheck(e), R = reliefs(e), dec = declaration(e);
-  return { classified: c, group: g, chosen: auOf(e).group || 'Auto (from the data)', noMaterial: nm, scenarios: sc, reliefs: R.list, modifiedLiability: !!R.modifiedLiability, firstYear: !!R.first, declaration: dec,
-    blocking: nm && nm.statement ? null : (sc.ok ? null : sc.msg) };
+  // in force for the group that applies (chosen or classified): the report's year starts on or after the group's start
+  const o = e.org || {}, fyStart = o.from ? Date.parse(o.from + 'T00:00:00Z') : null, start = g ? Date.parse(GROUP_START[g] + 'T00:00:00Z') : null, inForce = !!(g && fyStart && fyStart >= start);
+  const groupFrom = g ? new Date(start).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  // reports are held back only when the rules apply: an in-scope group whose year has started, or a report written to AASB S2
+  const applies = !!g && (inForce || (e.std || []).includes('AASB_S2'));
+  return { classified: c, group: g, chosen: auOf(e).group || 'Auto (from the data)', inForce, groupFrom, noMaterial: nm, scenarios: sc, reliefs: R.list, modifiedLiability: !!R.modifiedLiability, firstYear: !!R.first, declaration: dec,
+    blocking: !applies || (nm && nm.statement) ? null : (sc.ok ? null : sc.msg) };
 }
