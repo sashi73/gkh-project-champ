@@ -537,4 +537,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 526 | 1.0.526| 2026-12-18 15:40| crm-gap| `837bbf1` | CRM: ESG gap analysis from the company's own reports and website, by its country's rules; gaps, pitch and opening line feed Muffy's drafts ( |
 | 527 | 1.0.527| 2026-12-18 22:38| client-pitch| `87e38e8` | CRM: consultative pitch for clients and prospects (four variations by what they publish, by country and scope), New Year greeting and option |
 | 528 | 1.0.528| 2026-12-18 23:35| crm-senders| `66ea084` | CRM: From column (Sashi, Marc, Goban) with each sender's signature; Outlook draft with signature and season's greetings picture (#361) |
-| 529 | 1.0.529 | 2026-12-19 00:49 | outlook-rich | _this commit_ | _see git log_ |
+| 529 | 1.0.529| 2026-12-19 00:49| outlook-rich| `1a714fa` | CRM: Open in Outlook pastes the formatted email with the picture, draft-file button, resizable columns, From pill, warmer close, season pict |
+| 530 | 1.0.530 | 2026-12-19 02:00 | targets | _this commit_ | _see git log_ |
