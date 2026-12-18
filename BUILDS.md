@@ -534,4 +534,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 523 | 1.0.523| 2026-12-18 12:55| au-scenarios| `04454b4` | Australia: quantified scenario analysis, scenario dropdowns, field help with Ask Champ, AI-drafted climate risks and opportunities (#356) |
 | 524 | 1.0.524| 2026-12-18 13:36| partner-api| `611cf36` | Partner API: signed requests (HSM certificate) for one client's ESG data, evidence and reports; owner grants, revoke, log; reference PKCS#11 |
 | 525 | 1.0.525| 2026-12-18 15:26| esg-needs| `e513188` | ESG: country and size labels for assurance and scenario analysis; Australian hold only when the rules apply; Australian hints only for Austr |
-| 526 | 1.0.526 | 2026-12-18 15:40 | crm-gap | _this commit_ | _see git log_ |
+| 526 | 1.0.526| 2026-12-18 15:40| crm-gap| `837bbf1` | CRM: ESG gap analysis from the company's own reports and website, by its country's rules; gaps, pitch and opening line feed Muffy's drafts ( |
+| 527 | 1.0.527 | 2026-12-18 22:38 | client-pitch | _this commit_ | _see git log_ |
