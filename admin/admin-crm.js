@@ -154,7 +154,9 @@
     $('#mfOut').onclick = function () { if (!M.muffy) return; if (M.muffy.isOut()) { M.muffy.home(); this.textContent = '🐾 Let Muffy out'; } else { M.muffy.out(); this.textContent = '🧺 Muffy back in his basket'; } };
     $('#crmMute').onclick = function () { if (!M.muffy) return; M.muffy.mute(!muted()); this.textContent = muted() ? '🔇' : '🔊'; if (muted() && window.speechSynthesis) speechSynthesis.cancel(); };
     $('#crmFind').onclick = function () { var b = this; b.disabled = true; say('Off I go! I search each country, read everyone, and keep the best ' + S.d.settings.perCountry + ' in each. This takes a few minutes.', { bark: true });
-      bg({ mode: 'crmFind' }, function (r) { b.disabled = false; load().then(function () { say(r.added ? 'I found ' + r.added + ' new people! I\'m looking up their work emails now, a few every few minutes, and I write a draft for each one.' : 'Nobody new worth your time today: ' + (r.log || []).join('; '), { bark: !!r.added }); }); },
+      bg({ mode: 'crmFind' }, function (r) { b.disabled = false; load().then(function () { var back = r.rest ? new Date(r.rest).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+        say((r.added ? 'I found ' + r.added + ' new people! I\'m looking up their work emails now, a few every few minutes, and I write a draft for each one.' : r.rest ? '' : 'Nobody new worth your time today: ' + (r.log || []).join('; ')) +
+          (r.rest ? (r.added ? ' ' : '') + 'Monid\'s free LinkedIn search allows 30 searches a day, and today\'s are used up, so I\'m resting. I can search again after ' + back + '. Everyone I found before is still in the list.' : ''), { bark: !!r.added }); }); },
         function (e) { b.disabled = false; say('Whimper. ' + e.message, { speak: false }); }); };
     $('#crmQ2').onclick = function () { var b = this; b.disabled = true; say('On it! I look up the emails a few a minute, so the list fills in over the next ten minutes or so.', { bark: true });
       var t = setInterval(function () { api('crmList', {}).then(function (d) { S.d = d; if (!S.open) draw(); }).catch(function () {}); }, 30000);
