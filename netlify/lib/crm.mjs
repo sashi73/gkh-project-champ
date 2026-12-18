@@ -266,6 +266,50 @@ export async function readPublished(c) {
   }
   return { at: Date.now(), domain: dom, person: sorted.find((f) => f.kind === 'person') || null, team: sorted.filter((f) => f.kind !== 'person').slice(0, 4).map(({ s, ...f }) => f), searched: res.length };
 }
+// ---------- 🔍 ESG gap analysis: what the company publishes, against what its country and size require, and how to pitch it ----------
+const GAP_RULES = { ...{}, Australia: 'Australia (Corporations Act Ch 2M, AASB S2): Group 1 from FYs beginning 1 Jan 2025 (two of revenue A$500m, assets A$1b, 500 staff, or NGER publishers); Group 2 from 1 Jul 2026 (two of A$200m, A$500m, 250 staff, other NGER reporters, asset owners A$5b+); Group 3 from 1 Jul 2027 (two of A$50m, A$25m, 100 staff). Required: governance, strategy, risks and opportunities, two scenarios (1.5°C and 2.5°C+), transition plan, Scope 1 and 2 (Scope 3 from year 2), targets, directors\' declaration; assurance phased in. Group 3 may state it has no material climate risks.',
+  Malaysia: 'Malaysia (NSRF, IFRS S1 and S2 via Bursa Listing Requirements): Group 1 Main Market issuers with market cap RM2b+ from 2025, Group 2 other Main Market issuers from 2026, Group 3 ACE Market from 2027 (large non-listed companies deferred). Transition reliefs: climate first, Scope 3 relief, qualitative scenario analysis allowed. Assurance voluntary; reasonable assurance of Scope 1 and 2 mandatory for Group 1 from periods beginning 1 Jan 2028.',
+  Singapore: 'Singapore (SGX, ISSB-based climate disclosures): STI constituents first; non-STI issuers with market cap S$1b+ later; smaller listed issuers from FY2030; limited assurance of Scope 1 and 2 from FY2029 for listed companies; large non-listed companies (revenue S$1b+, assets S$0.5b+) from FY2030.',
+  'New Zealand': 'New Zealand (Financial Markets Conduct Act, XRB Aotearoa NZ Climate Standards NZ CS 1 to 3): climate reporting entities (large listed issuers, banks, insurers, managers of investment schemes) report scenario analysis (1.5°C, 3°C+ and a third), transition plan, Scope 1, 2 and 3, targets; assurance of GHG emissions required.',
+  'United Arab Emirates': 'UAE: Federal Decree-Law 11 of 2024 on climate change requires emissions measurement, reporting and reduction plans for public and private entities; SCA and ADX/DFM ESG disclosure guidance for listed companies; Net Zero 2050.' };
+function excerpt(t, n) {   // the parts of a long report that speak to ESG reporting
+  const KW = /scope\s*[123]|greenhouse|emission|tcfd|issb|ifrs\s*s[12]|aasb\s*s2|nzcs|xrb|nsrf|bursa|gri\b|sasb|cdp|sbti|science[- ]based|net[- ]zero|target|scenario|transition plan|assurance|assured|climate|materiality|sustainability (report|statement)|tnfd|biodiversity|modern slavery|human rights|board|governance/i;
+  const paras = String(t || '').split(/\n{2,}/).map((x) => x.trim()).filter((x) => x.length > 40); const out = []; let len = 0;
+  paras.slice(0, 12).forEach((x) => { if (len < 2500) { out.push(x.slice(0, 600)); len += Math.min(600, x.length); } });   // the opening: who they are
+  for (const x of paras) { if (len > n) break; if (KW.test(x) && !out.includes(x.slice(0, 600))) { out.push(x.slice(0, 900)); len += Math.min(900, x.length); } }
+  return out.join('\n\n').slice(0, n);
+}
+export async function gapFor(id) {
+  const c = (await all()).find((x) => x.id === id); if (!c) return { error: 'Not found', code: 404 };
+  if (!c.company) return { error: 'Add the company name first.', code: 400 };
+  const dom = await domainFor(c).catch(() => ''), yr = new Date().getFullYear(), purpose = 'Read this company\'s ESG, sustainability or annual report to see what it discloses on climate, emissions, targets, standards and assurance';
+  const res = (await webSearch(c.company + ' sustainability report ' + (yr - 1), purpose)).concat(await webSearch(c.company + ' annual report ' + (yr - 1) + ' climate emissions', purpose));
+  const hostOf = (u) => (String(u || '').split('/')[2] || '').replace(/^www\./, '').toLowerCase(), mine = (u) => dom && (hostOf(u) === dom || hostOf(u).endsWith('.' + dom));
+  const pick = []; res.filter((x) => mine(x.url) && /\.pdf($|\?)/i.test(x.url) && /sustainab|esg|annual|climate|impact|tcfd/i.test(x.url + ' ' + x.title)).concat(res.filter((x) => mine(x.url) && /sustainab|esg|climate|annual|investor/i.test(x.url + ' ' + x.title)))
+    .forEach((x) => { if (pick.length < 2 && !pick.includes(x.url)) pick.push(x.url); });
+  if (dom && pick.length < 3) pick.push('https://' + dom);
+  if (!pick.length) res.slice(0, 2).forEach((x) => pick.push(x.url));
+  const pages = (await webRead(pick, purpose)).filter((p) => p.text && p.text.length > 200);
+  if (!pages.length) return { error: 'Muffy couldn\'t read ' + c.company + '\'s report or website just now. Check the company website on their card, or try again later.', code: 502 };
+  const S = await settings();
+  const r = await llmJson([{ role: 'system', content: 'You are the ESG analyst of GKH (Global Knowledge House), a consultancy whose product GKH Project Champ prepares ISSB / IFRS S2, AASB S2, NSRF and XRB-ready sustainability statements and reports, carbon accounting (Scope 1, 2, 3), scenario analysis, and assurance-ready evidence. ' +
+      'From the documents given (the company\'s own report and website) and the rules for its country, assess its current ESG standing, what it is required to report and by when, and the gaps. Be strictly evidence-based: say what a document shows and cite it by url; when something is not in what you read, say "not found in what we read", never that the company does not do it. ' +
+      'Judge its likely reporting group from its listing and size where the documents show them, and say how sure you are. Then say which GKH offer fits the gaps and suggest an email angle: respectful, specific, pointing to one or two real gaps with their deadlines, never alarmist. No em or en dashes. ' +
+      'Answer JSON {"summary":"2 or 3 sentences","standing":{"standards":[""],"scope12":"disclosed|partly|not found","scope3":"disclosed|partly|not found","targets":"","scenario_analysis":"","transition_plan":"","assurance":""},"requirements":{"regime":"","likely_group":"","from":"","sure":"high|medium|low","what":""},' +
+      '"gaps":[{"gap":"","why":"","deadline":"","source":"url or empty"}],"offer":"which GKH Project Champ service fits","angle":"one-sentence email angle","opening":"a first line for the email that names one real gap politely","sources":["url"]}. 2 to 5 gaps, most pressing first.' },
+    { role: 'user', content: JSON.stringify({ company: c.company, country: c.country, website: dom, contact: { name: c.name, title: c.title }, rules_for_country: GAP_RULES[c.country] || REG[c.country] || 'Use the ISSB (IFRS S1 and S2) baseline and any local rules you know for this country; say if unsure.',
+      documents: pages.map((p) => ({ url: p.url, title: p.title, text: excerpt(p.text, 14000) })) }) }], { maxTokens: 2600, timeoutMs: 150000, temperature: 0.2 }).catch((e) => ({ error: e.message }));
+  if (!r || r.error || !r.data) return { error: 'The AI could not finish the analysis: ' + ((r && r.error) || 'no answer') + '. Try again.', code: 502 };
+  const d = r.data, st = d.standing || {}, rq = d.requirements || {}, urls = pages.map((p) => p.url);
+  const gap = { at: Date.now(), summary: nodash(str(d.summary, 700)),
+    standing: { standards: (Array.isArray(st.standards) ? st.standards : []).map((x) => str(x, 60)).filter(Boolean).slice(0, 10), scope12: str(st.scope12, 40), scope3: str(st.scope3, 40), targets: nodash(str(st.targets, 240)), scenario_analysis: nodash(str(st.scenario_analysis, 240)), transition_plan: nodash(str(st.transition_plan, 240)), assurance: nodash(str(st.assurance, 240)) },
+    requirements: { regime: nodash(str(rq.regime, 200)), likely_group: nodash(str(rq.likely_group, 160)), from: str(rq.from, 80), sure: /^(high|medium|low)$/.test(rq.sure) ? rq.sure : 'low', what: nodash(str(rq.what, 500)) },
+    gaps: (Array.isArray(d.gaps) ? d.gaps : []).slice(0, 5).map((g) => ({ gap: nodash(str(g && g.gap, 200)), why: nodash(str(g && g.why, 300)), deadline: str(g && g.deadline, 80), source: urls.includes(g && g.source) ? g.source : '' })).filter((g) => g.gap),
+    offer: nodash(str(d.offer, 300)), angle: nodash(str(d.angle, 300)), opening: nodash(str(d.opening, 300)), sources: urls };
+  let out = null; await upd((L) => { const x = L.find((y) => y.id === id); if (!x) return; x.gap = gap; if (gap.angle) x.angle = gap.angle; if (!x.website && dom) x.website = dom; if (x.draft && x.draft.body) x.needDraft = false;
+    hist(x, 'ESG gap analysis: ' + gap.gaps.length + ' gap' + (gap.gaps.length === 1 ? '' : 's') + ' from ' + urls.length + ' source' + (urls.length === 1 ? '' : 's') + (gap.gaps[0] ? '; first: ' + gap.gaps[0].gap : '')); out = x; });
+  return { contact: out, gap };
+}
 // ---------- a person you found yourself: paste their LinkedIn link ----------
 // Muffy reads the public profile (Monid's free LinkedIn lookup), works out the country, judges the fit and says why, then looks up
 // the work email (Monid, then the backups) and reads what the company publishes, and writes the draft if an email turns up.
@@ -349,8 +393,9 @@ export async function draftFor(c, S, pointers) {   // pointers: Sashi's key poin
       'Open with who I am in one line and why I am writing to them specifically (use the reason given). Then two or three concrete things GKH Project Champ does for an organisation like theirs, tied to their reporting rules. Mention my LinkedIn profile (' + S.linkedin + '). End with one clear ask: a 20-minute demo. Do not add a signature or an opt-out line (added after). ' +
       (tpl ? 'Sashi\'s own template is in "my_template": use it as the base, keeping its structure, wording and tone; fill its {placeholders} for this person; personalise only the gaps it leaves, and keep the result close to it. ' : '') +
       (mine.length ? 'Sashi has given key pointers in "my_pointers": follow every one of them closely; where they differ from the guidance above (length, the ask, what to mention, tone), the pointers win, except that there are never prices or em or en dashes. ' + (c.draft && c.draft.body ? 'Revise "current_draft" to follow them; keep what already works. ' : '') : '') +
+      'When "their_gaps" is given, build the email around one or two of those real gaps from their own report (with the deadline), politely and specifically, and show how Champ closes them; never alarmist, never lecturing. ' +
       'The LinkedIn note is under 280 characters. Answer JSON {"subject":"","body":"","li":""}.' },
-    { role: 'user', content: JSON.stringify({ what_to_say: S.focus, my_template: tpl ? fillTemplate(tpl, c, S) : undefined, my_pointers: mine.length ? mine : undefined, current_draft: mine.length && c.draft && c.draft.body ? { subject: c.draft.subject, body: c.draft.body } : undefined, person: { name: c.name, title: c.title, company: c.company, country: c.country }, why_them: c.why, lead_with: c.angle }) }], { maxTokens: 1200, timeoutMs: 90000, temperature: 0.4 });
+    { role: 'user', content: JSON.stringify({ what_to_say: S.focus, my_template: tpl ? fillTemplate(tpl, c, S) : undefined, my_pointers: mine.length ? mine : undefined, current_draft: mine.length && c.draft && c.draft.body ? { subject: c.draft.subject, body: c.draft.body } : undefined, their_gaps: c.gap && c.gap.gaps && c.gap.gaps.length ? { from_their_own_report: c.gap.gaps.slice(0, 3).map((g) => g.gap + (g.deadline ? ' (' + g.deadline + ')' : '')), suggested_opening: c.gap.opening, offer: c.gap.offer } : undefined, person: { name: c.name, title: c.title, company: c.company, country: c.country }, why_them: c.why, lead_with: c.angle }) }], { maxTokens: 1200, timeoutMs: 90000, temperature: 0.4 });
   const d = (r && r.data) || {}; return { subject: nodash(str(d.subject, 160)), body: nodash(String(d.body || '').slice(0, 4000)), li: nodash(str(d.li, 300)), template: tpl ? tpl.name : undefined };
 }
 export async function redraft(id, f = {}) {   // Muffy redrafts; your pointers for this person are kept with them, and "keep" adds them to every draft

@@ -190,7 +190,7 @@
       '<div><label>Email ' + (c.email ? (c.emailVerified ? '<span style="color:#15803d">✓ verified</span>' : '<span style="color:#b45309">not verified</span>') + (c.emailSource ? ' · ' + esc(c.emailSource.replace(/ \(work email\).*/, '')) : '') : '') + '</label><input data-k="email" value="' + esc(c.email || '') + '" placeholder="Found it yourself? Type or paste it here"></div><div><label>Phone</label><input data-k="phone" value="' + esc(c.phone || '') + '"></div>' +
       '<div><label>LinkedIn</label><input data-k="linkedin" value="' + esc(c.linkedin || '') + '"></div><div><label>Company website</label><input data-k="website" value="' + esc(c.website || '') + '"></div></div>' +
       '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="drSave">💾 Save details</button><button class="btn" id="drEmail">🔎 Find email</button>' + (c.linkedin ? '<a class="btn" href="' + esc(c.linkedin) + '" target="_blank" rel="noopener">🔗 Open LinkedIn</a>' : '') + '<button class="btn btn-danger" id="drDel" style="margin-left:auto">Remove</button></div>' +
-      pubBox(c) +
+      pubBox(c) + gapBox(c) +
       '<h3 style="margin:18px 0 0">✉ Email</h3>' + (opted ? '<div class="crm-warn">They opted out. Champ will not email them again.</div>' : '') +
       '<label>Subject</label><input id="drSub" value="' + esc(dr.subject || '') + '"><label>Message (Champ adds your signature, LinkedIn link and a one-line opt-out)</label><textarea id="drBody">' + esc(dr.body || '') + '</textarea>' +
       '<label style="display:flex;gap:8px;align-items:center;color:#1f2937;font-size:14px"><input type="checkbox" id="drBro" style="width:auto"' + (d.brochure ? ' checked' : ' disabled') + '> Attach the brochure ' + (d.brochure ? '(' + esc(d.brochure.name) + ')' : '(none yet: add it in ⚙ Settings)') + '</label>' +
@@ -208,6 +208,10 @@
     var draft = function () { return { subject: $('#drSub').value, body: $('#drBody').value, li: $('#drLi').value }; };
     var saveAll = function () { var f = { draft: draft(), notes: $('#drNotes').value, template: $('#drTpl') ? $('#drTpl').value : undefined }; ['name', 'title', 'company', 'kind', 'country', 'email', 'phone', 'linkedin', 'website'].forEach(function (k) { f[k] = val(k); }); if (f.email !== (c.email || '')) f.emailVerified = false; return api('crmSave', { id: id, f: f }).then(function (r) { swap(r.contact); c = r.contact; return r.contact; }); };
     $('#drX').onclick = function () { saveAll().catch(function () {}); el.remove(); S.open = ''; draw(); };
+    var gb = $('#drGap'); if (gb) gb.onclick = function () { var b = this; b.disabled = true; b.textContent = '🔍 Muffy is reading their reports (up to 3 minutes)…'; say('Reading their reports and checking the rules for ' + (c.country || 'their country') + '. Sniff sniff!', { speak: false });
+      bg({ mode: 'crmGap', cid: id }, function (r) { swap(r.contact); drawer(id); draw(); say(r.gap && r.gap.gaps && r.gap.gaps.length ? 'Found ' + r.gap.gaps.length + ' gaps. The first: ' + r.gap.gaps[0].gap : 'Done. Have a look.', { speak: false }); },
+        function (e) { b.disabled = false; b.textContent = '🔍 Analyse their ESG standing'; fail(e); }); };
+    var gd = $('#drGapDraft'); if (gd) gd.onclick = function () { var b = this; b.disabled = true; b.textContent = '✍️ Redrafting…'; bg({ mode: 'crmDraft', cid: id, f: {} }, function (r) { swap(r.contact); drawer(id); draw(); say('New draft, built on their gaps.', { speak: false }); }, function (e) { b.disabled = false; b.textContent = '✍️ Redraft the email from these gaps'; fail(e); }); };
     var rd = $('#drRead'); if (rd) rd.onclick = function () { var b = this; b.disabled = true; b.textContent = '📄 Muffy is reading (up to 2 minutes)…'; say('Reading their sustainability report. Sniff sniff!', { speak: false });
       bg({ mode: 'crmRead', cid: id }, function (r) { swap(r.contact); drawer(id); draw(); var f = r.found || {}; say(f.person ? 'Found ' + c.name.split(' ')[0] + '\'s own email in their report!' : f.team && f.team.length ? 'I found their ' + f.team[0].kind + ' contact. Have a look.' : 'Nothing printed in what I read, sorry.', { bark: !!(f.person || (f.team && f.team.length)) }); },
         function (e) { b.disabled = false; b.textContent = '📄 Read their sustainability report'; fail(e); }); };
@@ -246,6 +250,19 @@
     };
   }
 
+  // 🔍 ESG gap analysis: where the company stands, what its country and size require, the gaps (from its own report) and how to pitch
+  function gapBox(c) {
+    var g = c.gap, head = '<h3 style="margin:18px 0 4px">🔍 ESG gap analysis</h3>';
+    if (!g) return head + '<div class="muted" style="font-size:13px">Muffy reads their sustainability or annual report and website, checks them against what ' + esc(c.country || 'their country') + ' requires, and finds the gaps your email can speak to. <button class="btn" id="drGap" style="margin-top:6px">🔍 Analyse their ESG standing</button></div>';
+    var st = g.standing || {}, rq = g.requirements || {}, row = function (k, v) { return v ? '<tr><td class="muted" style="padding:3px 8px 3px 0;white-space:nowrap;vertical-align:top">' + esc(k) + '</td><td style="padding:3px 0">' + esc(v) + '</td></tr>' : ''; };
+    return head + '<div style="font-size:13px"><p style="margin:2px 0 6px">' + esc(g.summary || '') + '</p>' +
+      '<b>Where they stand</b><table style="font-size:12.5px;margin:2px 0 8px">' + row('Standards', (st.standards || []).join(', ') || 'none named') + row('Scope 1 and 2', st.scope12) + row('Scope 3', st.scope3) + row('Targets', st.targets) + row('Scenario analysis', st.scenario_analysis) + row('Transition plan', st.transition_plan) + row('Assurance', st.assurance) + '</table>' +
+      '<b>What they must do</b><p style="margin:2px 0 8px">' + esc([rq.regime, rq.likely_group ? 'likely ' + rq.likely_group : '', rq.from ? 'from ' + rq.from : ''].filter(Boolean).join(' · ')) + (rq.sure ? ' <span class="muted">(' + esc(rq.sure) + ' confidence)</span>' : '') + (rq.what ? '<br>' + esc(rq.what) : '') + '</p>' +
+      '<b>Gaps</b><ol style="margin:2px 0 8px;padding-left:18px">' + (g.gaps || []).map(function (x) { return '<li style="margin:3px 0"><b>' + esc(x.gap) + '</b>' + (x.deadline ? ' <span class="pill" style="background:#fef3c7;font-size:11px">' + esc(x.deadline) + '</span>' : '') + '<br><span class="muted">' + esc(x.why || '') + '</span>' + (x.source ? ' <a href="' + esc(x.source) + '" target="_blank" rel="noopener" style="font-size:12px">source ↗</a>' : '') + '</li>'; }).join('') + '</ol>' +
+      '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px"><b>Our pitch:</b> ' + esc(g.offer || '') + (g.angle ? '<br><b>Angle:</b> ' + esc(g.angle) : '') + (g.opening ? '<br><b>Opening line:</b> <i>' + esc(g.opening) + '</i>' : '') + '</div>' +
+      '<div class="muted" style="font-size:12px;margin-top:6px">From ' + (g.sources || []).map(function (u, i) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + (i + 1) + '</a>'; }).join(', ') + ' (read ' + esc(when(g.at)) + '). AI analysis of public documents: check before quoting it. Muffy\'s redraft uses these gaps.</div>' +
+      '<div class="row" style="gap:6px;margin-top:8px"><button class="btn" id="drGap">🔍 Analyse again</button><button class="btn btn-gold" id="drGapDraft">✍️ Redraft the email from these gaps</button></div></div>';
+  }
   function pubBox(c) {   // what the company publishes: the addresses and phones printed in its reports, with where they came from
     var p = c.published || {}, rows = (p.person ? [p.person] : []).concat(p.team || []);
     var head = '<h3 style="margin:18px 0 4px">📄 What ' + esc(c.company || 'the company') + ' publishes</h3>';
