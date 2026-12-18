@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 531,
+  "build": 532,
   "commit": "",
-  "branch": "email-polish",
+  "branch": "pitch-recap",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-19 02:13",
+  "builtAt": "2026-12-19 10:08",
   "site": ""
 };

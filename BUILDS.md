@@ -539,4 +539,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 528 | 1.0.528| 2026-12-18 23:35| crm-senders| `66ea084` | CRM: From column (Sashi, Marc, Goban) with each sender's signature; Outlook draft with signature and season's greetings picture (#361) |
 | 529 | 1.0.529| 2026-12-19 00:49| outlook-rich| `1a714fa` | CRM: Open in Outlook pastes the formatted email with the picture, draft-file button, resizable columns, From pill, warmer close, season pict |
 | 530 | 1.0.530| 2026-12-19 02:00| targets| `2f0fbbe` | CRM targets (ASX, NZX, Bursa) with reporting groups; email formatting, honorific, New Year opening, full-width banner, copy again; new team  |
-| 531 | 1.0.531 | 2026-12-19 02:13 | email-polish | _this commit_ | _see git log_ |
+| 531 | 1.0.531| 2026-12-19 02:13| email-polish| `37504c2` | Email: one signature (name large, details small, LinkedIn), sign-off doubles removed, New Year wish blended into subject and opening; banner |
+| 532 | 1.0.532 | 2026-12-19 10:08 | pitch-recap | _this commit_ | _see git log_ |
