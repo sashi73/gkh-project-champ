@@ -531,4 +531,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 520 | 1.0.520| 2026-12-18 01:59| au-asrs| `aa806c8` | Australia: Group 1/2/3 worked out from the two-of-three tests, NGER and asset owners, with the doubled large proprietary test (F2026L01670)  |
 | 521 | 1.0.521| 2026-12-18 02:12| au-assurance| `206a63d` | Australia: assurance-ready pack (lock signed-off data, one-click evidence ZIP for the auditor) (#351) |
 | 522 | 1.0.522| 2026-12-18 08:25| au-samples| `b6de7f3` | Australia: Group 1 and Group 3 demo samples (#352) |
-| 523 | 1.0.523 | 2026-12-18 12:55 | au-scenarios | _this commit_ | _see git log_ |
+| 523 | 1.0.523| 2026-12-18 12:55| au-scenarios| `04454b4` | Australia: quantified scenario analysis, scenario dropdowns, field help with Ask Champ, AI-drafted climate risks and opportunities (#356) |
+| 524 | 1.0.524 | 2026-12-18 13:36 | partner-api | _this commit_ | _see git log_ |

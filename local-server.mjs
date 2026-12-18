@@ -154,7 +154,7 @@ async function oldFiles() {
   return [...out];
 }
 
-const FUNCTIONS = { chat: './netlify/functions/chat.mjs', tts: './netlify/functions/tts.mjs', stt: './netlify/functions/stt.mjs', admin: './netlify/functions/admin.mjs', 'crm-optout': './netlify/functions/crm-optout.mjs', 'vault-api': './netlify/functions/vault-api.mjs', 'agent-hook': './netlify/functions/agent-hook.mjs', supplier: './netlify/functions/supplier.mjs', 'client-form': './netlify/functions/client-form.mjs', 'planai-background': './netlify/functions/planai-background.mjs', contact: './netlify/functions/contact.mjs', 'champ-backup': './netlify/functions/champ-backup.mjs' };
+const FUNCTIONS = { chat: './netlify/functions/chat.mjs', tts: './netlify/functions/tts.mjs', stt: './netlify/functions/stt.mjs', admin: './netlify/functions/admin.mjs', 'crm-optout': './netlify/functions/crm-optout.mjs', 'vault-api': './netlify/functions/vault-api.mjs', 'agent-hook': './netlify/functions/agent-hook.mjs', supplier: './netlify/functions/supplier.mjs', 'client-form': './netlify/functions/client-form.mjs', 'planai-background': './netlify/functions/planai-background.mjs', contact: './netlify/functions/contact.mjs', 'champ-backup': './netlify/functions/champ-backup.mjs', 'champ-api': './netlify/functions/champ-api.mjs' };
 
 // Per-visitor limits, so nobody can run up AI costs or flood staff with fake enquiries once the site is public.
 // [requests allowed, per this many minutes]. Change in .env, e.g. LIMIT_CHAT=60/10
@@ -192,7 +192,7 @@ createServer(async (req, res) => {
     if (url.pathname === '/help' || url.pathname === '/help.html') { res.writeHead(301, { Location: '/' }).end(); return; }
 
     // Server functions
-    const fn = url.pathname.match(/^\/\.netlify\/functions\/([a-z-]+)$/);
+    const fn = url.pathname.startsWith('/api/v1/') || url.pathname === '/api/v1' ? [url.pathname, 'champ-api'] : url.pathname.match(/^\/\.netlify\/functions\/([a-z-]+)$/);   // 🔌 the partner API's own path (netlify config.path)
     if (fn && FUNCTIONS[fn[1]]) {
       if (req.method === 'POST' && overLimit(fn[1], clientIp(req))) {
         console.log(`[${new Date().toLocaleTimeString()}] Limit reached: ${fn[1]} from ${clientIp(req)}`);
