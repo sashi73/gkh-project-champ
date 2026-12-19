@@ -20,7 +20,7 @@ export const aboutLines = (t) => String(t || '').split(/\n+/).map((l) => l.repla
 // ℹ️ About GKH as small print: a few short points at 8 pt, grey, under a hairline
 export const aboutHtml = (t) => { const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), L = aboutLines(t);
   return '<div style="font-size:8pt;line-height:1.4;color:#6b7280;margin-top:16px;border-top:1px solid #e5e7eb;padding-top:8px"><b>About GKH</b>' + (L.length > 1 ? '<ul style="margin:3px 0 0 14px;padding:0">' + L.map((l) => '<li style="margin:0">' + e(l) + '</li>').join('') + '</ul>' : ' ' + e(L[0] || '')) + '</div>'; };
-export const SEASON_V = '20261219c';   // bump when the season's picture changes, so Outlook doesn't show the old one from its cache
+export const SEASON_V = '20261219d';   // bump when the season's picture changes, so Outlook doesn't show the old one from its cache
 // ✂️ a sign-off the AI (or a pasted draft) left at the end of the message comes off: Champ adds the sender's own signature once
 export const unsign = (t) => String(t || '').replace(/\n+\s*(warm|kind|best|with best|warmest)?\s*(regards|wishes)\s*,?\s*\n[\s\S]{0,300}$/i, '').replace(/\n+\s*(yours sincerely|sincerely|cheers)\s*,?\s*\n[^\n]{0,80}(\n[^\n]{0,80}){0,4}$/i, '').trimEnd();
 // ✍️ the signature in HTML: the name large, the rest small, LinkedIn as a small link

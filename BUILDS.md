@@ -548,4 +548,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 537 | 1.0.537| 2026-12-19 12:16| entity-grid| `c2e1e94` | Carbon: entities listed in other countries are flagged and get their own grid factor (Australian states, Sabah, Sarawak); quick add of their |
 | 538 | 1.0.538| 2026-12-19 12:31| kestrel-multi| `98d5f0c` | Kestrel: Sydney HQ with sites in Hobart, Kuala Lumpur, Hanoi, Dusseldorf and Kigali, each at its own grid factor; national library factors;  |
 | 539 | 1.0.539| 2026-12-19 13:11| kestrel-full| `1f42383` | Kestrel: every field filled, EU Taxonomy, fatality and incidents, 10 world achievements, Sustainability vault with sites, fleet, monthly dat |
-| 540 | 1.0.540 | 2026-12-19 13:43 | pitch-grc | _this commit_ | _see git log_ |
+| 540 | 1.0.540| 2026-12-19 13:43| pitch-grc| `32db2f5` | Pitch: a tactful line on GRC and cybersecurity through partners; About GKH as eight short points in 8 pt (#373) |
+| 541 | 1.0.541 | 2026-12-19 15:56 | banner-dba | _this commit_ | _see git log_ |
