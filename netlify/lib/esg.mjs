@@ -137,7 +137,7 @@ export const SECTIONS = [
   { id: 'carbon', g: 'env', title: 'Scope 1 and 2 emissions', fields: [
     ['fromVault', 'Scope 1 and 2 inputs from', 's', ['Data by month', 'Typed on this card'], 'Data by month: the fuels and electricity follow the vault\'s months (bills, imports, sites) whenever it has months for this period'], ['fset', 'Emission factor set', 's', null, 'Fills the factors below; check them against the current official set'],
     ['diesel', 'Diesel', 'n', 'L'], ['petrol', 'Petrol', 'n', 'L'], ['jet', 'Jet fuel', 'n', 'L'], ['lpg', 'LPG', 'n', 'L'], ['gas', 'Natural gas', 'n', 'GJ'], ['refrig', 'Refrigerant top-up', 'n', 'kg'], ['refGwp', 'Refrigerant GWP', 'n', 'kgCO2e/kg', 'R-410A is 1,924 (AR5) or 2,256 (AR6)'],
-    ['elec', 'Electricity bought', 'n', 'MWh'], ['green', 'Of which renewable (contracts, certificates)', 'n', 'MWh', 'For market-based Scope 2'], ['solarExport', 'Solar exported to the grid', 'n', 'MWh', 'Your own solar sent to the grid, for the record: it is not renewable bought and does not reduce Scope 2'], ['elecOther', 'Electricity bought in other countries (one site or country per line: country · MWh · of which renewable MWh)', 'l', '', 'Included in Electricity bought; each line uses its own country\'s grid factor'],
+    ['elec', 'Electricity bought', 'n', 'MWh'], ['green', 'Of which renewable (contracts, certificates)', 'n', 'MWh', 'For market-based Scope 2'], ['solarExport', 'Solar exported to the grid', 'n', 'MWh', 'Your own solar sent to the grid, for the record: it is not renewable bought and does not reduce Scope 2'], ['elecOther', 'Electricity bought at other sites, states or countries (one per line: place · MWh · of which renewable MWh, and optionally · your grid factor in kgCO2e/kWh)', 'l', '', 'Included in Electricity bought; each line uses its own state\'s or country\'s grid factor (Hobart, Tasmania: 0.20), or the factor you add as a fourth value'],
     ['fDiesel', 'Factor: diesel', 'n', 'kgCO2e/L'], ['fPetrol', 'Factor: petrol', 'n', 'kgCO2e/L'], ['fJet', 'Factor: jet fuel', 'n', 'kgCO2e/L'], ['fLpg', 'Factor: LPG', 'n', 'kgCO2e/L'], ['fGas', 'Factor: natural gas', 'n', 'kgCO2e/GJ'], ['fElec', 'Factor: grid electricity', 'n', 'kgCO2e/kWh'],
     ['baseYear', 'Base year', 't'], ['baseT', 'Base-year emissions, Scope 1 and 2 (location-based)', 'n', 'tCO2e'], ['baseTMkt', 'Base-year emissions, Scope 1 and 2 (market-based)', 'n', 'tCO2e', 'The base year on the market-based method, counting the renewable electricity bought in that year. Without it, no market-based change can be given'], ['baseBasis', 'Base year and target basis', 's', ['Location-based', 'Market-based']]] },
   { id: 'scope3', g: 'env', title: 'Scope 3 value chain', fields: [
@@ -618,7 +618,9 @@ export function gridFor(place) {
   const region = country === 'Australia' ? ((AU_STATE.find((r) => r[0].test(t)) || [])[1] || '') : country === 'Malaysia' ? ((MY_REGION.find((r) => r[0].test(t)) || [])[1] || 'Peninsular Malaysia') : '';
   const lib = region && EF_LIBRARY.find((x) => x.field === 'carbon.fElec' && x.country === country && x.region === region);   // the first listed is the latest edition
   if (lib) return { country, region, factor: lib.value, label: lib.std + ' ' + lib.year + ' · ' + region };
-  const k = fsetFor(country), F = FACTOR_SETS[k] || FACTOR_SETS.IPCC; return { country, region: '', factor: F.elec, label: F.label };
+  const k = fsetFor(country), F = FACTOR_SETS[k] || FACTOR_SETS.IPCC; if (k !== 'IPCC') return { country, region: '', factor: F.elec, label: F.label };
+  const nat = EF_LIBRARY.find((x) => x.field === 'carbon.fElec' && x.country === country && (!x.region || /national/i.test(x.region)));   // Germany, Vietnam …: the national average in the library
+  return nat ? { country, region: '', factor: nat.value, label: nat.std + ' ' + nat.year + ' · ' + country } : { country, region: '', factor: F.elec, label: F.label };
 }
 // entities and sites listed in another country: each needs its own electricity line, or its use is counted at the main country's factor
 export function entityGrid(e, lines) {
@@ -637,11 +639,12 @@ function emissions(e) {
   // "Malaysia · 4,200 · 0", "Australia - 6000 MWh", "Johor; 1200 MWh; 300": the first number is the MWh, the second the renewable MWh
   const nOf = (x) => { const m = String(x || '').replace(/,(?=\d{3}\b)/g, '').match(/\d+(?:\.\d+)?/); return m ? Number(m[0]) : 0; };
   const other = String(c.elecOther || '').split(/\n+/).map((l) => l.split(/[·|;\t]|\s[-–]\s/.test(l) ? /\s*(?:[·|;\t]|\s[-–]\s)\s*/ : /\s*,(?!\d{3}\b)\s*/).map((x) => x.trim())).filter((p) => p[0] && nOf(p[1]) > 0)   // "Sydney, NSW · 12 · 0": a comma splits only when there is no other separator
-    .slice(0, 20).map((p) => { const mwh = nOf(p[1]), g = Math.max(0, Math.min(mwh, nOf(p[2]))), gr = gridFor(p[0]), fx = gr.factor;   // a state or region gets its own factor (Sydney: NSW)
-      return { country: p[0], mwh, green: g, factor: fx, set: gr.label, loc: mwh * fx, mkt: Math.max(0, mwh - g) * fx }; });
+    .slice(0, 20).map((p) => { const mwh = nOf(p[1]), g = Math.max(0, Math.min(mwh, nOf(p[2]))), gr = gridFor(p[0]), own = p[3] != null && nOf(p[3]) > 0 && nOf(p[3]) < 3 ? nOf(p[3]) : null, fx = own != null ? own : gr.factor;   // a state or region gets its own factor (Sydney: NSW); a 4th value is a factor you typed (kgCO2e/kWh)
+      return { country: p[0], mwh, green: g, factor: fx, set: own != null ? 'Factor typed for this line' : gr.label, loc: mwh * fx, mkt: Math.max(0, mwh - g) * fx }; });
   const oMwh = other.reduce((a, x) => a + x.mwh, 0), oGreen = other.reduce((a, x) => a + x.green, 0), mainMwh = has(c.elec) ? Math.max(0, c.elec - oMwh) : null, mainGreen = Math.max(0, (c.green || 0) - oGreen);
   const s2loc = has(c.elec) ? mainMwh * elecF + other.reduce((a, x) => a + x.loc, 0) : null, s2mkt = has(c.elec) ? Math.max(0, mainMwh - mainGreen) * elecF + other.reduce((a, x) => a + x.mkt, 0) : null;
-  const elecSites = has(c.elec) ? [{ country: (e.org || {}).country || 'Main country', mwh: mainMwh, green: Math.min(mainGreen, mainMwh), factor: elecF, set: set.label, loc: r2(mainMwh * elecF, 3), mkt: r2(Math.max(0, mainMwh - mainGreen) * elecF, 3) }]
+  const hq = gridFor((e.org || {}).address || ''), hqOwn = has(c.fElec) && hq.region && hq.country === (e.org || {}).country && Math.abs(c.fElec - hq.factor) < 1e-9;   // the main factor is the head office's state: say so
+  const elecSites = has(c.elec) ? [{ country: hqOwn ? (e.org || {}).address : (e.org || {}).country || 'Main country', mwh: mainMwh, green: Math.min(mainGreen, mainMwh), factor: elecF, set: hqOwn ? hq.label : set.label, loc: r2(mainMwh * elecF, 3), mkt: r2(Math.max(0, mainMwh - mainGreen) * elecF, 3) }]
     .concat(other.map((x) => ({ ...x, loc: r2(x.loc, 3), mkt: r2(x.mkt, 3) }))) : [];
   const greenOver = has(c.green) && has(c.elec) && (mainGreen > mainMwh + 0.5 || (c.green || 0) > c.elec + 0.5);
   const otherOver = has(c.elec) && oMwh > c.elec + 0.5;   // other countries' electricity is part of the total bought, so it cannot be larger   // renewable claimed beyond the electricity it can cover
