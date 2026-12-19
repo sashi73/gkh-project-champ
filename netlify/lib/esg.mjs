@@ -854,8 +854,11 @@ export async function remove(id, by) { const e = await get(id); if (!e) return {
 export async function lastDoc(id, kind) { return kv.get('esgdoc:' + String(id).replace(/[^A-Z0-9]/gi, '') + ':' + (kind === 'report' ? 'report' : 'statement')); }
 
 // 🧪 a worked example: the three GKH tools' sample data brought together and brought up to date
-export const SAMPLE_KINDS = [['', 'Logistics group (Australia and Malaysia)'], ['au1', '🇦🇺 Group 1: ASX-listed food manufacturer (FY2026)'], ['au3', '🇦🇺 Group 3: IT services company, no material climate risks (FY2028)']];
+export const SAMPLE_KINDS = [['', 'Logistics group (Australia and Malaysia)'], ['au1', '🇦🇺 Group 1: ASX-listed food manufacturer (FY2026)'], ['au3', '🇦🇺 Group 3: IT services company, no material climate risks (FY2028)'], ['rw1', '🇷🇼 Tea estate and factory, Rwanda (FY2026), three climate scenarios']];
 export async function sample(by, kind) {
+  if (kind === 'rw1') {   // 🇷🇼 a Rwandan tea estate and factory (esg-samples-rw.mjs), ahead of Rwanda's IFRS S1 and S2 roadmap
+    const S = await import('./esg-samples-rw.mjs'), p = S.kivu2026(), r0 = await create({ name: p.org.name, year: p.org.year, industry: p.org.industry, country: 'Rwanda', currency: 'RWF' }, by); if (r0.error) return r0; return save(r0.entity.id, { patch: p }, by);
+  }
   if (kind === 'au1' || kind === 'au3') {   // 🇦🇺 the two Australian examples (esg-samples-au.mjs); Group 1 comes with its voluntary FY2025 report, so the year-on-year comparison works
     const S = await import('./esg-samples-au.mjs'), make = async (p) => { const r0 = await create({ name: p.org.name, year: p.org.year, industry: p.org.industry, country: 'Australia', currency: 'AUD' }, by); if (r0.error) return r0; return save(r0.entity.id, { patch: p }, by); };
     if (kind === 'au3') return make(S.ironbark2028());
