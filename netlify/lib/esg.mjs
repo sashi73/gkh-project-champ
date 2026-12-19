@@ -608,6 +608,25 @@ const has = (v) => v != null && v !== '';
 const PLACES = [[/johor|penang|pulau pinang|selangor|kuala lumpur|\bkl\b|putrajaya|sabah|sarawak|melaka|malacca|perak|kedah|pahang|terengganu|kelantan|negeri sembilan|perlis|labuan|cyberjaya|shah alam|ipoh|kuching|kota kinabalu/i, 'Malaysia'],
   [/batam|jakarta|surabaya|bintan|bali/i, 'Indonesia'], [/sydney|melbourne|brisbane|perth|adelaide|nsw|victoria|queensland/i, 'Australia'], [/bangkok/i, 'Thailand'], [/ho chi minh|hanoi/i, 'Vietnam'], [/manila|cebu/i, 'Philippines'], [/dubai|abu dhabi/i, 'United Arab Emirates'], [/riyadh|jeddah/i, 'Saudi Arabia']];
 export const placeCountry = (x) => { const t = String(x || ''); const h = PLACES.find((p) => p[0].test(t)); return h ? h[1] : t; };
+// 🌏 the grid factor for a place: Australian states and Malaysia's three grids from the library, otherwise the country's own factor set
+const AU_STATE = [[/new south wales|\bnsw\b|sydney|newcastle|wollongong|parramatta/i, 'New South Wales'], [/victoria|\bvic\b|melbourne|geelong|ballarat|bendigo|shepparton/i, 'Victoria'], [/queensland|\bqld\b|brisbane|gold coast|townsville|cairns/i, 'Queensland'],
+  [/south australia|\bsa\b(?! ?\d)|adelaide|murray bridge/i, 'South Australia'], [/western australia|\bwa\b|perth/i, 'Western Australia (SWIS)'], [/tasmania|\btas\b|hobart|launceston/i, 'Tasmania'], [/northern territory|\bnt\b|darwin/i, 'Northern Territory'], [/australian capital territory|\bact\b|canberra/i, 'Australian Capital Territory']];
+const MY_REGION = [[/sabah|kota kinabalu|sandakan|tawau|labuan/i, 'Sabah'], [/sarawak|kuching|miri|bintulu|sibu/i, 'Sarawak']];
+const countryIn = (t) => { const c = placeCountry(t); if (COUNTRIES.some((x) => x[0] === c)) return c; const hit = COUNTRIES.find((x) => x[0].length > 3 && new RegExp('\\b' + x[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(t)); return hit ? hit[0] : (AU_STATE.some((r) => r[0].test(t)) ? 'Australia' : ''); };
+export function gridFor(place) {
+  const t = String(place || ''), country = countryIn(t) || placeCountry(t);
+  const region = country === 'Australia' ? ((AU_STATE.find((r) => r[0].test(t)) || [])[1] || '') : country === 'Malaysia' ? ((MY_REGION.find((r) => r[0].test(t)) || [])[1] || 'Peninsular Malaysia') : '';
+  const lib = region && EF_LIBRARY.find((x) => x.field === 'carbon.fElec' && x.country === country && x.region === region);   // the first listed is the latest edition
+  if (lib) return { country, region, factor: lib.value, label: lib.std + ' ' + lib.year + ' · ' + region };
+  const k = fsetFor(country), F = FACTOR_SETS[k] || FACTOR_SETS.IPCC; return { country, region: '', factor: F.elec, label: F.label };
+}
+// entities and sites listed in another country: each needs its own electricity line, or its use is counted at the main country's factor
+export function entityGrid(e, lines) {
+  const o = e.org || {}, main = String(o.country || ''), text = String(o.entities || ''); if (!text.trim()) return [];
+  const found = new Map(); text.split(/\n|;|\.\s/).forEach((seg) => { const c = countryIn(seg); if (c && c.toLowerCase() !== main.toLowerCase() && !found.has(c)) found.set(c, seg.trim().slice(0, 80)); });
+  return [...found.entries()].map(([country, seg]) => { const g = gridFor(seg), have = (lines || []).filter((x) => countryIn(x.country) === country);
+    return { country, place: seg, factor: g.factor, label: g.label, has: have.length > 0, mwh: have.reduce((a, x) => a + x.mwh, 0) }; });
+}
 function emissions(e) {
   const c = e.carbon || {}, s3 = e.scope3 || {}, set = FACTOR_SETS[c.fset] || FACTOR_SETS.IPCC;
   const f = (k, d) => (has(c[k]) ? c[k] : d), g = (k) => (has(s3[k]) ? s3[k] : S3_DEFAULTS[k]);
@@ -617,9 +636,9 @@ function emissions(e) {
   // electricity bought in other countries uses that country's grid factor (a Johor site on the Malaysian grid, not Singapore's): one line each, country · MWh · renewable MWh
   // "Malaysia · 4,200 · 0", "Australia - 6000 MWh", "Johor; 1200 MWh; 300": the first number is the MWh, the second the renewable MWh
   const nOf = (x) => { const m = String(x || '').replace(/,(?=\d{3}\b)/g, '').match(/\d+(?:\.\d+)?/); return m ? Number(m[0]) : 0; };
-  const other = String(c.elecOther || '').split(/\n+/).map((l) => l.split(/\s*(?:[·|;\t]|\s[-–]\s|,(?!\d{3}\b))\s*/).map((x) => x.trim())).filter((p) => p[0] && nOf(p[1]) > 0)
-    .slice(0, 20).map((p) => { const mwh = nOf(p[1]), g = Math.max(0, Math.min(mwh, nOf(p[2]))), k = fsetFor(placeCountry(p[0])), fx = (FACTOR_SETS[k] || FACTOR_SETS.IPCC).elec;
-      return { country: p[0], mwh, green: g, factor: fx, set: (FACTOR_SETS[k] || FACTOR_SETS.IPCC).label, loc: mwh * fx, mkt: Math.max(0, mwh - g) * fx }; });
+  const other = String(c.elecOther || '').split(/\n+/).map((l) => l.split(/[·|;\t]|\s[-–]\s/.test(l) ? /\s*(?:[·|;\t]|\s[-–]\s)\s*/ : /\s*,(?!\d{3}\b)\s*/).map((x) => x.trim())).filter((p) => p[0] && nOf(p[1]) > 0)   // "Sydney, NSW · 12 · 0": a comma splits only when there is no other separator
+    .slice(0, 20).map((p) => { const mwh = nOf(p[1]), g = Math.max(0, Math.min(mwh, nOf(p[2]))), gr = gridFor(p[0]), fx = gr.factor;   // a state or region gets its own factor (Sydney: NSW)
+      return { country: p[0], mwh, green: g, factor: fx, set: gr.label, loc: mwh * fx, mkt: Math.max(0, mwh - g) * fx }; });
   const oMwh = other.reduce((a, x) => a + x.mwh, 0), oGreen = other.reduce((a, x) => a + x.green, 0), mainMwh = has(c.elec) ? Math.max(0, c.elec - oMwh) : null, mainGreen = Math.max(0, (c.green || 0) - oGreen);
   const s2loc = has(c.elec) ? mainMwh * elecF + other.reduce((a, x) => a + x.loc, 0) : null, s2mkt = has(c.elec) ? Math.max(0, mainMwh - mainGreen) * elecF + other.reduce((a, x) => a + x.mkt, 0) : null;
   const elecSites = has(c.elec) ? [{ country: (e.org || {}).country || 'Main country', mwh: mainMwh, green: Math.min(mainGreen, mainMwh), factor: elecF, set: set.label, loc: r2(mainMwh * elecF, 3), mkt: r2(Math.max(0, mainMwh - mainGreen) * elecF, 3) }]
@@ -649,7 +668,7 @@ function emissions(e) {
   return { baseAuto, s1: Object.fromEntries(Object.entries(s1).map(([k, v]) => [k, r2(v, 3)])), s1t: r2(S1, 3), s2loc: r2(s2loc, 3), s2mkt: r2(s2mkt, 3), s3: Object.fromEntries(Object.entries(s3c).map(([k, v]) => [k, r2(v, 3)])), s3t: r2(S3, 3), total: r2(total, 3), totalMkt: r2(totalM, 3), s12: r2(s12, 3), s12mkt: r2(s12m, 3),
     // both intensities are on Scope 1 and 2, location-based (said wherever they are shown)
     intensity: rev && s12 != null ? r2(s12 / rev, 2) : null, perFte: fte && s12 != null ? r2(s12 / fte, 2) : null, intensityBasis: 'Scope 1 and 2 (location-based)', bench: bench || null, vsBench: rev && bench && s12 != null ? r2((s12 / rev / bench - 1) * 100, 1) : null, energy, elecFactor: elecF, set: c.fset || 'IPCC', setLabel: set.label,
-    elecSites, greenOver, otherOver, baseBasis: basis, baseLoc: base > 0 ? base : null, baseMkt: baseM > 0 ? baseM : null, vsBaseLoc: chg(s12), vsBaseMkt: chg(s12m, baseM), vsBase: basis === 'Market-based' ? chg(s12m, baseM) : chg(s12), vsBaseTotal: null, cars: total == null ? null : r2(total / 4.6, 1) };
+    elecSites, entityGrid: entityGrid(e, other), greenOver, otherOver, baseBasis: basis, baseLoc: base > 0 ? base : null, baseMkt: baseM > 0 ? baseM : null, vsBaseLoc: chg(s12), vsBaseMkt: chg(s12m, baseM), vsBase: basis === 'Market-based' ? chg(s12m, baseM) : chg(s12), vsBaseTotal: null, cars: total == null ? null : r2(total / 4.6, 1) };
 }
 const yes = (v) => v === 'Yes' || v === 'Certified' || v === 'Validated' || v === 'Integrated' || v === 'Formal' || v === 'Deployed' || v === 'Formal and published';
 const part = (v) => v === 'Partly' || v === 'Committed' || v === 'Working towards it' || v === 'Basic' || v === 'Manual';

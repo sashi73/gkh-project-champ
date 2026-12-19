@@ -467,6 +467,18 @@
   function scenDraft() { var A = (V.calc || {}).scen, R = (V.e.scen || {}).list || [];
     var list = R.length ? JSON.parse(JSON.stringify(R)) : A ? A.list.map(function (s) { return { name: s.name, family: s.family, temp: s.temp, source: s.source, coverage: s.coverage, years: s.years.map(function (y) { return y.a; }) }; }) : [];
     return { list: list, base: JSON.parse(JSON.stringify((V.e.scen || {}).base || {})) }; }
+  // 🌏 entities listed in another country: each gets its own grid factor (an Australian state, Sabah or Sarawak from the library), once its electricity is on its own line
+  function gridCard() { var G = (((V.calc || {}).em || {}).entityGrid) || []; if (!G.length) return '';
+    var fs = (SC.factorSets || {})[(V.e.carbon || {}).fset] || {}, main = (V.e.org || {}).country || 'the main country', miss = G.filter(function (g) { return !g.has; });
+    return '<div class="esg-vf" id="esgGrid" style="border-color:' + (miss.length ? '#fcd34d;background:#fffbeb' : '#86efac;background:#f0fdf4') + '">🌏 <b>Entities in other countries</b> (from “Entities and sites included”)' +
+      G.map(function (g, i) { return '<div style="margin-top:6px">' + (g.has ? '✅ <b>' + esc(g.country) + '</b>: ' + esc(String(g.mwh)) + ' MWh on its own line, at its own grid factor (' + esc(g.label) + ')'
+        : '⚠️ <b>' + esc(g.country) + '</b> is listed, but its electricity is counted at ' + esc(main) + '\'s factor (' + esc(fs.label || 'the main set') + '). Add its use and Champ applies ' + esc(g.country) + '\'s factor (' + esc(String(g.factor)) + ' kgCO2e/kWh, ' + esc(g.label) + '; a city or state gets its own, e.g. Sydney, NSW: 0.64):' +
+          '<div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><input data-gp="' + i + '" value="' + esc(g.place) + '" placeholder="Place, e.g. Sydney, NSW" style="max-width:220px"><input data-gm="' + i + '" type="number" min="0" step="any" placeholder="MWh in the year" style="max-width:150px"><input data-gg="' + i + '" type="number" min="0" step="any" placeholder="of which renewable MWh" style="max-width:190px"><button class="btn btn-sm btn-gold" type="button" data-gadd="' + i + '">Add its electricity</button></div>') + '</div>'; }).join('') +
+      (miss.length ? '<div class="muted" style="font-size:12px;margin-top:6px">Its MWh are taken out of “Electricity bought”, which stays the total for every site. The line goes into “Electricity bought in other countries” below.</div>' : '') + '</div>'; }
+  function gridWire(b) { b.querySelectorAll('[data-gadd]').forEach(function (btn) { btn.onclick = function () { var i = btn.getAttribute('data-gadd'), v = function (k) { var x = b.querySelector('[data-' + k + '="' + i + '"]'); return x ? x.value.trim() : ''; };
+    var place = v('gp').replace(/[·|;\t]/g, ' '), mwh = v('gm'), gr = v('gg') || '0'; if (!place || !(+mwh > 0)) { toast('Type the place and its MWh for the year.', true); return; }
+    var cb = V.e.carbon = V.e.carbon || {}; cb.elecOther = (cb.elecOther ? String(cb.elecOther).replace(/\s+$/, '') + '\n' : '') + place + ' · ' + mwh + ' · ' + gr;
+    var f = b.querySelector('#ef-carbon-elecOther'); if (f) f.value = cb.elecOther; touch('carbon'); flush().then(function () { draw(); toast('Added: ' + place + ' at its own grid factor.'); }); }; }); }
   function scenCard() {
     var A = (V.calc || {}).scen, AU = (V.calc || {}).asrs, nm = AU && AU.noMaterial && AU.noMaterial.statement, cur = ((V.e.org || {}).currency || '$');
     if (nm) return '<div class="esg-vf" id="esgScen" style="background:#fafafa">🌡️ <b>Scenario analysis</b> is not needed: this report relies on the Group 3 statement of no material climate risks (s296B).</div>';
@@ -615,7 +627,7 @@
     var sub = (V.subs || {})[sec] || 'data'; if (!SUB.some(function (x) { return x[0] === sub; })) sub = 'data';
     if (sub === 'library') return subBar(SUB, sub, s.title) + libraryCard(sec);
     var left = sub === 'bills' ? billsCard() : sub === 'factors' ? '<div class="card"><h3 style="margin:0 0 4px">Emission factors</h3><p class="muted" style="margin:0 0 12px;font-size:13px">Indicative defaults are shown in grey: leave a factor blank to use the set\'s value, or type your own. Check them against the current official set before you report.</p><div class="esg-form">' + facs.map(function (f) { return field(sec, f); }).join('') + '</div></div>'
-      : '<div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">' + esc(s.title) + '</h3><span class="sp"></span><button class="btn btn-sm" type="button" data-import="1">📥 Import from a spreadsheet</button></div><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(INTRO[sec] || '') + '</p>' + (sec === 'carbon' ? vaultBanner() : '') + (sec === 'org' ? auBanner() + assureCard() + ((M.me || {}).owner ? '<div class="esg-vf" id="esgApi" style="background:#fafafa">🔌 <b>Partner API access</b> <span class="muted">Loading…</span></div>' : '') : '') + (sec === 'climate' ? scenCard() : '') + '<div class="esg-form">' + acts.map(function (f) { return field(sec, f); }).join('') + '</div></div>';
+      : '<div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">' + esc(s.title) + '</h3><span class="sp"></span><button class="btn btn-sm" type="button" data-import="1">📥 Import from a spreadsheet</button></div><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(INTRO[sec] || '') + '</p>' + (sec === 'carbon' ? vaultBanner() + gridCard() : '') + (sec === 'org' ? auBanner() + assureCard() + ((M.me || {}).owner ? '<div class="esg-vf" id="esgApi" style="background:#fafafa">🔌 <b>Partner API access</b> <span class="muted">Loading…</span></div>' : '') : '') + (sec === 'climate' ? scenCard() : '') + '<div class="esg-form">' + acts.map(function (f) { return field(sec, f); }).join('') + '</div></div>';
     return (SUB.length > 1 ? subBar(SUB, sub, s.title) : '') + '<div class="esg-split"><div>' + left + '</div><div><div class="card esg-res" id="esgRes">' + results(sec) + '</div>' + (p ? insightCard(p) : '') + '</div></div>';
   }
   /* ---------- 📚 the emission factor library: every published factor, searchable by country, kind and source; one press fills the field ---------- */
@@ -2355,7 +2367,7 @@
 
   /* ---------- events ---------- */
   function wire(b) {
-    lockWire(b); scenWire(b); climWire(b); apiWire(b);
+    lockWire(b); scenWire(b); climWire(b); apiWire(b); gridWire(b);
     b.querySelectorAll('[data-dd]').forEach(function (tx) {   // dd/mm/yyyy typed: checked, then stored as yyyy-mm-dd in the hidden date field
       var pk = tx.parentNode.querySelector('.esg-dpick'), put = function () { var m = tx.value.trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/), iso = '';
         if (m) { var d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])); if (d.getUTCDate() === +m[1] && d.getUTCMonth() === +m[2] - 1) iso = d.toISOString().slice(0, 10); }
