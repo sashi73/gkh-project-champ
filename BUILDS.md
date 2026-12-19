@@ -542,4 +542,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 531 | 1.0.531| 2026-12-19 02:13| email-polish| `37504c2` | Email: one signature (name large, details small, LinkedIn), sign-off doubles removed, New Year wish blended into subject and opening; banner |
 | 532 | 1.0.532| 2026-12-19 10:08| pitch-recap| `f3d10c9` | Pitch: a 'Why this matters now' recap before the close (#365) |
 | 533 | 1.0.533| 2026-12-19 10:45| pitch-phases| `4bd9760` | Pitch: fixed four-phase framework with no promised timeline; Muffy rests at Monid's daily search limit; LinkedIn once in the signature (#366 |
-| 534 | 1.0.534 | 2026-12-19 11:06 | about-charts | _this commit_ | _see git log_ |
+| 534 | 1.0.534| 2026-12-19 11:06| about-charts| `2faf650` | Scenario charts (effect by scenario and year; carbon cost with and without the plan); About GKH small print; consultants line; banner creden |
+| 535 | 1.0.535 | 2026-12-19 11:17 | kestrel-scen | _this commit_ | _see git log_ |
