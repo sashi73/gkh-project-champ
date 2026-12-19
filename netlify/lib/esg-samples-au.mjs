@@ -110,7 +110,79 @@ export function kestrel2026() {
       shareholders: { st: 'Applied', how: 'Hybrid annual general meetings, electronic voting and an investor centre on the website.', ev: 'AGM notice' },
       stakeholders: { st: 'Applied', how: 'Farmer, customer and community forums each year; a published grievance mechanism.', ev: 'Stakeholder engagement plan' },
       reporting: { st: 'Applied', how: 'A continuous disclosure policy; the sustainability report is reviewed by the Audit and Risk Committee before the board.', ev: 'Continuous disclosure policy' } } };
+  full2026(p);
   return p;
+}
+
+// 🧩 every field filled, for a complete demonstration: registration and phones (ACMA's fictional range), the factors written out, the EU Taxonomy
+//    (voluntary, for the German subsidiary's customers and investors), a fatality with its investigation, the certifications, and achievements from every site
+function full2026(p) {
+  Object.assign(p.org, { reg: 'ACN 600 000 001 (fictional)', sizeBand: 'Auto (from the data)', nsrfGroup: 'Not in scope (reporting voluntarily)', nsrfRelief: 'Not applicable: Kestrel is not listed on Bursa Malaysia; its Malaysian subsidiary is covered by the group report.',
+    auAum: 0, auNoMaterial: 'No: it has material climate risks or opportunities', auNoMaterialWhy: 'Not applicable: the board found material climate-related risks and opportunities (see the risk register and the scenario analysis).',
+    contactPhone: '+61 2 5550 1234', phone: '+61 2 5550 1000',
+    euTaxTurnElig: 0.4, euTaxTurnAlign: 0.2, euTaxCapex: 96, euTaxCapexElig: 31, euTaxCapexAlign: 18, euTaxOpex: 14, euTaxOpexMat: 'Material', euTaxOpexElig: 12, euTaxOpexAlign: 6, euTaxThreshold: 'Not applied',
+    euTaxActs: '4.1 Electricity generation using solar photovoltaic technology (Hanoi and Shepparton rooftops) · climate change mitigation · aligned\n4.16 Installation and operation of electric heat pumps (Shepparton plant) · climate change mitigation · aligned\n5.7 Anaerobic digestion of bio-waste (whey to biogas, Gippsland) · climate change mitigation · eligible\n5.3 Construction, extension and operation of waste water collection and treatment (Murray Bridge) · climate change mitigation · eligible\n6.5 Transport by motorbikes, passenger cars and light commercial vehicles (leased fleet) · climate change mitigation · eligible\n7.7 Acquisition and ownership of buildings (plants and offices) · climate change mitigation · eligible',
+    euTaxNote: 'Voluntary disclosure. Kestrel Bay Foods Limited is an Australian parent and is not required to report under the EU Taxonomy: its German subsidiary (Kestrel Bay Foods Europe GmbH, Dusseldorf) is a small sales and distribution company, and the group\'s EU turnover is far below the threshold for non-EU parents. The figures are given for European customers and investors, using the technical screening criteria of the Climate Delegated Act (EU) 2021/2139. Food manufacturing itself is not a Taxonomy activity, so turnover eligibility comes only from biogas sold to a neighbouring greenhouse. Aligned activities meet the screening criteria and do no significant harm; minimum safeguards are met through the human rights policy, the Modern Slavery Statement and the anti-bribery programme.' });
+  Object.assign(p.carbon, { fromVault: 'Data by month', jet: 0, solarExport: 0, fDiesel: 2.71, fPetrol: 2.33, fJet: 2.56, fLpg: 1.56, fGas: 51.53, baseTMkt: 156000 });
+  // Scope 3 purchases: the three suppliers who reported through the supplier form are counted from their own figures, the rest by spend
+  Object.assign(p.scope3, { purch: 246000, supplierT: 32450, tdLoss: 5.3, fPurch: 0.35, fFreight: 0.11, fLandfill: 0.46, fRecycled: 0.021, fAir: 0.15, fCar: 0.17, fHotel: 15, fCommute: 0.12, fWater: 0.34,
+    excluded: 'Cat 1 by spend excludes the three suppliers counted from their own figures (Tasman Dairy Co-operative, Riverina Flour Mills and Selangor Packaging Industries), so they are not counted twice.\nCategories 11 and 12 (use and end of life of sold products) were screened: cooking at home and packaging end of life are estimated from FY2027.' });
+  Object.assign(p.resources, { energyMWh: 466300 });
+  Object.assign(p.workforce, { deaths: 1, injuries: 31,
+    incidents: 'March 2026, Hanoi bakery plant: a contractor maintenance technician died after being caught in a dough-mixer drive during cleaning. Root cause: the lock-out tag-out step was skipped and the guard interlock had been bypassed. Actions: tamper-proof interlocks fitted on all 46 mixers across the group; lock-out tag-out retraining and sign-off for every employee and contractor who cleans or maintains machinery; contractor pre-qualification tightened. Checked by the Group Head of Safety; verified by the Board Sustainability Committee by 30 September 2026.\nNovember 2025, Toowoomba plant: a hand fracture on a conveyor (serious injury). Root cause: a missing nip-point guard. Actions: a guarding audit of every conveyor in Australia and Vietnam; closed by the plant manager in January 2026.' });
+  Object.assign(p.certs, { iso37001: 'Working towards it', iso37301: 'No', iso22301: 'Certified', iso27701: 'Working towards it', iso42001: 'No', soc2: 'Not applicable', sa8000: 'No', bcorp: 'No', ecovadisScore: 62, ecovadisDate: '2026-04-15' });
+  p.mat.safety.action = 'Critical risk controls for machinery and forklifts; mixer interlocks fitted group-wide after the Hanoi contractor fatality';
+  // 🌏 achievements from around the world
+  p.achieve = (p.achieve || []).concat([
+    { pillar: 'C', area: 'Energy efficiency', what: 'Hobart dairy plant moved its steam from gas boilers to electric boilers on Tasmania\'s hydro grid', result: 'Gas use at the Hobart plant fell by 64%', metric: 'Hobart plant gas use', unit: 'GJ', prev: 96000, now: 34500, better: 'lower', status: 'Done', when: 'April 2026' },
+    { pillar: 'C', area: 'Energy efficiency', what: 'Head office moved to a 6-star NABERS Energy building in Sydney', result: 'Office electricity per person down 31%', metric: 'Head office electricity', unit: 'MWh', prev: 1450, now: 1000, better: 'lower', status: 'Done', when: 'September 2025' },
+    { pillar: 'E', area: 'Waste and circularity', what: 'Kuala Lumpur kitchen introduced smart waste scales and daily redistribution to local food banks', result: 'Food waste per meal down 22%', metric: 'Food waste per meal', unit: 'g', prev: 41, now: 32, better: 'lower', status: 'Done', when: 'February 2026' },
+    { pillar: 'C', area: 'Renewable energy', what: 'Hanoi bakery plant installed 650 kW of rooftop solar', result: 'Solar now supplies 9% of the plant\'s electricity', metric: 'Hanoi solar share', unit: '%', prev: 0, now: 9, better: 'higher', status: 'Done', when: 'May 2026' },
+    { pillar: 'C', area: 'Renewable energy', what: 'European business in Dusseldorf moved to a 100% green electricity tariff', result: 'Market-based Scope 2 for Europe is zero', metric: 'Renewable electricity, Europe', unit: '%', prev: 0, now: 100, better: 'higher', status: 'Done', when: 'July 2025' },
+    { pillar: 'S', area: 'Supply chain', what: 'Kigali sourcing office trained Rwandan coffee and tea growers in regenerative practices with partner co-operatives', result: '2,100 growers trained; participants\' incomes up 14%', metric: 'Growers trained', unit: 'growers', prev: 600, now: 2100, better: 'higher', status: 'Under way', when: '2026' },
+    { pillar: 'E', area: 'Waste and circularity', what: 'Toowoomba plant certified zero waste to landfill', result: 'Landfill waste at the plant down 85%', metric: 'Toowoomba landfill waste', unit: 't', prev: 610, now: 92, better: 'lower', status: 'Done', when: 'March 2026' },
+    { pillar: 'G', area: 'Partnerships', what: 'Three major suppliers reported their own emissions through the supplier form', result: 'Supplier-specific figures now cover 70% of purchased goods spend', metric: 'Purchases covered by supplier figures', unit: '% of spend', prev: 0, now: 70, better: 'higher', status: 'Done', when: 'June 2026' },
+    { pillar: 'C', area: 'Fleet and equipment renewal', what: 'Electric and hybrid cars made up 40% of new fleet cars in Australia, Malaysia and Germany', result: 'Fleet petrol use down 7%', metric: 'Fleet petrol', unit: 'L', prev: 195000, now: 180000, better: 'lower', status: 'Done', when: 'June 2026' },
+    { pillar: 'S', area: 'Safety performance', what: 'Mixer interlocks and lock-out tag-out retraining rolled out group-wide after the Hanoi fatality', result: 'All 46 mixers fitted; 1,240 employees and contractors signed off', metric: 'Mixers with tamper-proof interlocks', unit: 'mixers', prev: 0, now: 46, better: 'higher', status: 'Under way', when: 'September 2026' }]);
+}
+
+// 🗄️ the Sustainability vault for Kestrel's FY2026: sites, fleet and the months (simulated sample data, no evidence files), adding up to the figures on the report
+const MONTHS26 = ['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'];
+const spread = (total, w, dp = 0) => { const f = 10 ** dp, sum = w.reduce((a, b) => a + b, 0), raw = w.map((x) => (total * x) / sum), out = raw.map((x) => Math.floor(x * f) / f);
+  let left = Math.round((total - out.reduce((a, b) => a + b, 0)) * f); const order = raw.map((x, i) => [x * f - Math.floor(x * f), i]).sort((a, b) => b[0] - a[0]);
+  for (let k = 0; left > 0; k = (k + 1) % order.length, left--) out[order[k][1]] = Math.round((out[order[k][1]] + 1 / f) * f) / f; return out; };
+const W = { au: [1, 1, 0.98, 1, 1.05, 1.12, 1.15, 1.12, 1.05, 1, 0.97, 0.98], eu: [0.85, 0.85, 0.9, 1, 1.1, 1.2, 1.25, 1.15, 1.05, 0.95, 0.85, 0.85], hanoi: [1.15, 1.15, 1.05, 0.95, 0.9, 0.85, 0.85, 0.85, 0.95, 1.05, 1.1, 1.15],
+  flat: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], fleet: [1.02, 1.04, 1.03, 1.03, 1.02, 0.9, 0.86, 1, 1.03, 1.02, 1.02, 1.03], travel: [1, 1.1, 1.15, 1.15, 1.1, 0.7, 0.6, 1, 1.1, 1.05, 1.05, 1], water: [1, 1, 1, 1.02, 1.06, 1.1, 1.12, 1.1, 1.04, 1, 0.98, 0.98] };
+export function kestrelVault() {
+  // [key, name, country, state, kind, electricity MWh, renewable MWh, profile, landfill t, recycled t, water m3, own grid factor]
+  const S = [['syd', 'Sydney head office and NSW plants', 'Australia', 'New South Wales', 'Plant or factory', 33950, 0, 'au', 1632, 5160, 682000],
+    ['vic', 'Victorian plants (Shepparton and Gippsland)', 'Australia', 'Victoria', 'Plant or factory', 38000, 14500, 'au', 1836, 5805, 930000],
+    ['qld', 'Toowoomba plant', 'Australia', 'Queensland', 'Plant or factory', 14000, 0, 'au', 816, 2580, 372000],
+    ['sa', 'Murray Bridge plant', 'Australia', 'South Australia', 'Plant or factory', 9000, 0, 'au', 612, 1935, 310000],
+    ['hob', 'Hobart dairy plant', 'Australia', 'Tasmania', 'Plant or factory', 9800, 0, 'au', 680, 2150, 372000],
+    ['kl', 'Kuala Lumpur office and kitchen', 'Malaysia', 'Kuala Lumpur', 'Plant or factory', 2400, 0, 'flat', 272, 860, 93000],
+    ['han', 'Hanoi bakery plant', 'Vietnam', 'Hanoi', 'Plant or factory', 7600, 0, 'hanoi', 748, 2365, 310000],
+    ['dus', 'Dusseldorf office and warehouse', 'Germany', 'North Rhine-Westphalia', 'Warehouse or depot', 900, 900, 'eu', 68, 215, 9300],
+    ['kig', 'Kigali sourcing office', 'Rwanda', 'Kigali', 'Office', 350, 0, 'flat', 136, 430, 21700, 0.4]];
+  const sites = S.map((x) => ({ key: x[0], name: x[1], country: x[2], state: x[3], kind: x[4], gridF: x[11] || null }));
+  // the business fleets, one pool per site (petrol, litres a year)
+  const V = [['syd', 'Sydney sales fleet (24 cars)', 62000], ['vic', 'Victorian sales fleet (14 cars)', 36000], ['qld', 'Queensland fleet (8 cars)', 21000], ['sa', 'South Australian fleet (5 cars)', 12000], ['hob', 'Hobart fleet (4 cars)', 9000],
+    ['kl', 'Kuala Lumpur fleet (6 cars)', 14000], ['han', 'Hanoi fleet (6 cars)', 15000], ['dus', 'Dusseldorf pool cars (3)', 6500], ['kig', 'Kigali sourcing vehicles (2 4WDs)', 4500]];
+  const vehicles = V.map((v) => ({ key: 'v' + v[0], site: v[0], name: v[1], kind: v[0] === 'kig' ? 'Ute or 4WD' : 'Car', fuel: 'Petrol', own: v[0] === 'dus' ? 'Leased' : 'Owned' }));
+  const R = [], put = (metric, vals, site, note) => vals.forEach((v, i) => R.push({ period: MONTHS26[i], metric, value: v, site, source: 'Import', note: note || 'Sample data, simulated for the demonstration (no evidence file)' }));
+  S.forEach((x) => { const e = spread(x[5], W[x[7]]); put('carbon.elec', e, x[0]); if (x[6]) put('carbon.green', x[6] === x[5] ? e : spread(x[6], W.flat), x[0]);
+    const lf = spread(x[8], W.flat, 1), rc = spread(x[9], W.flat, 1); put('scope3.landfill', lf, x[0]); put('scope3.recycled', rc, x[0]); put('resources.wasteT', lf.map((v, i) => Math.round((v + rc[i]) * 10) / 10), x[0]); put('resources.waterWd', spread(x[10], W.water), x[0]); });
+  V.forEach((v) => put('carbon.petrol', spread(v[2], W.fleet), 'v' + v[0]));
+  put('scope3.air', spread(4200000, W.travel), ''); put('scope3.car', spread(2100000, W.travel), ''); put('scope3.hotel', spread(3800, W.travel), ''); put('scope3.freight', spread(145000000, W.au), '');
+  put('workforce.hours', spread(5600000, W.fleet), ''); put('workforce.fte', W.flat.map(() => 2850), ''); put('workforce.injuries', [3, 2, 3, 2, 4, 2, 2, 3, 3, 2, 3, 2], ''); put('workforce.deaths', [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], '', 'Hanoi contractor fatality, March 2026 (sample data)');
+  // three suppliers who reported through the supplier form (accepted), one waiting for review, one not yet answered
+  const suppliers = [
+    { supplier: 'Tasman Dairy Co-operative', country: 'Australia', currency: 'AUD', level: 'intermediate', status: 'accept', answers: { e11: 41000, e12: 9500, e21el: 14400000, revenue: 1050000000, sales: 420000000 }, contact: { name: 'Sustainability Manager', role: 'Sustainability Manager', email: 'esg@tasmandairy.example' } },
+    { supplier: 'Riverina Flour Mills', country: 'Australia', currency: 'AUD', level: 'basic', status: 'accept', answers: { e11: 6400, e12: 18600, e21el: 29000000, revenue: 310000000, sales: 124000000 }, contact: { name: 'Operations Director', role: 'Operations Director', email: 'ops@riverinaflour.example' } },
+    { supplier: 'Selangor Packaging Industries', country: 'Malaysia', currency: 'MYR', level: 'basic', status: 'accept', answers: { e11: 3200, e12: 11800, e21el: 15900000, revenue: 600000000, sales: 90000000 }, contact: { name: 'Quality and ESG Lead', role: 'Quality and ESG Lead', email: 'esg@selangorpack.example' } },
+    { supplier: 'Red River Flour Co.', country: 'Vietnam', currency: 'VND', level: 'basic', status: 'submit', answers: { e11: 2100, e21el: 9800000, revenue: 1200000000000, sales: 180000000000 }, contact: { name: 'Plant Manager', role: 'Plant Manager', email: 'plant@redriverflour.example' } },
+    { supplier: 'Lake Kivu Coffee Co-operative', country: 'Rwanda', currency: 'RWF', level: 'basic', status: 'send' }];
+  return { sites, vehicles, records: R, suppliers, from: MONTHS26[0], to: MONTHS26[11] };
 }
 
 export function ironbark2028() {

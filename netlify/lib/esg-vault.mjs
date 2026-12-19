@@ -114,6 +114,7 @@ const money = (v) => { const n = num(v); return n != null && n >= 0 && n < 1e5 ?
 const area = (v) => { const n = num(v); return n != null && n >= 0 && n < 1e8 ? n : null; };
 function cleanSite(x, old) { return { id: old ? old.id : 'S' + uid(), name: str(x.name, 80) || 'Site', country: str(x.country, 60), state: str(x.state, 60), kind: SITE_KINDS.includes(x.kind) ? x.kind : 'Office', area: area(x.area), meter: str(x.meter, 60), entity: str(x.entity, 120), note: str(x.note, 200), retired: !!x.retired, at: Date.now(),
   rate: money(x.rate), supply: money(x.supply), currency: str(x.currency, 3).toUpperCase(), tariffNote: str(x.tariffNote, 200), fit: money(x.fit),
+  gridF: num(x.gridF) > 0 && num(x.gridF) < 3 ? Math.round(num(x.gridF) * 10000) / 10000 : null,   // a grid factor for a site whose country has none in the library (kgCO2e/kWh)
   solarKw: num(x.solarKw) > 0 && num(x.solarKw) < 100000 ? Math.round(num(x.solarKw) * 100) / 100 : null, dayShare: num(x.dayShare) >= 5 && num(x.dayShare) <= 95 ? Math.round(num(x.dayShare)) : null }; }
 function cleanVeh(x, old) { const c = String(x.card4 || '').replace(/\D/g, '').slice(-4);   // a fuel card is kept by its last four digits only
   const yr = num(x.year); return { id: old ? old.id : 'V' + uid(), name: str(x.name, 80) || 'Vehicle', rego: str(x.rego, 20).toUpperCase(), kind: VEH_KINDS.includes(x.kind) ? x.kind : 'Car', fuel: VEH_FUELS.some((f) => f[0] === x.fuel) ? x.fuel : 'Diesel', own: ['Owned', 'Leased', 'Hired'].includes(x.own) ? x.own : 'Owned',
@@ -517,13 +518,18 @@ export async function forReport(e) {
   const v = await get((e.org || {}).name); if (!v || !(v.records || []).length) return null;
   const P = periodMonths(e, v.fyStart), PS = new Set(P); if (!P.length) return null;
   const R = v.records.filter((r) => PS.has(r.period) && S12.includes(r.metric) && r.source !== 'Simulated'); if (!R.length) return null;   // own solar used on site was never bought: Scope 2 is left alone
-  const main = String((e.org || {}).country || '').trim(), siteC = new Map((v.sites || []).map((s) => [s.id, String(s.country || '').trim()]));
+  // electricity by place: a site in another country, or in another state of the main country (an Australian state has its own grid factor), gets its own line
+  const main = String((e.org || {}).country || '').trim(), addr = String((e.org || {}).address || '').toLowerCase(), gf = {};
+  const hqF = E.gridFor(addr || main);
+  const placeOf = (s) => { const c = String(s.country || '').trim(), st = String(s.state || '').trim(); if (!st || c.toLowerCase() !== main.toLowerCase()) return c;   // another country: its own line, by country as before
+    const g = E.gridFor(st + ', ' + c); return g.region && hqF.region && g.factor !== hqF.factor && !addr.includes(st.toLowerCase()) ? st + ', ' + c : c; };   // another state of the main country with its own grid factor (Victoria, Tasmania …)
+  const siteC = new Map((v.sites || []).map((s) => { const k = placeOf(s); if (s.gridF) gf[k] = s.gridF; return [s.id, k]; }));
   const sums = {}, months = {}, byC = {};
   R.forEach((r) => { sums[r.metric] = (sums[r.metric] || 0) + Number(r.value || 0); (months[r.metric] = months[r.metric] || new Set()).add(r.period);
     if (r.metric === 'carbon.elec' || r.metric === 'carbon.green') { const c = (r.site && siteC.get(r.site)) || main || 'Main country', o = byC[c] = byC[c] || { elec: 0, green: 0 }; o[r.metric === 'carbon.elec' ? 'elec' : 'green'] += Number(r.value || 0); } });
   const r4 = (x) => Math.round(x * 10000) / 10000, values = {}; Object.keys(sums).forEach((k) => { values[k] = r4(sums[k]); });
   const SX = v.records.filter((r) => PS.has(r.period) && r.metric === 'resources.solarExport'); if (SX.length) { values['carbon.solarExport'] = r4(SX.reduce((t, r) => t + Number(r.value || 0), 0)); months['carbon.solarExport'] = new Set(SX.map((r) => r.period)); }   // shown on the card for the record
   if (values['carbon.elec'] != null && values['carbon.green'] == null) values['carbon.green'] = 0;   // the bills show no renewable bought
-  const other = Object.entries(byC).filter(([c]) => c.toLowerCase() !== main.toLowerCase() && c !== 'Main country').map(([c, o]) => c + ' · ' + r4(o.elec) + ' · ' + r4(o.green));
+  const other = Object.entries(byC).filter(([c]) => c.toLowerCase() !== main.toLowerCase() && c !== 'Main country').map(([c, o]) => c + ' · ' + r4(o.elec) + ' · ' + r4(o.green) + (gf[c] ? ' · ' + gf[c] : ''));
   return { key: v.key, name: v.name, months: P.length, have: Object.fromEntries(Object.entries(months).map(([k, s]) => [k, s.size])), values, byCountry: Object.fromEntries(Object.entries(byC).map(([c, o]) => [c, { elec: r4(o.elec), green: r4(o.green) }])), elecOther: values['carbon.elec'] != null ? other.join('\n') : null };
 }

@@ -877,6 +877,20 @@ export async function lastDoc(id, kind) { return kv.get('esgdoc:' + String(id).r
 
 // 🧪 a worked example: the three GKH tools' sample data brought together and brought up to date
 export const SAMPLE_KINDS = [['', 'Logistics group (Australia and Malaysia)'], ['au1', '🇦🇺 Group 1: ASX-listed food manufacturer (FY2026)'], ['au3', '🇦🇺 Group 3: IT services company, no material climate risks (FY2028)'], ['rw1', '🇷🇼 Tea estate and factory, Rwanda (FY2026), three climate scenarios']];
+// 🗄️ the sample's Sustainability vault, made afresh each time the sample is loaded (sites, fleet, months and supplier replies; no evidence files)
+async function kestrelVault(K, name, by) {
+  const SV = await import('./esg-vault.mjs'), SP = await import('./suppliers.mjs'), key = SV.keyOf(name);
+  await SV.open(key, name, by); await kv.set('supreq:' + key, { list: [] });
+  await kv.update('svault:' + key, (x) => (x ? { ...x, records: [], sites: [], vehicles: [], billSigs: [], docs: [] } : x), () => null);
+  let r = await SV.saveSetup(key, { detail: { energy: true, fuels: true, water: true }, sites: K.sites.map(({ key: k, ...s }) => s) }, by); if (r.error) throw new Error(r.error);
+  const sid = Object.fromEntries(K.sites.map((s) => [s.key, ((r.vault.sites || []).find((x) => x.name === s.name) || {}).id]));
+  r = await SV.saveSetup(key, { vehicles: K.vehicles.map(({ key: k, site, ...v }) => ({ ...v, site: sid[site] })) }, by); if (r.error) throw new Error(r.error);
+  const vid = Object.fromEntries(K.vehicles.map((v) => [v.key, ((r.vault.vehicles || []).find((x) => x.name === v.name) || {}).id]));
+  const recs = K.records.map((x) => ({ ...x, site: x.site ? (sid[x.site] || vid[x.site] || '') : '' }));
+  for (let i = 0; i < recs.length; i += 500) { const w = await SV.saveData(key, { set: recs.slice(i, i + 500) }, by); if (w.error) throw new Error(w.error); }
+  for (const sp of K.suppliers) { const c = await SP.create(key, { supplier: sp.supplier, country: sp.country, currency: sp.currency, level: sp.level, from: K.from, to: K.to, email: (sp.contact || {}).email || '' }, by); if (c.error || sp.status === 'send') continue;
+    await SP.formSave(c.token, { answers: sp.answers, contact: sp.contact, submit: true, confirm: true }); if (sp.status === 'accept') await SP.accept(key, c.request.id, by); }
+}
 export async function sample(by, kind) {
   if (kind === 'rw1') {   // 🇷🇼 a Rwandan tea estate and factory (esg-samples-rw.mjs), ahead of Rwanda's IFRS S1 and S2 roadmap
     const S = await import('./esg-samples-rw.mjs'), p = S.kivu2026(), r0 = await create({ name: p.org.name, year: p.org.year, industry: p.org.industry, country: 'Rwanda', currency: 'RWF' }, by); if (r0.error) return r0; return save(r0.entity.id, { patch: p }, by);
@@ -884,7 +898,9 @@ export async function sample(by, kind) {
   if (kind === 'au1' || kind === 'au3') {   // 🇦🇺 the two Australian examples (esg-samples-au.mjs); Group 1 comes with its voluntary FY2025 report, so the year-on-year comparison works
     const S = await import('./esg-samples-au.mjs'), make = async (p) => { const r0 = await create({ name: p.org.name, year: p.org.year, industry: p.org.industry, country: 'Australia', currency: 'AUD' }, by); if (r0.error) return r0; return save(r0.entity.id, { patch: p }, by); };
     if (kind === 'au3') return make(S.ironbark2028());
-    const prev = await make(S.kestrel2025()); if (prev.error) return prev; return make(S.kestrel2026());
+    const prev = await make(S.kestrel2025()); if (prev.error) return prev; const cur = await make(S.kestrel2026()); if (cur.error) return cur;
+    await kestrelVault(S.kestrelVault(), 'Kestrel Bay Foods Limited', by).catch((x) => console.log('Kestrel vault: ' + x.message));   // 🗄️ the months, sites, fleet and suppliers behind the FY2026 figures
+    return (await get(cur.entity.id)) ? { ...cur, entity: await get(cur.entity.id) } : cur;
   }
   const r = await create({ name: 'GKH EcoVista Holdings', year: 'FY2026', industry: 'Logistics & Warehousing', country: 'Australia', currency: 'AUD' }, by); if (r.error) return r;
   const patch = {

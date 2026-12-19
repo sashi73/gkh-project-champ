@@ -546,4 +546,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 535 | 1.0.535| 2026-12-19 11:17| kestrel-scen| `4a3b614` | Kestrel sample: Scope 3 cut 90% by 2050, net zero 2050 (#368) |
 | 536 | 1.0.536| 2026-12-19 12:02| kestrel-ssp5| `def8323` | Samples: Kestrel gets a harsh IPCC SSP5-8.5 stress test; new Rwandan tea estate and factory with three climate scenarios (#369) |
 | 537 | 1.0.537| 2026-12-19 12:16| entity-grid| `c2e1e94` | Carbon: entities listed in other countries are flagged and get their own grid factor (Australian states, Sabah, Sarawak); quick add of their |
-| 538 | 1.0.538 | 2026-12-19 12:31 | kestrel-multi | _this commit_ | _see git log_ |
+| 538 | 1.0.538| 2026-12-19 12:31| kestrel-multi| `98d5f0c` | Kestrel: Sydney HQ with sites in Hobart, Kuala Lumpur, Hanoi, Dusseldorf and Kigali, each at its own grid factor; national library factors;  |
+| 539 | 1.0.539 | 2026-12-19 13:11 | kestrel-full | _this commit_ | _see git log_ |
