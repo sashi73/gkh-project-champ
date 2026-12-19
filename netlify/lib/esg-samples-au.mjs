@@ -48,14 +48,18 @@ export function kestrel2026() {
     certs: { iso45001: 'Yes', iso27001: 'Yes', iso9001: 'Yes', grc: 'Deployed', susReport: 'Yes', ethicsAuditPct: 70, iso50001: 'Working towards it', iso14064: 'Verified', foodSafety: 'Certified', palm: 'Certified', forest: 'Certified', greenBuilding: 'Not applicable',
       ecovadis: 'Silver', ungc: 'Yes', cdp: 'B', esgPlatform: 'Deployed', ehsSystem: 'Deployed', erpEsg: 'Partly', otherCerts: 'Dairy Sustainability Framework member; Australian Packaging Covenant signatory' },
     std: ['AASB_S2', 'AASB_S1', 'GRI', 'GHGP', 'NGER', 'ISO14064', 'SBTI', 'TNFD', 'AU_MSA', 'SDG', 'ASX_CG'],
-    // 🌡️ three scenarios, with assumptions set by the sustainability team for a food manufacturer sourcing from Australian farms
+    // 🌡️ four scenarios (the fourth a harsh 4.4°C stress test), with assumptions set by the sustainability team for a food manufacturer sourcing from Australian farms
     scen: { base: { elecTariff: 240, gasTariff: 15, fuelPrice: 1.95, margin: 25 }, list: [
       { name: 'NGFS Net Zero 2050', family: 'Orderly (early, smooth action)', temp: 1.5, source: 'NGFS climate scenarios (Network for Greening the Financial System), with Australian carbon prices from the Safeguard Mechanism and ACCU market', coverage: 60,
         years: [{ y: 2030, carbon: 120, elec: 10, fuel: 35, phys: 0.3, asset: 0.05, demand: 1.5 }, { y: 2040, carbon: 220, elec: 0, fuel: 55, phys: 0.4, asset: 0.08, demand: 3 }, { y: 2050, carbon: 320, elec: -10, fuel: 70, phys: 0.5, asset: 0.1, demand: 4 }] },
       { name: 'NGFS Delayed Transition', family: 'Disorderly (late, abrupt action)', temp: 1.8, source: 'NGFS climate scenarios (Network for Greening the Financial System)', coverage: 60,
         years: [{ y: 2030, carbon: 35, elec: 5, fuel: 10, phys: 0.3, asset: 0.06, demand: 0 }, { y: 2040, carbon: 280, elec: 30, fuel: 80, phys: 0.5, asset: 0.1, demand: -1 }, { y: 2050, carbon: 380, elec: 10, fuel: 90, phys: 0.7, asset: 0.14, demand: 1 }] },
       { name: 'NGFS Current Policies', family: 'Hot house world (current policies)', temp: 3.0, source: 'NGFS climate scenarios (Network for Greening the Financial System), with physical hazards from CSIRO and Bureau of Meteorology projections for the sourcing regions', coverage: 60,
-        years: [{ y: 2030, carbon: 35, elec: 5, fuel: 5, phys: 0.6, asset: 0.1, demand: 0 }, { y: 2040, carbon: 45, elec: 10, fuel: 10, phys: 1.4, asset: 0.25, demand: -1 }, { y: 2050, carbon: 55, elec: 15, fuel: 15, phys: 2.4, asset: 0.4, demand: -2 }] }] },
+        years: [{ y: 2030, carbon: 35, elec: 5, fuel: 5, phys: 0.6, asset: 0.1, demand: 0 }, { y: 2040, carbon: 45, elec: 10, fuel: 10, phys: 1.4, asset: 0.25, demand: -1 }, { y: 2050, carbon: 55, elec: 15, fuel: 15, phys: 2.4, asset: 0.4, demand: -2 }] },
+      // the harsh stress test: fossil-fuelled growth, little carbon pricing, the worst physical hazards for farms and plants
+      { name: 'IPCC SSP5-8.5', family: 'Hot house world (current policies)', temp: 4.4, source: 'IPCC Sixth Assessment Report (AR6), SSP5-8.5 very high emissions pathway, with physical hazards from CSIRO and Bureau of Meteorology projections for the sourcing regions', coverage: 60,
+        note: 'A stress test, not a forecast: the upper end of warming used to test resilience.',
+        years: [{ y: 2030, carbon: 25, elec: 8, fuel: 5, phys: 0.9, asset: 0.15, demand: 0 }, { y: 2040, carbon: 30, elec: 18, fuel: 12, phys: 2.2, asset: 0.4, demand: -2 }, { y: 2050, carbon: 35, elec: 28, fuel: 20, phys: 4.0, asset: 0.7, demand: -4 }] }] },
     mat: {
       ghg: { imp: 4, fin: 4, kind: ['Negative, actual', 'Financial risk'], horizon: 'Medium (1 to 5 years)', who: 'Investors, supermarket customers, regulators', action: 'SBTi-validated 46% cut by 2030; heat pumps at three plants; renewable PPA', note: 'Gas for steam is 60% of Scope 1.' },
       adapt: { imp: 3, fin: 4, kind: ['Financial risk'], horizon: 'Long (over 5 years)', who: 'Farmers, investors, insurers', action: 'Farm water-security programme; flood plan for the Queensland plant' },

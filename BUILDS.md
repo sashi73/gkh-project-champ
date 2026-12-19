@@ -543,4 +543,5 @@ Version = product version + build number (1.0.12 = version 1.0, build 12). Times
 | 532 | 1.0.532| 2026-12-19 10:08| pitch-recap| `f3d10c9` | Pitch: a 'Why this matters now' recap before the close (#365) |
 | 533 | 1.0.533| 2026-12-19 10:45| pitch-phases| `4bd9760` | Pitch: fixed four-phase framework with no promised timeline; Muffy rests at Monid's daily search limit; LinkedIn once in the signature (#366 |
 | 534 | 1.0.534| 2026-12-19 11:06| about-charts| `2faf650` | Scenario charts (effect by scenario and year; carbon cost with and without the plan); About GKH small print; consultants line; banner creden |
-| 535 | 1.0.535 | 2026-12-19 11:17 | kestrel-scen | _this commit_ | _see git log_ |
+| 535 | 1.0.535| 2026-12-19 11:17| kestrel-scen| `4a3b614` | Kestrel sample: Scope 3 cut 90% by 2050, net zero 2050 (#368) |
+| 536 | 1.0.536 | 2026-12-19 12:02 | kestrel-ssp5 | _this commit_ | _see git log_ |
