@@ -331,7 +331,7 @@
   function emlHtml(m, web) { var e = function (t) { return esc(t); }, P = String(m.html || e(m.text || '')).split(/\n{2,}/).map(function (p) { return '<p style="margin:0 0 12px">' + p.replace(/\n/g, '<br>') + '</p>'; }).join('');   // m.html: the text with its bold, italic and green marks
     return '<html><body><div style="font:11pt Calibri,Arial,sans-serif;color:#1f2937">' + P + '<p style="margin:18px 0 12px;line-height:1.45">' + (m.signHtml || (e(m.sign).replace(/\n/g, '<br>') + (m.linkedin ? '<br><span style="color:#0a66c2">' + e(m.linkedin.replace(/^https?:\/\/(www\.)?/, '')) + '</span>' : ''))) + '</p>' +
       (m.season ? '<p style="margin:14px 0"><img src="' + (web ? location.origin + m.season.img : 'cid:gkhseason') + '" alt="Season\'s Greetings from GKH" width="1200" style="width:100%;max-width:1200px;height:auto;border:0"></p>' : '') +
-      (m.about ? '<p style="font-size:7.5pt;line-height:1.45;color:#6b7280;margin-top:16px;border-top:1px solid #e5e7eb;padding-top:8px"><b>About GKH.</b> ' + e(m.about) + '</p>' : '') +
+      (m.aboutHtml || '') +
       '<p style="font-size:8.5pt;color:#6b7280;margin-top:18px">If you would rather not hear from me again, reply "unsubscribe" or <a href="' + e(m.optout) + '" style="color:#6b7280">opt out here</a>.</p></div></body></html>'; }
   function emlDraft(m, c) {
     var pic = m.season ? fetch(m.season.img).then(function (r) { if (!r.ok) throw new Error('no picture'); return r.arrayBuffer(); }).catch(function () { m.season = null; return null; }) : Promise.resolve(null);
@@ -380,7 +380,7 @@
       '<h4 style="margin:14px 0 4px">✉️ Who sends (the From column)</h4><div class="muted" style="font-size:12px">Each sender\'s signature goes under the email, then the season\'s greetings in season. Add your phone and email here (they are kept with your settings, not in Champ\'s code).</div>' +
       senders().map(function (x, i) { return '<div style="border:1px solid #e5e7eb;border-radius:8px;padding:8px;margin:6px 0"><div style="display:flex;gap:6px"><input data-snd="' + i + '.name" value="' + esc(x.name || '') + '" placeholder="Name"><input data-snd="' + i + '.role" value="' + esc(x.role || '') + '" placeholder="Role (for the pitch)"></div>' +
         '<textarea data-snd="' + i + '.sign" style="min-height:96px;margin-top:6px" placeholder="Signature">' + esc(x.sign || '') + '</textarea><input type="hidden" data-snd="' + i + '.id" value="' + esc(x.id) + '"></div>'; }).join('') +
-      '<label>ℹ️ About GKH (small print at the foot of every email; leave empty for none)</label><textarea id="sAbout" maxlength="3000" style="min-height:110px">' + esc(s.about || '') + '</textarea>' +
+      '<label>ℹ️ About GKH (small print at the foot of every email, one short point per line; leave empty for none)</label><textarea id="sAbout" maxlength="3000" style="min-height:110px">' + esc(s.about || '') + '</textarea>' +
       '<label>🎁 Offer in pitches (optional: Muffy states it exactly as written, never invents one)</label><input id="sOffer" maxlength="300" value="' + esc(s.offer || '') + '" placeholder="e.g. A complimentary AASB S2 readiness review for organisations that start before 31 March">' +
       '<label>Offer ends</label><input id="sOfferEnd" type="date" value="' + esc(s.offerUntil || '') + '" style="max-width:200px">' +
       '<div class="muted" style="font-size:12px;margin-top:4px">From 10 December to 31 January the pitch opens and closes with a New Year wish. Any introductory price must be a time-limited founding price with the list price stated.</div>' +
