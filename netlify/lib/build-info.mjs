@@ -2,11 +2,11 @@
 export default {
   "product": "GKH Project Champ",
   "version": "1.0",
-  "build": 537,
+  "build": 538,
   "commit": "",
-  "branch": "entity-grid",
+  "branch": "kestrel-multi",
   "deployId": "",
   "context": "local",
-  "builtAt": "2026-12-19 12:16",
+  "builtAt": "2026-12-19 12:31",
   "site": ""
 };
