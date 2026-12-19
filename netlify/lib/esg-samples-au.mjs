@@ -34,7 +34,8 @@ export function kestrel2026() {
     scope3: { purch: 820000, freight: 145000000, landfill: 6800, recycled: 21500, air: 4200000, car: 2100000, hotel: 3800, commute: 21000000, capex: 64000, cat3: 'Estimate it', water: 3100000,
       excluded: 'Categories 11 and 12 (use and end of life of sold products) were screened: cooking at home and packaging end of life are estimated from FY2027.' },
     resources: { renewPct: 15, waterWd: 3100000, waterStress: 'Yes', wasteT: 28300, hazT: 140, divertPct: 76, recyclePct: 64, reusePct: 4, iso14001: 'Certified', envFines: 0, biodiv: 'Yes' },
-    climate: { tgtPct: 46, tgtYear: '2030', tgtS3Pct: 28, tgtS3Year: '2030', netZero: '2045', sbti: 'Validated', scenario: 'Yes',
+    climate: { tgtPct: 46, tgtYear: '2030', tgtS3Pct: 90, tgtS3Year: '2050', netZero: '2050', sbti: 'Validated',   // Scope 3: the SBTi Corporate Net-Zero Standard's long-term cut of at least 90% by 2050 (the near-term 28% by 2030 is in the actions)
+      scenario: 'Yes',
       scenLowName: 'NGFS Net Zero 2050', scenLow: 1.5, scenHighName: 'NGFS Current Policies', scenHigh: 3.0,
       finEffects: 'Partly', transition: 'Yes', carbonPrice: 75, boardClimate: 'Yes', climatePay: 'Yes', offsets: 0,
       risks: 'Drought and heat reducing milk and wheat supply from contracted farms · physical · high\nGas and carbon prices raising boiler and plant energy costs · transition · high\nFlooding of the Queensland plant and distribution routes · physical · medium\nSupermarkets requiring supplier emissions targets and product footprints · transition · medium\nWater restrictions at the South Australian and Victorian plants · physical · medium',
@@ -75,7 +76,7 @@ export function kestrel2026() {
     achieve: [
       { pillar: 'C', area: 'Energy efficiency', what: 'Heat pumps replaced gas steam at the Shepparton plant', result: 'Gas use at the plant fell by 38%', metric: 'Group gas use', unit: 'GJ', prev: 1210000, now: 1150000, better: 'lower', status: 'Done', when: 'March 2026' },
       { pillar: 'C', area: 'Renewable energy', what: 'Signed a 10-year renewable power purchase agreement for the Victorian plants', result: 'Renewable electricity rose from 7% to 15%', metric: 'Renewable electricity', unit: '%', prev: 7, now: 15, better: 'higher', status: 'Done', when: 'October 2025' },
-      { pillar: 'C', area: 'Targets and transition plan', what: 'Science Based Targets initiative validated our 2030 targets', result: '46% cut in Scope 1 and 2 and 28% in Scope 3 by 2030 against FY2023', status: 'Done', when: 'November 2025' },
+      { pillar: 'C', area: 'Targets and transition plan', what: 'Science Based Targets initiative validated our 2030 targets', result: '46% cut in Scope 1 and 2 and 28% in Scope 3 by 2030 against FY2023; long term, a 90% cut in Scope 1, 2 and 3 by 2050 and net zero', status: 'Done', when: 'November 2025' },
       { pillar: 'E', area: 'Water', what: 'Water recycling plant commissioned at the Murray Bridge plant', result: 'Group water withdrawal down 5.5%', metric: 'Water withdrawn', unit: 'm3', prev: 3280000, now: 3100000, better: 'lower', status: 'Done', when: 'February 2026' },
       { pillar: 'E', area: 'Waste and circularity', what: 'Food rescue and whey-to-biogas programme', result: 'Waste diverted from landfill rose from 71% to 76%', metric: 'Waste diverted', unit: '%', prev: 71, now: 76, better: 'higher', status: 'Done', when: 'FY2026' },
       { pillar: 'S', area: 'Safety performance', what: 'Critical risk controls rolled out for machinery guarding and forklifts', result: 'LTIFR fell from 3.9 to 3.2', metric: 'LTIFR', unit: 'per million hours', prev: 3.9, now: 3.2, better: 'lower', status: 'Done', when: 'FY2026' },
