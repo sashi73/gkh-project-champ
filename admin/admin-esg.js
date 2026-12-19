@@ -1824,7 +1824,13 @@
       rows: full ? [].concat.apply([], A.list.map(function (s) { return s.years.map(function (y, i) { return [i ? '' : { t: s.name, b: true }, String(y.y), money(y.carbon), money(y.energy), money(y.physical), money(y.demand), { t: money(y.total), b: true }, y.pct == null ? '' : y.pct + '%']; }); }))
         : A.list.map(function (s) { return [{ t: s.name, b: true }].concat(s.years.map(function (y) { return money(y.total) + (y.pct == null ? '' : ' (' + y.pct + '%)'); })).concat([s.rating]); }),
       widths: full ? [2, 0.6, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9] : [2.2].concat(Y.map(function () { return 1; })).concat([1.3]), note: A.method + (A.assumed ? ' The assumptions are starting points for each scenario family.' : '') });
-    if (full) out.push({ t: 'chart', kind: 'bar', title: 'Yearly effect in ' + Y[Y.length - 1] + ' (' + cur + ' million)', data: { items: A.list.map(function (s) { var y = s.years[s.years.length - 1]; return { l: s.name.replace(/ \(.*\)$/, ''), v: Math.max(0, y.total), t: money(y.total) }; }) }, maxH: 40 });
+    var pre = ({ AUD: 'A$', NZD: 'NZ$', MYR: 'RM', SGD: 'S$', USD: 'US$', EUR: '€', GBP: '£' })[cur] || (cur ? cur + ' ' : '$'), short = function (s) { return String(s.name).replace(/ \(.*\)$/, ''); }, m1 = function (v) { return pre + (Math.abs(v) >= 10 ? Math.round(v) : (Math.round(v * 10) / 10)) + 'm'; };
+    // 📊 what each scenario costs, by year and by cause; then what the transition plan saves on carbon (only when the plan changes the path)
+    out.push({ t: 'chart', kind: 'stack', title: 'Financial effect by scenario and year (' + cur + ' million a year, before tax)', maxH: 70,
+      data: { pre: pre, parts: [{ l: 'Carbon cost' }, { l: 'Energy cost' }, { l: 'Physical damage' }, { l: 'Demand' }], groups: A.list.map(function (s) { return { l: short(s), bars: s.years.map(function (y) { return { l: String(y.y), v: [y.carbon, y.energy, y.physical, y.demand], t: m1(y.total), t2: y.pct == null ? '' : y.pct + '% of revenue' }; }) }; }) } });
+    var planned = A.list.some(function (s) { return s.years.some(function (y) { return y.planned && Math.abs(y.carbonNoPlan - y.carbon) > 0.005; }); });
+    if (full && planned) out.push({ t: 'chart', kind: 'lines', title: 'Carbon cost with the transition plan (solid) and without it (dashed), ' + cur + ' million a year', maxH: 65,
+      data: { pre: pre, x: Y, series: [].concat.apply([], A.list.map(function (s, k) { return [{ l: short(s) + ': with the plan', v: s.years.map(function (y) { return y.carbon; }), c: k }, { l: short(s) + ': without it', v: s.years.map(function (y) { return y.carbonNoPlan; }), c: k, dash: true }]; })) } });
     out.push({ t: 'p', text: A.conclusion + ' ' + A.planNote });
     return out; }
   // 🌡️ picking a scenario fills its warming; ✨ the AI drafts climate risks and opportunities to choose from
